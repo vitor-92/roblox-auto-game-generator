@@ -17,6 +17,7 @@ type State = {
 	finishedMs: number?,
 	suspicious: boolean?,
 	best: number?,
+	streak: number?,
 }
 
 UIKit.listenToServer()
@@ -61,13 +62,17 @@ local bestLabel = textLabel("Best", 78, 22, 18, UIKit.theme.warning)
 
 local current: State = { state = "idle" }
 
-local function bestText(best: number?): string
-	return if best then "Today's best: " .. RaceRules.formatTime(best) else "No time today yet"
+local function bestText(best: number?, streak: number?): string
+	local text = if best then "Best " .. RaceRules.formatTime(best) else "No time today yet"
+	if streak and streak > 0 then
+		text ..= `  ·  Streak {streak}d`
+	end
+	return text
 end
 
 local function render()
 	local state = current
-	bestLabel.Text = bestText(state.best)
+	bestLabel.Text = bestText(state.best, state.streak)
 	if state.state == "running" and state.startedAt then
 		local elapsed = math.max(Workspace:GetServerTimeNow() - state.startedAt, 0)
 		timerLabel.Text = RaceRules.formatTime(math.floor(elapsed * 1000))

@@ -14,6 +14,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 local Net = require(ServerStorage.Common.Net)
+local StreakRules = require(ServerStorage.Common.DailyReward.Core)
 local PlayerData = require(ServerStorage.Common.PlayerData)
 local Telemetry = require(ServerStorage.Common.Telemetry)
 local Config = require(ReplicatedStorage.Shared.Config)
@@ -53,10 +54,15 @@ end
 local function sendState(player: Player)
 	local run = runs[player]
 	local data = PlayerData.get(player)
-	local day = tostring(TowerService.current().tower.day)
-	local best = data and data.bestTime[day]
+	local today = TowerService.current().tower.day
+	local best = data and data.bestTime[tostring(today)]
+	local streak = 0
+	if data then
+		local state = data.towerStreak
+		streak = Rewards.activeStreak(state.lastDay, state.streak, today)
+	end
 	if not run then
-		Net.fire(player, "RaceState", { state = "idle", best = best })
+		Net.fire(player, "RaceState", { state = "idle", best = best, streak = streak })
 		return
 	end
 	Net.fire(player, "RaceState", {
@@ -66,6 +72,7 @@ local function sendState(player: Player)
 		finishedMs = run.finishedMs,
 		suspicious = run.suspicious,
 		best = best,
+		streak = streak,
 	})
 end
 
@@ -171,14 +178,29 @@ local function onFinish(player: Player, part: BasePart)
 
 	local data = PlayerData.get(player)
 	if data then
-		local day = tostring(TowerService.current().tower.day)
+		local today = TowerService.current().tower.day
+		local day = tostring(today)
 		local previous = data.bestTime[day]
-		local firstToday = previous == nil
+
+		-- The streak's lastDay, not bestTime, marks the first finish of the
+		-- day: suspicious runs set no best time but must still use up the bonus.
+		local firstToday, streakState = StreakRules.claim(data.towerStreak, today)
 		if firstToday then
+			data.towerStreak = streakState
 			data.towersCompleted += 1
+			if streakState.lostStreak then
+				Telemetry.event(player, "streak_lost", streakState.lostStreak)
+			end
+			Telemetry.event(player, "streak_day", streakState.streak)
+			if streakState.streak > 1 then
+				Net.fire(player, "Notify", `{streakState.streak} days in a row!`, "success")
+			end
 		end
-		-- Streak bonus arrives with the day-streak task; 0 until then.
-		addCoins(player, Rewards.finish(firstToday, 0, Config.coins), "finish")
+		addCoins(
+			player,
+			Rewards.finish(firstToday, data.towerStreak.streak, Config.coins),
+			"finish"
+		)
 		if not run.suspicious then
 			RankService.submit(player, ms)
 		end

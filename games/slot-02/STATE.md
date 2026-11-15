@@ -13,7 +13,7 @@ Marco atual: M1 com código completo, aguardando validação no Studio (critéri
 - [x] M2: moedas (regras puras em `Rewards`, valores em `Config.coins`): 2 por segmento, pago uma vez por dia para não dar para farmar reiniciando; 25 por chegada, +50 na primeira do dia; contador no HUD pelo remote `Coins`. Bônus de sequência já previsto na regra, ainda com sequência 0
 - [x] M2: ranking diário de tempo (`RankService`, board `dailytower_time_v1`, zera 00:00 UTC), só corridas limpas, placa no lobby com top 10 e tempo até a próxima torre
 - [x] M2: `bestTime` podado para os últimos 14 dias a cada recorde (`RaceRules.pruneDays`)
-- [ ] M2: sequência de dias jogando a torre (`DailyReward` ou regra própria), bônus até o dia 7
+- [x] M2: sequência de dias com torre concluída (regras do `DailyReward.Core`, estado em `towerStreak`), bônus de moedas até o dia 7, aviso e sequência no HUD. Corrigido: corrida suspeita não grava `bestTime`, e a próxima corrida limpa recebia de novo o bônus de primeira chegada; agora quem marca o dia é a sequência
 - [ ] M2: mais 20 tipos de segmento (meta do plano: 30), cada um com layout validado em Lune
 
 ## Experimentos

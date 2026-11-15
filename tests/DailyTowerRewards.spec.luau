@@ -30,6 +30,13 @@ return function(test: (name: string, body: () -> ()) -> ())
 		assert(progress.segment == 1, "input mutated")
 	end)
 
+	test("activeStreak survives until a full day is missed", function()
+		assert(Rewards.activeStreak(nil, 0, 100) == 0, "no history should be 0")
+		assert(Rewards.activeStreak(100, 4, 100) == 4, "finished today")
+		assert(Rewards.activeStreak(99, 4, 100) == 4, "finished yesterday still alive")
+		assert(Rewards.activeStreak(98, 4, 100) == 0, "missed day should show 0")
+	end)
+
 	test("finish pays more on the first finish and grows with the streak", function()
 		local repeatFinish = Rewards.finish(false, 5, coins)
 		assert(repeatFinish == coins.finish, "repeat finish wrong")

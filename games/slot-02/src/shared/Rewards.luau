@@ -40,6 +40,15 @@ function Rewards.streakBonus(streak: number, config: CoinConfig): number
 	return bonuses[math.min(streak, #bonuses)]
 end
 
+-- Streak to show a player: it stays alive until a full day is missed.
+-- `lastDay` is the last day a tower was finished.
+function Rewards.activeStreak(lastDay: number?, streak: number, today: number): number
+	if lastDay == nil or lastDay < today - 1 then
+		return 0
+	end
+	return streak
+end
+
 function Rewards.finish(firstToday: boolean, streak: number, config: CoinConfig): number
 	if not firstToday then
 		return config.finish

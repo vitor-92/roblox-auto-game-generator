@@ -11,6 +11,9 @@ return {
 		towersCompleted = 0,
 		bestTime = {} :: { [string]: number }, -- day number (string) -> best ms
 		dayProgress = { day = 0, segment = 0 }, -- highest segment paid today
+		-- Days in a row with a finished tower (DailyReward.Core state). Its
+		-- lastDay also marks "already finished today" for the first-finish bonus.
+		towerStreak = { streak = 0, best = 0 },
 	},
 
 	-- Balancing. A full first climb of the day pays about
