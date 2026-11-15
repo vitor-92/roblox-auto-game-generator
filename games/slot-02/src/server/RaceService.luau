@@ -24,6 +24,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local RaceRules = require(ReplicatedStorage.Shared.RaceRules)
 local Rewards = require(ReplicatedStorage.Shared.Rewards)
 local SegmentBuilder = require(script.Parent.SegmentBuilder)
+local EndlessService = require(script.Parent.EndlessService)
 local Products = require(script.Parent.Products)
 local RankService = require(script.Parent.RankService)
 local TowerService = require(script.Parent.TowerService)
@@ -236,6 +237,11 @@ local function fell(player: Player, reason: string)
 	if (respawnCooldown[player] or 0) > os.clock() then
 		return
 	end
+	if EndlessService.handleFall(player) then
+		respawnCooldown[player] = os.clock() + 0.5
+		Telemetry.event(player, "endless_" .. reason)
+		return
+	end
 	Telemetry.event(player, reason)
 	recordCurrent(player, "fall")
 	respawn(player)
@@ -267,6 +273,7 @@ local function routeMinSeconds(): number
 end
 
 local function onStart(player: Player)
+	EndlessService.leave(player)
 	local run = runs[player]
 	if run and not run.finished and run.checkpoint == 0 and (furthest[player] or 0) == 0 then
 		-- Still on or near the pad: walking on it keeps firing Touched. Just
@@ -511,6 +518,14 @@ function RaceService.start()
 	Net.declare("RaceState")
 	Net.declare("Notify")
 	Net.declare("Coins")
+	-- Entering the endless tower abandons any daily run in progress.
+	EndlessService.start({
+		onEnter = function(player: Player)
+			recordCurrent(player, "quit")
+			runs[player] = nil
+			sendState(player)
+		end,
+	})
 	Net.on("UseSkip", {}, onSkipPressed, { rate = 1, burst = 2 })
 	Net.on("OfferVip", {}, function(player: Player)
 		Monetization.promptPass(player, "vip", "result")

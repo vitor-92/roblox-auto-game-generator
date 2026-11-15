@@ -76,6 +76,26 @@ return function(test: (name: string, body: () -> ()) -> ())
 		end
 	end)
 
+	test("endless segments are deterministic, valid and never repeat back to back", function()
+		local previous = nil
+		for index = 1, 300 do
+			local segment =
+				TowerGenerator.endlessSegment("abc", index, previous, SegmentCatalog, Rng)
+			local again = TowerGenerator.endlessSegment("abc", index, previous, SegmentCatalog, Rng)
+			assert(segment.type == again.type and segment.seed == again.seed, "not deterministic")
+			assert(segment.type ~= previous, `repeat at {index}`)
+			local expected = math.min(5, 1 + (index - 1) // 5)
+			assert(segment.difficulty == expected, `difficulty {segment.difficulty} at {index}`)
+			local segmentType = typeById(segment.type)
+			assert(
+				segment.difficulty >= segmentType.minDifficulty
+					and segment.difficulty <= segmentType.maxDifficulty,
+				`{segment.type} outside its range`
+			)
+			previous = segment.type
+		end
+	end)
+
 	test("dayOf uses UTC days", function()
 		assert(TowerGenerator.dayOf(DAY * 86400 + 86399) == DAY, "day boundary wrong")
 	end)

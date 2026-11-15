@@ -2,7 +2,7 @@
 
 ## Foco atual
 
-Daily Tower (slot-02), marco M1. Base compartilhada concluída em 2026-11-15. Em seguida: Daily Tower até M3, Meteor Rush (slot-01), Rocket Yard (slot-03).
+Meteor Rush (slot-01), marco M1. Daily Tower (slot-02) tem M1 a M3 em código desde 2026-11-16 e espera o teste no Studio para fechar M1 e seguir ao M4. Em seguida: Rocket Yard (slot-03).
 
 ## Base compartilhada
 

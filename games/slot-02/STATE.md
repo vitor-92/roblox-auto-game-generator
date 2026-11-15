@@ -1,6 +1,6 @@
 # Daily Tower — estado
 
-Marco atual: M1 e M2 com código completo, aguardando validação no Studio (critério do M1: subir a torre do começo ao fim). M3 em andamento. Plano em `PLAN.md`.
+Marco atual: M1, M2 e M3 com código completo, aguardando validação no Studio (critério do M1: subir a torre do começo ao fim). M4 depende do teste e de decisões humanas. Plano em `PLAN.md`.
 
 ## Tarefas
 
@@ -20,7 +20,8 @@ Marco atual: M1 e M2 com código completo, aguardando validação no Studio (cri
 - [x] M3: produtos e passes em `Config` (ids 0 até o humano criar) ligados ao `Monetization` por `Products`: pacotes de moedas 300/1000/3000, salvar sequência (sem sequência para salvar: devolve 300 moedas), VIP (moedas em dobro e rastro VIP exclusivo), loja completa (compra qualquer item, menos exclusivos), kit da torre infinita (sem efeito até a torre infinita existir)
 - [x] M3: pular estágio (crédito no perfil, gasto na hora se houver corrida; botão Skip no HUD gasta crédito ou oferece o produto) e checkpoint em todo segmento por 1 dia (volta ao último pouso alcançado). Corrida que usa qualquer um vira `assisted` e fica fora do ranking e do recorde (`RaceRules.isRankable`). Pulos contados por tipo de segmento (`seg_skip_<tipo>`)
 - [x] M3: momentos de oferta (parâmetros em `Config.offers`): pular após 5 quedas no mesmo segmento (uma vez por segmento por corrida; quem já tem crédito recebe lembrete), salvar sequência ao voltar com sequência quebrada (uma vez por dia, 6 s após entrar), botão VIP no resultado com as moedas que teria ganho a mais. Salvar sequência agora funciona também antes da primeira chegada do dia (`Rewards.streakSave` "bridge")
-- [ ] M3: torre infinita (semente aleatória, sem ranking, moedas por segmento)
+- [x] M3: torre infinita (`EndlessService`): uma por servidor, semente aleatória, construída 6 segmentos acima do jogador mais alto (máximo 150), sobe para -Z/-X e nunca cruza a torre diária; entrada por pad no lobby; queda volta ao último pouso; 2 moedas por segmento novo com teto de 100 segmentos pagos por dia; recorde pessoal no perfil; passe do kit dá velocidade 20 só nela
+- [ ] M4: interface revisada no celular, efeitos e sons, tutorial de 20 s, ícone e miniaturas (depende do teste no Studio e de arte/decisões humanas)
 
 ## Experimentos
 
@@ -41,4 +42,5 @@ Sem dados; jogo ainda não publicado ao vivo.
 - Animação no cliente (`MotionClient`, desde 2026-11-15): plataformas móveis, elevadores e a parte visível das barras giratórias andam em cada cliente pelo relógio do servidor; o servidor gira só um hitbox invisível com tag `Hazard`. Falta confirmar que o personagem anda junto sem tremer e que o hitbox bate com o que se vê.
 - `SegmentBuilder` nunca rodou: se o personagem acompanha plataforma móvel ancorada via `AssemblyLinearVelocity`, se a esteira empurra, se o toque na plataforma que some dispara.
 - Elevador (`moving` vertical) depende de o personagem subir junto com plataforma ancorada; com dois elevadores seguidos, as fases são independentes e o jogador pode ter de esperar.
+- Torre infinita: construção sob demanda, pad de entrada, velocidade do kit.
 - Loja: aparência dos rastros e auras, e se os cards e botões cabem na tela do celular.

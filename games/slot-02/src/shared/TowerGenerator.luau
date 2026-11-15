@@ -83,4 +83,38 @@ function TowerGenerator.generate(day: number, catalog: any, Rng: any): Tower
 	}
 end
 
+-- One segment of the endless tower: difficulty climbs every five
+-- segments up to 5 and stays there. Deterministic per (seed, index), so
+-- the server can build segments lazily as players climb. `previous` is the
+-- type of the segment below, which is never repeated.
+function TowerGenerator.endlessSegment(
+	seed: string,
+	index: number,
+	previous: string?,
+	catalog: any,
+	Rng: any
+): Segment
+	local rng = Rng.fromString(`endless:{seed}:{index}`)
+	local difficulty = math.min(5, 1 + (index - 1) // TowerGenerator.CHECKPOINT_EVERY)
+	local options = {}
+	for _, segmentType in catalog.types do
+		if
+			segmentType.id ~= previous
+			and difficulty >= segmentType.minDifficulty
+			and difficulty <= segmentType.maxDifficulty
+		then
+			table.insert(options, segmentType)
+		end
+	end
+	local chosen = rng:weighted(options, function(segmentType)
+		return segmentType.weight
+	end)
+	return {
+		index = index,
+		type = chosen.id,
+		difficulty = difficulty,
+		seed = rng:nextInt(1, 2147483646),
+	}
+end
+
 return TowerGenerator

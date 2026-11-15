@@ -20,6 +20,8 @@ return {
 		checkpointsDay = 0, -- day "checkpoints everywhere" is active
 		streakOfferDay = 0, -- last day the save-streak offer was shown
 		finishPay = { day = 0, count = 0 }, -- paid finishes today
+		endlessPay = { day = 0, count = 0 }, -- paid endless segments today
+		endlessBest = 0, -- highest endless segment ever reached
 	},
 
 	-- Offer moments (see portfolio/PLAN.md: never before the first fun moment).
@@ -46,6 +48,9 @@ return {
 		infiniteKit = { id = 0, robux = 199 }, -- boosts in the endless tower (M3)
 	},
 	vipCoinMultiplier = 2,
+	-- Endless tower kit pass: walk speed in the endless tower only. Jump is
+	-- left alone, since every layout is validated for the default jump.
+	endlessKitWalkSpeed = 20,
 	-- Paid back when a "save streak" purchase arrives with nothing to save.
 	saveStreakRefundCoins = 300,
 
@@ -58,5 +63,8 @@ return {
 		streakBonus = { 0, 10, 20, 30, 40, 50, 60 },
 		-- Finishes per day that pay coins; later ones still rank, unpaid.
 		maxPaidFinishesPerDay = 10,
+		-- Endless tower: coins per new segment, and paid segments per day.
+		endlessPerSegment = 2,
+		maxPaidEndlessPerDay = 100,
 	},
 }

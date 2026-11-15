@@ -50,8 +50,14 @@ function Rewards.finishPays(
 	day: number,
 	config: CoinConfig
 ): (boolean, FinishCount)
+	return Rewards.capped(count, day, config.maxPaidFinishesPerDay)
+end
+
+-- A per-day counter with a cap: whether one more unit is allowed today,
+-- and the updated counter. Used for every payout a client could repeat.
+function Rewards.capped(count: FinishCount, day: number, cap: number): (boolean, FinishCount)
 	local current = if count.day == day then count.count else 0
-	if current >= config.maxPaidFinishesPerDay then
+	if current >= cap then
 		return false, { day = day, count = current }
 	end
 	return true, { day = day, count = current + 1 }
