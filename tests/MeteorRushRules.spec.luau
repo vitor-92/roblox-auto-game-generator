@@ -57,6 +57,28 @@ return function(test: (name: string, body: () -> ()) -> ())
 		assert(coins == 20 and empty.units == 0 and empty.value == 0, "sell wrong")
 	end)
 
+	test("upgrade spends coins, raises one level and refuses past max or broke", function()
+		local levels = { pickaxe = 1, backpack = 1 }
+		local cost = MeteorRules.upgradeCost(pickaxe, 1) :: number
+		local ok, after, left = MeteorRules.upgrade(levels, cost + 5, "pickaxe", Config.equipment)
+		assert(ok and after.pickaxe == 2 and left == 5, "upgrade wrong")
+		assert(levels.pickaxe == 1, "input mutated")
+		local poor, _, _, why = MeteorRules.upgrade(levels, cost - 1, "pickaxe", Config.equipment)
+		assert(not poor and why == "Not enough coins", "allowed without coins")
+		local maxed = { pickaxe = pickaxe.maxLevel }
+		local capped, _, _, reason = MeteorRules.upgrade(maxed, 1e12, "pickaxe", Config.equipment)
+		assert(not capped and reason == "Already at max level", "upgraded past max")
+		assert(
+			not MeteorRules.upgrade(levels, 1e12, "laser", Config.equipment),
+			"unknown item accepted"
+		)
+	end)
+
+	test("reach counts from the meteor's surface", function()
+		assert(MeteorRules.inReach(15, 8, 12), "surface at 11 should be in reach")
+		assert(not MeteorRules.inReach(17, 8, 12), "surface at 13 should be out of reach")
+	end)
+
 	test("meteor types follow zone and weight", function()
 		local Rng = require("../shared/client/Rng")
 		local rng = Rng.new(3)

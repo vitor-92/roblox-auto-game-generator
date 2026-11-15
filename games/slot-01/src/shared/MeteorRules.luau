@@ -70,6 +70,37 @@ function MeteorRules.sell(backpack: Backpack): (number, Backpack)
 	return backpack.value, { units = 0, value = 0 }
 end
 
+-- Buys one level of `item`. Returns ok, new levels, coins left, and an
+-- error message when it fails. Inputs are not mutated.
+function MeteorRules.upgrade(
+	levels: { [string]: number },
+	coins: number,
+	item: string,
+	equipment: { [string]: Equipment }
+): (boolean, { [string]: number }, number, string?)
+	local config = equipment[item]
+	if not config then
+		return false, levels, coins, "Unknown item"
+	end
+	local level = levels[item] or 1
+	local cost = MeteorRules.upgradeCost(config, level)
+	if not cost then
+		return false, levels, coins, "Already at max level"
+	end
+	if coins < cost then
+		return false, levels, coins, "Not enough coins"
+	end
+	local result = table.clone(levels)
+	result[item] = level + 1
+	return true, result, coins - cost, nil
+end
+
+-- Whether a hit from `distance` studs (character to meteor center) reaches
+-- a meteor of the given size.
+function MeteorRules.inReach(distance: number, meteorSize: number, reach: number): boolean
+	return distance - meteorSize / 2 <= reach
+end
+
 -- Picks a meteor type for a zone by weight. `rng` is a shared Rng.
 function MeteorRules.pickType(meteors: { [string]: any }, zone: number, rng: any): string
 	local options = {}
