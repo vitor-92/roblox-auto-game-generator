@@ -86,10 +86,7 @@ local function onMine(player: Player, meteor: BasePart)
 	end
 	lastSwing[player] = clock
 	local damage = MeteorRules.value(Config.equipment.pickaxe, data.levels.pickaxe)
-	if MeteorService.damage(player, meteor, damage) == 0 then
-		-- Broken: the reward changed the backpack.
-		sendStats(player)
-	end
+	MeteorService.damage(player, meteor, damage)
 end
 
 local function sell(player: Player)
@@ -128,6 +125,7 @@ end
 
 function MiningService.start()
 	Net.declare("Stats")
+	MeteorService.onRewarded = sendStats
 	Net.declare("Notify")
 	-- Validators run before the handler; rate limit sits above swingSeconds
 	-- so legit swings are never dropped by the token bucket.

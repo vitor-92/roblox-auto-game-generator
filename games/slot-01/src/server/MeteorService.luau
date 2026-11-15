@@ -29,6 +29,10 @@ local MeteorService = {}
 
 MeteorService.TAG = "Meteor"
 
+-- Called for every player rewarded by a broken meteor (not only the one
+-- who landed the last hit). MiningService sets it to resend stats.
+MeteorService.onRewarded = function(_player: Player) end
+
 local FALL_HEIGHT = 160
 local FALL_SECONDS = 2.5
 local BASE_RADIUS = 10 -- no meteors land inside the base
@@ -103,7 +107,7 @@ local function reward(player: Player, kind: string)
 		MeteorRules.addOre(data.backpack, capacity, meteor.ore, meteor.orePrice)
 	data.backpack = backpack
 	data.meteorsBroken += 1
-	Net.fire(player, "Backpack", backpack, capacity)
+	MeteorService.onRewarded(player)
 	if overflow > 0 then
 		Telemetry.event(player, "ore_overflow", overflow)
 		Net.fire(player, "Notify", "Backpack full! Sell at the base.", "warning")
@@ -216,7 +220,6 @@ local function spawnMeteor()
 end
 
 function MeteorService.start()
-	Net.declare("Backpack")
 	Net.declare("Notify")
 	buildMap()
 	task.spawn(function()

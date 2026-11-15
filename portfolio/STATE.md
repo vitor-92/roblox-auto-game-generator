@@ -27,6 +27,7 @@ Meteor Rush (slot-01), marco M1. Daily Tower (slot-02) tem M1 a M3 em código de
   - Game passes: VIP (249), Full Shop (149), Endless Tower Kit (199)
   - Servidores privados: ativar a 50 R$/mês
 - Adicionar à chave de API (create.roblox.com/dashboard/credentials, chave `autogaming`) o sistema **luau-execution-sessions** nos 3 universes, com leitura e escrita. Permite smoke test automático: rodar o servidor do jogo na nuvem a cada ciclo e checar se tudo carrega sem erro. Testado em 2026-11-15: `rbxcloud luau execute` respondeu `http 403: permission denied`.
+- Teste no Studio do Meteor Rush (slot-01), quando puder: `rojo serve games/slot-01`, conectar o plugin num place vazio, Play. Ver se meteoros caem com o círculo de aviso, se segurar o clique minera, se pisar na base vende, se a janela Upgrades compra. Mandar o Output.
 - Teste no Studio do Daily Tower (slot-02): rodar `rojo serve games/slot-02`, conectar o plugin Rojo num place vazio, dar Play e subir a torre. Relatar: a torre aparece? saltos parecem justos? plataforma móvel carrega o personagem? esteira empurra? plataforma que some funciona? erros no Output? M1 completo em código: deve dar para largar, ver o cronômetro no topo, passar os 4 checkpoints, voltar ao checkpoint ao cair e ver o tempo final. Esse teste fecha o M1.
 
 
