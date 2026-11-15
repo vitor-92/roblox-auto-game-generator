@@ -5,6 +5,7 @@ local process = require("@lune/process")
 
 local SPECS = {
 	PlayerDataCore = require("./PlayerDataCore.spec"),
+	MonetizationCatalog = require("./MonetizationCatalog.spec"),
 }
 
 local passed, failed = 0, 0
