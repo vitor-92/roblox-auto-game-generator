@@ -42,6 +42,11 @@ SegmentCatalog.types = {
 	{ id = "ferry", minDifficulty = 2, maxDifficulty = 5, weight = 2 },
 	{ id = "collapse", minDifficulty = 3, maxDifficulty = 5, weight = 2 },
 	{ id = "windySteps", minDifficulty = 2, maxDifficulty = 4, weight = 2 },
+	{ id = "stones", minDifficulty = 3, maxDifficulty = 5, weight = 2 },
+	{ id = "sweepers", minDifficulty = 3, maxDifficulty = 5, weight = 2 },
+	{ id = "funnel", minDifficulty = 1, maxDifficulty = 3, weight = 2 },
+	{ id = "switchback", minDifficulty = 2, maxDifficulty = 5, weight = 2 },
+	{ id = "treadmill", minDifficulty = 2, maxDifficulty = 5, weight = 1 },
 } :: { SegmentType }
 
 SegmentCatalog.themes = {

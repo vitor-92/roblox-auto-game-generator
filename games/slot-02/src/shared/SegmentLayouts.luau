@@ -442,6 +442,78 @@ function layouts.windySteps(rng, difficulty)
 	return finish(builder, 2, 1)
 end
 
+-- Tiny stepping stones at nearly the same height: precise short hops.
+function layouts.stones(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	for _ = 1, 6 + difficulty do
+		local size = lerp(3, 2, t)
+		local x = math.clamp(builder.x + (rng:nextFloat() * 3 - 1.5), -5, 5)
+		step(builder, "platform", lerp(2.5, 4, t), rng:nextFloat() * 0.6 - 0.2, x, size, size)
+	end
+	return finish(builder, 3, 0.5)
+end
+
+-- A long bridge with bars sweeping across it at intervals.
+function layouts.sweepers(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	local count = difficulty - 1
+	local spacing = 14
+	local length = spacing * (count + 1)
+	local bridge = step(builder, "platform", 2, 0.5, 0, lerp(6, 4, t), length)
+	local start = bridge.position[3] - length / 2
+	for index = 1, count do
+		local bar: Part = {
+			kind = "spinner",
+			position = { 0, top(bridge) + 1.5, start + index * spacing },
+			size = { lerp(9, 11, t), 1.2, 1.2 },
+			walkable = false,
+			period = lerp(3.5, 2.2, t) + rng:nextFloat() * 0.5,
+		}
+		add(builder, bar, false)
+	end
+	return finish(builder, 2, 0.5)
+end
+
+-- Platforms that shrink as the player goes: an easy warm-up that tightens.
+function layouts.funnel(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	local count = 5 + difficulty
+	for index = 1, count do
+		local progress = (index - 1) / math.max(count - 1, 1)
+		local width = lerp(lerp(8, 6, t), lerp(3, 2, t), progress)
+		step(builder, "platform", lerp(2, 3, t), rng:nextFloat() * 0.8, 0, width, 4)
+	end
+	return finish(builder, 2.5, 0.5)
+end
+
+-- A steep climb that switches sides on every step.
+function layouts.switchback(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	local side = if rng:nextFloat() < 0.5 then -1 else 1
+	for _ = 1, 5 + difficulty do
+		local size = lerp(5, 3.5, t)
+		step(builder, "platform", 0.5, lerp(2.5, 3.6, t), side * 3, size, size)
+		side = -side
+	end
+	return finish(builder, 1.5, 1)
+end
+
+-- One long conveyor running against the direction of travel.
+function layouts.treadmill(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	local part =
+		step(builder, "conveyor", 2, 0.5, 0, lerp(8, 5, t), lerp(24, 36, t) + rng:nextInt(0, 4))
+	part.direction = { 0, 0, -1 }
+	-- Below walking speed (16) so it can always be beaten on foot.
+	part.speed = lerp(6, 11, t)
+	return finish(builder, 2.5, 0.5)
+end
+
 SegmentLayouts.layouts = layouts
 
 function SegmentLayouts.build(segmentType: string, rng: any, difficulty: number): Layout

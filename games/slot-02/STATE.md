@@ -14,7 +14,7 @@ Marco atual: M1 com código completo, aguardando validação no Studio (critéri
 - [x] M2: ranking diário de tempo (`RankService`, board `dailytower_time_v1`, zera 00:00 UTC), só corridas limpas, placa no lobby com top 10 e tempo até a próxima torre
 - [x] M2: `bestTime` podado para os últimos 14 dias a cada recorde (`RaceRules.pruneDays`)
 - [x] M2: sequência de dias com torre concluída (regras do `DailyReward.Core`, estado em `towerStreak`), bônus de moedas até o dia 7, aviso e sequência no HUD. Corrigido: corrida suspeita não grava `bestTime`, e a próxima corrida limpa recebia de novo o bônus de primeira chegada; agora quem marca o dia é a sequência
-- [ ] M2: mais 20 tipos de segmento (meta do plano: 30), cada um com layout validado em Lune. Lotes 1 e 2 de 4 feitos (20 tipos): `pillars`, `spiral`, `elevator`, `crumble`, `dropdown`, `islands`, `laserBeam`, `ferry`, `collapse`, `windySteps`, só com tipos de peça já existentes
+- [ ] M2: mais 20 tipos de segmento (meta do plano: 30), cada um com layout validado em Lune. Lotes 1 a 3 de 4 feitos (25 tipos): `pillars`, `spiral`, `elevator`, `crumble`, `dropdown`, `islands`, `laserBeam`, `ferry`, `collapse`, `windySteps`, `stones`, `sweepers`, `funnel`, `switchback`, `treadmill`, só com tipos de peça já existentes
 
 ## Experimentos
 
