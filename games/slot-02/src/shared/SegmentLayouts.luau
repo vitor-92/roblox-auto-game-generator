@@ -156,7 +156,8 @@ end
 function layouts.truss(rng, difficulty)
 	local t = scale(difficulty)
 	local builder = newBuilder()
-	local height = lerp(12, 22, t) + rng:nextInt(0, 4)
+	-- TrussPart sizes must be multiples of 2 studs.
+	local height = 2 * math.floor((lerp(12, 22, t) + rng:nextInt(0, 4)) / 2)
 	local base = builder.y - 1
 	local truss: Part = {
 		kind = "truss",
