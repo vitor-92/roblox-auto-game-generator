@@ -271,6 +271,99 @@ function layouts.lasers(rng, difficulty)
 	return finish(builder, 2, 0.5)
 end
 
+-- Thin pillars of varying height: small tops, mostly climbing.
+function layouts.pillars(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	for _ = 1, 4 + difficulty do
+		local size = lerp(4, 2.2, t)
+		local rise = rng:nextFloat() * lerp(2, 3.5, t) - 0.5
+		local x = math.clamp(builder.x + rng:nextInt(-2, 2), -6, 6)
+		local part = step(builder, "platform", lerp(2, 3.6, t), rise, x, size, size)
+		-- Extend the pillar down so it reads as a column, keeping its top.
+		local height = 12
+		part.size = { size, height, size }
+		part.position = { part.position[1], builder.y - height / 2, part.position[3] }
+	end
+	return finish(builder, 3, 0.5)
+end
+
+-- Steps along a half circle, climbing as they go around.
+function layouts.spiral(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	local count = 6 + difficulty
+	local radius = 9
+	local size = lerp(5, 3.4, t)
+	local rise = lerp(1.5, 2.6, t)
+	local side = if rng:nextFloat() < 0.5 then -1 else 1
+	local centerZ = builder.z + 2 + radius
+	for index = 1, count do
+		local angle = math.pi * index / (count + 1)
+		local x = side * math.sin(angle) * radius
+		local z = centerZ - math.cos(angle) * radius
+		local part = platform("platform", x, builder.y + rise, z, size, size)
+		add(builder, part, true)
+	end
+	-- `step` measures from the far edge of the last part; the arc ends on
+	-- the far side of the circle, so continue straight from there.
+	return finish(builder, 2, 0.5)
+end
+
+-- One or two lifts that carry the player up to a high ledge.
+function layouts.elevator(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	for _ = 1, if difficulty >= 4 then 2 else 1 do
+		local lift = step(builder, "moving", 2.5, 0, 0, 6, 6)
+		local travel = lerp(5, 8, t)
+		-- Centered `travel` above its low point, so it rests level with the
+		-- floor at the bottom of its cycle and reaches 2 * travel higher.
+		lift.position = { lift.position[1], lift.position[2] + travel, lift.position[3] }
+		lift.motion = { 0, travel, 0 }
+		lift.period = lerp(6, 4, t) + rng:nextFloat()
+		-- The ledge sits just below the top of the lift's travel.
+		builder.y = top(lift) + travel - 1
+	end
+	return finish(builder, 3, 0)
+end
+
+-- Narrow beams that drop away a moment after being touched.
+function layouts.crumble(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	for _ = 1, 3 + difficulty do
+		local width = lerp(3, 1.8, t)
+		local length = lerp(6, 8, t)
+		local x = math.clamp(builder.x + rng:nextInt(-2, 2), -5, 5)
+		local part =
+			step(builder, "vanishing", lerp(1.5, 2.8, t), rng:nextFloat() * 0.8, x, width, length)
+		part.delay = lerp(0.6, 0.35, t)
+		part.period = 3
+	end
+	return finish(builder, 2.5, 0.5)
+end
+
+-- Down a staircase of wide steps and back up a truss: a breather segment.
+function layouts.dropdown(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	for _ = 1, 3 + difficulty do
+		step(builder, "platform", lerp(1, 2.5, t), -lerp(2, 3, t) - rng:nextFloat(), 0, 7, 5)
+	end
+	local base = builder.y - 1
+	local climb = 2 * math.ceil((-builder.y + lerp(6, 10, t)) / 2)
+	local truss: Part = {
+		kind = "truss",
+		position = { 0, base + climb / 2, builder.z + 1 },
+		size = { 2, climb, 2 },
+		walkable = true,
+	}
+	add(builder, truss, true)
+	builder.y = base + climb
+	return finish(builder, 1.5, 0.5)
+end
+
 SegmentLayouts.layouts = layouts
 
 function SegmentLayouts.build(segmentType: string, rng: any, difficulty: number): Layout

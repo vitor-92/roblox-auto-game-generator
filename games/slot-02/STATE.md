@@ -14,7 +14,7 @@ Marco atual: M1 com código completo, aguardando validação no Studio (critéri
 - [x] M2: ranking diário de tempo (`RankService`, board `dailytower_time_v1`, zera 00:00 UTC), só corridas limpas, placa no lobby com top 10 e tempo até a próxima torre
 - [x] M2: `bestTime` podado para os últimos 14 dias a cada recorde (`RaceRules.pruneDays`)
 - [x] M2: sequência de dias com torre concluída (regras do `DailyReward.Core`, estado em `towerStreak`), bônus de moedas até o dia 7, aviso e sequência no HUD. Corrigido: corrida suspeita não grava `bestTime`, e a próxima corrida limpa recebia de novo o bônus de primeira chegada; agora quem marca o dia é a sequência
-- [ ] M2: mais 20 tipos de segmento (meta do plano: 30), cada um com layout validado em Lune
+- [ ] M2: mais 20 tipos de segmento (meta do plano: 30), cada um com layout validado em Lune. Lote 1 de 4 feito (15 tipos): `pillars`, `spiral`, `elevator`, `crumble`, `dropdown`, só com tipos de peça já existentes
 
 ## Experimentos
 
@@ -33,3 +33,4 @@ Nenhum registrado.
 - Alcance dos layouts é um modelo conservador (WalkSpeed 16, JumpHeight 7.2); falta confirmar no Studio que os saltos mais difíceis são justos.
 - Spinner e lasers dependem de tempo, não cobertos pelo teste de alcance.
 - `SegmentBuilder` nunca rodou: se o personagem acompanha plataforma móvel ancorada via `AssemblyLinearVelocity`, se a esteira empurra, se o toque na plataforma que some dispara.
+- Elevador (`moving` vertical) depende de o personagem subir junto com plataforma ancorada; com dois elevadores seguidos, as fases são independentes e o jogador pode ter de esperar.
