@@ -6,8 +6,9 @@
 -- does something useful even when its ideal moment has passed (e.g. a
 -- "save streak" with no streak to save pays coins instead).
 --
--- Not here yet (next cycle): skipStage and checkpointsDay, which change a
--- run in progress and need RaceService.
+-- skipStage and checkpointsDay change a run in progress. RaceService fills
+-- the `useSkip` and `sendState` hooks below at start, which avoids a
+-- require cycle (RaceService already needs Products for coin payouts).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -21,6 +22,12 @@ local ShopService = require(script.Parent.ShopService)
 local TowerService = require(script.Parent.TowerService)
 
 local Products = {}
+
+-- Set by RaceService.start.
+Products.useSkip = function(_player: Player): boolean
+	return false
+end
+Products.sendState = function(_player: Player) end
 
 local function today(): number
 	return TowerService.current().tower.day
@@ -58,6 +65,28 @@ local function grantSaveStreak(player: Player, data: { [string]: any })
 	end
 end
 
+-- A skip is always granted as a stored credit, then spent at once if the
+-- player is in a run; otherwise it waits for the Skip button.
+local function grantSkip(player: Player, data: { [string]: any })
+	data.skipCredits += 1
+	if Products.useSkip(player) then
+		data.skipCredits -= 1
+	else
+		Net.fire(player, "Notify", "Skip saved: press Skip during a run to use it", "info")
+	end
+	Products.sendState(player)
+end
+
+local function grantCheckpointsDay(player: Player, data: { [string]: any })
+	data.checkpointsDay = today()
+	Net.fire(
+		player,
+		"Notify",
+		"Checkpoints everywhere today! Runs won't be ranked when used.",
+		"success"
+	)
+end
+
 local function onVip(player: Player)
 	local data = PlayerData.waitFor(player)
 	if not data then
@@ -82,6 +111,8 @@ function Products.start()
 	Monetization.start({
 		products = {
 			saveStreak = { id = products.saveStreak.id, grant = grantSaveStreak },
+			skipStage = { id = products.skipStage.id, grant = grantSkip },
+			checkpointsDay = { id = products.checkpointsDay.id, grant = grantCheckpointsDay },
 			coinsSmall = coinPack("coinsSmall"),
 			coinsMedium = coinPack("coinsMedium"),
 			coinsLarge = coinPack("coinsLarge"),

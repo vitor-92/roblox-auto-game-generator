@@ -17,6 +17,23 @@ return function(test: (name: string, body: () -> ()) -> ())
 		assert(not run.suspicious, "clean run flagged")
 	end)
 
+	test("skip moves one checkpoint ahead and keeps the run out of the ranking", function()
+		local run = RaceRules.start(0)
+		assert(RaceRules.skip(run, 5) == 1, "skip did not reach checkpoint 1")
+		assert(run.assisted, "skip not marked as assisted")
+		for number = 2, 4 do
+			RaceRules.reachCheckpoint(run, number, number * 30, 50)
+		end
+		assert(RaceRules.skip(run, 200) == nil, "skip allowed past the last checkpoint")
+		RaceRules.finish(run, 240, 50)
+		assert(run.finished and not RaceRules.isRankable(run), "assisted run ranked")
+	end)
+
+	test("clean finished runs are rankable", function()
+		local run = fullRun({ 30, 60, 95, 130, 170 }, 100)
+		assert(RaceRules.isRankable(run), "clean run not rankable")
+	end)
+
 	test("checkpoints out of order are ignored", function()
 		local run = RaceRules.start(0)
 		assert(not RaceRules.reachCheckpoint(run, 2, 10, 50), "skipped checkpoint accepted")

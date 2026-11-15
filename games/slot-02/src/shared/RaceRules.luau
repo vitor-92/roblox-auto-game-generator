@@ -12,6 +12,7 @@ export type Run = {
 	checkpoint: number, -- last checkpoint reached, 0 = none
 	checkpointAt: number, -- time the last checkpoint (or start) was reached
 	suspicious: boolean,
+	assisted: boolean, -- used a paid skip or extra checkpoints
 	finished: boolean,
 	finishedMs: number?,
 }
@@ -34,6 +35,7 @@ function RaceRules.start(now: number): Run
 		checkpoint = 0,
 		checkpointAt = now,
 		suspicious = false,
+		assisted = false,
 		finished = false,
 	}
 end
@@ -68,6 +70,25 @@ function RaceRules.finish(run: Run, now: number, distance: number): boolean
 	run.finished = true
 	run.finishedMs = math.floor((now - run.startedAt) * 1000 + 0.5)
 	return true
+end
+
+-- Whether a finished run may enter the ranking and set a record: paid help
+-- and impossible movement both keep it out.
+function RaceRules.isRankable(run: Run): boolean
+	return run.finished and not run.suspicious and not run.assisted
+end
+
+-- Skips to the next checkpoint (paid). Returns the checkpoint reached, or
+-- nil when there is nothing to skip (no run, finished, or past the last
+-- checkpoint, where only the final climb is left).
+function RaceRules.skip(run: Run, now: number): number?
+	if run.finished or run.checkpoint >= RaceRules.CHECKPOINTS then
+		return nil
+	end
+	run.assisted = true
+	run.checkpoint += 1
+	run.checkpointAt = now
+	return run.checkpoint
 end
 
 -- Tracks consecutive speed samples over the limit. Returns the new strike

@@ -116,15 +116,15 @@ for ($offset = 0; $offset -lt $Days; $offset++) {
 }
 
 # Per-segment-type stats over the whole window, from events named
-# seg_done_<type>, seg_fall_<type> and seg_quit_<type> (Daily Tower style).
+# seg_done_<type>, seg_fall_<type>, seg_quit_<type> and seg_skip_<type> (Daily Tower style).
 # Hardest first: highest quit rate, then fall rate.
 $segmentTotals = @{}
 for ($offset = 0; $offset -lt $Days; $offset++) {
     $data = $byDay[$today.AddDays(-$offset).ToString('yyyy-MM-dd')]
     foreach ($key in $data.sums.Keys) {
-        if ($key -match '^seg_(done|fall|quit)_(.+)$') {
+        if ($key -match '^seg_(done|fall|quit|skip)_(.+)$') {
             $stat = $Matches[1]; $kind = $Matches[2]
-            if (-not $segmentTotals.ContainsKey($kind)) { $segmentTotals[$kind] = @{ done = 0; fall = 0; quit = 0 } }
+            if (-not $segmentTotals.ContainsKey($kind)) { $segmentTotals[$kind] = @{ done = 0; fall = 0; quit = 0; skip = 0 } }
             $segmentTotals[$kind][$stat] += $data.sums[$key]
         }
     }
@@ -137,6 +137,7 @@ $segments = @($segmentTotals.GetEnumerator() | ForEach-Object {
         done     = $_.Value.done
         falls    = $_.Value.fall
         quits    = $_.Value.quit
+        skips    = $_.Value.skip
         fallRate = Get-Ratio $_.Value.fall $attempts
         quitRate = Get-Ratio $_.Value.quit $attempts
     }

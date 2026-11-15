@@ -15,6 +15,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
 local Metrics = require(ServerStorage.Common.Metrics)
+local Monetization = require(ServerStorage.Common.Monetization)
 local Net = require(ServerStorage.Common.Net)
 local StreakRules = require(ServerStorage.Common.DailyReward.Core)
 local PlayerData = require(ServerStorage.Common.PlayerData)
@@ -67,7 +68,12 @@ local function sendState(player: Player)
 		streak = Rewards.activeStreak(state.lastDay, state.streak, today)
 	end
 	if not run then
-		Net.fire(player, "RaceState", { state = "idle", best = best, streak = streak })
+		Net.fire(player, "RaceState", {
+			state = "idle",
+			best = best,
+			streak = streak,
+			skips = if data then data.skipCredits else 0,
+		})
 		return
 	end
 	Net.fire(player, "RaceState", {
@@ -78,6 +84,8 @@ local function sendState(player: Player)
 		suspicious = run.suspicious,
 		best = best,
 		streak = streak,
+		assisted = run.assisted,
+		skips = if data then data.skipCredits else 0,
 	})
 end
 
@@ -103,6 +111,7 @@ end
 --   seg_done_<type>  segments completed
 --   seg_fall_<type>  falls and hazard hits while on it
 --   seg_quit_<type>  runs abandoned on it (restart, leave, new tower)
+--   seg_skip_<type>  paid skips used while on it
 -- Fall rate = fall / (done + quit); quit rate = quit / (done + quit).
 local function segmentType(index: number): string?
 	local segment = TowerService.current().tower.segments[index]
@@ -154,6 +163,24 @@ end
 
 -- Sends the player back to their last checkpoint, or the start pad.
 -- Returns false when skipped because the player was just respawned.
+-- Where a player in a run goes back to: their last checkpoint, or, with
+-- "checkpoints everywhere" active today, the last landing they reached
+-- (which makes the run assisted).
+local function respawnTarget(player: Player, run: RaceRules.Run): CFrame
+	local data = PlayerData.get(player)
+	local reached = furthest[player] or 0
+	local built = TowerService.current()
+	if data and data.checkpointsDay == built.tower.day and reached > 0 then
+		local checkpointSegment = built.tower.checkpoints[run.checkpoint] or 0
+		if reached > checkpointSegment then
+			run.assisted = true
+			local landing = built.segmentLandings[reached]
+			return landing.CFrame + Vector3.new(0, landing.Size.Y / 2 + 3, 0)
+		end
+	end
+	return TowerService.respawnCFrame(run.checkpoint)
+end
+
 local function respawn(player: Player): boolean
 	local clock = os.clock()
 	if (respawnCooldown[player] or 0) > clock then
@@ -162,7 +189,7 @@ local function respawn(player: Player): boolean
 	respawnCooldown[player] = clock + 0.5
 	local run = runs[player]
 	if run and not run.finished then
-		teleport(player, TowerService.respawnCFrame(run.checkpoint))
+		teleport(player, respawnTarget(player, run))
 	else
 		teleport(player, TowerService.current().spawn.CFrame + Vector3.new(0, 4, 0))
 	end
@@ -255,12 +282,12 @@ local function onFinish(player: Player, part: BasePart)
 			Rewards.finish(firstToday, data.towerStreak.streak, Config.coins),
 			"finish"
 		)
-		if not run.suspicious then
+		if RaceRules.isRankable(run) then
 			-- The tower's day, not the clock: a finish just after midnight
 			-- on yesterday's tower belongs on yesterday's board.
 			RankService.submit(player, ms, today)
 		end
-		if not run.suspicious and (previous == nil or ms < previous) then
+		if RaceRules.isRankable(run) and (previous == nil or ms < previous) then
 			data.bestTime[day] = ms
 			RaceRules.pruneDays(data.bestTime, TowerService.current().tower.day, KEEP_BEST_DAYS)
 			Net.fire(player, "Notify", `New best: {RaceRules.formatTime(ms)}!`, "success")
@@ -362,10 +389,51 @@ local function watchPlayers()
 	end
 end
 
+-- Uses one skip: moves the player to the next checkpoint. Returns false
+-- when there is no run to skip in.
+local function useSkip(player: Player): boolean
+	local run = runs[player]
+	if not run then
+		return false
+	end
+	local reached = RaceRules.skip(run, now())
+	if not reached then
+		return false
+	end
+	local built = TowerService.current()
+	recordCurrent(player, "skip")
+	furthest[player] = math.max(furthest[player] or 0, built.tower.checkpoints[reached])
+	Telemetry.event(player, "skip_used")
+	Telemetry.funnelStep(player, FUNNEL, funnelIds[player], reached + 1, "checkpoint_" .. reached)
+	teleport(player, TowerService.respawnCFrame(reached))
+	Net.fire(player, "Notify", `Skipped to checkpoint {reached} (run not ranked)`, "info")
+	sendState(player)
+	return true
+end
+
+-- Player pressed Skip: spend a stored credit, or offer the product.
+local function onSkipPressed(player: Player)
+	local data = PlayerData.get(player)
+	if not data then
+		return
+	end
+	if data.skipCredits > 0 then
+		if useSkip(player) then
+			data.skipCredits -= 1
+			sendState(player)
+		end
+	else
+		Monetization.promptProduct(player, "skipStage", "button")
+	end
+end
+
 function RaceService.start()
 	Net.declare("RaceState")
 	Net.declare("Notify")
 	Net.declare("Coins")
+	Net.on("UseSkip", {}, onSkipPressed, { rate = 1, burst = 2 })
+	Products.useSkip = useSkip
+	Products.sendState = sendState
 
 	wireTower(TowerService.current())
 	TowerService.changed:Connect(function(built)
@@ -403,7 +471,7 @@ function RaceService.start()
 		task.wait()
 		local run = runs[player]
 		if run and not run.finished and player.Character == character then
-			teleport(player, TowerService.respawnCFrame(run.checkpoint))
+			teleport(player, respawnTarget(player, run))
 		end
 	end
 

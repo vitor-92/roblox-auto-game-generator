@@ -16,6 +16,8 @@ return {
 		towerStreak = { streak = 0, best = 0 },
 		owned = {} :: { [string]: boolean }, -- cosmetic id -> owned
 		equipped = {} :: { [string]: string }, -- kind ("trail" | "aura") -> id
+		skipCredits = 0, -- paid skips not used yet
+		checkpointsDay = 0, -- day "checkpoints everywhere" is active
 	},
 
 	-- Developer products and game passes. Ids stay 0 until they are created

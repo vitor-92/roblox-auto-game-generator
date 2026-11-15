@@ -22,6 +22,8 @@ type State = {
 	suspicious: boolean?,
 	best: number?,
 	streak: number?,
+	assisted: boolean?,
+	skips: number?,
 }
 
 UIKit.listenToServer()
@@ -67,6 +69,22 @@ local bestLabel = textLabel("Best", 78, 22, 18, UIKit.theme.warning)
 
 local current: State = { state = "idle" }
 
+-- Skip to the next checkpoint: spends a stored skip, or offers to buy one.
+local skipButton = UIKit.button(gui, {
+	text = "Skip",
+	color = UIKit.theme.primary,
+	position = UDim2.new(1, -16, 0.5, 0),
+	anchor = Vector2.new(1, 0.5),
+	onClick = function()
+		local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+		local remote = remotes and remotes:FindFirstChild("UseSkip")
+		if remote and remote:IsA("RemoteEvent") then
+			remote:FireServer()
+		end
+	end,
+})
+skipButton.Visible = false
+
 local function bestText(best: number?, streak: number?): string
 	local text = if best then "Best " .. RaceRules.formatTime(best) else "No time today yet"
 	if streak and streak > 0 then
@@ -78,15 +96,22 @@ end
 local function render()
 	local state = current
 	bestLabel.Text = bestText(state.best, state.streak)
+	local canSkip = state.state == "running" and (state.checkpoint or 0) < RaceRules.CHECKPOINTS
+	skipButton.Visible = canSkip
+	if canSkip then
+		local skips = state.skips or 0
+		skipButton.Text = if skips > 0 then `Skip ({skips})` else "Skip stage"
+	end
 	if state.state == "running" and state.startedAt then
 		local elapsed = math.max(Workspace:GetServerTimeNow() - state.startedAt, 0)
 		timerLabel.Text = RaceRules.formatTime(math.floor(elapsed * 1000))
 		timerLabel.TextColor3 = UIKit.theme.text
 		statusLabel.Text = `Checkpoint {state.checkpoint or 0}/{RaceRules.CHECKPOINTS}`
+			.. (if state.assisted then " (assisted)" else "")
 	elseif state.state == "finished" and state.finishedMs then
 		timerLabel.Text = RaceRules.formatTime(state.finishedMs)
 		timerLabel.TextColor3 = UIKit.theme.success
-		statusLabel.Text = if state.suspicious
+		statusLabel.Text = if state.suspicious or state.assisted
 			then "Finished (not ranked)"
 			else "Finished! Touch the start pad to go again"
 	else
