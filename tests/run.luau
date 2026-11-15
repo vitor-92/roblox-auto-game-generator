@@ -11,6 +11,8 @@ local SPECS = {
 	UIKitLayout = require("./UIKitLayout.spec"),
 	DailyRewardCore = require("./DailyRewardCore.spec"),
 	LeaderboardCore = require("./LeaderboardCore.spec"),
+	Rng = require("./Rng.spec"),
+	DailyTowerGenerator = require("./DailyTowerGenerator.spec"),
 }
 
 local passed, failed = 0, 0

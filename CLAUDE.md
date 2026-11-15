@@ -8,7 +8,7 @@ AI-run portfolio of original Roblox games. Claude Code (in VSCode) is the orches
 - `games/<slot>/` — one Rojo project per slot (`src/server`, `src/client`, `src/shared`), with its design in `PLAN.md`.
 - `portfolio/PLAN.md` — monetization rules, shared modules, metrics and build order common to all games. Read it and the game's `PLAN.md` before working on a game.
 - `shared/src/` — server code reused by every game, mounted at `ServerStorage.Common`. Put anything needed by two or more games here.
-- `shared/client/` — client code reused by every game (UI), mounted at `ReplicatedStorage.CommonClient`. Never put secrets or server logic here; clients can read it.
+- `shared/client/` — code reused by every game that clients must reach (UI, deterministic `Rng`), mounted at `ReplicatedStorage.CommonClient`; the server can require it too. Never put secrets or server-only logic here; clients can read it.
 - `portfolio/STATE.md` and `games/<slot>/STATE.md` — living state: current focus, task lists, bugs, experiments, metric snapshots, items waiting on the user.
 - `.claude/skills/cycle/` — the `/cycle` skill: one autonomous work cycle (pick task, implement, validate, publish saved, record state).
 - `scripts/publish.ps1` — lint, build and publish one slot through Open Cloud.
