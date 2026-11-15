@@ -21,7 +21,7 @@ Daily Tower (slot-02), marco M1. Base compartilhada concluída em 2026-11-15. Em
 
 ## Aguardando humano
 
-Nada no momento.
+- Teste no Studio do Daily Tower (slot-02): rodar `rojo serve games/slot-02`, conectar o plugin Rojo num place vazio, dar Play e subir a torre. Relatar: a torre aparece? saltos parecem justos? plataforma móvel carrega o personagem? esteira empurra? plataforma que some funciona? erros no Output? Ainda não há cronômetro nem checkpoint funcional; cair leva de volta ao lobby.
 
 
 ## Bugs
