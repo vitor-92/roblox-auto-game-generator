@@ -12,8 +12,8 @@ Base compartilhada. Em seguida: Daily Tower (slot-02) até M3, Meteor Rush (slot
 - [x] `PlayerData`: recibos de compra no perfil (`hasReceipt`, `addReceipt`, limite de 200) e `isPersistent`
 - [x] `Monetization`: `ProcessReceipt` único e idempotente, cache de game passes, ofertas com contexto na telemetria. Produtos e passes com `id = 0` ficam como "não criados" até o humano criar no Creator Hub. Compras reais e de teste não exercitadas no Studio
 - [x] `Flags`: grupos A/B por hash FNV-1a do `UserId`, pesos, `winner` e `active`, evento de exposição na telemetria, atributo `Flag_<nome>` para o cliente
-- [ ] `Metrics`: agrega por dia, em DataStore, sessões, etapas de funil, compras e erros de script
-- [ ] `scripts/metrics.ps1`: lê os agregados de um slot pelo Open Cloud
+- [x] `Metrics`: agregados diários em `<game>_metrics_v1`, chave `<dia>/<shard>` (8 shards): sessões, minutos, DAU, novos, retorno D1/D7, pico de jogadores, Robux, contagem de cada evento de `Telemetry`, erros de script. Nada gravado a partir do Studio
+- [x] `scripts/metrics.ps1 <slot> [-Days N]`: lê e soma os shards, calcula sessão média, D1, D7, Robux por jogador. Testado só com store vazio; leitura de dados reais ainda não exercitada
 - [ ] `UIKit`: botões, janelas, loja e notificações para toque
 - [ ] `DailyReward`
 - [ ] `Leaderboard`

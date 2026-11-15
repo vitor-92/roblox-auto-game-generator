@@ -2,8 +2,13 @@
 -- Server-side telemetry shared by every game. Events land in the native
 -- Creator Hub analytics dashboard (custom events + funnels).
 
+-- Every event is also counted in Metrics, the daily aggregate the
+-- orchestrator reads from outside the game.
+
 local AnalyticsService = game:GetService("AnalyticsService")
 local RunService = game:GetService("RunService")
+
+local Metrics = require(script.Parent.Metrics)
 
 local Telemetry = {}
 
@@ -19,6 +24,7 @@ local function safely(callback: () -> ())
 end
 
 function Telemetry.event(player: Player, name: string, value: number?)
+	Metrics.add(name)
 	safely(function()
 		AnalyticsService:LogCustomEvent(player, name, value or 1)
 	end)

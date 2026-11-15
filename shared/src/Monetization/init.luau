@@ -19,6 +19,7 @@ local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 
 local Catalog = require(script.Catalog)
+local Metrics = require(script.Parent.Metrics)
 local PlayerData = require(script.Parent.PlayerData)
 local Telemetry = require(script.Parent.Telemetry)
 
@@ -59,6 +60,7 @@ local function processReceipt(receipt: { [string]: any }): Enum.ProductPurchaseD
 	PlayerData.addReceipt(player, purchaseId)
 
 	local spent = receipt.CurrencySpent or 0
+	Metrics.add("robux", spent)
 	Telemetry.event(player, "purchase", spent)
 	Telemetry.event(player, "purchase_" .. name, spent)
 
@@ -117,6 +119,17 @@ function Monetization.start(newConfig: Catalog.Config)
 		if purchased and name then
 			setOwned(player, name)
 			Telemetry.event(player, "purchase_pass_" .. name)
+			task.spawn(function()
+				local ok, info = pcall(
+					MarketplaceService.GetProductInfo,
+					MarketplaceService,
+					passId,
+					Enum.InfoType.GamePass
+				)
+				if ok and info and info.PriceInRobux then
+					Metrics.add("robux", info.PriceInRobux)
+				end
+			end)
 		end
 	end)
 

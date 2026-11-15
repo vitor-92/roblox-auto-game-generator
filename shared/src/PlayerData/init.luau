@@ -28,6 +28,7 @@ type Meta = {
 	saves: number,
 	lastSave: number?,
 	receipts: Core.Receipts?, -- purchaseId -> grant time; older records lack it
+	lastDay: number?, -- UTC day number of the last session, set by Metrics
 }
 type Record = { data: { [string]: any }, meta: Meta, lock: Core.Lock? }
 type Profile = { data: { [string]: any }, meta: Meta, persistent: boolean }
@@ -237,6 +238,13 @@ function PlayerData.addReceipt(player: Player, purchaseId: string)
 	local receipts = profile.meta.receipts or {}
 	profile.meta.receipts = receipts
 	Core.recordReceipt(receipts, purchaseId, os.time())
+end
+
+-- Profile bookkeeping (creation time, last active day), saved with the data.
+-- For shared modules such as Metrics; games keep their state in the data.
+function PlayerData.getMeta(player: Player): Meta?
+	local profile = profiles[player]
+	return profile and profile.meta
 end
 
 -- Whether progress for this player is actually persisted (false in Studio

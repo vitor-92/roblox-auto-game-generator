@@ -7,6 +7,7 @@ local SPECS = {
 	PlayerDataCore = require("./PlayerDataCore.spec"),
 	MonetizationCatalog = require("./MonetizationCatalog.spec"),
 	FlagsCore = require("./FlagsCore.spec"),
+	MetricsCore = require("./MetricsCore.spec"),
 }
 
 local passed, failed = 0, 0
