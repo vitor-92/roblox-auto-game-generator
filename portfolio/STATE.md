@@ -26,8 +26,9 @@ Nada no momento.
 
 ## Bugs
 
-- `scripts/publish.ps1` falha de vez quando o Roblox responde `http 409: Save failed. Server is busy` (visto em 2026-11-15 nos 3 slots; segunda tentativa manual funcionou). Deve tentar de novo sozinho, com espera, antes de desistir.
+Nenhum aberto.
 
 ## Decisões
 
 - 2026-11-14: três slots, orquestração pelo Claude Code no VSCode, sem backend externo. Métricas próprias agregadas em DataStore e lidas pelo Open Cloud.
+- 2026-11-15: `publish.ps1` tenta de novo em erros temporários (`409 Server is busy`, `429`, `5xx`) com esperas de 15, 45 e 90 s. O caminho de nova tentativa não foi exercitado de verdade; só o de sucesso.

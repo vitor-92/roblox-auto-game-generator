@@ -29,5 +29,30 @@ if ($LASTEXITCODE -ne 0) { throw 'selene failed.' }
 rojo build "$root/games/$Slot" -o $place
 if ($LASTEXITCODE -ne 0) { throw 'rojo build failed.' }
 
-rbxcloud experience publish --filename $place --place-id $entry.placeId --universe-id $entry.universeId --version-type $VersionType --api-key $env:ROBLOX_API_KEY
-if ($LASTEXITCODE -ne 0) { throw 'publish failed.' }
+# The key goes through the environment so it never shows on a command line.
+$env:RBXCLOUD_API_KEY = $env:ROBLOX_API_KEY
+
+# Roblox answers 409 "Server is busy", 429 and 5xx on transient overload;
+# those are retried with growing waits. Anything else fails at once.
+$waits = @(15, 45, 90)
+for ($attempt = 0; ; $attempt++) {
+    $previous = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $output = (& rbxcloud experience publish --filename $place --place-id $entry.placeId --universe-id $entry.universeId --version-type $VersionType 2>&1 |
+        ForEach-Object { "$_" }) -join "`n"
+    $code = $LASTEXITCODE
+    $ErrorActionPreference = $previous
+
+    if ($code -eq 0) {
+        $output
+        break
+    }
+    $transient = $output -match 'http (409|429|5\d\d)' -or $output -match 'Server is busy'
+    if (-not $transient -or $attempt -ge $waits.Count) {
+        Write-Host $output
+        throw 'publish failed.'
+    }
+    Write-Host "publish attempt $($attempt + 1) failed with a transient error; retrying in $($waits[$attempt])s"
+    Write-Host $output
+    Start-Sleep -Seconds $waits[$attempt]
+}
