@@ -34,3 +34,4 @@ Nenhum aberto.
 
 - 2026-11-14: três slots, orquestração pelo Claude Code no VSCode, sem backend externo. Métricas próprias agregadas em DataStore e lidas pelo Open Cloud.
 - 2026-11-15: `publish.ps1` tenta de novo em erros temporários (`409 Server is busy`, `429`, `5xx`) com esperas de 15, 45 e 90 s. O caminho de nova tentativa não foi exercitado de verdade; só o de sucesso.
+- 2026-11-15: sem execução no Roblox, cada ciclo de revisão procura erros de runtime à mão. Primeiro achado: `Metrics.dayKey` usava `os.date("!%Y-%m-%d")`, formato que a documentação do Roblox não garante (diz que o parâmetro deve ser `"*t"` ou `"!*t"`); trocado por `os.date("!*t")`. Revisão independente do código Roblox em andamento.

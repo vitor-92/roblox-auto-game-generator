@@ -28,8 +28,12 @@ function Core.dayNumber(time: number): number
 	return time // 86400
 end
 
+-- Uses the "!*t" table form: Roblox documents only "*t"/"!*t" for
+-- os.date's format parameter, so strftime strings like "!%Y-%m-%d" are
+-- not relied on.
 function Core.dayKey(time: number): string
-	return os.date("!%Y-%m-%d", time) :: string
+	local date = os.date("!*t", time) :: any
+	return string.format("%04d-%02d-%02d", date.year, date.month, date.day)
 end
 
 function Core.shard(jobId: string): number
