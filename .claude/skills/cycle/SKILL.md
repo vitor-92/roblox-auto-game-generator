@@ -55,7 +55,7 @@ Se a validação falhar e não houver conserto no mesmo ciclo, desfaça a mudan�
 1. Coletar métricas do jogo com `./scripts/metrics.ps1 <slot>` (se o script ainda não existir, a tarefa do ciclo é construí-lo, conforme `portfolio/STATE.md`).
 2. Anexar um resumo datado em "Métricas" no `STATE.md` do jogo.
 3. Comparar com a tabela de critérios de `portfolio/PLAN.md`.
-4. Achar o maior gargalo: etapa do funil com maior perda, erro mais frequente ou oferta que ninguém compra.
+4. Achar o maior gargalo: etapa do funil com maior perda, erro mais frequente ou oferta que ninguém compra. No Daily Tower, a seção `segments` lista os tipos de segmento com mais desistência; o ajuste é baixar a dificuldade máxima ou o peso do tipo em `SegmentCatalog`, ou afrouxar o layout, sempre atrás de `Flags` quando for experimento.
 5. Registrar uma hipótese e uma tarefa correspondente. Erros recorrentes viram bugs.
 6. Jogo abaixo do mínimo depois de três rodadas de ajuste: recomendar ao usuário a troca do conceito. Não trocar sozinho.
 

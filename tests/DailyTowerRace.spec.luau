@@ -49,6 +49,13 @@ return function(test: (name: string, body: () -> ()) -> ())
 		assert(flag, "sustained speed not flagged")
 	end)
 
+	test("completedSegments lists only new segments, including skipped ones", function()
+		local done = RaceRules.completedSegments(3, 6)
+		assert(#done == 3 and done[1] == 4 and done[3] == 6, "skipped landings not counted")
+		assert(#RaceRules.completedSegments(6, 6) == 0, "repeat landing counted")
+		assert(#RaceRules.completedSegments(6, 2) == 0, "earlier landing counted")
+	end)
+
 	test("pruneDays keeps only the last days", function()
 		local map = { ["90"] = 1, ["96"] = 2, ["100"] = 3, junk = 4 }
 		RaceRules.pruneDays(map, 100, 7)

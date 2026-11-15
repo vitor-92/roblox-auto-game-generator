@@ -115,5 +115,32 @@ for ($offset = 0; $offset -lt $Days; $offset++) {
     }
 }
 
-[ordered]@{ slot = $Slot; game = $entry.game; store = $store; days = $report } | ConvertTo-Json -Depth 6
+# Per-segment-type stats over the whole window, from events named
+# seg_done_<type>, seg_fall_<type> and seg_quit_<type> (Daily Tower style).
+# Hardest first: highest quit rate, then fall rate.
+$segmentTotals = @{}
+for ($offset = 0; $offset -lt $Days; $offset++) {
+    $data = $byDay[$today.AddDays(-$offset).ToString('yyyy-MM-dd')]
+    foreach ($key in $data.sums.Keys) {
+        if ($key -match '^seg_(done|fall|quit)_(.+)$') {
+            $stat = $Matches[1]; $kind = $Matches[2]
+            if (-not $segmentTotals.ContainsKey($kind)) { $segmentTotals[$kind] = @{ done = 0; fall = 0; quit = 0 } }
+            $segmentTotals[$kind][$stat] += $data.sums[$key]
+        }
+    }
+}
+$segments = @($segmentTotals.GetEnumerator() | ForEach-Object {
+    $attempts = $_.Value.done + $_.Value.quit
+    [ordered]@{
+        type     = $_.Key
+        attempts = $attempts
+        done     = $_.Value.done
+        falls    = $_.Value.fall
+        quits    = $_.Value.quit
+        fallRate = Get-Ratio $_.Value.fall $attempts
+        quitRate = Get-Ratio $_.Value.quit $attempts
+    }
+} | Sort-Object -Property @{ Expression = { $_.quitRate }; Descending = $true }, @{ Expression = { $_.fallRate }; Descending = $true })
+
+[ordered]@{ slot = $Slot; game = $entry.game; store = $store; days = $report; segments = $segments } | ConvertTo-Json -Depth 6
 exit 0

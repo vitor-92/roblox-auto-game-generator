@@ -15,7 +15,7 @@ Marco atual: M1 e M2 com código completo, aguardando validação no Studio (cri
 - [x] M2: `bestTime` podado para os últimos 14 dias a cada recorde (`RaceRules.pruneDays`)
 - [x] M2: sequência de dias com torre concluída (regras do `DailyReward.Core`, estado em `towerStreak`), bônus de moedas até o dia 7, aviso e sequência no HUD. Corrigido: corrida suspeita não grava `bestTime`, e a próxima corrida limpa recebia de novo o bônus de primeira chegada; agora quem marca o dia é a sequência
 - [x] M2: 30 tipos de segmento (20 novos em 4 lotes, só com tipos de peça já existentes), todos validados em Lune por alcance e sobreposição
-- [ ] M3: telemetria por segmento: tentativas, quedas e desistências por tipo de segmento (base para ajuste automático de dificuldade)
+- [x] M3: telemetria por segmento (`seg_done_<tipo>`, `seg_fall_<tipo>`, `seg_quit_<tipo>` nas métricas diárias) e seção `segments` no `metrics.ps1` com taxa de queda e de desistência por tipo. Agregação do script testada só com dados vazios
 - [ ] M3: loja de cosméticos (rastros, auras) com rotação diária de 6 itens por semente, comprados com moedas
 - [ ] M3: produtos e passes do plano em `Monetization` (pular estágio, salvar sequência, pacotes de moedas, checkpoint em todo segmento, VIP, loja completa, kit da torre infinita) com `id = 0` até o humano criar
 - [ ] M3: momentos de oferta: pular após 5 quedas no mesmo segmento, salvar sequência na volta, VIP na tela de resultado

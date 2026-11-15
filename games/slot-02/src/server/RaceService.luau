@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 local Workspace = game:GetService("Workspace")
 
+local Metrics = require(ServerStorage.Common.Metrics)
 local Net = require(ServerStorage.Common.Net)
 local StreakRules = require(ServerStorage.Common.DailyReward.Core)
 local PlayerData = require(ServerStorage.Common.PlayerData)
@@ -35,6 +36,7 @@ local FUNNEL = "run"
 
 local runs: { [Player]: RaceRules.Run } = {}
 local funnelIds: { [Player]: string } = {} -- analytics session per run
+local furthest: { [Player]: number } = {} -- furthest segment completed this run
 local strikes: { [Player]: number } = {}
 local respawnCooldown: { [Player]: number } = {}
 
@@ -95,6 +97,27 @@ local function addCoins(player: Player, amount: number, reason: string)
 	sendCoins(player)
 end
 
+-- Per-segment stats, by segment type, in the daily Metrics:
+--   seg_done_<type>  segments completed
+--   seg_fall_<type>  falls and hazard hits while on it
+--   seg_quit_<type>  runs abandoned on it (restart, leave, new tower)
+-- Fall rate = fall / (done + quit); quit rate = quit / (done + quit).
+local function segmentType(index: number): string?
+	local segment = TowerService.current().tower.segments[index]
+	return segment and segment.type
+end
+
+local function recordCurrent(player: Player, stat: string)
+	local run = runs[player]
+	if not run or run.finished then
+		return
+	end
+	local kind = segmentType((furthest[player] or 0) + 1)
+	if kind then
+		Metrics.add(`seg_{stat}_{kind}`)
+	end
+end
+
 local function onSegment(player: Player, index: number)
 	local run = runs[player]
 	local data = PlayerData.get(player)
@@ -102,6 +125,13 @@ local function onSegment(player: Player, index: number)
 	-- 25, and Roblox does not order the two Touched handlers.
 	if not run or not data then
 		return
+	end
+	for _, completed in RaceRules.completedSegments(furthest[player] or 0, index) do
+		local kind = segmentType(completed)
+		if kind then
+			Metrics.add("seg_done_" .. kind)
+		end
+		furthest[player] = completed
 	end
 	local day = TowerService.current().tower.day
 	local paid, progress = Rewards.segment(data.dayProgress, day, index, Config.coins)
@@ -121,10 +151,11 @@ local function teleport(player: Player, cframe: CFrame)
 end
 
 -- Sends the player back to their last checkpoint, or the start pad.
-local function respawn(player: Player)
+-- Returns false when skipped because the player was just respawned.
+local function respawn(player: Player): boolean
 	local clock = os.clock()
 	if (respawnCooldown[player] or 0) > clock then
-		return
+		return false
 	end
 	respawnCooldown[player] = clock + 0.5
 	local run = runs[player]
@@ -133,6 +164,20 @@ local function respawn(player: Player)
 	else
 		teleport(player, TowerService.current().spawn.CFrame + Vector3.new(0, 4, 0))
 	end
+	return true
+end
+
+-- A fall into the void or a hazard hit: count it against the segment the
+-- player was on, then send them back.
+local function fell(player: Player, reason: string)
+	-- Record before respawning, while the run still points at the segment;
+	-- skip repeats inside the respawn cooldown (one hit, several touches).
+	if (respawnCooldown[player] or 0) > os.clock() then
+		return
+	end
+	Telemetry.event(player, reason)
+	recordCurrent(player, "fall")
+	respawn(player)
 end
 
 local function padPosition(checkpoint: number): Vector3
@@ -148,7 +193,9 @@ local function onStart(player: Player)
 	if run and not run.finished and run.checkpoint == 0 and now() - run.startedAt < 1 then
 		return -- still standing on the pad; avoid restarting every touch
 	end
+	recordCurrent(player, "quit") -- restarting abandons an unfinished run
 	runs[player] = RaceRules.start(now())
+	furthest[player] = 0
 	strikes[player] = 0
 	funnelIds[player] = HttpService:GenerateGUID(false)
 	Telemetry.funnelStep(player, FUNNEL, funnelIds[player], 1, "left_lobby")
@@ -245,8 +292,7 @@ local function watchHazard(instance: Instance)
 	connectTouch(part, function(player)
 		-- Lasers drop the tag while off, so check it at touch time.
 		if CollectionService:HasTag(part, SegmentBuilder.HAZARD_TAG) then
-			Telemetry.event(player, "hazard_hit")
-			respawn(player)
+			fell(player, "hazard_hit")
 		end
 	end)
 	part.Destroying:Connect(function()
@@ -293,13 +339,11 @@ local function watchPlayers()
 				continue
 			end
 			if root.Position.Y < VOID_HEIGHT then
-				Telemetry.event(player, "fall")
-				respawn(player)
+				fell(player, "fall")
 				continue
 			end
 			if touchingHazard(root) then
-				Telemetry.event(player, "hazard_hit")
-				respawn(player)
+				fell(player, "hazard_hit")
 				continue
 			end
 			local run = runs[player]
@@ -325,6 +369,7 @@ function RaceService.start()
 	TowerService.changed:Connect(function(built)
 		wireTower(built)
 		for _, player in Players:GetPlayers() do
+			recordCurrent(player, "quit")
 			runs[player] = nil
 			Net.fire(player, "Notify", "A new tower has risen!", "info")
 			respawn(player)
@@ -375,7 +420,9 @@ function RaceService.start()
 		task.spawn(onPlayer, player)
 	end
 	Players.PlayerRemoving:Connect(function(player)
+		recordCurrent(player, "quit")
 		runs[player] = nil
+		furthest[player] = nil
 		strikes[player] = nil
 		respawnCooldown[player] = nil
 		funnelIds[player] = nil

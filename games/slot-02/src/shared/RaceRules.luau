@@ -80,6 +80,18 @@ function RaceRules.speedSample(strikes: number, horizontalSpeed: number): (numbe
 	return next, next >= RaceRules.SPEED_STRIKES
 end
 
+-- Segment indexes newly completed when the player reaches the landing of
+-- segment `reached`, given the furthest one completed so far this run.
+-- Landings can be skipped (e.g. jumping past one), so every segment in
+-- between counts as completed.
+function RaceRules.completedSegments(furthest: number, reached: number): { number }
+	local completed = {}
+	for index = furthest + 1, reached do
+		table.insert(completed, index)
+	end
+	return completed
+end
+
 -- Drops per-day entries older than `keep` days (keys are day numbers as
 -- strings), so profiles do not grow forever. Mutates and returns `map`.
 function RaceRules.pruneDays(map: { [string]: any }, today: number, keep: number): { [string]: any }
