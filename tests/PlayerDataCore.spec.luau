@@ -37,6 +37,24 @@ return function(test: (name: string, body: () -> ()) -> ())
 		assert(Core.canAcquire({ jobId = "b", time = 0 }, "a", 1000), "stale foreign lock refused")
 	end)
 
+	test("recordReceipt keeps receipts up to the cap, dropping the oldest", function()
+		local receipts = {}
+		for index = 1, 5 do
+			Core.recordReceipt(receipts, "p" .. index, index, 3)
+		end
+		assert(receipts.p1 == nil and receipts.p2 == nil, "oldest receipts kept")
+		assert(
+			receipts.p3 == 3 and receipts.p4 == 4 and receipts.p5 == 5,
+			"recent receipts dropped"
+		)
+	end)
+
+	test("recordReceipt on an existing id refreshes it", function()
+		local receipts = { a = 1, b = 2 }
+		Core.recordReceipt(receipts, "a", 10, 2)
+		assert(receipts.a == 10 and receipts.b == 2, "existing receipt not refreshed")
+	end)
+
 	test("store names require game and version", function()
 		assert(Core.isValidStoreName("dailytower_v1"), "valid name refused")
 		assert(Core.isValidStoreName("meteorrush_v12"), "valid name refused")

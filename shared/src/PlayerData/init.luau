@@ -23,7 +23,12 @@ export type Config = {
 	autosaveSeconds: number?,
 }
 
-type Meta = { created: number, saves: number, lastSave: number? }
+type Meta = {
+	created: number,
+	saves: number,
+	lastSave: number?,
+	receipts: Core.Receipts?, -- purchaseId -> grant time; older records lack it
+}
 type Record = { data: { [string]: any }, meta: Meta, lock: Core.Lock? }
 type Profile = { data: { [string]: any }, meta: Meta, persistent: boolean }
 
@@ -45,7 +50,10 @@ local function keyFor(player: Player): string
 end
 
 local function newRecord(): Record
-	return { data = Core.deepCopy(template), meta = { created = os.time(), saves = 0 } }
+	return {
+		data = Core.deepCopy(template),
+		meta = { created = os.time(), saves = 0, receipts = {} },
+	}
 end
 
 local function acquire(player: Player): Record?
@@ -212,6 +220,30 @@ function PlayerData.onLoaded(callback: (player: Player, data: { [string]: any })
 	for player, profile in profiles do
 		task.spawn(callback, player, profile.data)
 	end
+end
+
+-- Purchase receipts live in the same record as the data they changed, so a
+-- grant and its receipt are always saved together. Monetization checks
+-- hasReceipt before granting and calls addReceipt right after.
+function PlayerData.hasReceipt(player: Player, purchaseId: string): boolean
+	local profile = profiles[player]
+	local receipts = profile and profile.meta.receipts
+	return receipts ~= nil and receipts[purchaseId] ~= nil
+end
+
+function PlayerData.addReceipt(player: Player, purchaseId: string)
+	local profile = profiles[player]
+	assert(profile, "addReceipt called before the profile loaded")
+	local receipts = profile.meta.receipts or {}
+	profile.meta.receipts = receipts
+	Core.recordReceipt(receipts, purchaseId, os.time())
+end
+
+-- Whether progress for this player is actually persisted (false in Studio
+-- sessions without DataStore access).
+function PlayerData.isPersistent(player: Player): boolean
+	local profile = profiles[player]
+	return profile ~= nil and profile.persistent
 end
 
 -- Saves immediately, e.g. right after a purchase is granted.

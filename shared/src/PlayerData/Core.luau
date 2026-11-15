@@ -45,6 +45,30 @@ function Core.canAcquire(lock: Lock?, jobId: string, now: number, staleSeconds: 
 	return now - lock.time >= (staleSeconds or Core.LOCK_STALE_SECONDS)
 end
 
+export type Receipts = { [string]: number }
+
+-- Roblox may retry a purchase for days, so receipts are kept, but capped to
+-- keep the record small. The oldest receipts are dropped first.
+Core.MAX_RECEIPTS = 200
+
+function Core.recordReceipt(receipts: Receipts, purchaseId: string, now: number, max: number?)
+	receipts[purchaseId] = now
+	local limit = max or Core.MAX_RECEIPTS
+	local entries = {}
+	for id, time in receipts do
+		table.insert(entries, { id = id, time = time })
+	end
+	if #entries <= limit then
+		return
+	end
+	table.sort(entries, function(a, b)
+		return a.time < b.time
+	end)
+	for index = 1, #entries - limit do
+		receipts[entries[index].id] = nil
+	end
+end
+
 -- Store names must carry the game and a version, e.g. "dailytower_v1",
 -- because a recycled slot keeps the previous game's DataStores.
 function Core.isValidStoreName(name: string): boolean

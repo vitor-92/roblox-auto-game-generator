@@ -9,7 +9,7 @@ Base compartilhada. Em seguida: Daily Tower (slot-02) até M3, Meteor Rush (slot
 - [x] `Telemetry`
 - [x] `Net`: remotes com validação de argumentos e limite de taxa (não exercitado no Studio; primeiro uso real será no Daily Tower)
 - [x] `PlayerData`: perfil com trava de sessão, salvamento periódico e ao sair. Lógica pura (`PlayerData/Core`) testada em Lune; carregamento, trava e salvamento reais não exercitados no Studio
-- [ ] `PlayerData`: registro de recibos de compra no perfil, para `Monetization` conceder cada compra uma única vez
+- [x] `PlayerData`: recibos de compra no perfil (`hasReceipt`, `addReceipt`, limite de 200) e `isPersistent`
 - [ ] `Monetization`: `ProcessReceipt` único e idempotente, cache de game passes
 - [ ] `Flags`: grupos A/B por hash do `UserId`
 - [ ] `Metrics`: agrega por dia, em DataStore, sessões, etapas de funil, compras e erros de script
