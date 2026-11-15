@@ -70,4 +70,35 @@ function MeteorRules.sell(backpack: Backpack): (number, Backpack)
 	return backpack.value, { units = 0, value = 0 }
 end
 
+-- Picks a meteor type for a zone by weight. `rng` is a shared Rng.
+function MeteorRules.pickType(meteors: { [string]: any }, zone: number, rng: any): string
+	local options = {}
+	for id, meteor in meteors do
+		if meteor.zone == zone then
+			table.insert(options, { id = id, weight = meteor.weight })
+		end
+	end
+	-- Sorted so the pick does not depend on table iteration order.
+	table.sort(options, function(a, b)
+		return a.id < b.id
+	end)
+	assert(#options > 0, `No meteors for zone {zone}`)
+	return rng:weighted(options, function(option)
+		return option.weight
+	end).id
+end
+
+-- A landing point in a ring around the base: (x, z), uniform over the area.
+function MeteorRules.spawnPoint(rng: any, minRadius: number, maxRadius: number): (number, number)
+	local angle = rng:nextFloat() * 2 * math.pi
+	-- sqrt keeps points uniform over the area instead of bunching inward.
+	local radius = math.sqrt(minRadius ^ 2 + rng:nextFloat() * (maxRadius ^ 2 - minRadius ^ 2))
+	return math.cos(angle) * radius, math.sin(angle) * radius
+end
+
+-- Visual size of a meteor from its health: bigger means tougher.
+function MeteorRules.size(hp: number): number
+	return math.clamp(3 + math.log(hp, 2), 4, 14)
+end
+
 return MeteorRules

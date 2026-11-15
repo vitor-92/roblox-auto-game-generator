@@ -57,6 +57,34 @@ return function(test: (name: string, body: () -> ()) -> ())
 		assert(coins == 20 and empty.units == 0 and empty.value == 0, "sell wrong")
 	end)
 
+	test("meteor types follow zone and weight", function()
+		local Rng = require("../shared/client/Rng")
+		local rng = Rng.new(3)
+		local counts = {}
+		for _ = 1, 13000 do
+			local id = MeteorRules.pickType(Config.meteors, 1, rng)
+			assert(Config.meteors[id].zone == 1, `{id} is not a zone 1 meteor`)
+			counts[id] = (counts[id] or 0) + 1
+		end
+		local share = counts.rock / 13000
+		assert(share > 0.74 and share < 0.80, `rock share {share} far from 10/13`)
+	end)
+
+	test("spawn points stay inside the ring", function()
+		local Rng = require("../shared/client/Rng")
+		local rng = Rng.new(9)
+		for _ = 1, 2000 do
+			local x, z = MeteorRules.spawnPoint(rng, 10, 60)
+			local distance = math.sqrt(x * x + z * z)
+			assert(distance >= 10 - 1e-9 and distance <= 60 + 1e-9, `distance {distance}`)
+		end
+	end)
+
+	test("meteor size grows with health within bounds", function()
+		assert(MeteorRules.size(10) < MeteorRules.size(800), "size not growing")
+		assert(MeteorRules.size(1) >= 4 and MeteorRules.size(1e9) <= 14, "size out of bounds")
+	end)
+
 	test("spawn interval shrinks with players and has a floor", function()
 		local spawning = Config.spawning
 		local one = MeteorRules.spawnInterval(1, spawning)
