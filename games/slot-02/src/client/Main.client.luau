@@ -97,6 +97,35 @@ task.spawn(function()
 	end)
 end)
 
+local coinPanel = Instance.new("Frame")
+coinPanel.Name = "Coins"
+coinPanel.Position = UDim2.fromOffset(16, 12)
+coinPanel.Size = UDim2.fromOffset(200, 52)
+coinPanel.BackgroundColor3 = UIKit.theme.background
+coinPanel.BackgroundTransparency = 0.2
+coinPanel.Parent = gui
+local coinCorner = Instance.new("UICorner")
+coinCorner.CornerRadius = UIKit.theme.corner
+coinCorner.Parent = coinPanel
+local coinLabel = Instance.new("TextLabel")
+coinLabel.BackgroundTransparency = 1
+coinLabel.Size = UDim2.fromScale(1, 1)
+coinLabel.FontFace = UIKit.theme.font
+coinLabel.TextSize = 28
+coinLabel.TextColor3 = UIKit.theme.warning
+coinLabel.Text = "Coins: 0"
+coinLabel.Parent = coinPanel
+
+task.spawn(function()
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local remote = remotes:WaitForChild("Coins") :: RemoteEvent
+	remote.OnClientEvent:Connect(function(amount: any)
+		if typeof(amount) == "number" then
+			coinLabel.Text = "Coins: " .. UIKit.Layout.formatNumber(amount)
+		end
+	end)
+end)
+
 RunService.RenderStepped:Connect(function()
 	if current.state == "running" then
 		render()

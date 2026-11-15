@@ -16,6 +16,7 @@ local SPECS = {
 	DailyTowerLayouts = require("./DailyTowerLayouts.spec"),
 	DailyTowerPath = require("./DailyTowerPath.spec"),
 	DailyTowerRace = require("./DailyTowerRace.spec"),
+	DailyTowerRewards = require("./DailyTowerRewards.spec"),
 }
 
 local passed, failed = 0, 0

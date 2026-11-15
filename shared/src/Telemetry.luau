@@ -23,8 +23,13 @@ local function safely(callback: () -> ())
 	end
 end
 
+-- Counts the event in Metrics; when a value is given its total is also kept
+-- as "<name>_sum" (e.g. coins paid, seconds per run) for averages.
 function Telemetry.event(player: Player, name: string, value: number?)
 	Metrics.add(name)
+	if value then
+		Metrics.add(name .. "_sum", value)
+	end
 	safely(function()
 		AnalyticsService:LogCustomEvent(player, name, value or 1)
 	end)

@@ -16,7 +16,9 @@ local Workspace = game:GetService("Workspace")
 local Net = require(ServerStorage.Common.Net)
 local PlayerData = require(ServerStorage.Common.PlayerData)
 local Telemetry = require(ServerStorage.Common.Telemetry)
+local Config = require(ReplicatedStorage.Shared.Config)
 local RaceRules = require(ReplicatedStorage.Shared.RaceRules)
+local Rewards = require(ReplicatedStorage.Shared.Rewards)
 local SegmentBuilder = require(script.Parent.SegmentBuilder)
 local TowerService = require(script.Parent.TowerService)
 
@@ -62,6 +64,35 @@ local function sendState(player: Player)
 		suspicious = run.suspicious,
 		best = best,
 	})
+end
+
+local function sendCoins(player: Player)
+	local data = PlayerData.get(player)
+	if data then
+		Net.fire(player, "Coins", data.coins)
+	end
+end
+
+local function addCoins(player: Player, amount: number, reason: string)
+	local data = PlayerData.get(player)
+	if not data or amount <= 0 then
+		return
+	end
+	data.coins += amount
+	Telemetry.event(player, "coins_" .. reason, amount)
+	sendCoins(player)
+end
+
+local function onSegment(player: Player, index: number)
+	local run = runs[player]
+	local data = PlayerData.get(player)
+	if not run or run.finished or not data then
+		return
+	end
+	local day = TowerService.current().tower.day
+	local paid, progress = Rewards.segment(data.dayProgress, day, index, Config.coins)
+	data.dayProgress = progress
+	addCoins(player, paid, "segment")
 end
 
 local function teleport(player: Player, cframe: CFrame)
@@ -139,9 +170,12 @@ local function onFinish(player: Player, part: BasePart)
 	if data then
 		local day = tostring(TowerService.current().tower.day)
 		local previous = data.bestTime[day]
-		if previous == nil then
+		local firstToday = previous == nil
+		if firstToday then
 			data.towersCompleted += 1
 		end
+		-- Streak bonus arrives with the day-streak task; 0 until then.
+		addCoins(player, Rewards.finish(firstToday, 0, Config.coins), "finish")
 		if not run.suspicious and (previous == nil or ms < previous) then
 			data.bestTime[day] = ms
 			Net.fire(player, "Notify", `New best: {RaceRules.formatTime(ms)}!`, "success")
@@ -192,6 +226,11 @@ local function wireTower(built: TowerService.Built)
 		end)
 	end
 	connectTouch(built.finish, onFinish)
+	for index, landing in built.segmentLandings do
+		connectTouch(landing, function(player)
+			onSegment(player, index)
+		end)
+	end
 end
 
 local function watchPlayers()
@@ -224,6 +263,7 @@ end
 function RaceService.start()
 	Net.declare("RaceState")
 	Net.declare("Notify")
+	Net.declare("Coins")
 
 	wireTower(TowerService.current())
 	TowerService.changed:Connect(function(built)
@@ -256,6 +296,7 @@ function RaceService.start()
 		PlayerData.waitFor(player)
 		if player.Parent then
 			sendState(player)
+			sendCoins(player)
 		end
 	end
 	Players.PlayerAdded:Connect(onPlayer)
