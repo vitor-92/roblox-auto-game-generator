@@ -14,12 +14,15 @@ return {
 		meteorsBroken = 0,
 	},
 
+	-- Tuned with tools/economy-sim (2026-11-16): first upgrade ~30 s, zones
+	-- open around 3/15/39 min, first rebirth ~55 min. A Lune spec keeps the
+	-- plan's 45-60 min target; rerun the sim after any change here.
 	-- Equipment: value at level L = round(base * growth^(L-1));
 	-- cost to go from L to L+1 = round(costBase * costGrowth^(L-1)).
 	equipment = {
-		pickaxe = { maxLevel = 15, base = 1, growth = 1.45, costBase = 15, costGrowth = 1.35 },
-		backpack = { maxLevel = 12, base = 10, growth = 1.5, costBase = 20, costGrowth = 1.35 },
-		boots = { maxLevel = 8, base = 16, growth = 1.06, costBase = 40, costGrowth = 1.4 },
+		pickaxe = { maxLevel = 15, base = 1, growth = 1.45, costBase = 15, costGrowth = 1.8 },
+		backpack = { maxLevel = 12, base = 10, growth = 1.5, costBase = 20, costGrowth = 1.7 },
+		boots = { maxLevel = 8, base = 16, growth = 1.06, costBase = 40, costGrowth = 1.8 },
 		radar = { maxLevel = 5, base = 1, growth = 1.5, costBase = 100, costGrowth = 1.6 },
 	},
 
@@ -28,10 +31,23 @@ return {
 	meteors = {
 		rock = { zone = 1, hp = 10, ore = 3, orePrice = 2, weight = 10 },
 		iron = { zone = 1, hp = 25, ore = 4, orePrice = 4, weight = 3 },
-		crystal = { zone = 2, hp = 80, ore = 5, orePrice = 12, weight = 8 },
-		gold = { zone = 3, hp = 250, ore = 6, orePrice = 35, weight = 8 },
-		void = { zone = 4, hp = 800, ore = 8, orePrice = 100, weight = 8 },
+		crystal = { zone = 2, hp = 80, ore = 5, orePrice = 4, weight = 8 },
+		gold = { zone = 3, hp = 250, ore = 6, orePrice = 12, weight = 8 },
+		void = { zone = 4, hp = 800, ore = 8, orePrice = 35, weight = 8 },
+		nebula = { zone = 5, hp = 2500, ore = 10, orePrice = 105, weight = 8 },
 	},
+
+	-- Zones are rings around the base; each needs a minimum pickaxe level.
+	zones = {
+		{ id = 1, minPickaxe = 1, inner = 16, outer = 60 },
+		{ id = 2, minPickaxe = 4, inner = 60, outer = 110 },
+		{ id = 3, minPickaxe = 7, inner = 110, outer = 160 },
+		{ id = 4, minPickaxe = 10, inner = 160, outer = 210 },
+		{ id = 5, minPickaxe = 13, inner = 210, outer = 260 },
+	},
+
+	-- First rebirth unlocks at this pickaxe level (plan: 45-60 min of play).
+	rebirth = { minPickaxe = 12 },
 
 	mining = {
 		swingSeconds = 0.3, -- fastest accepted hit rate per player

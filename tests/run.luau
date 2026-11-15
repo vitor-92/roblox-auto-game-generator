@@ -20,6 +20,7 @@ local SPECS = {
 	DailyTowerMotion = require("./DailyTowerMotion.spec"),
 	DailyTowerCosmetics = require("./DailyTowerCosmetics.spec"),
 	MeteorRushRules = require("./MeteorRushRules.spec"),
+	MeteorRushEconomy = require("./MeteorRushEconomy.spec"),
 }
 
 local passed, failed = 0, 0

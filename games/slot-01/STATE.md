@@ -9,7 +9,10 @@ Marco atual: M1 com código completo, aguardando validação no Studio (critéri
 - [x] M1: mineração, mochila, venda e melhorias (`MiningService` + `MineInput` no cliente): segurar clique ou toque no meteoro repete o golpe; servidor confere alcance (a partir da superfície), ritmo (80% do intervalo do cliente) e dano da picareta; pisar na base vende tudo; remote `Upgrade` compra nível de qualquer equipamento (regra pura `MeteorRules.upgrade`); botas mudam a velocidade; remote `Stats` mantém o cliente atualizado
 - [x] M1: três níveis de picareta: coberto pelas 15 do `Config` e pelo remote `Upgrade`; falta só a interface de compra (entra com o HUD)
 - [x] M1: HUD (`Hud`): moedas e mochila (com aviso de cheia) abaixo da barra do Roblox, janela de melhorias com nível, efeito e preço dos 4 equipamentos, círculo no chão onde o meteoro vai cair, barra de vida sobre o meteoro. Corrigido: só quem dava o golpe final recebia a atualização da mochila; agora todos os premiados recebem
-- [ ] M2: cinco zonas com poder mínimo de picareta, relíquias e álbum, renascimento, simulação de economia (`tools/economy-sim`) validando 45-60 min até o primeiro renascimento
+- [x] M2: simulação de economia (`EconomySim` + `lune run tools/economy-sim/meteorrush`). Primeira versão da curva dava renascimento em 9,6 min (meta 45-60); reajustada (custo das melhorias cresce 1,7-1,8x por nível, minério das zonas 2-5 a ~35% do preço original) para ~55 min, zonas abrindo aos ~3/15/39 min, primeira melhoria em ~30 s. Spec `MeteorRushEconomy` trava a meta
+- [ ] M2: cinco zonas no mapa (anéis em `Config.zones`, meteoros por zona, picareta mínima para minerar em cada uma)
+- [ ] M2: relíquias e álbum (60 relíquias, 5 raridades, bônus permanente pequeno, probabilidade visível)
+- [ ] M2: renascimento (Poeira Estelar, multiplicador permanente) ao atingir picareta 12
 
 ## Experimentos
 
