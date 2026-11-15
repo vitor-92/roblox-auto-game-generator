@@ -18,9 +18,11 @@ Daily Tower (slot-02), marco M1. Base compartilhada concluída em 2026-11-15. Em
 - [x] `DailyReward`: recompensa automática ao carregar o perfil, sequência de dias, recorde, sequência perdida restaurável só no dia do retorno (produto "salvar sequência"), aviso pelo remote `Notify`
 - [x] `Leaderboard`: OrderedDataStore por período (dia, semana com início na segunda UTC, sempre), só o melhor por jogador, top replicado ao cliente pelo remote `Board_<nome>`. Leitura e escrita reais não exercitadas
 - [x] Testes em Lune: `lune run tests/run` (novos specs entram na lista de `tests/run.luau`)
+- [ ] `scripts/smoke.ps1 <slot>`: roda via Open Cloud Luau Execution um script que espera o servidor do jogo subir e checa instâncias, remotes e erros; entra na validação do ciclo. Bloqueado pela permissão acima
 
 ## Aguardando humano
 
+- Adicionar à chave de API (create.roblox.com/dashboard/credentials, chave `autogaming`) o sistema **luau-execution-sessions** nos 3 universes, com leitura e escrita. Permite smoke test automático: rodar o servidor do jogo na nuvem a cada ciclo e checar se tudo carrega sem erro. Testado em 2026-11-15: `rbxcloud luau execute` respondeu `http 403: permission denied`.
 - Teste no Studio do Daily Tower (slot-02): rodar `rojo serve games/slot-02`, conectar o plugin Rojo num place vazio, dar Play e subir a torre. Relatar: a torre aparece? saltos parecem justos? plataforma móvel carrega o personagem? esteira empurra? plataforma que some funciona? erros no Output? M1 completo em código: deve dar para largar, ver o cronômetro no topo, passar os 4 checkpoints, voltar ao checkpoint ao cair e ver o tempo final. Esse teste fecha o M1.
 
 
