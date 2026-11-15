@@ -18,6 +18,13 @@ return {
 		equipped = {} :: { [string]: string }, -- kind ("trail" | "aura") -> id
 		skipCredits = 0, -- paid skips not used yet
 		checkpointsDay = 0, -- day "checkpoints everywhere" is active
+		streakOfferDay = 0, -- last day the save-streak offer was shown
+	},
+
+	-- Offer moments (see portfolio/PLAN.md: never before the first fun moment).
+	offers = {
+		skipAfterFalls = 5, -- falls on the same segment before offering a skip
+		streakOfferDelay = 6, -- seconds after joining before the save-streak offer
 	},
 
 	-- Developer products and game passes. Ids stay 0 until they are created

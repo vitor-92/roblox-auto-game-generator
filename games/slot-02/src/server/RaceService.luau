@@ -39,6 +39,8 @@ local FUNNEL = "run"
 local runs: { [Player]: RaceRules.Run } = {}
 local funnelIds: { [Player]: string } = {} -- analytics session per run
 local furthest: { [Player]: number } = {} -- furthest segment completed this run
+local stuck: { [Player]: { segment: number, falls: number } } = {} -- for the skip offer
+local runEarned: { [Player]: number } = {} -- coins earned this run before multipliers
 local strikes: { [Player]: number } = {}
 local respawnCooldown: { [Player]: number } = {}
 
@@ -86,6 +88,10 @@ local function sendState(player: Player)
 		streak = streak,
 		assisted = run.assisted,
 		skips = if data then data.skipCredits else 0,
+		-- What VIP would have added to this run, shown on the result screen.
+		vipBonus = if run.finished and Products.coinMultiplier(player) == 1
+			then (runEarned[player] or 0) * (Config.vipCoinMultiplier - 1)
+			else nil,
 	})
 end
 
@@ -101,6 +107,7 @@ local function addCoins(player: Player, amount: number, reason: string)
 	if not data or amount <= 0 then
 		return
 	end
+	runEarned[player] = (runEarned[player] or 0) + amount
 	amount *= Products.coinMultiplier(player)
 	data.coins += amount
 	Telemetry.event(player, "coins_" .. reason, amount)
@@ -196,6 +203,31 @@ local function respawn(player: Player): boolean
 	return true
 end
 
+-- After several falls on the same segment, offer a skip (or remind the
+-- player of skips they already own). Once per segment per run.
+local function offerSkipIfStuck(player: Player)
+	local run = runs[player]
+	if not run or run.finished or run.checkpoint >= RaceRules.CHECKPOINTS then
+		return
+	end
+	local segment = (furthest[player] or 0) + 1
+	local entry = stuck[player]
+	if not entry or entry.segment ~= segment then
+		entry = { segment = segment, falls = 0 }
+		stuck[player] = entry
+	end
+	entry.falls += 1
+	if entry.falls ~= Config.offers.skipAfterFalls then
+		return
+	end
+	local data = PlayerData.get(player)
+	if data and data.skipCredits > 0 then
+		Net.fire(player, "Notify", "Stuck? Press Skip to use one of your skips", "info")
+	else
+		Monetization.promptProduct(player, "skipStage", "five_falls")
+	end
+end
+
 -- A fall into the void or a hazard hit: count it against the segment the
 -- player was on, then send them back.
 local function fell(player: Player, reason: string)
@@ -207,6 +239,7 @@ local function fell(player: Player, reason: string)
 	Telemetry.event(player, reason)
 	recordCurrent(player, "fall")
 	respawn(player)
+	offerSkipIfStuck(player)
 end
 
 local function padPosition(checkpoint: number): Vector3
@@ -225,6 +258,8 @@ local function onStart(player: Player)
 	recordCurrent(player, "quit") -- restarting abandons an unfinished run
 	runs[player] = RaceRules.start(now())
 	furthest[player] = 0
+	stuck[player] = nil
+	runEarned[player] = 0
 	strikes[player] = 0
 	funnelIds[player] = HttpService:GenerateGUID(false)
 	Telemetry.funnelStep(player, FUNNEL, funnelIds[player], 1, "left_lobby")
@@ -432,6 +467,9 @@ function RaceService.start()
 	Net.declare("Notify")
 	Net.declare("Coins")
 	Net.on("UseSkip", {}, onSkipPressed, { rate = 1, burst = 2 })
+	Net.on("OfferVip", {}, function(player: Player)
+		Monetization.promptPass(player, "vip", "result")
+	end, { rate = 1, burst = 2 })
 	Products.useSkip = useSkip
 	Products.sendState = sendState
 
@@ -479,10 +517,30 @@ function RaceService.start()
 		player.CharacterAdded:Connect(function(character)
 			onCharacter(player, character)
 		end)
-		PlayerData.waitFor(player)
+		local data = PlayerData.waitFor(player)
 		if player.Parent then
 			sendState(player)
 			sendCoins(player)
+		end
+		-- Returning after a broken streak: offer to save it, once a day.
+		local today = TowerService.current().tower.day
+		if
+			data
+			and data.streakOfferDay ~= today
+			and Rewards.streakSave(data.towerStreak, today)
+		then
+			data.streakOfferDay = today
+			task.delay(Config.offers.streakOfferDelay, function()
+				if player.Parent then
+					Net.fire(
+						player,
+						"Notify",
+						`Your {data.towerStreak.streak}-day streak broke. Save it?`,
+						"warning"
+					)
+					Monetization.promptProduct(player, "saveStreak", "return")
+				end
+			end)
 		end
 	end
 	Players.PlayerAdded:Connect(onPlayer)
@@ -493,6 +551,8 @@ function RaceService.start()
 		recordCurrent(player, "quit")
 		runs[player] = nil
 		furthest[player] = nil
+		stuck[player] = nil
+		runEarned[player] = nil
 		strikes[player] = nil
 		respawnCooldown[player] = nil
 		funnelIds[player] = nil

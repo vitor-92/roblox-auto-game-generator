@@ -18,6 +18,7 @@ local Net = require(ServerStorage.Common.Net)
 local PlayerData = require(ServerStorage.Common.PlayerData)
 local StreakRules = require(ServerStorage.Common.DailyReward.Core)
 local Config = require(ReplicatedStorage.Shared.Config)
+local Rewards = require(ReplicatedStorage.Shared.Rewards)
 local ShopService = require(script.Parent.ShopService)
 local TowerService = require(script.Parent.TowerService)
 
@@ -51,9 +52,20 @@ end
 
 local function grantSaveStreak(player: Player, data: { [string]: any })
 	local state = data.towerStreak
-	if StreakRules.canRestore(state, today()) then
+	local how = Rewards.streakSave(state, today())
+	if how == "restore" then
 		data.towerStreak = StreakRules.restore(state, today())
 		Net.fire(player, "Notify", `Streak saved: {data.towerStreak.streak} days!`, "success")
+		Products.sendState(player)
+	elseif how == "bridge" then
+		data.towerStreak = Rewards.bridgeStreak(state, today())
+		Net.fire(
+			player,
+			"Notify",
+			`Streak saved! Finish today's tower to reach day {state.streak + 1}`,
+			"success"
+		)
+		Products.sendState(player)
 	else
 		giveCoins(player, data, Config.saveStreakRefundCoins)
 		Net.fire(

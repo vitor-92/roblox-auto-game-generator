@@ -37,6 +37,30 @@ return function(test: (name: string, body: () -> ()) -> ())
 		assert(Rewards.activeStreak(98, 4, 100) == 0, "missed day should show 0")
 	end)
 
+	test("streakSave tells restore, bridge or nothing", function()
+		assert(
+			Rewards.streakSave({ streak = 1, lostStreak = 6, lostOn = 100 }, 100) == "restore",
+			"restore"
+		)
+		assert(Rewards.streakSave({ streak = 6, lastDay = 97 }, 100) == "bridge", "bridge")
+		assert(
+			Rewards.streakSave({ streak = 6, lastDay = 99 }, 100) == nil,
+			"alive streak needs no save"
+		)
+		assert(
+			Rewards.streakSave({ streak = 1, lastDay = 90 }, 100) == nil,
+			"one-day streak not worth saving"
+		)
+		assert(Rewards.streakSave({ streak = 0 }, 100) == nil, "new player")
+	end)
+
+	test("a bridged streak continues on the next finish", function()
+		local StreakRules = require("../shared/src/DailyReward/Core")
+		local bridged = Rewards.bridgeStreak({ streak = 6, best = 6, lastDay = 97 }, 100)
+		local claimed, after = StreakRules.claim(bridged :: any, 100)
+		assert(claimed and after.streak == 7, `streak {after.streak} after bridge`)
+	end)
+
 	test("finish pays more on the first finish and grows with the streak", function()
 		local repeatFinish = Rewards.finish(false, 5, coins)
 		assert(repeatFinish == coins.finish, "repeat finish wrong")

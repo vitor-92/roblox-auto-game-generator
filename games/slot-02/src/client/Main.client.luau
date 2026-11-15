@@ -24,6 +24,7 @@ type State = {
 	streak: number?,
 	assisted: boolean?,
 	skips: number?,
+	vipBonus: number?,
 }
 
 UIKit.listenToServer()
@@ -85,6 +86,24 @@ local skipButton = UIKit.button(gui, {
 })
 skipButton.Visible = false
 
+-- On the result screen: what VIP would have added to this run.
+local vipButton = UIKit.button(gui, {
+	text = "VIP",
+	color = UIKit.theme.robux,
+	size = UDim2.fromOffset(300, 56),
+	-- Bottom center: clear of the run panel and of the toasts below it.
+	position = UDim2.new(0.5, 0, 1, -110),
+	anchor = Vector2.new(0.5, 1),
+	onClick = function()
+		local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+		local remote = remotes and remotes:FindFirstChild("OfferVip")
+		if remote and remote:IsA("RemoteEvent") then
+			remote:FireServer()
+		end
+	end,
+})
+vipButton.Visible = false
+
 local function bestText(best: number?, streak: number?): string
 	local text = if best then "Best " .. RaceRules.formatTime(best) else "No time today yet"
 	if streak and streak > 0 then
@@ -96,6 +115,11 @@ end
 local function render()
 	local state = current
 	bestLabel.Text = bestText(state.best, state.streak)
+	local bonus = state.vipBonus or 0
+	vipButton.Visible = state.state == "finished" and bonus > 0
+	if vipButton.Visible then
+		vipButton.Text = `VIP: +{UIKit.Layout.formatNumber(bonus)} coins this run`
+	end
 	local canSkip = state.state == "running" and (state.checkpoint or 0) < RaceRules.CHECKPOINTS
 	skipButton.Visible = canSkip
 	if canSkip then

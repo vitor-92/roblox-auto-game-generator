@@ -49,6 +49,32 @@ function Rewards.activeStreak(lastDay: number?, streak: number, today: number): 
 	return streak
 end
 
+-- Whether a "save streak" purchase would help today, and how:
+--   "restore": the streak broke on today's first finish (DailyReward state
+--              has lostStreak for today), put it back.
+--   "bridge":  the streak is broken but today's first finish has not
+--              happened yet; treat yesterday as played so the next finish
+--              continues it.
+--   nil:       nothing to save.
+-- `state` is DailyReward.Core state (lastDay, streak, lostStreak, lostOn).
+function Rewards.streakSave(state: { [string]: any }, today: number): string?
+	if state.lostStreak ~= nil and state.lostOn == today then
+		return "restore"
+	end
+	local lastDay = state.lastDay
+	if lastDay ~= nil and lastDay < today - 1 and (state.streak or 0) > 1 then
+		return "bridge"
+	end
+	return nil
+end
+
+-- The state after a "bridge" save: same streak, last day moved to yesterday.
+function Rewards.bridgeStreak(state: { [string]: any }, today: number): { [string]: any }
+	local result = table.clone(state)
+	result.lastDay = today - 1
+	return result
+end
+
 function Rewards.finish(firstToday: boolean, streak: number, config: CoinConfig): number
 	if not firstToday then
 		return config.finish
