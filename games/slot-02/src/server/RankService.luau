@@ -101,7 +101,13 @@ local function updateFooter()
 end
 
 function RankService.start()
-	board = Leaderboard.new({ name = "dailytower_time_v1", period = "day", ascending = true })
+	-- The lobby sign shows the board, so clients need no copy of it.
+	board = Leaderboard.new({
+		name = "dailytower_time_v1",
+		period = "day",
+		ascending = true,
+		replicate = false,
+	})
 	buildSign()
 	local active = board :: Leaderboard.Board
 	active:onRefresh(render)
@@ -114,9 +120,11 @@ function RankService.start()
 	end)
 end
 
-function RankService.submit(player: Player, ms: number)
+-- `day` is the tower's UTC day, so a finish just after midnight on
+-- yesterday's tower is ranked on yesterday's board.
+function RankService.submit(player: Player, ms: number, day: number)
 	if board then
-		board:submit(player, ms)
+		board:submit(player, ms, day * 86400)
 	end
 end
 

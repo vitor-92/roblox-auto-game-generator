@@ -24,6 +24,7 @@ export type Options = {
 	ascending: boolean?, -- true when lower is better (times)
 	size: number?, -- entries kept in the top list
 	refreshSeconds: number?,
+	replicate: boolean?, -- send the top list to clients (default true)
 }
 
 local DEFAULT_SIZE = 50
@@ -65,8 +66,8 @@ local function nameOf(userId: number): string
 	return result
 end
 
-local function storeFor(board: Board): OrderedDataStore
-	local scope = Core.periodKey(board.options.period, os.time())
+local function storeFor(board: Board, time: number?): OrderedDataStore
+	local scope = Core.periodKey(board.options.period, time or os.time())
 	return DataStoreService:GetOrderedDataStore(board.options.name, scope)
 end
 
@@ -84,10 +85,14 @@ function Leaderboard.new(options: Options): Board
 		listeners = {},
 	}, Leaderboard)
 
-	Net.declare(self.remote)
-	Players.PlayerAdded:Connect(function(player)
-		Net.fire(player, self.remote, self.entries)
-	end)
+	-- Clients queue events nobody listens to, so only create the remote
+	-- when the game shows this board in client UI.
+	if options.replicate ~= false then
+		Net.declare(self.remote)
+		Players.PlayerAdded:Connect(function(player)
+			Net.fire(player, self.remote, self.entries)
+		end)
+	end
 
 	task.spawn(function()
 		while true do
@@ -98,13 +103,16 @@ function Leaderboard.new(options: Options): Board
 	return self
 end
 
--- Records a score if it beats the player's best for the current period.
+-- Records a score if it beats the player's best for the period containing
+-- `at` (Unix time, default now). Pass `at` when the score belongs to a
+-- period other than the clock's, e.g. a run on yesterday's daily tower.
 -- Returns immediately; the write happens in the background.
-function Leaderboard.submit(self: Board, player: Player, value: number)
+function Leaderboard.submit(self: Board, player: Player, value: number, at: number?)
 	assert(Core.isValidScore(value), "Leaderboard scores must be integers")
 	local ascending = self.options.ascending == true
+	local time = at or os.time()
 
-	local period = Core.periodKey(self.options.period, os.time())
+	local period = Core.periodKey(self.options.period, time)
 	if period ~= self.bestPeriod then
 		self.best = {}
 		self.bestPeriod = period
@@ -116,12 +124,15 @@ function Leaderboard.submit(self: Board, player: Player, value: number)
 
 	task.spawn(function()
 		local ok, err = pcall(function()
-			storeFor(self):UpdateAsync(tostring(player.UserId), function(current: number?): number?
-				if Core.isBetter(value, current, ascending) then
-					return value
+			storeFor(self, time):UpdateAsync(
+				tostring(player.UserId),
+				function(current: number?): number?
+					if Core.isBetter(value, current, ascending) then
+						return value
+					end
+					return nil -- stored score is better; keep it
 				end
-				return nil -- stored score is better; keep it
-			end)
+			)
 		end)
 		if not ok then
 			warn("[Leaderboard] submit failed", self.options.name, err)
@@ -154,7 +165,9 @@ function Leaderboard.refresh(self: Board)
 		end
 	end
 	self.entries = entries
-	Net.fireAll(self.remote, entries)
+	if self.options.replicate ~= false then
+		Net.fireAll(self.remote, entries)
+	end
 	for _, listener in self.listeners do
 		task.spawn(listener, entries)
 	end

@@ -8,6 +8,7 @@
 -- clock locally between updates.
 
 local CollectionService = game:GetService("CollectionService")
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -33,6 +34,7 @@ local WATCH_SECONDS = 0.25
 local FUNNEL = "run"
 
 local runs: { [Player]: RaceRules.Run } = {}
+local funnelIds: { [Player]: string } = {} -- analytics session per run
 local strikes: { [Player]: number } = {}
 local respawnCooldown: { [Player]: number } = {}
 
@@ -96,7 +98,9 @@ end
 local function onSegment(player: Player, index: number)
 	local run = runs[player]
 	local data = PlayerData.get(player)
-	if not run or run.finished or not data then
+	-- No `finished` check: the top landing is both the finish and segment
+	-- 25, and Roblox does not order the two Touched handlers.
+	if not run or not data then
 		return
 	end
 	local day = TowerService.current().tower.day
@@ -146,7 +150,8 @@ local function onStart(player: Player)
 	end
 	runs[player] = RaceRules.start(now())
 	strikes[player] = 0
-	Telemetry.funnelStep(player, FUNNEL, 1, "left_lobby")
+	funnelIds[player] = HttpService:GenerateGUID(false)
+	Telemetry.funnelStep(player, FUNNEL, funnelIds[player], 1, "left_lobby")
 	sendState(player)
 end
 
@@ -157,7 +162,7 @@ local function onCheckpoint(player: Player, number: number, part: BasePart)
 	end
 	local distance = (part.Position - padPosition(run.checkpoint)).Magnitude
 	if RaceRules.reachCheckpoint(run, number, now(), distance) then
-		Telemetry.funnelStep(player, FUNNEL, number + 1, "checkpoint_" .. number)
+		Telemetry.funnelStep(player, FUNNEL, funnelIds[player], number + 1, "checkpoint_" .. number)
 		Net.fire(player, "Notify", `Checkpoint {number}/{RaceRules.CHECKPOINTS}`, "info")
 		sendState(player)
 	end
@@ -173,7 +178,7 @@ local function onFinish(player: Player, part: BasePart)
 		return
 	end
 	local ms = run.finishedMs :: number
-	Telemetry.funnelStep(player, FUNNEL, RaceRules.CHECKPOINTS + 2, "finished")
+	Telemetry.funnelStep(player, FUNNEL, funnelIds[player], RaceRules.CHECKPOINTS + 2, "finished")
 	Telemetry.event(player, "run_time_s", ms // 1000)
 
 	local data = PlayerData.get(player)
@@ -202,7 +207,9 @@ local function onFinish(player: Player, part: BasePart)
 			"finish"
 		)
 		if not run.suspicious then
-			RankService.submit(player, ms)
+			-- The tower's day, not the clock: a finish just after midnight
+			-- on yesterday's tower belongs on yesterday's board.
+			RankService.submit(player, ms, today)
 		end
 		if not run.suspicious and (previous == nil or ms < previous) then
 			data.bestTime[day] = ms
@@ -262,6 +269,21 @@ local function wireTower(built: TowerService.Built)
 	end
 end
 
+-- Touched only fires when contact starts, and not for parts moved by
+-- setting CFrame, so a laser switching on around a player or a spinner
+-- sweeping one standing still would be missed. Poll for overlaps too.
+local hazardParams = OverlapParams.new()
+hazardParams.FilterType = Enum.RaycastFilterType.Include
+
+local function touchingHazard(root: BasePart): boolean
+	local hazards = CollectionService:GetTagged(SegmentBuilder.HAZARD_TAG)
+	if #hazards == 0 then
+		return false
+	end
+	hazardParams.FilterDescendantsInstances = hazards
+	return #Workspace:GetPartsInPart(root, hazardParams) > 0
+end
+
 local function watchPlayers()
 	while true do
 		task.wait(WATCH_SECONDS)
@@ -272,6 +294,11 @@ local function watchPlayers()
 			end
 			if root.Position.Y < VOID_HEIGHT then
 				Telemetry.event(player, "fall")
+				respawn(player)
+				continue
+			end
+			if touchingHazard(root) then
+				Telemetry.event(player, "hazard_hit")
 				respawn(player)
 				continue
 			end
@@ -310,11 +337,26 @@ function RaceService.start()
 	end
 	CollectionService:GetInstanceAddedSignal(SegmentBuilder.HAZARD_TAG):Connect(watchHazard)
 
+	-- Roblox moves a new character to the SpawnLocation only after its
+	-- appearance loads, which happens after CharacterAdded. Teleporting
+	-- before that gets overwritten, so wait for it (with a timeout).
 	local function onCharacter(player: Player, character: Model)
 		character:WaitForChild("HumanoidRootPart", 10)
+		if not player:HasAppearanceLoaded() then
+			local loaded = false
+			local connection = player.CharacterAppearanceLoaded:Connect(function()
+				loaded = true
+			end)
+			local deadline = os.clock() + 5
+			while not loaded and os.clock() < deadline and character.Parent do
+				task.wait(0.1)
+			end
+			connection:Disconnect()
+		end
+		task.wait()
 		local run = runs[player]
-		if run and not run.finished then
-			task.defer(teleport, player, TowerService.respawnCFrame(run.checkpoint))
+		if run and not run.finished and player.Character == character then
+			teleport(player, TowerService.respawnCFrame(run.checkpoint))
 		end
 	end
 
@@ -336,6 +378,7 @@ function RaceService.start()
 		runs[player] = nil
 		strikes[player] = nil
 		respawnCooldown[player] = nil
+		funnelIds[player] = nil
 	end)
 
 	task.spawn(watchPlayers)

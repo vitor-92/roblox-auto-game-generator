@@ -26,7 +26,8 @@ Sem dados; jogo ainda não publicado ao vivo.
 
 ## Bugs
 
-Nenhum registrado.
+- Plataformas móveis, elevadores e barras giratórias são peças ancoradas com CFrame trocado no servidor a cada Heartbeat. O personagem é simulado no cliente e esse movimento replica em degraus: provável tremor, jogador escorregando ou sendo lançado em elevador descendo (o que também pode acionar a checagem de velocidade). Correção: animar em cada cliente a partir de `Workspace:GetServerTimeNow()` (servidor passa a usar o mesmo relógio) ou usar peças soltas com `AlignPosition`/`PrismaticConstraint`. Achado da revisão de 2026-11-15, não confirmado no Studio.
+- Baixo: zerar `AssemblyLinearVelocity` no servidor ao teleportar não afeta o personagem, que é simulado no cliente; o jogador mantém a velocidade da queda. Aceitável por ora.
 
 ## Não verificado no Studio
 

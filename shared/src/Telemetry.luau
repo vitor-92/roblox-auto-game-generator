@@ -35,11 +35,29 @@ function Telemetry.event(player: Player, name: string, value: number?)
 	end)
 end
 
-function Telemetry.funnelStep(player: Player, funnel: string, step: number, stepName: string)
+-- A step of a recurring funnel (e.g. one run of a course). Each attempt
+-- needs its own `sessionId` (HttpService:GenerateGUID) so attempts are
+-- counted separately. Roblox allows at most 10 funnels per experience.
+function Telemetry.funnelStep(
+	player: Player,
+	funnel: string,
+	sessionId: string,
+	step: number,
+	stepName: string
+)
+	safely(function()
+		AnalyticsService:LogFunnelStepEvent(player, funnel, sessionId, step, stepName)
+	end)
+	Telemetry.event(player, funnel .. "_" .. stepName)
+end
+
+-- A step of the one-time onboarding funnel (first session only; Roblox
+-- keeps a single onboarding funnel per experience).
+function Telemetry.onboardingStep(player: Player, step: number, stepName: string)
 	safely(function()
 		AnalyticsService:LogOnboardingFunnelStepEvent(player, step, stepName)
 	end)
-	Telemetry.event(player, funnel .. "_" .. stepName)
+	Telemetry.event(player, "onboarding_" .. stepName)
 end
 
 return Telemetry
