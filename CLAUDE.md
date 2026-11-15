@@ -1,0 +1,32 @@
+# autogaming
+
+AI-run portfolio of original Roblox games. Claude Code (in VSCode) is the orchestrator: it designs, builds, publishes, reads metrics and evolves the games. No external API or backend yet; all state lives in this repo.
+
+## Layout
+
+- `portfolio/slots.json` — registry of universes. Source of truth for which game lives in which slot and its status (`empty`, `planned`, `building`, `private-test`, `live`, `dead`).
+- `games/<slot>/` — one Rojo project per slot (`src/server`, `src/client`, `src/shared`), with its design in `PLAN.md`.
+- `portfolio/PLAN.md` — monetization rules, shared modules, metrics and build order common to all games. Read it and the game's `PLAN.md` before working on a game.
+- `shared/src/` — code reused by every game, mounted at `ServerStorage.Common`. Put anything needed by two or more games here.
+- `portfolio/STATE.md` and `games/<slot>/STATE.md` — living state: current focus, task lists, bugs, experiments, metric snapshots, items waiting on the user.
+- `.claude/skills/cycle/` — the `/cycle` skill: one autonomous work cycle (pick task, implement, validate, publish saved, record state).
+- `scripts/publish.ps1` — lint, build and publish one slot through Open Cloud.
+- `build/` — generated place files, git-ignored.
+
+## Commands
+
+- Build: `rojo build games/<slot> -o build/<slot>.rbxl`
+- Lint: `selene games shared`
+- Format: `stylua games shared`
+- Live sync to Studio: `rojo serve games/<slot>`
+- Publish: `./scripts/publish.ps1 <slot> -VersionType saved|published` (needs `ROBLOX_API_KEY`)
+
+## Rules
+
+- Universes are created by hand; never try to create one. Work only inside the slots in `portfolio/slots.json`.
+- Games must be original. Working inside a genre is fine; copying a specific existing game's name, characters, art or levels is not.
+- Build and lint must pass before any publish.
+- Publishing as `published` (live to players) and anything that spends Robux need the user's confirmation.
+- Prefix DataStore names with the game name and a version, because a recycled slot keeps the old universe data.
+- Every game logs through `Telemetry` so metrics are comparable across the portfolio.
+- Never commit the API key; it lives in the `ROBLOX_API_KEY` environment variable.
