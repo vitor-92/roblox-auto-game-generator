@@ -1,0 +1,25 @@
+-- Runs every spec with Lune: `lune run tests/run`
+-- Add new spec modules to SPECS.
+
+local process = require("@lune/process")
+
+local SPECS = {
+	PlayerDataCore = require("./PlayerDataCore.spec"),
+}
+
+local passed, failed = 0, 0
+
+for suite, spec in SPECS do
+	spec(function(name: string, body: () -> ())
+		local ok, err = pcall(body)
+		if ok then
+			passed += 1
+		else
+			failed += 1
+			print(`FAIL {suite}: {name}\n  {err}`)
+		end
+	end)
+end
+
+print(`{passed} passed, {failed} failed`)
+process.exit(if failed > 0 then 1 else 0)

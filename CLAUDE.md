@@ -17,8 +17,9 @@ AI-run portfolio of original Roblox games. Claude Code (in VSCode) is the orches
 
 - Build: `rojo build games/<slot> -o build/<slot>.rbxl`
 - Lint: `selene games shared`
-- Format: `stylua games shared`
+- Format: `stylua games shared tests`
 - Live sync to Studio: `rojo serve games/<slot>`
+- Test: `lune run tests/run` (pure Luau modules only; register new specs in `tests/run.luau`)
 - Publish: `./scripts/publish.ps1 <slot> -VersionType saved|published` (needs `ROBLOX_API_KEY`)
 
 ## Rules

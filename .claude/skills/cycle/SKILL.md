@@ -40,10 +40,10 @@ Uma tarefa por ciclo. Se ela for grande demais para terminar validada, divida e 
 
 ## 4. Validar e entregar
 
-1. `stylua games shared`
+1. `stylua games shared tests`
 2. `selene games shared` sem erros
 3. `rojo build games/<slot> -o build/<slot>.rbxl` para todo slot afetado (mudança em `shared/` afeta os três)
-4. Testes existentes, se houver
+4. `lune run tests/run`; lógica pura nova ganha spec em `tests/`
 5. `./scripts/publish.ps1 <slot> -VersionType saved` para os slots afetados
 6. Atualizar `STATE.md`: marcar o que foi feito, anotar o que não pôde ser verificado fora do Studio
 7. Commit com mensagem descrevendo a mudança

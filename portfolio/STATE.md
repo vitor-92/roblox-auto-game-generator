@@ -8,7 +8,8 @@ Base compartilhada. Em seguida: Daily Tower (slot-02) até M3, Meteor Rush (slot
 
 - [x] `Telemetry`
 - [x] `Net`: remotes com validação de argumentos e limite de taxa (não exercitado no Studio; primeiro uso real será no Daily Tower)
-- [ ] `PlayerData`: perfil com trava de sessão, salvamento periódico e ao sair
+- [x] `PlayerData`: perfil com trava de sessão, salvamento periódico e ao sair. Lógica pura (`PlayerData/Core`) testada em Lune; carregamento, trava e salvamento reais não exercitados no Studio
+- [ ] `PlayerData`: registro de recibos de compra no perfil, para `Monetization` conceder cada compra uma única vez
 - [ ] `Monetization`: `ProcessReceipt` único e idempotente, cache de game passes
 - [ ] `Flags`: grupos A/B por hash do `UserId`
 - [ ] `Metrics`: agrega por dia, em DataStore, sessões, etapas de funil, compras e erros de script
@@ -16,12 +17,12 @@ Base compartilhada. Em seguida: Daily Tower (slot-02) até M3, Meteor Rush (slot
 - [ ] `UIKit`: botões, janelas, loja e notificações para toque
 - [ ] `DailyReward`
 - [ ] `Leaderboard`
-- [ ] Testes em Lune para os módulos sem dependência do Roblox
+- [x] Testes em Lune: `lune run tests/run` (novos specs entram na lista de `tests/run.luau`)
 
 ## Aguardando humano
 
-- Adicionar à chave de API a permissão de leitura de DataStore nos três universes (necessária para `scripts/metrics.ps1`).
-- Confiar e instalar Lune para rodar testes fora do Roblox: `rokit add lune-org/lune`.
+Nada no momento.
+
 
 ## Bugs
 
