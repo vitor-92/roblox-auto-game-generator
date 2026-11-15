@@ -11,6 +11,7 @@ export type Item = {
 	price: number, -- coins
 	color: { number }, -- RGB 0-255, main color
 	color2: { number }?, -- RGB, second color for gradients
+	exclusive: boolean?, -- never sold in the rotation (e.g. VIP reward)
 }
 
 local Cosmetics = {}
@@ -46,6 +47,16 @@ Cosmetics.items = {
 	item("aura_stars", "Starlight Aura", "aura", 900, { 200, 220, 255 }),
 	item("aura_hearts", "Heart Aura", "aura", 350, { 255, 90, 130 }),
 	item("aura_bubbles", "Bubble Aura", "aura", 300, { 130, 220, 255 }),
+	-- Granted by the VIP game pass; not for sale.
+	{
+		id = "trail_vip",
+		name = "VIP Trail",
+		kind = "trail",
+		price = 0,
+		color = { 255, 215, 80 },
+		color2 = { 255, 120, 220 },
+		exclusive = true,
+	},
 } :: { Item }
 
 local byId: { [string]: Item } = {}
@@ -62,7 +73,12 @@ end
 -- least one trail and one aura. `Rng` is the shared deterministic Rng.
 function Cosmetics.rotation(day: number, Rng: any): { string }
 	local rng = Rng.fromString(Cosmetics.SEED_PREFIX .. day)
-	local pool = table.clone(Cosmetics.items)
+	local pool = {}
+	for _, entry in Cosmetics.items do
+		if not entry.exclusive then
+			table.insert(pool, entry)
+		end
+	end
 	-- Fisher-Yates shuffle with the day's generator.
 	for index = #pool, 2, -1 do
 		local other = rng:nextInt(1, index)

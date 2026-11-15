@@ -35,7 +35,11 @@ return function(test: (name: string, body: () -> ()) -> ())
 			assert(kinds.trail and kinds.aura, `day {day} misses a kind`)
 		end
 		for _, entry in Cosmetics.items do
-			assert(seen[entry.id], `{entry.id} never on sale in a year`)
+			if entry.exclusive then
+				assert(not seen[entry.id], `exclusive {entry.id} was on sale`)
+			else
+				assert(seen[entry.id], `{entry.id} never on sale in a year`)
+			end
 		end
 	end)
 

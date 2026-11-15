@@ -17,7 +17,8 @@ Marco atual: M1 e M2 com código completo, aguardando validação no Studio (cri
 - [x] M2: 30 tipos de segmento (20 novos em 4 lotes, só com tipos de peça já existentes), todos validados em Lune por alcance e sobreposição
 - [x] M3: telemetria por segmento (`seg_done_<tipo>`, `seg_fall_<tipo>`, `seg_quit_<tipo>` nas métricas diárias) e seção `segments` no `metrics.ps1` com taxa de queda e de desistência por tipo. Agregação do script testada só com dados vazios
 - [x] M3: loja de cosméticos: 16 itens (8 rastros, 8 auras) em `Cosmetics`, rotação diária de 6 por semente com ao menos um de cada tipo (um ano testado em Lune), compra e equipar validados no servidor (`ShopService`), rastro e aura aplicados no personagem, janela da loja no cliente (`ShopClient`). Gancho `ShopService.canBuyAnything` para o passe "loja completa"
-- [ ] M3: produtos e passes do plano em `Monetization` (pular estágio, salvar sequência, pacotes de moedas, checkpoint em todo segmento, VIP, loja completa, kit da torre infinita) com `id = 0` até o humano criar
+- [x] M3: produtos e passes em `Config` (ids 0 até o humano criar) ligados ao `Monetization` por `Products`: pacotes de moedas 300/1000/3000, salvar sequência (sem sequência para salvar: devolve 300 moedas), VIP (moedas em dobro e rastro VIP exclusivo), loja completa (compra qualquer item, menos exclusivos), kit da torre infinita (sem efeito até a torre infinita existir)
+- [ ] M3: pular estágio e checkpoint em todo segmento por 1 dia: mexem na corrida (corrida assistida, fora do ranking); conceder sempre, mesmo sem corrida ativa (guardar como crédito)
 - [ ] M3: momentos de oferta: pular após 5 quedas no mesmo segmento, salvar sequência na volta, VIP na tela de resultado
 - [ ] M3: torre infinita (semente aleatória, sem ranking, moedas por segmento)
 

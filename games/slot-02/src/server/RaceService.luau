@@ -23,6 +23,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local RaceRules = require(ReplicatedStorage.Shared.RaceRules)
 local Rewards = require(ReplicatedStorage.Shared.Rewards)
 local SegmentBuilder = require(script.Parent.SegmentBuilder)
+local Products = require(script.Parent.Products)
 local RankService = require(script.Parent.RankService)
 local TowerService = require(script.Parent.TowerService)
 
@@ -92,6 +93,7 @@ local function addCoins(player: Player, amount: number, reason: string)
 	if not data or amount <= 0 then
 		return
 	end
+	amount *= Products.coinMultiplier(player)
 	data.coins += amount
 	Telemetry.event(player, "coins_" .. reason, amount)
 	sendCoins(player)

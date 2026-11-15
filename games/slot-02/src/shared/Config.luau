@@ -18,6 +18,27 @@ return {
 		equipped = {} :: { [string]: string }, -- kind ("trail" | "aura") -> id
 	},
 
+	-- Developer products and game passes. Ids stay 0 until they are created
+	-- in the Creator Hub; Monetization then skips prompts and logs them as
+	-- not created. Prices (Robux) are set in the Creator Hub and listed here
+	-- only as the plan's reference.
+	products = {
+		skipStage = { id = 0, robux = 25 },
+		saveStreak = { id = 0, robux = 49 },
+		coinsSmall = { id = 0, robux = 49, coins = 300 },
+		coinsMedium = { id = 0, robux = 149, coins = 1000 },
+		coinsLarge = { id = 0, robux = 399, coins = 3000 },
+		checkpointsDay = { id = 0, robux = 39 },
+	},
+	passes = {
+		vip = { id = 0, robux = 249 }, -- 2x coins, VIP trail
+		fullShop = { id = 0, robux = 149 }, -- buy any cosmetic, any day
+		infiniteKit = { id = 0, robux = 199 }, -- boosts in the endless tower (M3)
+	},
+	vipCoinMultiplier = 2,
+	-- Paid back when a "save streak" purchase arrives with nothing to save.
+	saveStreakRefundCoins = 300,
+
 	-- Balancing. A full first climb of the day pays about
 	-- 25 * 2 + 25 + 50 = 125 coins before the streak bonus.
 	coins = {

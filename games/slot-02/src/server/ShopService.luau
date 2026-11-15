@@ -134,6 +134,11 @@ local function buy(player: Player, id: string): { [string]: any }
 	if data.owned[id] then
 		return { ok = false, error = "Already owned", state = stateFor(player) }
 	end
+	if entry.exclusive then
+		-- Exclusive items come from passes or events, never from the shop,
+		-- even with the full-shop pass.
+		return { ok = false, error = "Not for sale", state = stateFor(player) }
+	end
 	if not Cosmetics.isOnSale(id, today(), Rng) and not ShopService.canBuyAnything(player) then
 		return { ok = false, error = "Not in today's shop", state = stateFor(player) }
 	end

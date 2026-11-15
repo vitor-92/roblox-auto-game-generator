@@ -22,6 +22,10 @@ Daily Tower (slot-02), marco M1. Base compartilhada concluída em 2026-11-15. Em
 
 ## Aguardando humano
 
+- Criar no Creator Hub do Daily Tower (slot-02), em Monetização, e me passar os ids (sem pressa: só necessário antes do lançamento):
+  - Produtos de desenvolvedor: Skip Stage (25 R$), Save Streak (49), 300 Coins (49), 1000 Coins (149), 3000 Coins (399), Checkpoints Everywhere 1 day (39)
+  - Game passes: VIP (249), Full Shop (149), Endless Tower Kit (199)
+  - Servidores privados: ativar a 50 R$/mês
 - Adicionar à chave de API (create.roblox.com/dashboard/credentials, chave `autogaming`) o sistema **luau-execution-sessions** nos 3 universes, com leitura e escrita. Permite smoke test automático: rodar o servidor do jogo na nuvem a cada ciclo e checar se tudo carrega sem erro. Testado em 2026-11-15: `rbxcloud luau execute` respondeu `http 403: permission denied`.
 - Teste no Studio do Daily Tower (slot-02): rodar `rojo serve games/slot-02`, conectar o plugin Rojo num place vazio, dar Play e subir a torre. Relatar: a torre aparece? saltos parecem justos? plataforma móvel carrega o personagem? esteira empurra? plataforma que some funciona? erros no Output? M1 completo em código: deve dar para largar, ver o cronômetro no topo, passar os 4 checkpoints, voltar ao checkpoint ao cair e ver o tempo final. Esse teste fecha o M1.
 
