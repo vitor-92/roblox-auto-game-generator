@@ -514,6 +514,93 @@ function layouts.treadmill(rng, difficulty)
 	return finish(builder, 2.5, 0.5)
 end
 
+-- Platforms swaying left and right along a wave, gently climbing.
+function layouts.wave(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	local count = 6 + difficulty
+	local offset = rng:nextFloat() * math.pi * 2
+	for index = 1, count do
+		local x = math.sin(offset + index * 0.9) * lerp(3, 5, t)
+		local size = lerp(5, 3.5, t)
+		step(builder, "platform", lerp(1.5, 2.5, t), 0.8, x, size, size)
+	end
+	return finish(builder, 2, 0.5)
+end
+
+-- The hardest mix: a long floor with spinning bars and lasers in turn.
+function layouts.gauntlet(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	local stations = 2 + difficulty - 3
+	local spacing = 13
+	local length = spacing * (stations + 1)
+	local floor = step(builder, "platform", 2, 0.5, 0, 9, length)
+	local start = floor.position[3] - length / 2
+	for index = 1, stations do
+		local z = start + index * spacing
+		local hazard: Part = if index % 2 == 1
+			then {
+				kind = "spinner",
+				position = { 0, top(floor) + 1.5, z },
+				size = { lerp(10, 12, t), 1.2, 1.2 },
+				walkable = false,
+				period = lerp(3, 2.2, t) + rng:nextFloat() * 0.4,
+			}
+			else {
+				kind = "laser",
+				position = { 0, top(floor) + 2, z },
+				size = { 9, 0.4, 0.4 },
+				walkable = false,
+				period = lerp(2.6, 2, t),
+				phase = rng:nextFloat(),
+			}
+		add(builder, hazard, false)
+	end
+	return finish(builder, 2, 0.5)
+end
+
+-- Side-by-side pairs where one of each pair drops away: pick the solid one
+-- (it is the one in the theme's main color; the decoy uses the accent).
+function layouts.hopscotch(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	for _ = 1, 4 + difficulty do
+		local size = lerp(4.5, 3.5, t)
+		local side = if rng:nextFloat() < 0.5 then -1 else 1
+		local solid = step(builder, "platform", lerp(2, 3, t), 0.5, side * 3, size, size)
+		local decoy = platform("vanishing", -side * 3, top(solid), solid.position[3], size, size)
+		decoy.delay = 0.25
+		decoy.period = 3
+		add(builder, decoy, false)
+	end
+	return finish(builder, 2.5, 0.5)
+end
+
+-- Sideways-moving platforms with small fixed stops in between.
+function layouts.relay(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	for _ = 1, 1 + math.ceil(difficulty / 2) do
+		local mover = step(builder, "moving", 3, 0.5, 0, lerp(5.5, 4.5, t), lerp(5.5, 4.5, t))
+		mover.motion = { lerp(6, 9, t), 0, 0 }
+		mover.period = lerp(4.5, 3, t) + rng:nextFloat()
+		step(builder, "platform", 3, 0.5, 0, 3, 3)
+	end
+	return finish(builder, 3, 0.5)
+end
+
+-- Tall steps near the jump-height limit with short gaps.
+function layouts.bigSteps(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	for _ = 1, 3 + difficulty do
+		local rise = lerp(3.5, 4.4, t) + rng:nextFloat() * 0.4
+		step(builder, "platform", lerp(1, 1.8, t), rise, 0, lerp(7, 5, t), 3.5)
+	end
+	return finish(builder, 1, 1)
+end
+
 SegmentLayouts.layouts = layouts
 
 function SegmentLayouts.build(segmentType: string, rng: any, difficulty: number): Layout
