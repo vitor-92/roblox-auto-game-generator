@@ -16,7 +16,7 @@ Marco atual: M1 e M2 com código completo, aguardando validação no Studio (cri
 - [x] M2: sequência de dias com torre concluída (regras do `DailyReward.Core`, estado em `towerStreak`), bônus de moedas até o dia 7, aviso e sequência no HUD. Corrigido: corrida suspeita não grava `bestTime`, e a próxima corrida limpa recebia de novo o bônus de primeira chegada; agora quem marca o dia é a sequência
 - [x] M2: 30 tipos de segmento (20 novos em 4 lotes, só com tipos de peça já existentes), todos validados em Lune por alcance e sobreposição
 - [x] M3: telemetria por segmento (`seg_done_<tipo>`, `seg_fall_<tipo>`, `seg_quit_<tipo>` nas métricas diárias) e seção `segments` no `metrics.ps1` com taxa de queda e de desistência por tipo. Agregação do script testada só com dados vazios
-- [ ] M3: loja de cosméticos (rastros, auras) com rotação diária de 6 itens por semente, comprados com moedas
+- [x] M3: loja de cosméticos: 16 itens (8 rastros, 8 auras) em `Cosmetics`, rotação diária de 6 por semente com ao menos um de cada tipo (um ano testado em Lune), compra e equipar validados no servidor (`ShopService`), rastro e aura aplicados no personagem, janela da loja no cliente (`ShopClient`). Gancho `ShopService.canBuyAnything` para o passe "loja completa"
 - [ ] M3: produtos e passes do plano em `Monetization` (pular estágio, salvar sequência, pacotes de moedas, checkpoint em todo segmento, VIP, loja completa, kit da torre infinita) com `id = 0` até o humano criar
 - [ ] M3: momentos de oferta: pular após 5 quedas no mesmo segmento, salvar sequência na volta, VIP na tela de resultado
 - [ ] M3: torre infinita (semente aleatória, sem ranking, moedas por segmento)
@@ -40,3 +40,4 @@ Sem dados; jogo ainda não publicado ao vivo.
 - Animação no cliente (`MotionClient`, desde 2026-11-15): plataformas móveis, elevadores e a parte visível das barras giratórias andam em cada cliente pelo relógio do servidor; o servidor gira só um hitbox invisível com tag `Hazard`. Falta confirmar que o personagem anda junto sem tremer e que o hitbox bate com o que se vê.
 - `SegmentBuilder` nunca rodou: se o personagem acompanha plataforma móvel ancorada via `AssemblyLinearVelocity`, se a esteira empurra, se o toque na plataforma que some dispara.
 - Elevador (`moving` vertical) depende de o personagem subir junto com plataforma ancorada; com dois elevadores seguidos, as fases são independentes e o jogador pode ter de esperar.
+- Loja: aparência dos rastros e auras, e se os cards e botões cabem na tela do celular.

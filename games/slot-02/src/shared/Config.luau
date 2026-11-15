@@ -14,6 +14,8 @@ return {
 		-- Days in a row with a finished tower (DailyReward.Core state). Its
 		-- lastDay also marks "already finished today" for the first-finish bonus.
 		towerStreak = { streak = 0, best = 0 },
+		owned = {} :: { [string]: boolean }, -- cosmetic id -> owned
+		equipped = {} :: { [string]: string }, -- kind ("trail" | "aura") -> id
 	},
 
 	-- Balancing. A full first climb of the day pays about

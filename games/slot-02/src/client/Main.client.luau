@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 
 local MotionClient = require(script.Parent.MotionClient)
 local RaceRules = require(ReplicatedStorage.Shared.RaceRules)
+local ShopClient = require(script.Parent.ShopClient)
 local UIKit = require(ReplicatedStorage.CommonClient.UIKit)
 
 MotionClient.start()
@@ -26,6 +27,7 @@ type State = {
 UIKit.listenToServer()
 
 local gui = UIKit.screen("Hud")
+ShopClient.start(gui)
 
 local panel = Instance.new("Frame")
 panel.Name = "RunPanel"
