@@ -11,8 +11,8 @@ Marco atual: M1 com código completo, aguardando validação no Studio (critéri
 - [x] M1: checkpoints e cronômetro no servidor (`RaceService` + regras puras em `RaceRules`): largada na plataforma, checkpoints em ordem, chegada, volta ao checkpoint ao cair no vazio ou tocar perigo, melhor tempo do dia no perfil, corrida suspeita (velocidade impossível) não grava recorde. Estado enviado ao cliente pelo remote `RaceState`
 - [x] M1: HUD mínimo da corrida: cronômetro local sincronizado pelo horário do servidor, checkpoint atual, melhor tempo do dia, avisos do servidor
 - [x] M2: moedas (regras puras em `Rewards`, valores em `Config.coins`): 2 por segmento, pago uma vez por dia para não dar para farmar reiniciando; 25 por chegada, +50 na primeira do dia; contador no HUD pelo remote `Coins`. Bônus de sequência já previsto na regra, ainda com sequência 0
-- [ ] M2: ranking diário de tempo com `Leaderboard` (só corridas limpas) e painel no lobby
-- [ ] M2: `bestTime` no perfil guarda um tempo por dia sem limite; podar dias antigos (manter 14)
+- [x] M2: ranking diário de tempo (`RankService`, board `dailytower_time_v1`, zera 00:00 UTC), só corridas limpas, placa no lobby com top 10 e tempo até a próxima torre
+- [x] M2: `bestTime` podado para os últimos 14 dias a cada recorde (`RaceRules.pruneDays`)
 - [ ] M2: sequência de dias jogando a torre (`DailyReward` ou regra própria), bônus até o dia 7
 - [ ] M2: mais 20 tipos de segmento (meta do plano: 30), cada um com layout validado em Lune
 

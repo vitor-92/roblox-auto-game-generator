@@ -49,6 +49,13 @@ return function(test: (name: string, body: () -> ()) -> ())
 		assert(flag, "sustained speed not flagged")
 	end)
 
+	test("pruneDays keeps only the last days", function()
+		local map = { ["90"] = 1, ["96"] = 2, ["100"] = 3, junk = 4 }
+		RaceRules.pruneDays(map, 100, 7)
+		assert(map["90"] == nil and map.junk == nil, "old or invalid days kept")
+		assert(map["96"] == 2 and map["100"] == 3, "recent days dropped")
+	end)
+
 	test("formatTime pads minutes, seconds and milliseconds", function()
 		assert(RaceRules.formatTime(170250) == "2:50.250", RaceRules.formatTime(170250))
 		assert(RaceRules.formatTime(5007) == "0:05.007", RaceRules.formatTime(5007))

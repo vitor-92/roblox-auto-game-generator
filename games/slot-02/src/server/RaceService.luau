@@ -20,9 +20,12 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local RaceRules = require(ReplicatedStorage.Shared.RaceRules)
 local Rewards = require(ReplicatedStorage.Shared.Rewards)
 local SegmentBuilder = require(script.Parent.SegmentBuilder)
+local RankService = require(script.Parent.RankService)
 local TowerService = require(script.Parent.TowerService)
 
 local RaceService = {}
+
+local KEEP_BEST_DAYS = 14
 
 local VOID_HEIGHT = -40
 local WATCH_SECONDS = 0.25
@@ -176,8 +179,12 @@ local function onFinish(player: Player, part: BasePart)
 		end
 		-- Streak bonus arrives with the day-streak task; 0 until then.
 		addCoins(player, Rewards.finish(firstToday, 0, Config.coins), "finish")
+		if not run.suspicious then
+			RankService.submit(player, ms)
+		end
 		if not run.suspicious and (previous == nil or ms < previous) then
 			data.bestTime[day] = ms
+			RaceRules.pruneDays(data.bestTime, TowerService.current().tower.day, KEEP_BEST_DAYS)
 			Net.fire(player, "Notify", `New best: {RaceRules.formatTime(ms)}!`, "success")
 		else
 			Net.fire(player, "Notify", `Finished in {RaceRules.formatTime(ms)}`, "success")

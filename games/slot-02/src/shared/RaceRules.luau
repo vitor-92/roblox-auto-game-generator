@@ -80,6 +80,18 @@ function RaceRules.speedSample(strikes: number, horizontalSpeed: number): (numbe
 	return next, next >= RaceRules.SPEED_STRIKES
 end
 
+-- Drops per-day entries older than `keep` days (keys are day numbers as
+-- strings), so profiles do not grow forever. Mutates and returns `map`.
+function RaceRules.pruneDays(map: { [string]: any }, today: number, keep: number): { [string]: any }
+	for key in map do
+		local day = tonumber(key)
+		if day == nil or day <= today - keep then
+			map[key] = nil
+		end
+	end
+	return map
+end
+
 -- Formats milliseconds as m:ss.mmm for the HUD and messages.
 function RaceRules.formatTime(ms: number): string
 	local minutes = ms // 60000
