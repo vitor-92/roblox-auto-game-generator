@@ -1,0 +1,374 @@
+--!strict
+-- Pure layouts for every Daily Tower segment type. A layout describes parts
+-- in segment-local studs; the server builder turns them into Instances and
+-- attaches behaviors. No Roblox APIs, so Lune tests can check every layout.
+--
+-- Conventions:
+--   * The player arrives standing on the previous landing: an 8x8 platform
+--     whose top surface is centered at the origin.
+--   * Segments advance along +Z and climb along +Y.
+--   * `path` lists, in order, the parts the player stands on. The last one
+--     is this segment's own 8x8 landing; `exit` is the top center of it.
+--   * `reachable` encodes what the default character (WalkSpeed 16,
+--     JumpHeight 7.2) can do, with margin. Every generated path must pass it.
+
+export type Vec = { number } -- { x, y, z }
+export type Kind = "platform" | "truss" | "conveyor" | "moving" | "vanishing" | "spinner" | "laser"
+
+export type Part = {
+	kind: Kind,
+	position: Vec, -- center
+	size: Vec,
+	walkable: boolean,
+	motion: Vec?, -- moving: travels between position - motion and position + motion
+	period: number?, -- moving, spinner, laser, vanishing: seconds per cycle
+	speed: number?, -- conveyor: studs per second along `direction`
+	direction: Vec?, -- conveyor push direction
+	delay: number?, -- vanishing: seconds after touch before it disappears
+	phase: number?, -- laser: 0-1 offset in its on/off cycle
+}
+
+export type Layout = { parts: { Part }, path: { number }, exit: Vec }
+
+local SegmentLayouts = {}
+
+SegmentLayouts.LANDING_SIZE = 8
+SegmentLayouts.MAX_RISE = 5
+SegmentLayouts.BASE_GAP = 6.5
+
+local THICKNESS = 1
+
+local function top(part: Part): number
+	return part.position[2] + part.size[2] / 2
+end
+
+local function platform(
+	kind: Kind,
+	x: number,
+	topY: number,
+	z: number,
+	sizeX: number,
+	sizeZ: number
+): Part
+	return {
+		kind = kind,
+		position = { x, topY - THICKNESS / 2, z },
+		size = { sizeX, THICKNESS, sizeZ },
+		walkable = true,
+	}
+end
+
+-- Builder state shared by the layouts: tracks where the path currently ends.
+type Builder = {
+	parts: { Part },
+	path: { number },
+	z: number, -- far edge (+Z) of the last path part
+	y: number, -- top of the last path part
+	x: number, -- center X of the last path part
+}
+
+local function newBuilder(): Builder
+	local half = SegmentLayouts.LANDING_SIZE / 2
+	return { parts = {}, path = {}, z = half, y = 0, x = 0 }
+end
+
+local function add(builder: Builder, part: Part, onPath: boolean): Part
+	table.insert(builder.parts, part)
+	if onPath then
+		table.insert(builder.path, #builder.parts)
+		builder.z = part.position[3] + part.size[3] / 2
+		builder.y = top(part)
+		builder.x = part.position[1]
+	end
+	return part
+end
+
+-- Places a walkable part `gap` studs past the current end, `rise` higher.
+local function step(
+	builder: Builder,
+	kind: Kind,
+	gap: number,
+	rise: number,
+	x: number,
+	sizeX: number,
+	sizeZ: number
+): Part
+	local z = builder.z + gap + sizeZ / 2
+	return add(builder, platform(kind, x, builder.y + rise, z, sizeX, sizeZ), true)
+end
+
+local function finish(builder: Builder, gap: number, rise: number): Layout
+	local size = SegmentLayouts.LANDING_SIZE
+	local landing = step(builder, "platform", gap, rise, 0, size, size)
+	return {
+		parts = builder.parts,
+		path = builder.path,
+		exit = { 0, top(landing), landing.position[3] },
+	}
+end
+
+local function lerp(a: number, b: number, t: number): number
+	return a + (b - a) * t
+end
+
+-- 0 at difficulty 1, 1 at difficulty 5.
+local function scale(difficulty: number): number
+	return (math.clamp(difficulty, 1, 5) - 1) / 4
+end
+
+local layouts: { [string]: (rng: any, difficulty: number) -> Layout } = {}
+
+function layouts.gaps(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	for _ = 1, 4 + difficulty do
+		local size = lerp(7, 3.5, t)
+		local gap = lerp(2, 4.5, t) + rng:nextFloat()
+		local rise = rng:nextFloat() * 2 - 0.5
+		local x = math.clamp(builder.x + (rng:nextFloat() * 4 - 2), -6, 6)
+		step(builder, "platform", gap, rise, x, size, size)
+	end
+	return finish(builder, 3, 1)
+end
+
+function layouts.steps(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	for _ = 1, 5 + difficulty do
+		local rise = lerp(2, 3.6, t) + rng:nextFloat() * 0.6
+		step(builder, "platform", 1 + rng:nextFloat(), rise, 0, lerp(8, 5, t), 4)
+	end
+	return finish(builder, 1.5, 1.5)
+end
+
+function layouts.zigzag(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	local side = if rng:nextFloat() < 0.5 then -1 else 1
+	for _ = 1, 6 + difficulty do
+		local size = lerp(5, 3.2, t)
+		step(builder, "platform", lerp(1, 2.5, t), 0.6, side * lerp(3, 4, t), size, size)
+		side = -side
+	end
+	return finish(builder, 2, 0.5)
+end
+
+function layouts.truss(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	local height = lerp(12, 22, t) + rng:nextInt(0, 4)
+	local base = builder.y - 1
+	local truss: Part = {
+		kind = "truss",
+		position = { 0, base + height / 2, builder.z + 1 },
+		size = { 2, height, 2 },
+		walkable = true,
+	}
+	add(builder, truss, true)
+	-- Path state after a climb: standing level with the truss top.
+	builder.y = base + height
+	return finish(builder, 1.5, 0.5)
+end
+
+function layouts.narrow(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	for _ = 1, 2 + math.ceil(difficulty / 2) do
+		local width = lerp(2.2, 1.1, t)
+		local length = lerp(10, 16, t) + rng:nextInt(0, 4)
+		local x = math.clamp(builder.x + rng:nextInt(-2, 2), -5, 5)
+		step(builder, "platform", lerp(1, 2.5, t), rng:nextFloat(), x, width, length)
+	end
+	return finish(builder, 2, 0.5)
+end
+
+function layouts.conveyor(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	for _ = 1, 2 + math.ceil(difficulty / 2) do
+		local part = step(builder, "conveyor", lerp(2, 3.5, t), rng:nextFloat(), 0, 6, 14)
+		local sideways = rng:nextFloat() < 0.5
+		local sign = if rng:nextFloat() < 0.5 then -1 else 1
+		part.direction = if sideways then { sign, 0, 0 } else { 0, 0, -1 }
+		part.speed = lerp(6, 14, t)
+	end
+	return finish(builder, 3, 0.5)
+end
+
+function layouts.moving(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	for _ = 1, 1 + difficulty do
+		local part = step(
+			builder,
+			"moving",
+			lerp(2.5, 3.5, t),
+			rng:nextFloat(),
+			0,
+			lerp(7, 4.5, t),
+			lerp(7, 4.5, t)
+		)
+		local amplitude = lerp(5, 9, t)
+		part.motion = if rng:nextFloat() < 0.5
+			then { amplitude, 0, 0 }
+			else { 0, amplitude * 0.4, 0 }
+		part.period = lerp(4.5, 2.8, t)
+	end
+	return finish(builder, 3, 0.5)
+end
+
+function layouts.spinner(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	local count = if difficulty >= 5 then 2 else 1
+	for _ = 1, count do
+		local arena = step(builder, "platform", 3, 0.5, 0, 18, 18)
+		local bar: Part = {
+			kind = "spinner",
+			position = { arena.position[1], top(arena) + 1.5, arena.position[3] },
+			size = { lerp(14, 17, t), 1.2, 1.2 },
+			walkable = false,
+			period = lerp(4, 2.2, t) + rng:nextFloat() * 0.4,
+		}
+		add(builder, bar, false)
+	end
+	return finish(builder, 3, 0.5)
+end
+
+function layouts.vanishing(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	for _ = 1, 5 + difficulty do
+		local size = lerp(6, 4, t)
+		local x = math.clamp(builder.x + (rng:nextFloat() * 4 - 2), -5, 5)
+		local part =
+			step(builder, "vanishing", lerp(2.5, 4, t), rng:nextFloat() * 1.5 - 0.3, x, size, size)
+		part.delay = lerp(0.8, 0.45, t)
+		part.period = 3
+	end
+	return finish(builder, 3, 0.5)
+end
+
+function layouts.lasers(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	local length = 40
+	local floor = step(builder, "platform", 2, 0.5, 0, 10, length)
+	local start = floor.position[3] - length / 2
+	local count = difficulty + 1
+	for index = 1, count do
+		local laser: Part = {
+			kind = "laser",
+			position = { 0, top(floor) + 2, start + index * length / (count + 1) },
+			size = { 10, 0.4, 0.4 },
+			walkable = false,
+			period = lerp(3, 2, t),
+			phase = rng:nextFloat(),
+		}
+		add(builder, laser, false)
+	end
+	return finish(builder, 2, 0.5)
+end
+
+SegmentLayouts.layouts = layouts
+
+function SegmentLayouts.build(segmentType: string, rng: any, difficulty: number): Layout
+	local layout = layouts[segmentType]
+	assert(layout, `No layout for segment type "{segmentType}"`)
+	return layout(rng, difficulty)
+end
+
+local function gapAt(a: Part, aOffset: Vec, b: Part, bOffset: Vec): number
+	local dx = math.abs((a.position[1] + aOffset[1]) - (b.position[1] + bOffset[1]))
+		- (a.size[1] + b.size[1]) / 2
+	local dz = math.abs((a.position[3] + aOffset[3]) - (b.position[3] + bOffset[3]))
+		- (a.size[3] + b.size[3]) / 2
+	dx, dz = math.max(dx, 0), math.max(dz, 0)
+	return math.sqrt(dx * dx + dz * dz)
+end
+
+local function samples(part: Part): { Vec }
+	local motion = part.motion
+	if not motion then
+		return { { 0, 0, 0 } }
+	end
+	return {
+		{ -motion[1], -motion[2], -motion[3] },
+		{ 0, 0, 0 },
+		{ motion[1], motion[2], motion[3] },
+	}
+end
+
+-- Whether the default character can get from standing on `a` to `b`.
+-- Moving parts count as reachable if some point of their travel works.
+function SegmentLayouts.reachable(a: Part, b: Part): boolean
+	if b.kind == "truss" then
+		-- Walk up to it and climb: must be adjacent and start within reach.
+		local bottom = b.position[2] - b.size[2] / 2
+		return gapAt(a, { 0, 0, 0 }, b, { 0, 0, 0 }) <= 1.5
+			and bottom <= top(a) + 2
+			and top(b) >= top(a)
+	end
+	if a.kind == "truss" then
+		-- Step off at the top of the climb.
+		local rise = top(b) - top(a)
+		return gapAt(a, { 0, 0, 0 }, b, { 0, 0, 0 }) <= 2.5 and rise <= 2 and rise >= -6
+	end
+	for _, aOffset in samples(a) do
+		for _, bOffset in samples(b) do
+			local rise = (top(b) + bOffset[2]) - (top(a) + aOffset[2])
+			if rise <= SegmentLayouts.MAX_RISE then
+				local maxGap = SegmentLayouts.BASE_GAP
+					- math.max(rise, 0) * 0.6
+					+ math.min(math.max(-rise, 0), 8) * 0.3
+				if gapAt(a, aOffset, b, bOffset) <= maxGap then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+-- The landing the player stands on when a segment starts.
+function SegmentLayouts.entryLanding(): Part
+	local size = SegmentLayouts.LANDING_SIZE
+	return platform("platform", 0, 0, 0, size, size)
+end
+
+-- Checks a layout end to end. Returns nil when valid, or a reason.
+function SegmentLayouts.validate(layout: Layout): string?
+	if #layout.path == 0 then
+		return "empty path"
+	end
+	local previous = SegmentLayouts.entryLanding()
+	for position, partIndex in layout.path do
+		local part = layout.parts[partIndex]
+		if not part then
+			return `path step {position} points to a missing part`
+		end
+		if not part.walkable then
+			return `path step {position} is not walkable`
+		end
+		for axis = 1, 3 do
+			if part.size[axis] <= 0 then
+				return `path step {position} has a non-positive size`
+			end
+		end
+		if not SegmentLayouts.reachable(previous, part) then
+			return `path step {position} ({part.kind}) cannot be reached`
+		end
+		previous = part
+	end
+	local last = layout.parts[layout.path[#layout.path]]
+	local size = SegmentLayouts.LANDING_SIZE
+	if last.kind ~= "platform" or last.size[1] ~= size or last.size[3] ~= size then
+		return "segment must end on a landing"
+	end
+	if math.abs(layout.exit[2] - top(last)) > 1e-6 then
+		return "exit is not on top of the landing"
+	end
+	return nil
+end
+
+return SegmentLayouts

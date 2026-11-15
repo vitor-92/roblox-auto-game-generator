@@ -5,7 +5,8 @@ Marco atual: M1 em andamento. Plano em `PLAN.md`.
 ## Tarefas
 
 - [x] M1: `TowerGenerator` (semente do dia para lista de segmentos e tema). Catálogo em `SegmentCatalog` com 10 tipos e 6 temas; um ano de torres testado em Lune
-- [ ] M1: 10 tipos de segmento
+- [x] M1: layouts puros dos 10 tipos de segmento (`SegmentLayouts`) com validação de alcance pela física padrão do personagem; 200 sementes por tipo e dificuldade testadas em Lune
+- [ ] M1: `SegmentBuilder` no servidor: layouts viram peças, com comportamentos (móvel, esteira, some, giratório, laser) e tema
 - [ ] M1: `TowerService` monta a torre do dia
 - [ ] M1: checkpoints e cronômetro no servidor
 - [ ] M1: HUD mínimo da corrida
@@ -24,4 +25,5 @@ Nenhum registrado.
 
 ## Não verificado no Studio
 
-Nada ainda.
+- Alcance dos layouts é um modelo conservador (WalkSpeed 16, JumpHeight 7.2); falta confirmar no Studio que os saltos mais difíceis são justos.
+- Spinner e lasers dependem de tempo, não cobertos pelo teste de alcance.

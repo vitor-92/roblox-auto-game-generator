@@ -13,6 +13,7 @@ local SPECS = {
 	LeaderboardCore = require("./LeaderboardCore.spec"),
 	Rng = require("./Rng.spec"),
 	DailyTowerGenerator = require("./DailyTowerGenerator.spec"),
+	DailyTowerLayouts = require("./DailyTowerLayouts.spec"),
 }
 
 local passed, failed = 0, 0
