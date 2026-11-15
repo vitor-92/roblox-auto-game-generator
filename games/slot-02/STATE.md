@@ -8,8 +8,9 @@ Marco atual: M1 em andamento. Plano em `PLAN.md`.
 - [x] M1: layouts puros dos 10 tipos de segmento (`SegmentLayouts`) com validação de alcance pela física padrão do personagem; 200 sementes por tipo e dificuldade testadas em Lune
 - [x] M1: `SegmentBuilder` no servidor: layouts viram peças com tema; móvel e esteira por `AssemblyLinearVelocity`, plataforma que some ao toque, barra giratória e laser intermitente com tag `Hazard`, tudo num único Heartbeat
 - [x] M1: `TowerService` monta lobby com spawn, plataforma de largada, os 25 segmentos em escada (+Z e +X alternados, sem sobreposição em 60 dias testados), checkpoints com tag `Checkpoint`, topo com tag `Finish`, iluminação do tema; reconstrói à meia-noite UTC. `Main` liga `PlayerData` e `Metrics`
-- [ ] M1: checkpoints e cronômetro no servidor
+- [x] M1: checkpoints e cronômetro no servidor (`RaceService` + regras puras em `RaceRules`): largada na plataforma, checkpoints em ordem, chegada, volta ao checkpoint ao cair no vazio ou tocar perigo, melhor tempo do dia no perfil, corrida suspeita (velocidade impossível) não grava recorde. Estado enviado ao cliente pelo remote `RaceState`
 - [ ] M1: HUD mínimo da corrida
+- [ ] M2: `bestTime` no perfil guarda um tempo por dia sem limite; podar dias antigos (manter 14) quando entrar o ranking
 
 ## Experimentos
 

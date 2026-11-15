@@ -1,0 +1,56 @@
+local RaceRules = require("../games/slot-02/src/shared/RaceRules")
+
+local function fullRun(times: { number }, distance: number)
+	local run = RaceRules.start(0)
+	for number = 1, 4 do
+		RaceRules.reachCheckpoint(run, number, times[number], distance)
+	end
+	RaceRules.finish(run, times[5], distance)
+	return run
+end
+
+return function(test: (name: string, body: () -> ()) -> ())
+	test("a clean run in order finishes with the elapsed time", function()
+		local run = fullRun({ 30, 60, 95, 130, 170.25 }, 100)
+		assert(run.finished, "run did not finish")
+		assert(run.finishedMs == 170250, `time {run.finishedMs}`)
+		assert(not run.suspicious, "clean run flagged")
+	end)
+
+	test("checkpoints out of order are ignored", function()
+		local run = RaceRules.start(0)
+		assert(not RaceRules.reachCheckpoint(run, 2, 10, 50), "skipped checkpoint accepted")
+		assert(RaceRules.reachCheckpoint(run, 1, 20, 50), "first checkpoint refused")
+		assert(not RaceRules.reachCheckpoint(run, 1, 25, 50), "repeat checkpoint accepted")
+		assert(run.checkpoint == 1, "checkpoint count wrong")
+	end)
+
+	test("finish requires every checkpoint", function()
+		local run = RaceRules.start(0)
+		RaceRules.reachCheckpoint(run, 1, 20, 50)
+		assert(not RaceRules.finish(run, 40, 50), "finished without all checkpoints")
+	end)
+
+	test("teleport-speed segments mark the run suspicious but still finish", function()
+		local run = fullRun({ 30, 31, 95, 130, 170 }, 100) -- 100 studs in 1 s
+		assert(run.finished and run.suspicious, "teleport not flagged")
+	end)
+
+	test("speed strikes need consecutive samples over the limit", function()
+		local strikes, flag = 0, false
+		strikes, flag = RaceRules.speedSample(strikes, 60)
+		strikes, flag = RaceRules.speedSample(strikes, 60)
+		assert(strikes == 2 and not flag, "flagged too early")
+		strikes, flag = RaceRules.speedSample(strikes, 20)
+		assert(strikes == 0 and not flag, "legit sample did not reset")
+		for _ = 1, 3 do
+			strikes, flag = RaceRules.speedSample(strikes, 60)
+		end
+		assert(flag, "sustained speed not flagged")
+	end)
+
+	test("formatTime pads minutes, seconds and milliseconds", function()
+		assert(RaceRules.formatTime(170250) == "2:50.250", RaceRules.formatTime(170250))
+		assert(RaceRules.formatTime(5007) == "0:05.007", RaceRules.formatTime(5007))
+	end)
+end

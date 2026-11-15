@@ -15,6 +15,7 @@ local SPECS = {
 	DailyTowerGenerator = require("./DailyTowerGenerator.spec"),
 	DailyTowerLayouts = require("./DailyTowerLayouts.spec"),
 	DailyTowerPath = require("./DailyTowerPath.spec"),
+	DailyTowerRace = require("./DailyTowerRace.spec"),
 }
 
 local passed, failed = 0, 0

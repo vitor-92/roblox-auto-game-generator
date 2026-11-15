@@ -10,11 +10,13 @@ local PlayerData = require(Common.PlayerData)
 local Telemetry = require(Common.Telemetry)
 
 local Config = require(game:GetService("ReplicatedStorage").Shared.Config)
+local RaceService = require(script.Parent.RaceService)
 local TowerService = require(script.Parent.TowerService)
 
 PlayerData.start({ store = Config.dataStore, template = Config.template })
 Metrics.start({ game = Config.gameKey })
 TowerService.start()
+RaceService.start()
 
 Players.PlayerAdded:Connect(function(player)
 	Telemetry.event(player, "session_start")

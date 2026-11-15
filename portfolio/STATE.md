@@ -21,7 +21,7 @@ Daily Tower (slot-02), marco M1. Base compartilhada concluída em 2026-11-15. Em
 
 ## Aguardando humano
 
-- Teste no Studio do Daily Tower (slot-02): rodar `rojo serve games/slot-02`, conectar o plugin Rojo num place vazio, dar Play e subir a torre. Relatar: a torre aparece? saltos parecem justos? plataforma móvel carrega o personagem? esteira empurra? plataforma que some funciona? erros no Output? Ainda não há cronômetro nem checkpoint funcional; cair leva de volta ao lobby.
+- Teste no Studio do Daily Tower (slot-02): rodar `rojo serve games/slot-02`, conectar o plugin Rojo num place vazio, dar Play e subir a torre. Relatar: a torre aparece? saltos parecem justos? plataforma móvel carrega o personagem? esteira empurra? plataforma que some funciona? erros no Output? Cronômetro e checkpoints já funcionam no servidor, mas sem HUD: os avisos de checkpoint e tempo final aparecem só se o cliente ouvir `Notify` (entra no próximo ciclo).
 
 
 ## Bugs
