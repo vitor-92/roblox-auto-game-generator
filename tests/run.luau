@@ -10,6 +10,7 @@ local SPECS = {
 	MetricsCore = require("./MetricsCore.spec"),
 	UIKitLayout = require("./UIKitLayout.spec"),
 	DailyRewardCore = require("./DailyRewardCore.spec"),
+	LeaderboardCore = require("./LeaderboardCore.spec"),
 }
 
 local passed, failed = 0, 0
