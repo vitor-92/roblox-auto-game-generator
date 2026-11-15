@@ -8,6 +8,7 @@ local SPECS = {
 	MonetizationCatalog = require("./MonetizationCatalog.spec"),
 	FlagsCore = require("./FlagsCore.spec"),
 	MetricsCore = require("./MetricsCore.spec"),
+	UIKitLayout = require("./UIKitLayout.spec"),
 }
 
 local passed, failed = 0, 0
