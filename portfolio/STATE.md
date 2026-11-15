@@ -15,7 +15,7 @@ Base compartilhada. Em seguida: Daily Tower (slot-02) até M3, Meteor Rush (slot
 - [x] `Metrics`: agregados diários em `<game>_metrics_v1`, chave `<dia>/<shard>` (8 shards): sessões, minutos, DAU, novos, retorno D1/D7, pico de jogadores, Robux, contagem de cada evento de `Telemetry`, erros de script. Nada gravado a partir do Studio
 - [x] `scripts/metrics.ps1 <slot> [-Days N]`: lê e soma os shards, calcula sessão média, D1, D7, Robux por jogador. Testado só com store vazio; leitura de dados reais ainda não exercitada
 - [x] `UIKit` (em `shared/client`, `ReplicatedStorage.CommonClient`): tela com escala pelo tamanho do viewport, botão com alvo de toque mínimo, janela, card de loja, notificação e remote `Notify`. Aparência e toque não verificados no Studio nem em celular
-- [ ] `DailyReward`
+- [x] `DailyReward`: recompensa automática ao carregar o perfil, sequência de dias, recorde, sequência perdida restaurável só no dia do retorno (produto "salvar sequência"), aviso pelo remote `Notify`
 - [ ] `Leaderboard`
 - [x] Testes em Lune: `lune run tests/run` (novos specs entram na lista de `tests/run.luau`)
 
