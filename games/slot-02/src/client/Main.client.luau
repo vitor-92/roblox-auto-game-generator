@@ -1,1 +1,106 @@
 --!strict
+-- Daily Tower client: run HUD (timer, checkpoint, best time) and server
+-- notifications. The clock runs locally from the server's start time, so it
+-- stays smooth between "RaceState" updates.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local RaceRules = require(ReplicatedStorage.Shared.RaceRules)
+local UIKit = require(ReplicatedStorage.CommonClient.UIKit)
+
+type State = {
+	state: string,
+	startedAt: number?,
+	checkpoint: number?,
+	finishedMs: number?,
+	suspicious: boolean?,
+	best: number?,
+}
+
+UIKit.listenToServer()
+
+local gui = UIKit.screen("Hud")
+
+local panel = Instance.new("Frame")
+panel.Name = "RunPanel"
+panel.AnchorPoint = Vector2.new(0.5, 0)
+panel.Position = UDim2.new(0.5, 0, 0, 12)
+panel.Size = UDim2.fromOffset(340, 104)
+panel.BackgroundColor3 = UIKit.theme.background
+panel.BackgroundTransparency = 0.2
+panel.Parent = gui
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UIKit.theme.corner
+corner.Parent = panel
+
+local function textLabel(
+	name: string,
+	y: number,
+	height: number,
+	size: number,
+	color: Color3
+): TextLabel
+	local label = Instance.new("TextLabel")
+	label.Name = name
+	label.BackgroundTransparency = 1
+	label.Position = UDim2.fromOffset(0, y)
+	label.Size = UDim2.new(1, 0, 0, height)
+	label.FontFace = UIKit.theme.font
+	label.TextSize = size
+	label.TextColor3 = color
+	label.Text = ""
+	label.Parent = panel
+	return label
+end
+
+local timerLabel = textLabel("Timer", 4, 52, 44, UIKit.theme.text)
+local statusLabel = textLabel("Status", 56, 22, 20, UIKit.theme.muted)
+local bestLabel = textLabel("Best", 78, 22, 18, UIKit.theme.warning)
+
+local current: State = { state = "idle" }
+
+local function bestText(best: number?): string
+	return if best then "Today's best: " .. RaceRules.formatTime(best) else "No time today yet"
+end
+
+local function render()
+	local state = current
+	bestLabel.Text = bestText(state.best)
+	if state.state == "running" and state.startedAt then
+		local elapsed = math.max(Workspace:GetServerTimeNow() - state.startedAt, 0)
+		timerLabel.Text = RaceRules.formatTime(math.floor(elapsed * 1000))
+		timerLabel.TextColor3 = UIKit.theme.text
+		statusLabel.Text = `Checkpoint {state.checkpoint or 0}/{RaceRules.CHECKPOINTS}`
+	elseif state.state == "finished" and state.finishedMs then
+		timerLabel.Text = RaceRules.formatTime(state.finishedMs)
+		timerLabel.TextColor3 = UIKit.theme.success
+		statusLabel.Text = if state.suspicious
+			then "Finished (not ranked)"
+			else "Finished! Touch the start pad to go again"
+	else
+		timerLabel.Text = RaceRules.formatTime(0)
+		timerLabel.TextColor3 = UIKit.theme.muted
+		statusLabel.Text = "Step on the start pad to begin"
+	end
+end
+
+task.spawn(function()
+	local remotes = ReplicatedStorage:WaitForChild("Remotes")
+	local remote = remotes:WaitForChild("RaceState") :: RemoteEvent
+	remote.OnClientEvent:Connect(function(state: any)
+		if typeof(state) == "table" and typeof(state.state) == "string" then
+			current = state
+			render()
+		end
+	end)
+end)
+
+RunService.RenderStepped:Connect(function()
+	if current.state == "running" then
+		render()
+	end
+end)
+
+render()

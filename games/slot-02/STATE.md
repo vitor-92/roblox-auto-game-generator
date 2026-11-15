@@ -1,6 +1,6 @@
 # Daily Tower — estado
 
-Marco atual: M1 em andamento. Plano em `PLAN.md`.
+Marco atual: M1 com código completo, aguardando validação no Studio (critério: subir a torre do começo ao fim). M2 em andamento. Plano em `PLAN.md`.
 
 ## Tarefas
 
@@ -9,8 +9,12 @@ Marco atual: M1 em andamento. Plano em `PLAN.md`.
 - [x] M1: `SegmentBuilder` no servidor: layouts viram peças com tema; móvel e esteira por `AssemblyLinearVelocity`, plataforma que some ao toque, barra giratória e laser intermitente com tag `Hazard`, tudo num único Heartbeat
 - [x] M1: `TowerService` monta lobby com spawn, plataforma de largada, os 25 segmentos em escada (+Z e +X alternados, sem sobreposição em 60 dias testados), checkpoints com tag `Checkpoint`, topo com tag `Finish`, iluminação do tema; reconstrói à meia-noite UTC. `Main` liga `PlayerData` e `Metrics`
 - [x] M1: checkpoints e cronômetro no servidor (`RaceService` + regras puras em `RaceRules`): largada na plataforma, checkpoints em ordem, chegada, volta ao checkpoint ao cair no vazio ou tocar perigo, melhor tempo do dia no perfil, corrida suspeita (velocidade impossível) não grava recorde. Estado enviado ao cliente pelo remote `RaceState`
-- [ ] M1: HUD mínimo da corrida
-- [ ] M2: `bestTime` no perfil guarda um tempo por dia sem limite; podar dias antigos (manter 14) quando entrar o ranking
+- [x] M1: HUD mínimo da corrida: cronômetro local sincronizado pelo horário do servidor, checkpoint atual, melhor tempo do dia, avisos do servidor
+- [ ] M2: moedas por segmento concluído, por terminar e por sequência de dias, com valores em `Config`
+- [ ] M2: ranking diário de tempo com `Leaderboard` (só corridas limpas) e painel no lobby
+- [ ] M2: `bestTime` no perfil guarda um tempo por dia sem limite; podar dias antigos (manter 14)
+- [ ] M2: sequência de dias jogando a torre (`DailyReward` ou regra própria), bônus até o dia 7
+- [ ] M2: mais 20 tipos de segmento (meta do plano: 30), cada um com layout validado em Lune
 
 ## Experimentos
 

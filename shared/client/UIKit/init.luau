@@ -301,7 +301,8 @@ function UIKit.notify(text: string, kind: Kind?, seconds: number?)
 		local holder = Instance.new("Frame")
 		holder.BackgroundTransparency = 1
 		holder.AnchorPoint = Vector2.new(0.5, 0)
-		holder.Position = UDim2.new(0.5, 0, 0, 70)
+		-- Below the top HUD band (games keep their run/coin panels above 120).
+		holder.Position = UDim2.new(0.5, 0, 0, 130)
 		holder.Size = UDim2.fromOffset(560, 400)
 		local list = Instance.new("UIListLayout")
 		list.HorizontalAlignment = Enum.HorizontalAlignment.Center
