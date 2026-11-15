@@ -95,11 +95,14 @@ local function save(player: Player, release: boolean): boolean
 		return true
 	end
 	local dataStore = store :: DataStore
+	local written = false
 	local ok, err = pcall(function()
 		dataStore:UpdateAsync(keyFor(player), function(record: Record?): Record?
+			written = false
 			if record and record.lock and record.lock.jobId ~= game.JobId then
 				return nil -- another server took over; never overwrite its data
 			end
+			written = true
 			profile.meta.saves += 1
 			profile.meta.lastSave = os.time()
 			return {
@@ -111,8 +114,11 @@ local function save(player: Player, release: boolean): boolean
 	end)
 	if not ok then
 		warn("[PlayerData] save failed for", player.UserId, err)
+	elseif not written then
+		warn("[PlayerData] save skipped: profile locked by another server", player.UserId)
 	end
-	return ok
+	-- Callers such as ProcessReceipt must only acknowledge real writes.
+	return ok and written
 end
 
 local function load(player: Player)

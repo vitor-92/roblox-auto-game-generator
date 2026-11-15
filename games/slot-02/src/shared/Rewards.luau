@@ -12,9 +12,11 @@ export type CoinConfig = {
 	finish: number,
 	firstFinishOfDay: number,
 	streakBonus: { number }, -- index = streak day, last value repeats
+	maxPaidFinishesPerDay: number,
 }
 
 export type DayProgress = { day: number, segment: number }
+export type FinishCount = { day: number, count: number }
 
 local Rewards = {}
 
@@ -38,6 +40,21 @@ function Rewards.streakBonus(streak: number, config: CoinConfig): number
 		return 0
 	end
 	return bonuses[math.min(streak, #bonuses)]
+end
+
+-- Whether a finish today still pays coins, and the updated count. Finishes
+-- beyond the daily cap still count for time and ranking, just not coins,
+-- so repeating the tower cannot mint unlimited coins.
+function Rewards.finishPays(
+	count: FinishCount,
+	day: number,
+	config: CoinConfig
+): (boolean, FinishCount)
+	local current = if count.day == day then count.count else 0
+	if current >= config.maxPaidFinishesPerDay then
+		return false, { day = day, count = current }
+	end
+	return true, { day = day, count = current + 1 }
 end
 
 -- Streak to show a player: it stays alive until a full day is missed.

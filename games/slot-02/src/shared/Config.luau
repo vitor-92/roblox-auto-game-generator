@@ -19,6 +19,7 @@ return {
 		skipCredits = 0, -- paid skips not used yet
 		checkpointsDay = 0, -- day "checkpoints everywhere" is active
 		streakOfferDay = 0, -- last day the save-streak offer was shown
+		finishPay = { day = 0, count = 0 }, -- paid finishes today
 	},
 
 	-- Offer moments (see portfolio/PLAN.md: never before the first fun moment).
@@ -55,5 +56,7 @@ return {
 		finish = 25,
 		firstFinishOfDay = 50,
 		streakBonus = { 0, 10, 20, 30, 40, 50, 60 },
+		-- Finishes per day that pay coins; later ones still rank, unpaid.
+		maxPaidFinishesPerDay = 10,
 	},
 }

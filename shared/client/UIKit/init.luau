@@ -130,7 +130,15 @@ export type ButtonOptions = {
 
 function UIKit.button(parent: Instance, options: ButtonOptions): TextButton
 	local size = options.size or UDim2.fromOffset(160, 56)
+	-- The touch minimum only applies to axes sized in pixels; an axis with a
+	-- Scale part follows its parent and must keep its offset as given.
 	local width, height = Layout.touchSize(size.X.Offset, size.Y.Offset, currentScale)
+	if size.X.Scale ~= 0 then
+		width = size.X.Offset
+	end
+	if size.Y.Scale ~= 0 then
+		height = size.Y.Offset
+	end
 
 	local button = Instance.new("TextButton")
 	button.AutoButtonColor = false

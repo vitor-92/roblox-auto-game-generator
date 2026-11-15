@@ -80,13 +80,14 @@ end
 -- A skip is always granted as a stored credit, then spent at once if the
 -- player is in a run; otherwise it waits for the Skip button.
 local function grantSkip(player: Player, data: { [string]: any })
-	data.skipCredits += 1
-	if Products.useSkip(player) then
-		data.skipCredits -= 1
-	else
+	-- Try to use it now; any error there must not fail the grant (Roblox
+	-- would retry and grant again), so it just falls back to a credit.
+	local ok, used = pcall(Products.useSkip, player)
+	if not (ok and used) then
+		data.skipCredits += 1
 		Net.fire(player, "Notify", "Skip saved: press Skip during a run to use it", "info")
 	end
-	Products.sendState(player)
+	pcall(Products.sendState, player)
 end
 
 local function grantCheckpointsDay(player: Player, data: { [string]: any })

@@ -158,7 +158,9 @@ end)
 
 local coinPanel = Instance.new("Frame")
 coinPanel.Name = "Coins"
-coinPanel.Position = UDim2.fromOffset(16, 12)
+-- Below the Roblox top bar (menu and chat buttons), which draws over
+-- screens that ignore the GUI inset.
+coinPanel.Position = UDim2.fromOffset(16, 64)
 coinPanel.Size = UDim2.fromOffset(200, 52)
 coinPanel.BackgroundColor3 = UIKit.theme.background
 coinPanel.BackgroundTransparency = 0.2

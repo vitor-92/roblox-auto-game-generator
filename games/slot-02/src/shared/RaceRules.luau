@@ -28,6 +28,21 @@ RaceRules.MAX_PAD_SPEED = 40
 -- the fastest conveyor or moving platform, with margin.
 RaceRules.SPEED_LIMIT = 45
 RaceRules.SPEED_STRIKES = 3
+-- Fastest believable average speed along the straight lines between pads.
+-- A run quicker than that (e.g. teleporting pad to pad at a speed that
+-- stays under MAX_PAD_SPEED) is suspicious. Clients control their own
+-- character's physics, so the server cannot trust velocity alone.
+RaceRules.MAX_ROUTE_SPEED = 30
+
+-- Shortest believable run, in seconds, for a route whose consecutive pad
+-- distances (start, checkpoints, finish) are given.
+function RaceRules.minRunSeconds(distances: { number }): number
+	local total = 0
+	for _, distance in distances do
+		total += distance
+	end
+	return total / RaceRules.MAX_ROUTE_SPEED
+end
 
 function RaceRules.start(now: number): Run
 	return {
@@ -60,11 +75,14 @@ function RaceRules.reachCheckpoint(run: Run, number: number, now: number, distan
 end
 
 -- Ends the run if every checkpoint was reached. Returns whether it finished.
-function RaceRules.finish(run: Run, now: number, distance: number): boolean
+function RaceRules.finish(run: Run, now: number, distance: number, minSeconds: number?): boolean
 	if run.finished or run.checkpoint ~= RaceRules.CHECKPOINTS then
 		return false
 	end
 	if tooFast(run, now, distance) then
+		run.suspicious = true
+	end
+	if minSeconds and now - run.startedAt < minSeconds then
 		run.suspicious = true
 	end
 	run.finished = true

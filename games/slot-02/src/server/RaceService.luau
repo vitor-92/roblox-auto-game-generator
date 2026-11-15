@@ -250,10 +250,31 @@ local function padPosition(checkpoint: number): Vector3
 	return built.checkpoints[checkpoint].Position
 end
 
+-- Shortest believable run on today's tower, from the straight lines
+-- between the start pad, the checkpoints and the finish.
+local function routeMinSeconds(): number
+	local built = TowerService.current()
+	local points = { built.startPad.Position }
+	for number = 1, RaceRules.CHECKPOINTS do
+		table.insert(points, built.checkpoints[number].Position)
+	end
+	table.insert(points, built.finish.Position)
+	local distances = {}
+	for index = 2, #points do
+		table.insert(distances, (points[index] - points[index - 1]).Magnitude)
+	end
+	return RaceRules.minRunSeconds(distances)
+end
+
 local function onStart(player: Player)
 	local run = runs[player]
-	if run and not run.finished and run.checkpoint == 0 and now() - run.startedAt < 1 then
-		return -- still standing on the pad; avoid restarting every touch
+	if run and not run.finished and run.checkpoint == 0 and (furthest[player] or 0) == 0 then
+		-- Still on or near the pad: walking on it keeps firing Touched. Just
+		-- restart the clock, so it runs from when the player leaves the pad,
+		-- without counting a quit or a new funnel attempt.
+		run.startedAt = now()
+		run.checkpointAt = run.startedAt
+		return
 	end
 	recordCurrent(player, "quit") -- restarting abandons an unfinished run
 	runs[player] = RaceRules.start(now())
@@ -285,7 +306,7 @@ local function onFinish(player: Player, part: BasePart)
 		return
 	end
 	local distance = (part.Position - padPosition(run.checkpoint)).Magnitude
-	if not RaceRules.finish(run, now(), distance) then
+	if not RaceRules.finish(run, now(), distance, routeMinSeconds()) then
 		return
 	end
 	local ms = run.finishedMs :: number
@@ -312,11 +333,27 @@ local function onFinish(player: Player, part: BasePart)
 				Net.fire(player, "Notify", `{streakState.streak} days in a row!`, "success")
 			end
 		end
-		addCoins(
-			player,
-			Rewards.finish(firstToday, data.towerStreak.streak, Config.coins),
-			"finish"
-		)
+		if run.suspicious then
+			-- Exploit protection: impossible runs never mint coins.
+			Net.fire(player, "Notify", "Run flagged as impossible: no coins", "warning")
+		else
+			local pays, finishPay = Rewards.finishPays(data.finishPay, today, Config.coins)
+			data.finishPay = finishPay
+			if pays then
+				addCoins(
+					player,
+					Rewards.finish(firstToday, data.towerStreak.streak, Config.coins),
+					"finish"
+				)
+			else
+				Net.fire(
+					player,
+					"Notify",
+					"Daily coin limit for finishes reached; times still count",
+					"info"
+				)
+			end
+		end
 		if RaceRules.isRankable(run) then
 			-- The tower's day, not the clock: a finish just after midnight
 			-- on yesterday's tower belongs on yesterday's board.
@@ -394,31 +431,39 @@ local function touchingHazard(root: BasePart): boolean
 	return #Workspace:GetPartsInPart(root, hazardParams) > 0
 end
 
+local function watchPlayer(player: Player)
+	local root = rootOf(player)
+	if not root then
+		return
+	end
+	if root.Position.Y < VOID_HEIGHT then
+		fell(player, "fall")
+		return
+	end
+	if touchingHazard(root) then
+		fell(player, "hazard_hit")
+		return
+	end
+	local run = runs[player]
+	if run and not run.finished and not run.suspicious then
+		local velocity = root.AssemblyLinearVelocity
+		local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
+		local count, flag = RaceRules.speedSample(strikes[player] or 0, speed)
+		strikes[player] = count
+		if flag then
+			run.suspicious = true
+		end
+	end
+end
+
 local function watchPlayers()
 	while true do
 		task.wait(WATCH_SECONDS)
 		for _, player in Players:GetPlayers() do
-			local root = rootOf(player)
-			if not root then
-				continue
-			end
-			if root.Position.Y < VOID_HEIGHT then
-				fell(player, "fall")
-				continue
-			end
-			if touchingHazard(root) then
-				fell(player, "hazard_hit")
-				continue
-			end
-			local run = runs[player]
-			if run and not run.finished and not run.suspicious then
-				local velocity = root.AssemblyLinearVelocity
-				local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
-				local count, flag = RaceRules.speedSample(strikes[player] or 0, speed)
-				strikes[player] = count
-				if flag then
-					run.suspicious = true
-				end
+			-- One player's error must not stop fall and hazard checks for all.
+			local ok, err = pcall(watchPlayer, player)
+			if not ok then
+				warn("[RaceService] watch failed for", player.UserId, err)
 			end
 		end
 	end

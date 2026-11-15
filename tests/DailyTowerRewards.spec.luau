@@ -16,6 +16,21 @@ return function(test: (name: string, body: () -> ()) -> ())
 		assert(further == 2 * coins.perSegment, "only new segments should pay")
 	end)
 
+	test("finish payouts are capped per day and reset the next day", function()
+		local count = { day = 10, count = 0 }
+		local paid = 0
+		for _ = 1, coins.maxPaidFinishesPerDay + 5 do
+			local pays
+			pays, count = Rewards.finishPays(count, 10, coins)
+			if pays then
+				paid += 1
+			end
+		end
+		assert(paid == coins.maxPaidFinishesPerDay, `paid {paid} finishes`)
+		local pays = Rewards.finishPays(count, 11, coins)
+		assert(pays, "new day should pay again")
+	end)
+
 	test("a new day resets segment progress", function()
 		local paid, next = Rewards.segment({ day = 10, segment = 25 }, 11, 1, coins)
 		assert(

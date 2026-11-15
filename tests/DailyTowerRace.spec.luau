@@ -29,6 +29,20 @@ return function(test: (name: string, body: () -> ()) -> ())
 		assert(run.finished and not RaceRules.isRankable(run), "assisted run ranked")
 	end)
 
+	test("runs faster than the route allows are suspicious", function()
+		local minSeconds = RaceRules.minRunSeconds({ 300, 300, 300, 300, 300 })
+		assert(minSeconds == 1500 / RaceRules.MAX_ROUTE_SPEED, "min time wrong")
+		-- Every leg under MAX_PAD_SPEED, but the whole run is too quick.
+		local run = RaceRules.start(0)
+		for number = 1, 4 do
+			RaceRules.reachCheckpoint(run, number, number * 8, 300)
+		end
+		RaceRules.finish(run, 40, 300, minSeconds)
+		assert(run.finished and run.suspicious, "too-fast run not flagged")
+		local honest = fullRun({ 30, 60, 95, 130, 170 }, 100)
+		assert(not honest.suspicious, "honest run flagged")
+	end)
+
 	test("clean finished runs are rankable", function()
 		local run = fullRun({ 30, 60, 95, 130, 170 }, 100)
 		assert(RaceRules.isRankable(run), "clean run not rankable")
