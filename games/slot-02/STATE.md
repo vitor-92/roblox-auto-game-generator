@@ -26,12 +26,12 @@ Sem dados; jogo ainda não publicado ao vivo.
 
 ## Bugs
 
-- Plataformas móveis, elevadores e barras giratórias são peças ancoradas com CFrame trocado no servidor a cada Heartbeat. O personagem é simulado no cliente e esse movimento replica em degraus: provável tremor, jogador escorregando ou sendo lançado em elevador descendo (o que também pode acionar a checagem de velocidade). Correção: animar em cada cliente a partir de `Workspace:GetServerTimeNow()` (servidor passa a usar o mesmo relógio) ou usar peças soltas com `AlignPosition`/`PrismaticConstraint`. Achado da revisão de 2026-11-15, não confirmado no Studio.
 - Baixo: zerar `AssemblyLinearVelocity` no servidor ao teleportar não afeta o personagem, que é simulado no cliente; o jogador mantém a velocidade da queda. Aceitável por ora.
 
 ## Não verificado no Studio
 
 - Alcance dos layouts é um modelo conservador (WalkSpeed 16, JumpHeight 7.2); falta confirmar no Studio que os saltos mais difíceis são justos.
 - Spinner e lasers dependem de tempo, não cobertos pelo teste de alcance.
+- Animação no cliente (`MotionClient`, desde 2026-11-15): plataformas móveis, elevadores e a parte visível das barras giratórias andam em cada cliente pelo relógio do servidor; o servidor gira só um hitbox invisível com tag `Hazard`. Falta confirmar que o personagem anda junto sem tremer e que o hitbox bate com o que se vê.
 - `SegmentBuilder` nunca rodou: se o personagem acompanha plataforma móvel ancorada via `AssemblyLinearVelocity`, se a esteira empurra, se o toque na plataforma que some dispara.
 - Elevador (`moving` vertical) depende de o personagem subir junto com plataforma ancorada; com dois elevadores seguidos, as fases são independentes e o jogador pode ter de esperar.

@@ -7,8 +7,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
+local MotionClient = require(script.Parent.MotionClient)
 local RaceRules = require(ReplicatedStorage.Shared.RaceRules)
 local UIKit = require(ReplicatedStorage.CommonClient.UIKit)
+
+MotionClient.start()
 
 type State = {
 	state: string,

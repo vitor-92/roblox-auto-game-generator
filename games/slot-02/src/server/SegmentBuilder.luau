@@ -5,21 +5,31 @@
 --   -- result.model, result.landing (last path part), result.exit (CFrame)
 --
 -- `origin` is the top-center of the landing the segment starts from; local
--- +Z is the direction of travel. All moving parts are updated from one
--- Heartbeat connection. Moving and conveyor parts set
--- AssemblyLinearVelocity so characters standing on them are carried.
--- Hazards (spinner bars, active lasers) carry the "Hazard" tag; touching
+-- +Z is the direction of travel.
+--
+-- Characters are simulated on their own client, and anchored parts moved by
+-- the server replicate in steps, which makes riders stutter and slip. So
+-- moving platforms and spinner visuals are animated on each client
+-- (MotionClient), from attributes set here and the shared server clock.
+-- The server only animates what its own logic needs: an invisible spinner
+-- hitbox. Conveyors set AssemblyLinearVelocity so characters are carried.
+-- Hazards (spinner hitboxes, active lasers) carry the "Hazard" tag; touching
 -- them is handled by the run logic, not here.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
-local SegmentLayouts = require(game:GetService("ReplicatedStorage").Shared.SegmentLayouts)
+local Motion = require(ReplicatedStorage.Shared.Motion)
+local SegmentLayouts = require(ReplicatedStorage.Shared.SegmentLayouts)
 
 local SegmentBuilder = {}
 
 SegmentBuilder.HAZARD_TAG = "Hazard"
+-- Parts animated by each client; see MotionClient for the attributes.
+SegmentBuilder.CLIENT_MOTION_TAG = "ClientMotion"
 
 type Behavior = (now: number, dt: number) -> boolean -- returns false when finished
 
@@ -31,7 +41,8 @@ local function ensureRunning()
 		return
 	end
 	connection = RunService.Heartbeat:Connect(function(dt: number)
-		local now = os.clock()
+		-- Same clock as the clients, so server hitboxes match what they see.
+		local now = Workspace:GetServerTimeNow()
 		local index = 1
 		while index <= #behaviors do
 			if behaviors[index](now, dt) then
@@ -84,19 +95,15 @@ local function newPart(spec: SegmentLayouts.Part, theme: any, origin: CFrame): B
 end
 
 local function setupMoving(part: BasePart, spec: SegmentLayouts.Part, origin: CFrame)
-	local base = part.CFrame
-	local amplitude = origin:VectorToWorldSpace(vector(spec.motion or { 0, 0, 0 }))
-	local omega = 2 * math.pi / (spec.period or 4)
 	part.Color = part.Color:Lerp(Color3.new(1, 1, 1), 0.25)
-	addBehavior(function(now)
-		if not part.Parent then
-			return false
-		end
-		local phase = now * omega
-		part.CFrame = base + amplitude * math.sin(phase)
-		part.AssemblyLinearVelocity = amplitude * omega * math.cos(phase)
-		return true
-	end)
+	part:SetAttribute("MotionKind", "move")
+	part:SetAttribute("MotionBase", part.CFrame)
+	part:SetAttribute(
+		"MotionAmplitude",
+		origin:VectorToWorldSpace(vector(spec.motion or { 0, 0, 0 }))
+	)
+	part:SetAttribute("MotionPeriod", spec.period or 4)
+	CollectionService:AddTag(part, SegmentBuilder.CLIENT_MOTION_TAG)
 end
 
 local function setupConveyor(part: BasePart, spec: SegmentLayouts.Part, origin: CFrame)
@@ -129,18 +136,34 @@ local function setupVanishing(part: BasePart, spec: SegmentLayouts.Part, theme: 
 	end)
 end
 
-local function setupSpinner(part: BasePart, spec: SegmentLayouts.Part, theme: any)
+-- The visible bar spins on clients; an invisible copy spins on the server
+-- with the same clock and is the actual hazard.
+local function setupSpinner(part: BasePart, spec: SegmentLayouts.Part, theme: any, model: Model)
 	local base = part.CFrame
-	local omega = 2 * math.pi / (spec.period or 3)
+	local period = spec.period or 3
 	part.Color = color(theme.hazard)
 	part.Material = Enum.Material.Neon
 	part.CanCollide = false
-	CollectionService:AddTag(part, SegmentBuilder.HAZARD_TAG)
+	part:SetAttribute("MotionKind", "spin")
+	part:SetAttribute("MotionBase", base)
+	part:SetAttribute("MotionPeriod", period)
+	CollectionService:AddTag(part, SegmentBuilder.CLIENT_MOTION_TAG)
+
+	local hitbox = Instance.new("Part")
+	hitbox.Name = "SpinnerHitbox"
+	hitbox.Anchored = true
+	hitbox.CanCollide = false
+	hitbox.CanQuery = true
+	hitbox.Transparency = 1
+	hitbox.Size = part.Size
+	hitbox.CFrame = base
+	CollectionService:AddTag(hitbox, SegmentBuilder.HAZARD_TAG)
+	hitbox.Parent = model
 	addBehavior(function(now)
-		if not part.Parent then
+		if not hitbox.Parent then
 			return false
 		end
-		part.CFrame = base * CFrame.Angles(0, now * omega, 0)
+		hitbox.CFrame = base * CFrame.Angles(0, Motion.spin(now, period), 0)
 		return true
 	end)
 end
@@ -157,8 +180,7 @@ local function setupLaser(part: BasePart, spec: SegmentLayouts.Part, theme: any)
 			return false
 		end
 		-- On for 60% of each cycle, with a dim warning before it turns on.
-		local cycle = (now / period + phase) % 1
-		local on = cycle < 0.6
+		local on, warning = Motion.laser(now, period, phase)
 		if on ~= active then
 			active = on
 			if on then
@@ -167,7 +189,7 @@ local function setupLaser(part: BasePart, spec: SegmentLayouts.Part, theme: any)
 				CollectionService:RemoveTag(part, SegmentBuilder.HAZARD_TAG)
 			end
 		end
-		part.Transparency = if on then 0 elseif cycle > 0.85 then 0.5 else 0.9
+		part.Transparency = if on then 0 elseif warning then 0.5 else 0.9
 		return true
 	end)
 end
@@ -195,7 +217,7 @@ function SegmentBuilder.build(
 		elseif spec.kind == "vanishing" then
 			setupVanishing(part, spec, theme)
 		elseif spec.kind == "spinner" then
-			setupSpinner(part, spec, theme)
+			setupSpinner(part, spec, theme, model)
 		elseif spec.kind == "laser" then
 			setupLaser(part, spec, theme)
 		end
