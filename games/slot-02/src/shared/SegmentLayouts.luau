@@ -364,6 +364,84 @@ function layouts.dropdown(rng, difficulty)
 	return finish(builder, 1.5, 0.5)
 end
 
+-- Big platforms far apart, each a little lower: long jumps that use the
+-- drop to reach further.
+function layouts.islands(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	for _ = 1, 3 + difficulty do
+		local drop = lerp(1.5, 3, t) + rng:nextFloat()
+		local gap = lerp(4.5, 6.8, t) + rng:nextFloat() * 0.4
+		local x = math.clamp(builder.x + rng:nextInt(-3, 3), -6, 6)
+		step(builder, "platform", gap, -drop, x, 8, 8)
+	end
+	return finish(builder, 2, 1.5)
+end
+
+-- A narrow walkway crossed by blinking lasers.
+function layouts.laserBeam(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	local length = 36
+	local beam = step(builder, "platform", 2, 0.5, 0, lerp(3, 1.8, t), length)
+	local start = beam.position[3] - length / 2
+	local count = difficulty
+	for index = 1, count do
+		local laser: Part = {
+			kind = "laser",
+			position = { 0, top(beam) + 2, start + index * length / (count + 1) },
+			size = { 8, 0.4, 0.4 },
+			walkable = false,
+			period = lerp(3, 2.2, t),
+			phase = rng:nextFloat(),
+		}
+		add(builder, laser, false)
+	end
+	return finish(builder, 2, 0.5)
+end
+
+-- Platforms that slide along the direction of travel across a wide gap.
+function layouts.ferry(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	for _ = 1, 1 + math.ceil(difficulty / 2) do
+		local amplitude = lerp(4, 6, t)
+		-- Placed so that at the near end of its travel the ferry is a short
+		-- hop away, and at the far end it nearly reaches the next stop.
+		local part = step(builder, "moving", 2.5 + amplitude, 0, 0, 6, 6)
+		part.motion = { 0, 0, amplitude }
+		part.period = lerp(5, 3.5, t) + rng:nextFloat()
+		builder.z += amplitude
+	end
+	return finish(builder, 2.5, 0.5)
+end
+
+-- Climbing steps that drop away after a touch: no stopping.
+function layouts.collapse(_rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	for _ = 1, 4 + difficulty do
+		local size = lerp(5, 3.5, t)
+		local part = step(builder, "vanishing", lerp(1, 2.5, t), lerp(1.5, 2.8, t), 0, size, size)
+		part.delay = lerp(0.7, 0.4, t)
+		part.period = 3
+	end
+	return finish(builder, 2, 1)
+end
+
+-- Rising conveyors that push sideways while the player climbs.
+function layouts.windySteps(rng, difficulty)
+	local t = scale(difficulty)
+	local builder = newBuilder()
+	for _ = 1, 3 + difficulty do
+		local part = step(builder, "conveyor", lerp(1.5, 2.5, t), lerp(1.5, 2.5, t), 0, 7, 5)
+		local sign = if rng:nextFloat() < 0.5 then -1 else 1
+		part.direction = { sign, 0, 0 }
+		part.speed = lerp(5, 10, t)
+	end
+	return finish(builder, 2, 1)
+end
+
 SegmentLayouts.layouts = layouts
 
 function SegmentLayouts.build(segmentType: string, rng: any, difficulty: number): Layout
