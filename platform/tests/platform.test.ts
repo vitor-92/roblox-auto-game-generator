@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { blindCopy } from "../server/blind.js";
 import { decide, pickFocus, type Rules } from "../server/decision.js";
 import { frontMatter, judgeIdea, parseIdea, pillarScores, readCriteria, readIdeas, scoreIdea } from "../server/ideas.js";
 import { addShard, dayMetrics, emptyDay, type RawDay, shiftDay, summarize } from "../server/metrics.js";
@@ -117,6 +118,54 @@ describe("ideas and criteria", () => {
     expect(idea.verdict).toBe("blocked");
     expect(idea.failedRequirements).toContain("original");
     expect(scoreIdea(criteria, Object.fromEntries(criteria.criteria.map((c) => [c.id, 3])))).toBe(100);
+  });
+});
+
+describe("blind copy for the independent scorer", () => {
+  it("keeps the concept and hides scores, history, decisions and results", () => {
+    const copy = blindCopy(
+      [
+        "---",
+        "id: x",
+        "scores:",
+        "  icon: 3",
+        "---",
+        "# Game",
+        "",
+        "Primeira avaliação: nota 59, fraca em tudo.",
+        "",
+        "## Gancho",
+        "",
+        "Foguetes em tripulação.",
+        "",
+        "## Notas",
+        "",
+        "- Promessa no ícone 3: ótimo.",
+        "",
+        "## Riscos",
+        "",
+        "Escopo grande.",
+        "",
+        "## Decisão",
+        "",
+        "Aprovada pelo usuário.",
+      ].join("\n"),
+    );
+    expect(copy).toContain("Foguetes em tripulação.");
+    expect(copy).toContain("Escopo grande.");
+    expect(copy).not.toContain("icon: 3");
+    expect(copy).not.toContain("59");
+    expect(copy).not.toContain("ótimo");
+    expect(copy).not.toContain("Aprovada");
+  });
+
+  it("leaves no score in any real idea file", () => {
+    for (const idea of readIdeas()) {
+      const source = readFileSync(join(ROOT, "portfolio", "ideas", idea.file), "utf8");
+      const copy = blindCopy(source);
+      expect(copy).not.toMatch(/^scores:/m);
+      expect(copy).not.toMatch(/## (Notas|Decisão|Resultado)/);
+    }
   });
 });
 

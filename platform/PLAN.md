@@ -106,6 +106,8 @@ Conferir antes de construir: quais APIs públicas de jogos estão estáveis e se
 
 - 2026-11-17: critérios de ideias v2 na plataforma: nota por pilar com portão, selo de viabilidade e previsão nos cartões de ideia; pesos por pilar na aba de critérios.
 
+- 2026-11-17: prompts de ideias chamam as skills `/idea-new` e `/idea-review <id> <foco>`; `npm run blind -- <id>` gera a cópia sem notas para o avaliador.
+
 ## Marcos
 
 - **P1 — Painel**: visão do portfólio e página do jogo com dados do repositório e das métricas próprias; coletor de snapshots diários. Critério: o usuário vê o estado de todos os jogos sem abrir o VSCode.

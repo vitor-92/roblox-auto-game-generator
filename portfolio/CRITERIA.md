@@ -10,6 +10,8 @@ Nesta ordem: (1) o jogo atrai e retém muitos jogadores no Roblox; (2) esses jog
 
 ## Processo
 
+As skills fazem o processo: `/idea-new` gera ideias e fichas, `/idea-review <id>` melhora uma ideia fraca; as duas dão a nota pelo procedimento de `portfolio/BLIND_SCORING.md`.
+
 1. **Ideia** → um arquivo `portfolio/ideas/<id>.md` a partir de `portfolio/ideas/TEMPLATE.md`.
 2. **Nota às cegas** → quem propõe a ideia não dá a nota final. Um agente novo recebe só a ficha e as âncoras deste arquivo e pontua. Se as duas notas de um critério diferem em 2 pontos ou mais, a ficha registra as duas e vale a menor até haver prova.
 3. **Previsão** → a ficha registra, antes do protótipo, a faixa esperada de D1, sessão média e CCU em 14 dias.
@@ -121,4 +123,5 @@ Com 14 dias no ar e 200 sessões ou mais, registrar na ficha o bloco "Resultado"
 - **2026-11-16, Meteor Rush (encerrado antes do lançamento):** simulador de mineração clássico. Em teste, o usuário achou raso: gênero saturado, só progresso salvo, sem interação entre jogadores. Na v2: momento do mercado 0, motivo para voltar 1, jogar com amigos 1; portão de aquisição em 22%.
 - **2026-11-16, Star Garden:** crescimento offline, estoque que renova, evento coletivo e casa para exibir. Teste no Studio confirmou o ciclo. Resultado com jogadores pendente.
 - **2026-11-16, testes no Studio:** a IA escreve muito código sem rodar; os primeiros testes do usuário acharam problemas óbvios de usabilidade. Todo protótipo precisa de teste humano no M1.
+- **2026-11-17, primeira nota às cegas (Rocket Yard):** o avaliador independente baixou ícone e mercado de 2 para 1 e mostrou que o ponto fraco real era aquisição, não o que o proponente estava consertando. Quem propõe a ideia não enxerga o próprio gancho como genérico.
 - **2026-11-17, critérios v1:** um sistema de nota escrito sem testar contra jogos reais aprovava clones e reprovava o maior jogo da plataforma. Toda mudança de critério passa pela tabela de calibração antes de valer.

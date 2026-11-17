@@ -50,7 +50,7 @@ export function decide(
       verdict: "kill",
       title: "Encerrado",
       reason: `${name} foi encerrado; o slot pode receber um conceito novo.`,
-      prompt: `O ${id} está encerrado. Veja o ranking de portfolio/ideas (nota pelos critérios de portfolio/CRITERIA.md) e recomende a melhor ideia com nota de protótipo para ele; se nenhuma servir, proponha 3 novas como arquivos em portfolio/ideas a partir do TEMPLATE.md.`,
+      prompt: `O ${id} está encerrado. Se houver ideia com nota de protótipo em portfolio/ideas, recomende a melhor para ele; se não houver, rode /idea-new.`,
       priority: 1,
     };
   }
@@ -60,7 +60,7 @@ export function decide(
       verdict: "build",
       title: "Slot vazio",
       reason: "Nenhum jogo neste slot.",
-      prompt: `O ${id} está vazio. Veja o ranking de portfolio/ideas (critérios em portfolio/CRITERIA.md, mercado em portfolio/MARKET.md) e recomende a melhor ideia com nota de protótipo; se nenhuma servir, proponha 3 novas como arquivos em portfolio/ideas a partir do TEMPLATE.md.`,
+      prompt: `O ${id} está vazio. Se houver ideia com nota de protótipo em portfolio/ideas, recomende a melhor para ele; se não houver, rode /idea-new.`,
       priority: 2,
     };
   }

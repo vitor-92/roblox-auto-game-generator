@@ -6,6 +6,7 @@
     "dev": "concurrently -n api,web -c blue,green \"tsx watch server/index.ts\" \"vite\"",
     "server": "tsx server/index.ts",
     "snapshot": "tsx server/snapshot-cli.ts",
+    "blind": "tsx server/blind-cli.ts",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run"
   },

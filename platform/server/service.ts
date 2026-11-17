@@ -91,17 +91,17 @@ export async function gameDetail(slotId: string, days: number): Promise<GameDeta
   return { ...game, plan: readGamePlan(slot.slot) };
 }
 
-const NEW_IDEA_PROMPT =
-  "Proponha 3 ideias de projeto novas para o portfólio seguindo portfolio/CRITERIA.md e os dados de portfolio/MARKET.md. " +
-  "Para cada uma, crie portfolio/ideas/<id>.md a partir de portfolio/ideas/TEMPLATE.md, com requisitos, viabilidade e previsão. " +
-  "As notas não são suas: lance um agente novo que receba só a ficha e as âncoras do CRITERIA.md e pontue às cegas, com uma linha de justificativa por nota (nota 3 só com prova). " +
-  "Considere as lições do portfólio no fim do CRITERIA.md. Não escreva código de jogo.";
+// Prompts hand the work to the repository's skills (.claude/skills), which
+// carry the full procedure: reading criteria and market, blind scoring by a
+// fresh agent, updating the idea file and recording the decision.
+const NEW_IDEA_PROMPT = "/idea-new";
 
 // What to do with an idea: a prompt for the next step, or null.
 export function ideaPrompt(idea: Idea, criteria: ReturnType<typeof readCriteria>, freeSlots: string[]): string | null {
   if (idea.status === "rejected" || idea.status === "prototype") return null;
   if (idea.verdict === "blocked") {
-    return `A ideia ${idea.name} (portfolio/ideas/${idea.file}) falha nos requisitos ${idea.failedRequirements.join(", ")} de portfolio/CRITERIA.md. Proponha mudanças no conceito que resolvam isso, ou recomende descartar.`;
+    const names = idea.failedRequirements.map((id) => criteria.requirements.find((r) => r.id === id)?.name ?? id);
+    return `/idea-review ${idea.id} requisito falhando: ${names.join(", ")}`;
   }
   if (idea.verdict === "prototype") {
     const slot = idea.slot ?? freeSlots[0];
@@ -109,15 +109,13 @@ export function ideaPrompt(idea: Idea, criteria: ReturnType<typeof readCriteria>
       ? `Comece o protótipo de ${idea.name} no ${slot}: escreva games/${slot}/PLAN.md detalhado a partir de portfolio/ideas/${idea.file}, com M1 e M2 enxutos para o público 16+, atualize portfolio/slots.json e marque a ideia como prototype. Não publique ao vivo.`
       : `${idea.name} tem nota de protótipo, mas não há slot livre. Compare com os jogos atuais e recomende qual slot reciclar, ou se devo criar um universo novo.`;
   }
+  if (idea.failedGates.length > 0) return `/idea-review ${idea.id} ${idea.failedGates.join(" e ").toLowerCase()}`;
+  // Focus on the criteria losing the most points (weight x distance to 3).
   const weakest = [...criteria.criteria]
-    .sort((a, b) => (idea.scores[a.id] ?? 0) * b.weight - (idea.scores[b.id] ?? 0) * a.weight)
+    .sort((a, b) => b.weight * (3 - (idea.scores[b.id] ?? 0)) - a.weight * (3 - (idea.scores[a.id] ?? 0)))
     .slice(0, 2)
     .map((criterion) => criterion.name.toLowerCase());
-  if (idea.verdict === "review") {
-    const gates = idea.failedGates.length > 0 ? ` O pilar ${idea.failedGates.join(" e ")} está abaixo do portão.` : "";
-    return `A ideia ${idea.name} (portfolio/ideas/${idea.file}) tem nota ${idea.score}, na faixa de revisar.${gates} Proponha mudanças no conceito para melhorar ${weakest.join(" e ")}. Depois peça a um agente novo que reavalie as notas às cegas com as âncoras de portfolio/CRITERIA.md e atualize o arquivo.`;
-  }
-  return `A ideia ${idea.name} (portfolio/ideas/${idea.file}) tem nota ${idea.score}, abaixo da faixa de revisar. Diga se vale salvar algo dela como tema para outra ideia e marque como rejected com o motivo.`;
+  return `/idea-review ${idea.id} ${weakest.join(" e ")}`;
 }
 
 export function ideasOverview(): IdeasOverview & { prompts: Record<string, string | null> } {

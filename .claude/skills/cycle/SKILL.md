@@ -65,7 +65,7 @@ Se a validação falhar e não houver conserto no mesmo ciclo, desfaça a mudan�
 - O que depender de ação manual (criar game pass, trocar ícone, questionário de maturidade, teste no Studio) vai para "Aguardando humano" em `portfolio/STATE.md`, e o ciclo segue com outra tarefa.
 - Não ler nem imprimir o conteúdo de `.env`.
 - Jogos originais: nada de copiar nome, personagens, arte ou fases de jogo existente.
-- Conceito novo (slot vazio, encerrado ou ideia pedida): seguir `portfolio/CRITERIA.md` e `portfolio/MARKET.md`; cada ideia vira `portfolio/ideas/<id>.md` a partir do `TEMPLATE.md`, com requisitos e notas justificadas. Nada de código de jogo antes de o usuário escolher a ideia.
+- Conceito novo (slot vazio, encerrado ou ideia pedida): usar a skill `/idea-new`; para melhorar uma ideia fraca, `/idea-review <id>`. Nada de código de jogo antes de o usuário escolher a ideia.
 - Lição nova com jogo real (o que funcionou ou falhou e por quê) entra em "Lições do próprio portfólio" no `portfolio/CRITERIA.md`.
 - Texto de jogo sempre em inglês (idioma base); traduções para português e espanhol antes do lançamento.
 
