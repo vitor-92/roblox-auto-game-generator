@@ -19,6 +19,7 @@ return {
 		shop = { window = 0, bought = {} }, -- seed purchases in the current restock
 		harvested = 0,
 		mutated = 0,
+		materials = {}, -- [materialId] = count
 		onboarding = 0, -- furthest onboarding funnel step logged (see onboardingSteps)
 	},
 
@@ -65,6 +66,7 @@ return {
 			price = 75,
 			grow = 180,
 			color = { 235, 235, 255 },
+			material = { id = "fiber", amount = 1 },
 			stock = { chance = 0.6, min = 4, max = 8 },
 		},
 		glowcap = {
@@ -74,6 +76,7 @@ return {
 			price = 110,
 			grow = 240,
 			color = { 120, 255, 160 },
+			material = { id = "glow_spore", amount = 1 },
 			stock = { chance = 0.5, min = 3, max = 6 },
 		},
 		star_berry = {
@@ -112,6 +115,7 @@ return {
 			grow = 900,
 			regrow = 360,
 			color = { 140, 100, 70 },
+			material = { id = "star_wood", amount = 2 },
 			stock = { chance = 0.15, min = 1, max = 2 },
 		},
 		solar_sunflower = {
@@ -151,6 +155,25 @@ return {
 			color = { 40, 60, 160 },
 			stock = { chance = 0.008, min = 1, max = 1 },
 		},
+	},
+
+	-- Building materials. Garden ones come with harvests (plants[id].material);
+	-- meteor ones fall as fragments during showers.
+	materials = {
+		star_wood = { name = "Star Wood", color = { 150, 105, 70 } },
+		fiber = { name = "Moon Fiber", color = { 235, 235, 255 } },
+		glow_spore = { name = "Glow Spore", color = { 120, 255, 160 } },
+		space_rock = { name = "Space Rock", color = { 120, 115, 125 } },
+		star_iron = { name = "Star Iron", color = { 175, 180, 200 } },
+		star_crystal = { name = "Star Crystal", color = { 110, 220, 255 } },
+		void_shard = { name = "Void Shard", color = { 110, 40, 200 } },
+	},
+
+	-- Meteor fragments: chance an impact leaves one, and which one by weight.
+	fragments = {
+		chance = 0.6,
+		despawnSeconds = 120,
+		weights = { space_rock = 60, star_iron = 25, star_crystal = 12, void_shard = 3 },
 	},
 
 	-- Meteor mutations. A plant keeps up to `maxMutations` different ones;

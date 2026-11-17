@@ -106,6 +106,20 @@ function GardenRules.pickMutation(config: any, rng: any): string
 	end).id
 end
 
+-- Picks the fragment a meteor leaves, by weight. `rng` is a shared Rng.
+function GardenRules.pickFragment(config: any, rng: any): string
+	local options = {}
+	for id, weight in config.fragments.weights do
+		table.insert(options, { id = id, weight = weight })
+	end
+	table.sort(options, function(a, b)
+		return a.id < b.id
+	end)
+	return rng:weighted(options, function(option)
+		return option.weight
+	end).id
+end
+
 -- Coins per tile per hour of a plant at weight 1 with no mutation, used to
 -- check that rarer plants are always worth more of the player's space.
 function GardenRules.profitPerHour(plant: any): number

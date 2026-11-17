@@ -88,6 +88,26 @@ return function(test: (name: string, body: () -> ()) -> ())
 		assert((counts.nebula or 0) < 300, "nebula stays rare")
 	end)
 
+	test("materials are defined and fragments follow weights", function()
+		for id, plant in Config.plants do
+			if plant.material then
+				assert(Config.materials[plant.material.id], `{id} yields unknown material`)
+				assert(plant.material.amount > 0, `{id} material amount`)
+			end
+		end
+		for id in Config.fragments.weights do
+			assert(Config.materials[id], `fragment {id} is not a material`)
+		end
+		local rng = Rng.new(5)
+		local counts = {}
+		for _ = 1, 5000 do
+			local id = GardenRules.pickFragment(Config, rng)
+			counts[id] = (counts[id] or 0) + 1
+		end
+		assert(counts.space_rock > counts.star_crystal, "rock more common than crystal")
+		assert((counts.void_shard or 0) < 400, "void shard stays rare")
+	end)
+
 	test("neighbors stay inside the grid", function()
 		local function sorted(list)
 			table.sort(list)

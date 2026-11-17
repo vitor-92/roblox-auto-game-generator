@@ -65,6 +65,7 @@ function GardenService.statsFor(player: Player): { [string]: any }?
 		expansionCost = GardenRules.expansionCost(Config, data.tileCount),
 		harvested = data.harvested,
 		mutated = data.mutated,
+		materials = data.materials,
 	}
 end
 
@@ -144,8 +145,36 @@ local function plant(player: Player, index: number, plantId: string): { [string]
 	return { ok = true }
 end
 
+-- Adds building materials to the player's inventory.
+function GardenService.addMaterial(player: Player, id: string, amount: number)
+	local data = PlayerData.get(player)
+	if not data or not Config.materials[id] or amount <= 0 then
+		return
+	end
+	data.materials[id] = (data.materials[id] or 0) + amount
+	Telemetry.event(player, "material_" .. id, amount)
+end
+
+-- Tells the player which materials a harvest gave: "+2 Star Wood".
+local function announceGains(player: Player, gains: { [string]: number })
+	local parts = {}
+	for id, amount in gains do
+		table.insert(parts, `+{amount} {Config.materials[id].name}`)
+	end
+	if #parts > 0 then
+		table.sort(parts)
+		Net.fire(player, "Notify", table.concat(parts, ", "), "info")
+	end
+end
+
 -- Harvests one tile without sending stats; returns an error or nil.
-local function harvestOne(player: Player, data: any, index: number): string?
+-- Materials from the plant are added to the player and to `gains`.
+local function harvestOne(
+	player: Player,
+	data: any,
+	index: number,
+	gains: { [string]: number }
+): string?
 	local tile = data.tiles[tostring(index)]
 	if not tile then
 		return "Nothing planted"
@@ -160,6 +189,11 @@ local function harvestOne(player: Player, data: any, index: number): string?
 	table.insert(data.fruits, fruit)
 	data.tiles[tostring(index)] = after
 	data.harvested += 1
+	local material = Config.plants[tile.p].material
+	if material then
+		GardenService.addMaterial(player, material.id, material.amount)
+		gains[material.id] = (gains[material.id] or 0) + material.amount
+	end
 	drawTile(player, index)
 	Telemetry.event(player, "harvest_" .. tile.p)
 	return nil
@@ -173,10 +207,12 @@ local function harvest(player: Player, index: number): { [string]: any }
 	if not nearTile(player, index) then
 		return { ok = false, error = "Walk closer to your garden" }
 	end
-	local err = harvestOne(player, data, index)
+	local gains = {}
+	local err = harvestOne(player, data, index, gains)
 	if not err then
 		GardenService.onboard(player, "harvested")
 	end
+	announceGains(player, gains)
 	GardenService.sendStats(player)
 	return { ok = err == nil, error = err }
 end
@@ -187,10 +223,11 @@ local function harvestAll(player: Player): { [string]: any }
 		return { ok = false, count = 0 }
 	end
 	local count = 0
+	local gains = {}
 	for index = 1, data.tileCount do
 		local tile = data.tiles[tostring(index)]
 		if tile and nearTile(player, index) and GardenRules.isReady(Config, tile, os.time()) then
-			if harvestOne(player, data, index) then
+			if harvestOne(player, data, index, gains) then
 				break -- bag full
 			end
 			count += 1
@@ -199,6 +236,7 @@ local function harvestAll(player: Player): { [string]: any }
 	if count > 0 then
 		GardenService.onboard(player, "harvested")
 	end
+	announceGains(player, gains)
 	GardenService.sendStats(player)
 	return { ok = count > 0, count = count }
 end

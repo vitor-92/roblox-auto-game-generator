@@ -59,6 +59,48 @@ local function impactEffect(position: Vector3, color: Color3)
 	end)
 end
 
+-- A meteor fragment on the owner's plot; the owner collects it by
+-- touching it. It fades after a while if left alone.
+local function dropFragment(player: Player, position: Vector3)
+	local id = GardenRules.pickFragment(Config, rng)
+	local material = Config.materials[id]
+	local angle = rng:nextFloat() * 2 * math.pi
+	local fragment = Instance.new("Part")
+	fragment.Name = "Fragment_" .. id
+	fragment.Anchored = true
+	fragment.CanCollide = false
+	fragment.CanQuery = false
+	fragment.Size = Vector3.new(1.4, 1.4, 1.4)
+	fragment.Material = Enum.Material.Neon
+	fragment.Color = Color3.fromRGB(material.color[1], material.color[2], material.color[3])
+	fragment.CFrame = CFrame.new(
+		position + Vector3.new(math.cos(angle) * 3, 0.2, math.sin(angle) * 3)
+	) * CFrame.Angles(math.rad(45), math.rad(45), 0)
+	local light = Instance.new("PointLight")
+	light.Color = fragment.Color
+	light.Range = 8
+	light.Parent = fragment
+	fragment.Parent = folder
+
+	local collected = false
+	fragment.Touched:Connect(function(hit: BasePart)
+		local model = hit:FindFirstAncestorOfClass("Model")
+		if collected or not model or Players:GetPlayerFromCharacter(model) ~= player then
+			return
+		end
+		collected = true
+		fragment:Destroy()
+		GardenService.addMaterial(player, id, 1)
+		Net.fire(player, "Notify", `+1 {material.name}`, "info")
+		GardenService.sendStats(player)
+	end)
+	task.delay(Config.fragments.despawnSeconds, function()
+		if fragment.Parent then
+			fragment:Destroy()
+		end
+	end)
+end
+
 -- Applies a meteor hit on `index` of `player`'s plot.
 local function land(player: Player, index: number, position: Vector3)
 	if not player.Parent then
@@ -66,6 +108,9 @@ local function land(player: Player, index: number, position: Vector3)
 	end
 	local mutationId = GardenRules.pickMutation(Config, rng)
 	impactEffect(position, mutationColor(mutationId))
+	if rng:nextFloat() < Config.fragments.chance then
+		dropFragment(player, position)
+	end
 	local hits = { index }
 	for _, neighbor in GardenRules.neighbors(index, Config.map.garden.columns, Config.map.maxTiles) do
 		if rng:nextFloat() < Config.shower.neighborChance then
