@@ -359,6 +359,10 @@ function Controls:hideAim()
 end
 
 function Controls:placeLine(direction, range, ability, faint)
+	-- Studio recording autopilot (Room:applyAutopilot): the bot AI aims, not the mouse, so no guide.
+	if Players.LocalPlayer and Players.LocalPlayer:GetAttribute("Autopilot") then
+		return self:hideAim()
+	end
 	local at = self.game:playerSimPosition()
 	if not at then
 		return self:hideAim()
