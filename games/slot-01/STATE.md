@@ -29,4 +29,4 @@ Nenhum registrado.
 ## Não verificado no Studio
 
 - Nada do Star Garden rodou ainda. Pontos de risco: personagem levado ao terreno ao nascer (`PivotTo` adiado), toque nos canteiros (raycast só em canteiros liberados e nas plantas), prompts das lojas, relógio do cliente (`GetServerTimeNow`) contra `os.time` do servidor, chuva visível e mutação aplicada.
-- Primeira chuva começa 3 min depois de o servidor abrir; para testar mais rápido, baixar `Config.shower.firstDelay` só no teste.
+- Primeira chuva começa 3 min depois de o servidor abrir; no Studio, aos 30 s (`ShowerService`).

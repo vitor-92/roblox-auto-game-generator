@@ -8,6 +8,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
@@ -159,7 +160,11 @@ function ShowerService.start()
 	meteors.Parent = Workspace
 	folder = meteors
 
-	local origin = os.time()
+	-- In Studio the first shower comes after 30 s, so a playtest sees one.
+	local studioHead = if RunService:IsStudio()
+		then math.max(Config.shower.firstDelay - 30, 0)
+		else 0
+	local origin = os.time() - studioHead
 	task.spawn(function()
 		local wasActive = false
 		while true do
