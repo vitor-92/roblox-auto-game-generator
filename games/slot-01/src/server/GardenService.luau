@@ -62,6 +62,7 @@ function GardenService.statsFor(player: Player): { [string]: any }?
 		maxFruits = Config.maxFruits,
 		shop = data.shop,
 		tileCount = data.tileCount,
+		expansionCost = GardenRules.expansionCost(Config, data.tileCount),
 		harvested = data.harvested,
 		mutated = data.mutated,
 	}
@@ -202,6 +203,28 @@ local function harvestAll(player: Player): { [string]: any }
 	return { ok = count > 0, count = count }
 end
 
+-- Unlocks the next row of garden tiles for coins.
+local function expand(player: Player): { [string]: any }
+	local data = PlayerData.get(player)
+	if not data then
+		return { ok = false, error = "Still loading" }
+	end
+	local cost = GardenRules.expansionCost(Config, data.tileCount)
+	if not cost then
+		return { ok = false, error = "Your garden is already at full size" }
+	end
+	if data.coins < cost then
+		return { ok = false, error = "Not enough coins" }
+	end
+	data.coins -= cost
+	data.tileCount = math.min(data.tileCount + Config.expansion.step, Config.map.maxTiles)
+	drawAll(player)
+	Telemetry.event(player, "expand_garden", data.tileCount)
+	Telemetry.event(player, "coins_spent_expansion", cost)
+	GardenService.sendStats(player)
+	return { ok = true }
+end
+
 -- Adds a mutation to a planted tile (meteor impact). Returns the plant
 -- name when the mutation was new, nil otherwise.
 function GardenService.mutate(player: Player, index: number, mutationId: string): string?
@@ -290,6 +313,7 @@ function GardenService.start()
 	Net.handle("Plant", { tileIndex, Net.t.oneOf(ids) }, plant, { rate = 8, burst = 12 })
 	Net.handle("Harvest", { tileIndex }, harvest, { rate = 8, burst = 12 })
 	Net.handle("HarvestAll", {}, harvestAll, { rate = 1, burst = 2 })
+	Net.handle("Expand", {}, expand, { rate = 1, burst = 2 })
 
 	PlayerData.onLoaded(onLoaded)
 	local function watchSpawns(player: Player)

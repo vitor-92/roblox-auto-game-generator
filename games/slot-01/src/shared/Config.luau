@@ -26,6 +26,10 @@ return {
 	onboardingSteps = { "joined", "planted", "harvested", "sold", "saw_shower", "mutation" },
 
 	starterSeeds = { lunar_carrot = 3 },
+
+	-- Garden expansion: each purchase unlocks one more row of `step` tiles,
+	-- up to map.maxTiles. Cost of purchase k (1-based) = base * growth^(k-1).
+	expansion = { step = 6, base = 150, growth = 2.5 },
 	maxFruits = 300, -- fruit inventory cap; harvesting stops when full
 
 	rarities = { "common", "uncommon", "rare", "epic", "legendary", "mythic" },

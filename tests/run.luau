@@ -20,6 +20,7 @@ local SPECS = {
 	DailyTowerMotion = require("./DailyTowerMotion.spec"),
 	DailyTowerCosmetics = require("./DailyTowerCosmetics.spec"),
 	StarGarden = require("./StarGarden.spec"),
+	StarGardenEconomy = require("./StarGardenEconomy.spec"),
 }
 
 local passed, failed = 0, 0

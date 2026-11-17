@@ -115,6 +115,17 @@ function GardenRules.profitPerHour(plant: any): number
 	return (plant.price - plant.cost) * 3600 / plant.grow
 end
 
+-- Coins for the next garden expansion from `tileCount` tiles, or nil when
+-- the garden is already at the maximum.
+function GardenRules.expansionCost(config: any, tileCount: number): number?
+	if tileCount >= config.map.maxTiles then
+		return nil
+	end
+	local start = config.template.tileCount
+	local purchase = math.floor((tileCount - start) / config.expansion.step) + 1
+	return math.floor(config.expansion.base * config.expansion.growth ^ (purchase - 1) + 0.5)
+end
+
 -- Tiles next to `index` (up, down, left, right) inside a grid of `columns`
 -- and `count` tiles.
 function GardenRules.neighbors(index: number, columns: number, count: number): { number }

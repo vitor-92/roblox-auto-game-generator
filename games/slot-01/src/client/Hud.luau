@@ -104,6 +104,25 @@ function Hud.start()
 	list.Parent = bar
 	bar.Parent = gui
 
+	-- Garden expansion, above Harvest All; text and color follow the stats.
+	local expandButton = UIKit.button(gui, {
+		text = "Expand",
+		color = UIKit.theme.surface,
+		position = UDim2.new(1, -16, 1, -250),
+		anchor = Vector2.new(1, 1),
+		size = UDim2.fromOffset(180, 56),
+		textSize = 18,
+		onClick = function()
+			local result = ClientState.invoke("Expand")
+			if result and result.ok then
+				UIKit.notify("Garden expanded! +6 tiles", "success", 2)
+			elseif result and result.error then
+				UIKit.notify(result.error, "warning", 2)
+			end
+		end,
+	})
+	expandButton.Visible = false
+
 	UIKit.button(gui, {
 		text = "Harvest All",
 		color = UIKit.theme.success,
@@ -200,6 +219,16 @@ function Hud.start()
 		bagLabel.TextColor3 = if stats.fruits >= stats.maxFruits
 			then UIKit.theme.error
 			else UIKit.theme.text
+		local cost = stats.expansionCost
+		-- Shown once the player has sold something, so it does not distract
+		-- from the first plant-harvest-sell loop.
+		expandButton.Visible = cost ~= nil and stats.harvested > 0
+		if cost then
+			expandButton.Text = `Expand +6\n{UIKit.Layout.formatNumber(cost)} coins`
+			expandButton.BackgroundColor3 = if stats.coins >= cost
+				then UIKit.theme.success
+				else UIKit.theme.surface
+		end
 		local hint = Hints.pick(Config, stats :: any)
 		hintFrame.Visible = hint ~= nil
 		hintLabel.Text = hint or ""

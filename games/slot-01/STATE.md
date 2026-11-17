@@ -1,6 +1,6 @@
 # Star Garden — estado
 
-Marco atual: **M1 (horta e chuva) com código completo em 2026-11-16, aguardando teste no Studio**. Critério do M1: dá vontade de ficar até a próxima chuva e voltar quando a loja renovar. Plano fechado pelo usuário em 2026-11-16 (`PLAN.md`).
+Marco atual: **M2 (salvar e construir)**. M1 (horta e chuva) validado no Studio pelo usuário em 2026-11-16: plantar, colher, vender, comprar sementes e chuva com mutação funcionando. Plano fechado pelo usuário em 2026-11-16 (`PLAN.md`).
 
 ## Histórico do slot
 
@@ -13,8 +13,12 @@ Marco atual: **M1 (horta e chuva) com código completo em 2026-11-16, aguardando
 - [x] M1 cliente: `ClientState`, `Hud` (moedas, sacola, contagem da chuva, barra de sementes, Harvest All, dica), `GardenClient` (planta desenhada pelos atributos do canteiro, cresce, "Ready!", brilho e partículas da mutação; toque planta e colhe), `ShopClient` (janela da loja com estoque, preço e contagem até renovar; Mercado vende tudo)
 - [x] Primeiro teste no Studio (2026-11-16, usuário): dica mandava comprar sementes, mas não havia moedas nem loja à vista. Causas: (1) bug no `PlayerData` compartilhado: `onLoaded` usava `BindableEvent`, que copia tabelas, então as 3 sementes iniciais iam para uma cópia; trocado por lista de funções; (2) loja longe do terreno. Adicionados: botões Seeds / Sell / Garden no HUD que levam até a loja (e abrem a janela), ao Mercado (e vendem) e de volta ao terreno (remote `GoTo`); terrenos do meio entregues primeiro; semente de resgate para quem entrar sem moedas, sementes, plantas e frutas
 - [x] Segundo teste no Studio (2026-11-16, usuário, com print): nasce no terreno, sementes iniciais chegam, plantas crescem com contagem, dica e contagem da chuva aparecem. Corrigidos: botões Seeds/Sell/Garden sobrepostos (UIKit aumenta botões ao mínimo de toque; agora em coluna com UIListLayout), chão piscando por z-fighting (área da casa era placa fina sobre o chão; agora chão da horta e da casa são blocos lado a lado), placas "Empty plot" poluindo a praça (só aparecem em terreno com dono)
-- [ ] Terceiro teste no Studio: colher, vender, comprar semente, chuva e mutação (usuário)
-- [ ] M2: salvamento validado com crescimento offline, modo construção com blocos, materiais da horta e da chuva, bancada com 20 receitas, expansão de canteiros, simulação de economia
+- [x] Terceiro teste no Studio (2026-11-16, usuário): colher, vender, comprar sementes e chuva funcionando. Lojas abrem pelo HUD sem teleporte (pedido do usuário). **M1 fechado**
+- [x] M2: expansão de canteiros (+6 por compra até 60, custo 150 × 2,5ⁿ; botão Expand no HUD após a primeira colheita) e simulação de economia (`EconomySim` + `lune run tools/economy-sim/stargarden`). Jogador ativo simulado (2026-11-16): primeira colheita 30 s, incomum 1,5 min, rara 12,5 min, épica 57 min, 34 mil moedas/h com 1 h e 146 mil/h com 4 h, horta cheia em ~4 h. Lendária e mítica não aparecem em 4 h (estoque raro e estratégia simples do simulador); aceitável, rever com dados reais. Spec `StarGardenEconomy` trava as metas
+- [ ] M2: materiais da horta (madeira estelar, fibra, esporo) e da chuva (fragmentos no terreno, coletar ao tocar)
+- [ ] M2: modo construção (grade de 4 studs, formas e materiais, colocar, girar, remover, limite de 400 blocos, Loja de Construção)
+- [ ] M2: bancada com as primeiras 20 receitas (blocos e móveis)
+- [ ] M2: salvamento validado (precisa de "Enable Studio Access to API Services" no Studio) com crescimento offline e casa salva
 
 ## Experimentos
 
