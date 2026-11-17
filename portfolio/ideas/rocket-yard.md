@@ -17,15 +17,15 @@ requirements:
   serverAuthority: yes
   artFeasible: yes
 scores:
-  icon: 2
+  icon: 1
   shareable: 2
-  market: 2
+  market: 1
   firstMinutes: 2
-  comeBack: 2
-  friends: 1
+  comeBack: 3
+  friends: 2
   depth: 2
   repeatable: 3
-  ceiling: 1
+  ceiling: 2
 prediction:
   d1: sem previsão
   sessionMinutes: sem previsão
@@ -34,7 +34,7 @@ prediction:
 
 # Rocket Yard
 
-Plano detalhado em `games/slot-03/PLAN.md`, escrito antes destes critérios. Primeira avaliação (2026-11-17): nota 59, faixa de revisar, fraca em motivo para voltar e compras repetíveis. Esta versão propõe mudanças no conceito para esses dois pontos; se a ideia for escolhida, o `PLAN.md` precisa ser atualizado com elas antes de construir.
+Plano detalhado em `games/slot-03/PLAN.md`, escrito antes destes critérios. Revisado duas vezes em 2026-11-17: primeiro em motivo para voltar e compras repetíveis, depois em jogar com amigos e teto de gasto; se a ideia for escolhida, o `PLAN.md` precisa ser atualizado com elas antes de construir.
 
 ## Gancho
 
@@ -69,12 +69,31 @@ A fábrica continua como renda de base, com o teto de ausência de 4 horas.
 | Pular contrato | Produto | 19 | Troca um contrato do dia pelo próximo da lista fixa (nada sorteado) |
 | Impulso do servidor | Produto | 129 | Já no plano |
 | Pacote de dinheiro | Produto | 49 / 149 / 399 | Escalado à renda atual (já no plano) |
+| Encher o megafoguete | Produto | 79 | Completa o que falta para o servidor inteiro, com anúncio do comprador |
+| Itens da Galeria Exclusiva | Produto | 25 a 299 | Acabamentos e plataformas com preço fixo |
 
 Sem itens aleatórios pagos: a chance de planta rara vem só da expedição jogada, mostrada antes de partir; o Robux só encurta o tempo. O placar de altitude continua separando lançamentos com combustível premium.
 
-## Social
+## Jogar com amigos
 
-Todo o servidor vê os lançamentos e o placar de recordes; as janelas globais concentram lançamentos no mesmo momento. Ideia para depois: missão coletiva semanal (soma da altitude de todos do servidor até Marte).
+Mudanças propostas em 2026-11-17 (segunda revisão), para o jogo ser melhor em grupo:
+
+1. **Lançamento em tripulação.** De 2 a 4 jogadores sobem na mesma plataforma e montam um foguete só: cada um contribui com a peça de um encaixe (motor de um, tanque de outro). Na subida, todos precisam acertar a separação de estágio ao mesmo tempo; a sincronia dá bônus de altitude. Todos recebem a recompensa inteira, mais 25% por tripulante. Um botão "Chamar tripulação" manda o convite do Roblox para os amigos.
+2. **Megafoguete do servidor.** Na praça central há um foguete gigante que o servidor inteiro abastece doando combustível e ciência. Quando enche, sai um lançamento que todos assistem juntos, com contagem regressiva, e todos os que doaram ganham recompensa e chance de planta rara.
+3. **Emprestar peça.** Visitando a base de um amigo, dá para emprestar uma peça por um lançamento. Quem empresta ganha parte da ciência.
+4. **Contratos de dupla.** Um dos três contratos diários só se completa em tripulação.
+
+Os outros jogadores continuam vendo cada lançamento e o placar de recordes; as janelas globais concentram lançamentos no mesmo momento.
+
+## O que há para exibir (teto de gasto)
+
+Mudanças propostas em 2026-11-17 (segunda revisão), para existir status visível e disputado:
+
+1. **Acabamentos de foguete com raridade.** As expedições trazem pinturas, chamas coloridas e rastros em cinco raridades. O acabamento aparece no foguete, na plataforma e no céu durante o lançamento, com a etiqueta de raridade visível para o servidor.
+2. **Hangar de exibição.** Cada base tem um hangar aberto a visitantes, com os foguetes-troféu do jogador (um por destino alcançado) e os acabamentos raros expostos.
+3. **Placar semanal por destino** com o nome que o jogador deu ao foguete.
+4. **Galeria Exclusiva (Robux).** Pinturas, rastros e plataformas temáticas que só existem por compra direta, com preço fixo e nome visíveis (25 a 299 Robux), e itens de temporada que não voltam. Nada sorteado.
+5. **Trocas de acabamentos** entre jogadores, depois do lançamento, com proteção contra golpes.
 
 ## Público
 
@@ -82,24 +101,28 @@ Tema espacial e engenharia agradam a 16+ e adultos; visual de foguete e explosõ
 
 ## Arte e custo
 
-Foguetes, plataformas e sondas de formas simples; cenário por camadas com céu e partículas. Expedições e contratos são telas e tabelas, sem modelos novos. Reaproveita da base: `PlayerData`, `DailyReward`, `Leaderboard`, `Monetization`, `UIKit`; do Star Garden, a lógica de tempo real, janela global e "terminar agora".
+Foguetes, plataformas, hangar e sondas de formas simples; acabamentos são cor, material e partículas; cenário por camadas com céu e partículas. Expedições e contratos são telas e tabelas, sem modelos novos. Reaproveita da base: `PlayerData`, `DailyReward`, `Leaderboard`, `Monetization`, `UIKit`; do Star Garden, a lógica de tempo real, janela global e "terminar agora".
 
 
 ## Notas
 
-Critérios v2 (2026-11-17). Nota 65,0: aquisição 20 de 30, retenção 26,7 de 45, receita 18,3 de 25. Faixa de revisar.
+Critérios v2, nota às cegas de 2026-11-17: um agente novo recebeu só o conceito e as âncoras, sem notas nem histórico. Nota 69,3: aquisição 13,3 de 30 (passa o portão de 12 por pouco), retenção 34,3 de 45, receita 21,7 de 25. Faixa de revisar, a 0,7 do corte de protótipo.
 
-- Promessa no ícone 2: foguete subindo é claro.
-- Momentos compartilháveis 2: lançamento que explode ou bate recorde rende clipe ocasional.
-- Momento do mercado 2: tycoon tem demanda; foguete não está cheio de clones.
-- Primeiros 3 minutos 2: primeiro lançamento em 45 s, sozinho.
-- Motivo para voltar 2: expedições offline, janelas e contratos; o ciclo principal é ativo.
-- Jogar com amigos 1: os outros veem o lançamento, sem interação.
-- Profundidade 2: marcos, peças, fábrica, renascimento.
-- Compras repetíveis 3: terminar expedição, combustível, prolongar janela.
-- Teto de gasto 1: pouco para exibir além do recorde.
+| Critério | Proponente (antes da revisão) | Às cegas (vale) | Justificativa do avaliador |
+|---|---|---|---|
+| Promessa no ícone | 2 | 1 | "Monte, lance, distância vira dinheiro" já é a promessa de jogos de construir e lançar; genérica do gênero |
+| Momentos compartilháveis | 2 | 2 | Megafoguete, separação sincronizada e planta rara rendem clipe de vez em quando |
+| Momento do mercado | 2 | 1 | Tycoon cheio e a onda de "construa e lance" já passou do pico; o diferencial é de sistema, não de clique |
+| Primeiros 3 minutos | 2 | 2 | Lançar cabe em 1 minuto, mas sozinho |
+| Motivo para voltar | 2 | 3 | Expedições offline, janela a cada 2 h e contratos com sequência; prova: Grow a Garden |
+| Jogar com amigos | 1 | 2 | Tripulação, empréstimo e megafoguete são opcionais; o ciclo base é solo |
+| Profundidade | 2 | 2 | Semanas de progressão; trocas só depois, sem metajogo |
+| Compras repetíveis | 3 | 3 | Terminar expedição a cada ciclo; prova: Grow a Garden |
+| Teto de gasto | 1 | 2 | Raridade exibida no foguete e no hangar, mas não disputada sem trocas |
 
-Ponto fraco: jogar com amigos e teto de gasto. Viabilidade C: maior escopo do portfólio.
+Nenhum critério difere em 2 pontos ou mais. A revisão subiu jogar com amigos e teto de gasto de 1 para 2, como pretendido. O avaliador cita Build a Plane como jogo que já usa a mesma promessa; não confirmamos isso em fonte.
+
+Ponto fraco real, segundo o avaliador: aquisição. O que diferencia o conceito (expedições, janelas, tripulação) não aparece no ícone nem no primeiro minuto. Para passar de 70, o ícone precisa prometer algo próprio (por exemplo, o lançamento em tripulação ou o megafoguete do servidor como imagem principal) e a tripulação precisa fazer parte do ciclo, não ser bônus. Viabilidade C.
 
 ## Riscos
 
@@ -109,4 +132,4 @@ Ponto fraco: jogar com amigos e teto de gasto. Viabilidade C: maior escopo do po
 
 ## Decisão
 
-2026-11-17: conceito revisado pelo Claude (71,3 na v1). Pelos critérios v2 a nota é 65,0, faixa de revisar: não construir sem uma mecânica de grupo (lançamento cooperativo ou missão do servidor). Se um dia aprovado, atualizar `games/slot-03/PLAN.md` com expedições, janelas, contratos e os produtos novos antes do M1.
+2026-11-17: segunda revisão do conceito (jogar com amigos e teto de gasto) e primeira nota às cegas: 69,3, faixa de revisar. Não construir ainda. Próximo passo, se o usuário quiser insistir na ideia: refazer o gancho para a aquisição (ícone e primeiro minuto em torno da tripulação ou do megafoguete) e pedir nova nota às cegas. Se aprovado um dia, atualizar `games/slot-03/PLAN.md` antes do M1.
