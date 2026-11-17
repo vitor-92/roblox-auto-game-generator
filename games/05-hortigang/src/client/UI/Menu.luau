@@ -543,7 +543,7 @@ local function validateSelection(App)
 		sel.character = "carrot-sniper"
 	end
 	if not S.isMatchMode(sel.mode) then
-		sel.mode = S.QUICK_MATCH
+		sel.mode = "food-fight"
 	end
 	if not S.isBotLevel(sel.botLevel) then
 		sel.botLevel = "medium"
