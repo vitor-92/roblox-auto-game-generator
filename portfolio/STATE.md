@@ -2,7 +2,7 @@
 
 ## Foco atual
 
-Star Garden (01-star-garden): plano fechado pelo usuário em 2026-11-16; M1 (horta e chuva) com código completo, aguardando teste no Studio. Próximo: M2 (salvar e construir). Daily Tower (02-daily-tower) tem M1 a M3 em código e espera o teste no Studio para fechar M1 e seguir ao M4. Rocket Yard (03-rocket-yard) será reavaliado com o mesmo critério do Star Garden (gancho, retorno, social) antes de começar.
+Star Garden (01-star-garden): plano fechado pelo usuário em 2026-11-16; M1 (horta e chuva) com código completo, aguardando teste no Studio. Próximo: M2 (salvar e construir). Daily Tower (02-daily-tower) tem M1 a M3 em código e espera o teste no Studio para fechar M1 e seguir ao M4. Rocket Yard (03-rocket-yard): conceito "One Rocket" escolhido para protótipo em 2026-11-17, plano reescrito, M1 não iniciado.
 
 Plataforma web de gestão (`platform/PLAN.md`): P1 (painel) e P2 (decisão e prompts) em código desde 2026-11-17; rodar com `npm run dev` em `platform/`. Próximo: P3 (ideias e finanças) quando houver jogos no ar. Estratégia de negócio (meta de US$ 3.000/mês, fases, regras de decisão) em `portfolio/PLAN.md`, aprovada pelo usuário em 2026-11-16.
 
@@ -67,5 +67,6 @@ Nenhum aberto.
 - 2026-11-17: Daily Tower, revisão de conceito (`/idea-review`): corrida do servidor com itens e armadilhas, Modo Corda em dupla, pódio com replay, Coroa do Dia. Primeira nota às cegas: 56,7 (revisar; o proponente tinha dado 54,0 ao conceito antigo). Mercado e profundidade ficaram em 1 e o ícone caiu para 1. Recomendação: não construir a revisão agora; lançar o jogo como está para colher dados e investir em ideias novas.
 - 2026-11-17: Nonsenseauto, segunda revisão (`/idea-review`, mercado e compras repetíveis): Show de Aberrações com voto do servidor, esfriar a máquina por Robux a cada fusão, Receitas do Dia, Grande Show a cada 2 h. Nota às cegas de 63,3 para 72,7, faixa de protótipo por 2,7; mercado continua em 1. Tudo só no conceito; primeiro passo de construção sugerido é provar a montagem dos híbridos.
 - 2026-11-17: Rocket Yard, terceira revisão (`/idea-review`, ícone e mercado): vira "One Rocket", um foguete por servidor montado e pilotado por todos em rodadas de 4 minutos; saem a fábrica e o foguete individual. Nota às cegas de 69,3 para 75,3, faixa de protótipo (a maior do portfólio); primeiros 3 minutos caiu para 1 por causa da espera de quem entra no meio da rodada. Só conceito; o PLAN.md do slot ainda descreve o tycoon antigo.
+- 2026-11-17: Rocket Yard escolhido pelo usuário para protótipo. `games/03-rocket-yard/PLAN.md` reescrito para "One Rocket" (um foguete por servidor em rodadas), com solução para entrada no meio da rodada e sabotagem; slot em `building`; M1 ainda não iniciado.
 - 2026-11-17: idioma dos jogos (decisão do usuário): inglês como base, com traduções para português e espanhol antes do lançamento.
 - Regra adotada: nada que o cliente controla (velocidade, posição) basta para pagar moedas; pagamentos sempre têm teto ou dependem de checagem no servidor.

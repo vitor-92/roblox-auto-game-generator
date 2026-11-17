@@ -1,7 +1,7 @@
 ---
 id: rocket-yard
 name: Rocket Yard
-status: candidate
+status: prototype
 slot: 03-rocket-yard
 genre: space program tycoon
 author: Claude
@@ -34,7 +34,7 @@ prediction:
 
 # Rocket Yard
 
-Só conceito; nada construído. O `games/03-rocket-yard/PLAN.md` descreve a primeira versão (tycoon com foguete individual) e precisa ser reescrito se esta ideia for escolhida.
+Protótipo em `games/03-rocket-yard/`; plano em `games/03-rocket-yard/PLAN.md`. Nada construído ainda.
 
 ## Gancho
 
@@ -139,3 +139,5 @@ As provas citadas não foram confirmadas em fonte por nós.
 2026-11-17, terceira revisão (pedido do usuário, foco em promessa no ícone e momento do mercado): o centro do jogo muda de um tycoon com foguete individual para um foguete por servidor, montado e pilotado por todos em rodadas de 4 minutos ("One Rocket"); saem a fábrica, o foguete individual e as bases por jogador; ficam expedições, janela, contrato (agora do servidor) e acabamentos. Viabilidade de C para B. Nota de 69,3 para 75,3, faixa de protótipo; primeiros 3 minutos caiu para 1.
 
 Próximo passo: a ideia está pronta para o usuário decidir. Se seguir, o plano do jogo precisa resolver a entrada no meio da rodada antes de tudo (por exemplo, quem chega embarca do lado de fora do voo em curso, ou faz um lançamento de treino sozinho enquanto espera), definir a regra contra sabotagem e reescrever o `games/03-rocket-yard/PLAN.md`, que ainda descreve o tycoon antigo.
+
+2026-11-17: escolhida pelo usuário para protótipo no 03-rocket-yard. `PLAN.md` reescrito para este conceito, com a regra de entrada no meio da rodada (carona no voo em curso) e a regra contra sabotagem (voto de remoção, teto de perda de 30%, kit básico). M1: a rodada; M2: progressão, retorno e lançamento para 16+.

@@ -6,7 +6,7 @@ Jogos originais, um por universo (cinco hoje, até dez). Cada jogo vive em `game
 |---|---|---|---|
 | 01-star-garden | Star Garden | Horta, construção e coleção | Maior potencial de receita e retorno diário |
 | 02-daily-tower | Daily Tower | Obby procedural diário | Menor escopo; prova o ciclo completo |
-| 03-rocket-yard | Rocket Yard | Tycoon com lançamentos | Só conceito; em revisão |
+| 03-rocket-yard | Rocket Yard ("One Rocket") | Festa cooperativa em rodadas: um foguete por servidor | Protótipo iniciado em 2026-11-17; maior nota de ideia do portfólio (75,3) |
 | 04-nonsenseauto | Nonsenseauto | Coleção idle com personagens absurdos | Trazido pronto em 2026-11-17; mais perto do lançamento |
 | 05-hortigang | HortiGang | Brawler 3v3 | Trazido pronto em 2026-11-17; port de jogo próprio, nunca rodou no Roblox |
 
