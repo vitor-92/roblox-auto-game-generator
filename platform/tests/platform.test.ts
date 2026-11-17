@@ -94,7 +94,8 @@ describe("ideas and criteria", () => {
     const ideas = new Map(readIdeas().map((idea) => [idea.id, idea]));
     expect(ideas.get("star-garden")?.verdict).toBe("prototype");
     expect(ideas.get("meteor-rush")?.verdict).toBe("discard");
-    expect(ideas.get("rocket-yard")?.verdict).toBe("review");
+    // Candidates move as their concepts are revised; only calibration games are pinned.
+    expect(ideas.get("daily-tower")?.verdict).toBe("review");
     for (const idea of ideas.values()) {
       expect(idea.missingScores).toEqual([]);
       expect(idea.failedRequirements).toEqual([]);
