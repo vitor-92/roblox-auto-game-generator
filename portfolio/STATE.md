@@ -2,7 +2,7 @@
 
 ## Foco atual
 
-Meteor Rush (slot-01), marco M1. Daily Tower (slot-02) tem M1 a M3 em código desde 2026-11-16 e espera o teste no Studio para fechar M1 e seguir ao M4. Em seguida: Rocket Yard (slot-03).
+Star Garden (slot-01) **em fase de ideias com o usuário**: não escrever código do jogo até ele dizer que o plano está fechado (pedido de 2026-11-16). Enquanto isso, ciclos trabalham no Daily Tower (slot-02), que tem M1 a M3 em código e espera o teste no Studio para fechar M1 e seguir ao M4. Rocket Yard (slot-03) será reavaliado com o mesmo critério do Star Garden (gancho, retorno, social) antes de começar.
 
 ## Base compartilhada
 
@@ -27,7 +27,7 @@ Meteor Rush (slot-01), marco M1. Daily Tower (slot-02) tem M1 a M3 em código de
   - Game passes: VIP (249), Full Shop (149), Endless Tower Kit (199)
   - Servidores privados: ativar a 50 R$/mês
 - Adicionar à chave de API (create.roblox.com/dashboard/credentials, chave `autogaming`) o sistema **luau-execution-sessions** nos 3 universes, com leitura e escrita. Permite smoke test automático: rodar o servidor do jogo na nuvem a cada ciclo e checar se tudo carrega sem erro. Testado em 2026-11-15: `rbxcloud luau execute` respondeu `http 403: permission denied`.
-- Teste no Studio do Meteor Rush (slot-01), quando puder: `rojo serve games/slot-01`, conectar o plugin num place vazio, Play. Ver se meteoros caem com o círculo de aviso, se segurar o clique minera, se pisar na base vende, se a janela Upgrades compra. Mandar o Output.
+- Fechar as ideias do Star Garden (slot-01) em `games/slot-01/PLAN.md` e liberar o desenvolvimento.
 - Teste no Studio do Daily Tower (slot-02): rodar `rojo serve games/slot-02`, conectar o plugin Rojo num place vazio, dar Play e subir a torre. Relatar: a torre aparece? saltos parecem justos? plataforma móvel carrega o personagem? esteira empurra? plataforma que some funciona? erros no Output? M1 completo em código: deve dar para largar, ver o cronômetro no topo, passar os 4 checkpoints, voltar ao checkpoint ao cair e ver o tempo final. Esse teste fecha o M1.
 
 
@@ -41,4 +41,5 @@ Nenhum aberto.
 - 2026-11-15: `publish.ps1` tenta de novo em erros temporários (`409 Server is busy`, `429`, `5xx`) com esperas de 15, 45 e 90 s. O caminho de nova tentativa não foi exercitado de verdade; só o de sucesso.
 - 2026-11-15: sem execução no Roblox, cada ciclo de revisão procura erros de runtime à mão. Primeiro achado: `Metrics.dayKey` usava `os.date("!%Y-%m-%d")`, formato que a documentação do Roblox não garante (diz que o parâmetro deve ser `"*t"` ou `"!*t"`); trocado por `os.date("!*t")`. Revisão independente concluída: nada impede o servidor de subir; 8 bugs de comportamento, 6 corrigidos no mesmo dia (respawn sobrescrito pelo spawn, perigos que não detectavam jogador parado, funil de corrida registrado como onboarding, moedas do último segmento, ranking na virada do dia, remote de ranking sem ouvinte), 2 registrados no estado do Daily Tower.
 - 2026-11-16: segunda revisão independente (animação no cliente, loja, produtos, pulos, ofertas): 7 problemas, todos corrigidos. O grave: um exploit de teleporte permitia farmar moedas sem limite repetindo a torre. Agora corrida suspeita não paga, existe tempo mínimo de corrida calculado pela rota, e chegadas pagas têm teto diário (10). Também: `PlayerData.save` só confirma gravação real (antes, com o perfil travado em outro servidor, uma compra podia ser confirmada sem salvar), concessão de pulo não pode conceder duas vezes, laço de quedas protegido contra erro de um jogador, botões do `UIKit` com largura proporcional não crescem mais, painel de moedas abaixo da barra do Roblox, pisar no pad de largada não conta desistência.
+- 2026-11-16: slot-01 troca Meteor Rush por Star Garden (horta estelar, chuva de meteoros que muta plantas, casa com blocos, receitas, decoração exclusiva, pets interestelares). Motivo: mineração é gênero saturado, sem motivo de retorno nem interação social; os dois testes no Studio do usuário confirmaram que o ciclo era raso. Código de queda de meteoros, saves, telemetria e HUD reaproveitado; DataStore novo `stargarden_v1`.
 - Regra adotada: nada que o cliente controla (velocidade, posição) basta para pagar moedas; pagamentos sempre têm teto ou dependem de checagem no servidor.

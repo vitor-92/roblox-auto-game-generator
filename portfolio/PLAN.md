@@ -4,7 +4,7 @@ Três jogos originais, um por slot. Este arquivo cobre o que é comum aos três:
 
 | Slot | Jogo | Gênero | Papel no portfólio |
 |---|---|---|---|
-| slot-01 | Meteor Rush | Simulator de coleta | Maior potencial de receita |
+| slot-01 | Star Garden | Horta, construção e coleção | Maior potencial de receita e retorno diário |
 | slot-02 | Daily Tower | Obby procedural diário | Menor escopo; prova o ciclo completo |
 | slot-03 | Rocket Yard | Tycoon com lançamentos | Maior profundidade de progressão |
 
@@ -85,7 +85,7 @@ Sem tráfego inicial não há dado para evoluir nem receita.
 
 1. **Base compartilhada**: `PlayerData`, `Monetization`, `Net`, `Flags`, `UIKit`.
 2. **Daily Tower** até o marco M3 (jogável, salvando, com loja), publicado em teste privado.
-3. **Meteor Rush** até M3.
+3. **Star Garden** até M3 (substituiu o Meteor Rush em 2026-11-16).
 4. **Rocket Yard** até M3.
 5. Lançamento público um por vez, começando pelo que estiver mais sólido, e início do ciclo de evolução.
 
