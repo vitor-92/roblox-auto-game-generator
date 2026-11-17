@@ -25,7 +25,7 @@ Melhora o conceito de uma ficha e mede o efeito com uma nota independente. `$ARG
 - Corte o que a mudança tornou desnecessário: revisões só somam escopo e pioram a viabilidade. Reavalie `viability`.
 - Mantenha as regras: original, sem aleatório pago, servidor com autoridade, celular primeiro, arte viável.
 
-Reescreva as seções do conceito na ficha como o estado atual do jogo, sem marcas de "mudança proposta" (o histórico fica na seção "Decisão"). Se a ideia tem `games/<slot>/PLAN.md`, não mexa nele agora.
+Reescreva as seções do conceito na ficha como o estado atual do jogo, sem marcas de "mudança proposta" (o histórico fica na seção "Decisão"). Se a ideia tem `games/<nn-nome>/PLAN.md`, não mexa nele agora.
 
 ## 3. Nova nota às cegas
 

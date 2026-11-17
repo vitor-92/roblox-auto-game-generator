@@ -2,7 +2,7 @@
 id: meteor-rush
 name: Meteor Rush
 status: rejected
-slot: slot-01
+slot: 01-star-garden
 genre: mining simulator
 author: Claude
 date: 2026-11-14

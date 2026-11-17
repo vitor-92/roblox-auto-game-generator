@@ -1,0 +1,30 @@
+{
+  "name": "05-hortigang",
+  "servePort": 34885,
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "Server": { "$path": "src/server" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": { "$path": "src/client" }
+      },
+      "$properties": { "CameraMaxZoomDistance": 400 }
+    },
+    "Players": { "$properties": { "CharacterAutoLoads": false } },
+    "Lighting": {
+      "$properties": {
+        "Ambient": [0.55, 0.55, 0.6],
+        "OutdoorAmbient": [0.6, 0.6, 0.6],
+        "Brightness": 2.4,
+        "ClockTime": 14.5,
+        "GlobalShadows": false
+      }
+    },
+    "SoundService": { "$properties": { "RespectFilteringEnabled": true } }
+  }
+}

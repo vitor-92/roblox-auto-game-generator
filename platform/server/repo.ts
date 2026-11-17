@@ -86,8 +86,9 @@ export function readGameState(slot: string): GameState | null {
   return text ? parseGameState(text) : null;
 }
 
+// Imported games keep their plan in docs/PLANO.md.
 export function readGamePlan(slot: string): string | null {
-  return readText(`games/${slot}/PLAN.md`);
+  return readText(`games/${slot}/PLAN.md`) ?? readText(`games/${slot}/docs/PLANO.md`);
 }
 
 export function readPortfolioState(): PortfolioState {

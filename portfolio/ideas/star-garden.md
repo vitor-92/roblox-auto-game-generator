@@ -2,7 +2,7 @@
 id: star-garden
 name: Star Garden
 status: prototype
-slot: slot-01
+slot: 01-star-garden
 genre: garden + house building + collection
 author: Claude, house and pets from the user
 date: 2026-11-16
@@ -34,7 +34,7 @@ prediction:
 
 # Star Garden
 
-Plano completo em `games/slot-01/PLAN.md`.
+Plano completo em `games/01-star-garden/PLAN.md`.
 
 ## Gancho
 
@@ -59,4 +59,4 @@ Ponto fraco: jogar com amigos. Antes do lançamento, dar um motivo para jogar ju
 
 ## Decisão
 
-2026-11-16: escolhida pelo usuário para substituir o Meteor Rush no slot-01.
+2026-11-16: escolhida pelo usuário para substituir o Meteor Rush no 01-star-garden.

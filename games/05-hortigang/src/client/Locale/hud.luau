@@ -1,0 +1,102 @@
+--!nocheck
+-- Translations: ["Portuguese text"] = { en = "...", es = "..." }.
+-- The match: HUD (UI/Hud), floating words and flashes (Game), status banners (Match), fallback menu (init.client).
+return {
+	-- Hud: room panel and controls
+	["bots fáceis"] = { en = "easy bots", es = "bots fáciles" },
+	["bots médios"] = { en = "medium bots", es = "bots medios" },
+	["bots difíceis"] = { en = "hard bots", es = "bots difíciles" },
+	["níveis iguais"] = { en = "equal levels", es = "niveles iguales" },
+	["Sala {code}"] = { en = "Room {code}", es = "Sala {code}" },
+	["Ir pro azul"] = { en = "Go to blue", es = "Ir al azul" },
+	["Ir pro vermelho"] = { en = "Go to red", es = "Ir al rojo" },
+	["SUPER"] = { en = "SUPER", es = "SÚPER" },
+	["Você"] = { en = "You", es = "Tú" },
+
+	-- Hud: pause menu and end screen
+	["Menu"] = { en = "Menu", es = "Menú" },
+	["Pausado"] = { en = "Paused", es = "En pausa" },
+	["Online a partida não pausa: seu boneco fica parado enquanto o menu está aberto. Se sair, um bot assume a sua vaga."] = {
+		en = "Online matches don't pause: your character stands still while the menu is open. If you leave, a bot takes your spot.",
+		es = "En línea la partida no se pausa: tu personaje se queda quieto mientras el menú está abierto. Si sales, un bot toma tu lugar.",
+	},
+	["Continuar"] = { en = "Continue", es = "Continuar" },
+	["Sair para o menu"] = { en = "Exit to menu", es = "Salir al menú" },
+	["Jogar de novo"] = { en = "Play again", es = "Jugar de nuevo" },
+	["Próxima partida em instantes…"] = { en = "Next match in a moment…", es = "Próxima partida en un momento…" },
+	["FIM"] = { en = "END", es = "FIN" },
+	["EMPATE!"] = { en = "DRAW!", es = "¡EMPATE!" },
+	["VITÓRIA!"] = { en = "VICTORY!", es = "¡VICTORIA!" },
+	["DERROTA…"] = { en = "DEFEAT…", es = "DERROTA…" },
+	["Último vegetal de pé!"] = { en = "Last veggie standing!", es = "¡Último vegetal en pie!" },
+	["Quem venceu: {name}"] = { en = "Winner: {name}", es = "Ganó: {name}" },
+	["Ninguém sobrou."] = { en = "Nobody was left.", es = "No quedó nadie." },
+	["Destaque"] = { en = "MVP", es = "Destacado" },
+	["Mais cura"] = { en = "Most healing", es = "Más curación" },
+	["Mais dano"] = { en = "Most damage", es = "Más daño" },
+	["{n} nocaute"] = { en = "{n} knockout", es = "{n} nocaut" },
+	["{n} nocautes"] = { en = "{n} knockouts", es = "{n} nocauts" },
+	["{n} de dano"] = { en = "{n} damage", es = "{n} de daño" },
+	["{n} de cura"] = { en = "{n} healing", es = "{n} de curación" },
+
+	-- Hud: respawn
+	["Virou salada! Assistindo até o fim…"] = { en = "You're salad! Watching until the end…", es = "¡Quedaste hecho ensalada! Mirando hasta el final…" },
+	["Virou purê! Voltando em {n}…"] = { en = "Mashed! Back in {n}…", es = "¡Hecho puré! Vuelves en {n}…" },
+
+	-- Hud: objective line
+	["Zona disputada!"] = { en = "Zone contested!", es = "¡Zona en disputa!" },
+	["Zona é sua!"] = { en = "The zone is yours!", es = "¡La zona es tuya!" },
+	["Inimigos na zona!"] = { en = "Enemies in the zone!", es = "¡Enemigos en la zona!" },
+	["Zona livre: entre nela"] = { en = "Zone is free: get in", es = "Zona libre: entra" },
+	["Você leva {n} saco: leve ao seu compostor!"] = { en = "You carry {n} bag: take it to your composter!", es = "Llevas {n} saco: ¡llévalo a tu compostera!" },
+	["Você leva {n} sacos: leve ao seu compostor!"] = { en = "You carry {n} bags: take them to your composter!", es = "Llevas {n} sacos: ¡llévalos a tu compostera!" },
+	["Pegue o adubo no meio · {n} entregas vencem"] = { en = "Grab compost in the middle · {n} deliveries win", es = "Toma el abono del centro · {n} entregas ganan" },
+	["Saída de bola…"] = { en = "Kickoff…", es = "Saque inicial…" },
+	["Empurre a melancia pro gol de cima · {n} gols vencem"] = { en = "Push the melon into the top goal · {n} goals win", es = "Empuja la sandía al arco de arriba · {n} goles ganan" },
+	["Nova batata chegando…"] = { en = "New potato incoming…", es = "Llega una papa nueva…" },
+	["A batata está com você! Acerte um inimigo"] = { en = "You have the potato! Hit an enemy", es = "¡Tienes la papa! Golpea a un enemigo" },
+	["Batata com seu time"] = { en = "Your team has the potato", es = "Tu equipo tiene la papa" },
+	["Batata com o inimigo: fuja!"] = { en = "The enemy has the potato: run!", es = "El enemigo tiene la papa: ¡huye!" },
+	["{n} de pé"] = { en = "{n} standing", es = "{n} en pie" },
+	["o trator está arando: fique no círculo!"] = { en = "the tractor is plowing: stay in the circle!", es = "el tractor está arando: ¡quédate en el círculo!" },
+	["o trator já vem…"] = { en = "the tractor is coming…", es = "ya viene el tractor…" },
+	["Horta Mãe · onda {n}"] = { en = "Mother Garden · wave {n}", es = "Huerta Madre · oleada {n}" },
+
+	-- Game: floating words and flashes
+	["PLOFT!"] = { en = "SPLAT!", es = "¡PLAF!" },
+	["SPLASH!"] = { en = "SPLASH!", es = "¡SPLASH!" },
+	["PLOC!"] = { en = "THUD!", es = "¡PLOC!" },
+	["PISÃO!"] = { en = "STOMP!", es = "¡PISOTÓN!" },
+	["POP!"] = { en = "POP!", es = "¡POP!" },
+	["OPS!"] = { en = "OOPS!", es = "¡UPS!" },
+	["ABDUZIDO!"] = { en = "ABDUCTED!", es = "¡ABDUCIDO!" },
+	["SUPER!"] = { en = "SUPER!", es = "¡SÚPER!" },
+	["CHUVA DE ABÓBORAS!"] = { en = "PUMPKIN RAIN!", es = "¡LLUVIA DE CALABAZAS!" },
+	["LÁ VEM O FAZENDEIRO!"] = { en = "HERE COMES THE FARMER!", es = "¡AHÍ VIENE EL GRANJERO!" },
+	["CAOS!"] = { en = "CHAOS!", es = "¡CAOS!" },
+	["BÊNÇÃO DA LESMA!"] = { en = "SLUG BLESSING!", es = "¡BENDICIÓN DE LA BABOSA!" },
+	["BÊNÇÃO PRO OUTRO TIME…"] = { en = "BLESSING FOR THE OTHER TEAM…", es = "BENDICIÓN PARA EL OTRO EQUIPO…" },
+	["+ADUBO"] = { en = "+COMPOST", es = "+ABONO" },
+	["+{n} ADUBO"] = { en = "+{n} COMPOST", es = "+{n} ABONO" },
+	["-{n} sacos"] = { en = "-{n} bags", es = "-{n} sacos" },
+	["GOOOL!"] = { en = "GOOOAL!", es = "¡GOOOL!" },
+	["GOL DELES…"] = { en = "THEIR GOAL…", es = "GOL DE ELLOS…" },
+	["BATATA EM VOCÊ!"] = { en = "POTATO ON YOU!", es = "¡TE TOCÓ LA PAPA!" },
+	["BATATA!"] = { en = "POTATO!", es = "¡PAPA!" },
+	["TOMA A BATATA!"] = { en = "CATCH THE POTATO!", es = "¡TOMA LA PAPA!" },
+	["PASSOU!"] = { en = "PASSED!", es = "¡PASADA!" },
+	["BATATA FRITA!"] = { en = "FRIED POTATO!", es = "¡PAPA FRITA!" },
+	["BOOM! (seu time)"] = { en = "BOOM! (your team)", es = "¡BUM! (tu equipo)" },
+	["BOOM!"] = { en = "BOOM!", es = "¡BUM!" },
+	["PROTEGIDA!"] = { en = "SHIELDED!", es = "¡PROTEGIDA!" },
+
+	-- Match: status banners and ranked result
+	["Procurando partida…"] = { en = "Finding a match…", es = "Buscando partida…" },
+	["Procurando partida ranqueada…"] = { en = "Finding a ranked match…", es = "Buscando partida clasificatoria…" },
+	["RANQUEADA — Procurando jogadores… {n}s"] = { en = "RANKED — Finding players… {n}s", es = "CLASIFICATORIA — Buscando jugadores… {n}s" },
+	["{delta} pontos · {rank} · {points} pts"] = { en = "{delta} points · {rank} · {points} pts", es = "{delta} puntos · {rank} · {points} pts" },
+
+	-- init.client: fallback menu
+	["Jogar online"] = { en = "Play online", es = "Jugar en línea" },
+	["Treinar com bots"] = { en = "Train with bots", es = "Entrenar con bots" },
+}

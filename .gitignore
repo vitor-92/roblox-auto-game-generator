@@ -5,3 +5,4 @@ build/
 *.rbxlx.lock
 .env
 sourcemap.json
+node_modules/

@@ -2,7 +2,7 @@
 id: rocket-yard
 name: Rocket Yard
 status: candidate
-slot: slot-03
+slot: 03-rocket-yard
 genre: space program tycoon
 author: Claude
 date: 2026-11-17
@@ -34,7 +34,7 @@ prediction:
 
 # Rocket Yard
 
-Plano detalhado em `games/slot-03/PLAN.md`, escrito antes destes critérios. Revisado duas vezes em 2026-11-17: primeiro em motivo para voltar e compras repetíveis, depois em jogar com amigos e teto de gasto; se a ideia for escolhida, o `PLAN.md` precisa ser atualizado com elas antes de construir.
+Plano detalhado em `games/03-rocket-yard/PLAN.md`, escrito antes destes critérios. Revisado duas vezes em 2026-11-17: primeiro em motivo para voltar e compras repetíveis, depois em jogar com amigos e teto de gasto; se a ideia for escolhida, o `PLAN.md` precisa ser atualizado com elas antes de construir.
 
 ## Gancho
 
@@ -132,4 +132,4 @@ Ponto fraco real, segundo o avaliador: aquisição. O que diferencia o conceito 
 
 ## Decisão
 
-2026-11-17: segunda revisão do conceito (jogar com amigos e teto de gasto) e primeira nota às cegas: 69,3, faixa de revisar. Não construir ainda. Próximo passo, se o usuário quiser insistir na ideia: refazer o gancho para a aquisição (ícone e primeiro minuto em torno da tripulação ou do megafoguete) e pedir nova nota às cegas. Se aprovado um dia, atualizar `games/slot-03/PLAN.md` antes do M1.
+2026-11-17: segunda revisão do conceito (jogar com amigos e teto de gasto) e primeira nota às cegas: 69,3, faixa de revisar. Não construir ainda. Próximo passo, se o usuário quiser insistir na ideia: refazer o gancho para a aquisição (ícone e primeiro minuto em torno da tripulação ou do megafoguete) e pedir nova nota às cegas. Se aprovado um dia, atualizar `games/03-rocket-yard/PLAN.md` antes do M1.

@@ -1,8 +1,8 @@
 local Rng = require("../shared/client/Rng")
-local SegmentCatalog = require("../games/slot-02/src/shared/SegmentCatalog")
-local SegmentLayouts = require("../games/slot-02/src/shared/SegmentLayouts")
-local TowerGenerator = require("../games/slot-02/src/shared/TowerGenerator")
-local TowerPath = require("../games/slot-02/src/shared/TowerPath")
+local SegmentCatalog = require("../games/02-daily-tower/src/shared/SegmentCatalog")
+local SegmentLayouts = require("../games/02-daily-tower/src/shared/SegmentLayouts")
+local TowerGenerator = require("../games/02-daily-tower/src/shared/TowerGenerator")
+local TowerPath = require("../games/02-daily-tower/src/shared/TowerPath")
 
 -- Footprint of a segment in world XZ, as an axis-aligned box. Segments only
 -- face +Z or +X, so local boxes map to world boxes by swapping axes.

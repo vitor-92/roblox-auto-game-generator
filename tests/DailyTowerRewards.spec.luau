@@ -1,5 +1,5 @@
-local Config = require("../games/slot-02/src/shared/Config")
-local Rewards = require("../games/slot-02/src/shared/Rewards")
+local Config = require("../games/02-daily-tower/src/shared/Config")
+local Rewards = require("../games/02-daily-tower/src/shared/Rewards")
 
 local coins = Config.coins
 

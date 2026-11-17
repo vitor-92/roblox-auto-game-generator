@@ -1,0 +1,13 @@
+{
+  "name": "hortigang-audio-render",
+  "private": true,
+  "description": "Renders the web HortiGang Web Audio synthesis offline to WAV/OGG for Roblox",
+  "type": "module",
+  "scripts": {
+    "render": "node render.mjs",
+    "check": "node check.mjs"
+  },
+  "dependencies": {
+    "node-web-audio-api": "^2.2.0"
+  }
+}

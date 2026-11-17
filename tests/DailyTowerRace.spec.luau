@@ -1,4 +1,4 @@
-local RaceRules = require("../games/slot-02/src/shared/RaceRules")
+local RaceRules = require("../games/02-daily-tower/src/shared/RaceRules")
 
 local function fullRun(times: { number }, distance: number)
 	local run = RaceRules.start(0)

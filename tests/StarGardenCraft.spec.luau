@@ -1,6 +1,6 @@
-local Config = require("../games/slot-01/src/shared/Config")
-local BuildRules = require("../games/slot-01/src/shared/BuildRules")
-local CraftRules = require("../games/slot-01/src/shared/CraftRules")
+local Config = require("../games/01-star-garden/src/shared/Config")
+local BuildRules = require("../games/01-star-garden/src/shared/BuildRules")
+local CraftRules = require("../games/01-star-garden/src/shared/CraftRules")
 
 return function(test: (name: string, body: () -> ()) -> ())
 	test("every recipe uses real materials and makes real things", function()

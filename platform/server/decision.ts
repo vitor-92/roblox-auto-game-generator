@@ -89,6 +89,15 @@ export function decide(
   }
 
   // private-test or live: decide from data.
+  if (!slot.gameKey) {
+    return {
+      verdict: "collect",
+      title: "Ligar as métricas",
+      reason: "O jogo não grava métricas no formato do portfólio, então não há dados para decidir.",
+      prompt: `O ${name} (${id}) não tem gameKey em portfolio/slots.json nem grava em <gameKey>_metrics_v1. Ligue as métricas do portfólio nele (módulo Metrics de shared/src ou um equivalente dentro do jogo: sessões, minutos, novos jogadores, retorno D1 e D7, Robux, erros), defina o gameKey e valide com ./scripts/metrics.ps1 ${id}.`,
+      priority: 6,
+    };
+  }
   if (!summary) {
     return {
       verdict: "collect",

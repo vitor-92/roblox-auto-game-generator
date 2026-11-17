@@ -4,11 +4,11 @@
 local process = require("@lune/process")
 
 local Rng = require("../../shared/client/Rng")
-local Config = require("../../games/slot-01/src/shared/Config")
-local EconomySim = require("../../games/slot-01/src/shared/EconomySim")
-local GardenRules = require("../../games/slot-01/src/shared/GardenRules")
-local ShopRules = require("../../games/slot-01/src/shared/ShopRules")
-local ShowerRules = require("../../games/slot-01/src/shared/ShowerRules")
+local Config = require("../../games/01-star-garden/src/shared/Config")
+local EconomySim = require("../../games/01-star-garden/src/shared/EconomySim")
+local GardenRules = require("../../games/01-star-garden/src/shared/GardenRules")
+local ShopRules = require("../../games/01-star-garden/src/shared/ShopRules")
+local ShowerRules = require("../../games/01-star-garden/src/shared/ShowerRules")
 
 local minutes = tonumber(process.args[1]) or 240
 local result = EconomySim.run(Config, {

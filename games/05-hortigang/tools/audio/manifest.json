@@ -1,0 +1,161 @@
+[
+  {
+    "name": "shot",
+    "kind": "sfx",
+    "file": "out/sfx-shot.ogg",
+    "seconds": 0.099,
+    "volume": 0.332
+  },
+  {
+    "name": "pop",
+    "kind": "sfx",
+    "file": "out/sfx-pop.ogg",
+    "seconds": 0.09,
+    "volume": 0.208
+  },
+  {
+    "name": "super",
+    "kind": "sfx",
+    "file": "out/sfx-super.ogg",
+    "seconds": 0.379,
+    "volume": 0.172
+  },
+  {
+    "name": "hit",
+    "kind": "sfx",
+    "file": "out/sfx-hit.ogg",
+    "seconds": 0.106,
+    "volume": 0.332
+  },
+  {
+    "name": "hurt",
+    "kind": "sfx",
+    "file": "out/sfx-hurt.ogg",
+    "seconds": 0.17,
+    "volume": 0.233
+  },
+  {
+    "name": "ko",
+    "kind": "sfx",
+    "file": "out/sfx-ko.ogg",
+    "seconds": 0.431,
+    "volume": 0.329
+  },
+  {
+    "name": "boom",
+    "kind": "sfx",
+    "file": "out/sfx-boom.ogg",
+    "seconds": 0.373,
+    "volume": 0.619
+  },
+  {
+    "name": "big-boom",
+    "kind": "sfx",
+    "file": "out/sfx-big-boom.ogg",
+    "seconds": 0.691,
+    "volume": 1
+  },
+  {
+    "name": "pickup",
+    "kind": "sfx",
+    "file": "out/sfx-pickup.ogg",
+    "seconds": 0.186,
+    "volume": 0.205
+  },
+  {
+    "name": "deliver",
+    "kind": "sfx",
+    "file": "out/sfx-deliver.ogg",
+    "seconds": 0.352,
+    "volume": 0.233
+  },
+  {
+    "name": "goal",
+    "kind": "sfx",
+    "file": "out/sfx-goal.ogg",
+    "seconds": 0.652,
+    "volume": 0.181
+  },
+  {
+    "name": "pass",
+    "kind": "sfx",
+    "file": "out/sfx-pass.ogg",
+    "seconds": 0.15,
+    "volume": 0.219
+  },
+  {
+    "name": "shield",
+    "kind": "sfx",
+    "file": "out/sfx-shield.ogg",
+    "seconds": 0.11,
+    "volume": 0.128
+  },
+  {
+    "name": "win",
+    "kind": "sfx",
+    "file": "out/sfx-win.ogg",
+    "seconds": 0.646,
+    "volume": 0.152
+  },
+  {
+    "name": "lose",
+    "kind": "sfx",
+    "file": "out/sfx-lose.ogg",
+    "seconds": 0.858,
+    "volume": 0.211
+  },
+  {
+    "name": "overtime",
+    "kind": "sfx",
+    "file": "out/sfx-overtime.ogg",
+    "seconds": 0.462,
+    "volume": 0.131
+  },
+  {
+    "name": "chaos",
+    "kind": "sfx",
+    "file": "out/sfx-chaos.ogg",
+    "seconds": 0.758,
+    "volume": 0.131
+  },
+  {
+    "name": "bandinha",
+    "title": "Bandinha da Horta",
+    "kind": "music",
+    "file": "out/music-bandinha.ogg",
+    "seconds": 16,
+    "volume": 0.432,
+    "bpm": 120,
+    "loop": true
+  },
+  {
+    "name": "milharal",
+    "title": "Corrida no Milharal",
+    "kind": "music",
+    "file": "out/music-milharal.ogg",
+    "seconds": 14.545,
+    "volume": 0.288,
+    "bpm": 132,
+    "loop": true
+  },
+  {
+    "name": "galinheiro",
+    "title": "Briga no Galinheiro",
+    "kind": "music",
+    "file": "out/music-galinheiro.ogg",
+    "seconds": 13.913,
+    "volume": 0.287,
+    "bpm": 138,
+    "loop": true
+  },
+  {
+    "name": "colheita",
+    "title": "Festa da Colheita",
+    "kind": "music",
+    "file": "out/music-colheita.ogg",
+    "seconds": 15.484,
+    "volume": 0.352,
+    "bpm": 124,
+    "loop": true
+  }
+]

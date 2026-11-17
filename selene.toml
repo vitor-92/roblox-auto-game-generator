@@ -1,1 +1,2 @@
 std = "roblox"
+exclude = ["games/04-nonsenseauto/**", "games/05-hortigang/**"]

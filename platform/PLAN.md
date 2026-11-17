@@ -58,10 +58,10 @@ As regras ficam em um arquivo de configuração versionado, para ajustar limites
 
 Para cada recomendação, um prompt pronto para copiar e colar no Claude Code, por exemplo:
 
-- `/cycle slot-01 data` (leitura de métricas e hipótese);
+- `/cycle 01-star-garden data` (leitura de métricas e hipótese);
 - "No Star Garden, o funil perde 45% entre plantar e colher. Implemente atrás de Flags uma dica guiada até a primeira colheita e registre o experimento com D1 como métrica-alvo";
-- "Encerre o slot-03: marque como dead no slots.json, registre a decisão e prepare o slot para o conceito X";
-- "Comece o protótipo X no slot-04 seguindo o plano de uma página".
+- "Encerre o 03-rocket-yard: marque como dead no slots.json, registre a decisão e prepare o slot para o conceito X";
+- "Comece o protótipo X no 04-novo-jogo seguindo o plano de uma página".
 
 Os prompts usam os nomes reais de arquivos, métricas e skills do repositório. Um botão marca o prompt como executado, e a plataforma passa a esperar o efeito nos dados.
 

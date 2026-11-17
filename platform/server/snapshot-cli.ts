@@ -1,5 +1,5 @@
 // Saves daily metric snapshots for every game with players into
-// portfolio/metrics/<slot>/<day>.json (settled days only), so the history
+// portfolio/metrics/<nn-name>/<day>.json (settled days only), so the history
 // outlives the game's DataStore. Usage: npm run snapshot [-- days]
 
 import { readMetrics } from "./cloud.js";

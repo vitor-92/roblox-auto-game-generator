@@ -1,5 +1,5 @@
 # Read the daily metrics a slot's game wrote with the shared Metrics module.
-# Usage: ./scripts/metrics.ps1 slot-02 [-Days 7]
+# Usage: ./scripts/metrics.ps1 02-daily-tower [-Days 7]
 # Prints JSON: one entry per UTC day (newest first) with raw sums, maxima,
 # top errors and derived rates. Days without data have "players": 0.
 # Requires: ROBLOX_API_KEY (environment or .env) with DataStore read/list

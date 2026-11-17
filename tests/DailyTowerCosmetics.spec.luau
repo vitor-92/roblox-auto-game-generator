@@ -1,4 +1,4 @@
-local Cosmetics = require("../games/slot-02/src/shared/Cosmetics")
+local Cosmetics = require("../games/02-daily-tower/src/shared/Cosmetics")
 local Rng = require("../shared/client/Rng")
 
 return function(test: (name: string, body: () -> ()) -> ())

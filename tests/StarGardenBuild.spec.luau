@@ -1,5 +1,5 @@
-local Config = require("../games/slot-01/src/shared/Config")
-local BuildRules = require("../games/slot-01/src/shared/BuildRules")
+local Config = require("../games/01-star-garden/src/shared/Config")
+local BuildRules = require("../games/01-star-garden/src/shared/BuildRules")
 
 return function(test: (name: string, body: () -> ()) -> ())
 	test("grid covers the build area inside the plot", function()

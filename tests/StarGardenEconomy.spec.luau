@@ -1,12 +1,12 @@
--- Guards Star Garden's balance targets (games/slot-01/PLAN.md): fast first
+-- Guards Star Garden's balance targets (games/01-star-garden/PLAN.md): fast first
 -- harvest, steady climb through rarities, expansion as a long-term sink.
 -- If a Config change breaks these, rerun tools/economy-sim/stargarden.
 local Rng = require("../shared/client/Rng")
-local Config = require("../games/slot-01/src/shared/Config")
-local EconomySim = require("../games/slot-01/src/shared/EconomySim")
-local GardenRules = require("../games/slot-01/src/shared/GardenRules")
-local ShopRules = require("../games/slot-01/src/shared/ShopRules")
-local ShowerRules = require("../games/slot-01/src/shared/ShowerRules")
+local Config = require("../games/01-star-garden/src/shared/Config")
+local EconomySim = require("../games/01-star-garden/src/shared/EconomySim")
+local GardenRules = require("../games/01-star-garden/src/shared/GardenRules")
+local ShopRules = require("../games/01-star-garden/src/shared/ShopRules")
+local ShowerRules = require("../games/01-star-garden/src/shared/ShowerRules")
 
 return function(test: (name: string, body: () -> ()) -> ())
 	test("progression pace matches the plan", function()

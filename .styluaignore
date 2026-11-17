@@ -1,0 +1,3 @@
+# Imported games keep their own formatting (their stylua.toml); format them from inside their folder.
+games/04-nonsenseauto/
+games/05-hortigang/

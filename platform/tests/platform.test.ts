@@ -11,7 +11,7 @@ import type { MetricsSummary, Slot } from "../shared/types.js";
 const rules = JSON.parse(readFileSync(join(ROOT, "platform", "rules.json"), "utf8")) as Rules;
 
 const slot = (status: Slot["status"], rounds = 0): Slot => ({
-  slot: "slot-09",
+  slot: "09-test-game",
   universeId: 1,
   placeId: 1,
   status,
@@ -74,7 +74,7 @@ describe("repository parsing", () => {
   it("reads the real repository files", () => {
     const slots = readSlots();
     expect(slots.length).toBeGreaterThan(0);
-    expect(slots[0].slot).toMatch(/^slot-\d\d$/);
+    expect(slots[0].slot).toMatch(/^\d\d-[a-z-]+$/);
   });
 });
 
@@ -230,6 +230,13 @@ describe("decision engine", () => {
     expect(decide(slot("building"), buggy, null, rules).verdict).toBe("fix");
     const minor = parseGameState("## Tarefas\n\n- [ ] Task\n\n## Bugs\n\n- Baixo: cosmetic glitch\n");
     expect(decide(slot("building"), minor, null, rules).verdict).toBe("build");
+  });
+
+  it("asks to wire metrics for a live game that does not record them", () => {
+    const imported = { ...slot("private-test"), gameKey: null };
+    const result = decide(imported, null, null, rules);
+    expect(result.verdict).toBe("collect");
+    expect(result.title).toBe("Ligar as métricas");
   });
 
   it("asks for data before judging a live game", () => {

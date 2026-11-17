@@ -1,6 +1,6 @@
 local Rng = require("../shared/client/Rng")
-local SegmentCatalog = require("../games/slot-02/src/shared/SegmentCatalog")
-local TowerGenerator = require("../games/slot-02/src/shared/TowerGenerator")
+local SegmentCatalog = require("../games/02-daily-tower/src/shared/SegmentCatalog")
+local TowerGenerator = require("../games/02-daily-tower/src/shared/TowerGenerator")
 
 local DAY = 20407 -- 2025-11-15
 

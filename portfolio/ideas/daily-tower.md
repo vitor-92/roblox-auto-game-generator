@@ -2,7 +2,7 @@
 id: daily-tower
 name: Daily Tower
 status: prototype
-slot: slot-02
+slot: 02-daily-tower
 genre: daily procedural obby
 author: Claude
 date: 2026-11-14
@@ -34,7 +34,7 @@ prediction:
 
 # Daily Tower
 
-Plano completo em `games/slot-02/PLAN.md`. Avaliada depois de construída (M1 a M3 em código, sem teste do usuário ainda).
+Plano completo em `games/02-daily-tower/PLAN.md`. Avaliada depois de construída (M1 a M3 em código, sem teste do usuário ainda).
 
 ## Gancho
 

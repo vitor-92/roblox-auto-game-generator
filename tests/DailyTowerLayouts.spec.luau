@@ -1,6 +1,6 @@
 local Rng = require("../shared/client/Rng")
-local SegmentCatalog = require("../games/slot-02/src/shared/SegmentCatalog")
-local SegmentLayouts = require("../games/slot-02/src/shared/SegmentLayouts")
+local SegmentCatalog = require("../games/02-daily-tower/src/shared/SegmentCatalog")
+local SegmentLayouts = require("../games/02-daily-tower/src/shared/SegmentLayouts")
 
 local SEEDS = 200
 

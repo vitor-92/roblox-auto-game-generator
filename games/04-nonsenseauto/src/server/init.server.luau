@@ -1,0 +1,35 @@
+-- Server bootstrap. Order matters: modules register PlayerData.onLoaded callbacks
+-- in init order, and Economy.markLoaded must run after all of them.
+
+local Net = require(script.Net)
+local PlayerData = require(script.PlayerData)
+local World = require(script.World)
+local Passes = require(script.Passes)
+local Social = require(script.Social)
+local Economy = require(script.Economy)
+local Plots = require(script.Plots)
+local Events = require(script.Events)
+local Conveyor = require(script.Conveyor)
+local Retention = require(script.Retention)
+local Rebirth = require(script.Rebirth)
+local Monetization = require(script.Monetization)
+local Leaderboards = require(script.Leaderboards)
+
+Net.init()
+World.build()
+Passes.init()
+Social.init()
+Economy.init()
+Plots.init()
+Events.init()
+Conveyor.init()
+Retention.init()
+Rebirth.init()
+Monetization.init()
+Leaderboards.init()
+
+PlayerData.onLoaded(function(player)
+	Economy.markLoaded(player)
+end)
+
+PlayerData.init()

@@ -5,7 +5,7 @@ description: Roda um ciclo de trabalho autônomo no portfólio de jogos Roblox -
 
 # Ciclo do portfólio
 
-Um ciclo = uma unidade de trabalho concluída e validada. Argumentos opcionais: `$ARGUMENTS` pode conter um slot (`slot-02`) e/ou um modo (`build`, `bugs`, `data`, `review`). Sem argumentos, escolha sozinho.
+Um ciclo = uma unidade de trabalho concluída e validada. Argumentos opcionais: `$ARGUMENTS` pode conter um slot (`02-daily-tower`) e/ou um modo (`build`, `bugs`, `data`, `review`). Sem argumentos, escolha sozinho.
 
 ## 1. Ler o estado
 
@@ -13,7 +13,7 @@ Leia, nesta ordem:
 
 1. `portfolio/slots.json`
 2. `portfolio/STATE.md` (foco atual, base compartilhada, pendências humanas)
-3. `games/<slot>/STATE.md` e `games/<slot>/PLAN.md` do jogo em foco
+3. `games/<nn-nome>/STATE.md` e `games/<nn-nome>/PLAN.md` do jogo em foco
 4. `portfolio/PLAN.md` se ainda não estiver no contexto
 
 ## 2. Escolher uma tarefa
@@ -42,9 +42,9 @@ Uma tarefa por ciclo. Se ela for grande demais para terminar validada, divida e 
 
 1. `stylua games shared tests`
 2. `selene games shared` sem erros
-3. `rojo build games/<slot> -o build/<slot>.rbxl` para todo slot afetado (mudança em `shared/` afeta os três)
+3. `rojo build games/<nn-nome> -o build/<nn-nome>.rbxl` para todo slot afetado (mudança em `shared/` afeta os jogos 01 a 03; os jogos importados, 04 e 05, não usam `shared/` e seguem o `CLAUDE.md` da própria pasta)
 4. `lune run tests/run`; lógica pura nova ganha spec em `tests/`
-5. `./scripts/publish.ps1 <slot> -VersionType saved` para os slots afetados
+5. `./scripts/publish.ps1 <nn-nome> -VersionType saved` para os slots afetados
 6. Atualizar `STATE.md`: marcar o que foi feito, anotar o que não pôde ser verificado fora do Studio
 7. Commit com mensagem descrevendo a mudança
 
@@ -52,7 +52,7 @@ Se a validação falhar e não houver conserto no mesmo ciclo, desfaça a mudan�
 
 ## 5. Modo `data`
 
-1. Coletar métricas do jogo com `./scripts/metrics.ps1 <slot>` (se o script ainda não existir, a tarefa do ciclo é construí-lo, conforme `portfolio/STATE.md`).
+1. Coletar métricas do jogo com `./scripts/metrics.ps1 <nn-nome>` (se o script ainda não existir, a tarefa do ciclo é construí-lo, conforme `portfolio/STATE.md`).
 2. Anexar um resumo datado em "Métricas" no `STATE.md` do jogo.
 3. Comparar com a tabela de critérios de `portfolio/PLAN.md`.
 4. Achar o maior gargalo: etapa do funil com maior perda, erro mais frequente ou oferta que ninguém compra. No Daily Tower, a seção `segments` lista os tipos de segmento com mais desistência; o ajuste é baixar a dificuldade máxima ou o peso do tipo em `SegmentCatalog`, ou afrouxar o layout, sempre atrás de `Flags` quando for experimento.

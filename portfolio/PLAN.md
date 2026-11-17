@@ -1,12 +1,14 @@
 # Plano do portfólio
 
-Jogos originais, um por slot (três slots hoje, até dez). Este arquivo cobre o que é comum a todos: objetivo e estratégia, como geram renda, a base de código compartilhada, as métricas, as regras de decisão e a ordem de execução. O plano de cada jogo está em `games/<slot>/PLAN.md`.
+Jogos originais, um por universo (cinco hoje, até dez). Cada jogo vive em `games/<nn-nome>/`. Este arquivo cobre o que é comum a todos: objetivo e estratégia, como geram renda, a base de código compartilhada, as métricas, as regras de decisão e a ordem de execução. O plano de cada jogo está em `games/<slot>/PLAN.md`.
 
 | Slot | Jogo | Gênero | Papel no portfólio |
 |---|---|---|---|
-| slot-01 | Star Garden | Horta, construção e coleção | Maior potencial de receita e retorno diário |
-| slot-02 | Daily Tower | Obby procedural diário | Menor escopo; prova o ciclo completo |
-| slot-03 | Rocket Yard | Tycoon com lançamentos | Maior profundidade de progressão |
+| 01-star-garden | Star Garden | Horta, construção e coleção | Maior potencial de receita e retorno diário |
+| 02-daily-tower | Daily Tower | Obby procedural diário | Menor escopo; prova o ciclo completo |
+| 03-rocket-yard | Rocket Yard | Tycoon com lançamentos | Só conceito; em revisão |
+| 04-nonsenseauto | Nonsenseauto | Coleção idle com personagens absurdos | Trazido pronto em 2026-11-17; mais perto do lançamento |
+| 05-hortigang | HortiGang | Brawler 3v3 | Trazido pronto em 2026-11-17; port de jogo próprio, nunca rodou no Roblox |
 
 ## Objetivo e estratégia
 

@@ -1,5 +1,6 @@
-# Build one slot with Rojo and publish it to its universe through Open Cloud.
-# Usage: ./scripts/publish.ps1 slot-01 [-VersionType saved|published]
+# Build one game with Rojo and publish it to its universe through Open Cloud.
+# The argument is the game's folder name under games/ (its id in portfolio/slots.json).
+# Usage: ./scripts/publish.ps1 01-star-garden [-VersionType saved|published]
 # Requires: $env:ROBLOX_API_KEY, rbxcloud, and universeId/placeId filled in portfolio/slots.json.
 param(
     [Parameter(Mandatory = $true)][string]$Slot,
@@ -23,7 +24,14 @@ if (-not $entry.universeId -or -not $entry.placeId) { throw "Slot '$Slot' has no
 New-Item -ItemType Directory -Force "$root/build" | Out-Null
 $place = "$root/build/$Slot.rbxl"
 
-selene "$root/games/$Slot" "$root/shared"
+# Imported games carry their own selene.toml and are linted from their folder
+# (style warnings allowed); games on the shared base use the repository config.
+if (Test-Path "$root/games/$Slot/selene.toml") {
+    Push-Location "$root/games/$Slot"
+    try { selene --allow-warnings src } finally { Pop-Location }
+} else {
+    selene "$root/games/$Slot" "$root/shared"
+}
 if ($LASTEXITCODE -ne 0) { throw 'selene failed.' }
 
 rojo build "$root/games/$Slot" -o $place

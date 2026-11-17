@@ -1,0 +1,36 @@
+# HortiGang — estado
+
+Marco atual: **fase 6, polimento** (fases 1 a 5 feitas: sim, servidor, partida e menus). Plano em `docs/PLANO.md`; regras de port em `docs/PORTING.md`; notas de desenvolvimento em `CLAUDE.md` desta pasta. O design do jogo é o `docs/game-design.md` do repositório original (`mobish/repositories/mobishgames`).
+
+Trazido do repositório `hortigang` em 2026-11-17 (ele não tinha nenhum commit). Este jogo não usa a base compartilhada (`shared/`): tem simulação, rede, perfis e produtos próprios, testes próprios em `tests/` e publicação por `node scripts/cloud.mjs`.
+
+## Tarefas
+
+- [x] Fase 1: fundação (Rojo, Lune, Open Cloud, núcleo da sim, Scene3)
+- [x] Fase 2: simulação portada, 271 testes no Lune
+- [x] Fase 3: servidor (salas, bots, matchmaking, ranqueada, caixotes, perfis, loja, ranking, produtos)
+- [x] Fase 4: cliente da partida (13 personagens, 39 skins, 7 mapas, HUD, controles de PC e toque)
+- [x] Fase 5: menus em português, inglês e espanhol
+- [ ] Fase 6: abrir o jogo no Roblox (PC e celular) e conferir visual e desempenho; nada foi visto renderizado ainda
+- [ ] Fase 6: subir os sons (`node tools/audio/upload.mjs`; precisa do escopo `asset:write` na chave e de `npm install` em `tools/audio`)
+- [ ] Fase 6: criar os 4 produtos de Sementes Mágicas no Creator Hub (100, 500, 1000 e 2000 Sementes por 80, 400, 800 e 1600 Robux)
+- [ ] Fase 6: ícone e miniaturas
+- [ ] Métricas do portfólio: o jogo não grava em `<gameKey>_metrics_v1`. Ligar o módulo `Metrics` da base compartilhada (ou um equivalente) e definir `gameKey` em `portfolio/slots.json`
+- [ ] Fase 7: publicar e abrir o universo
+
+## Experimentos
+
+Nenhum.
+
+## Métricas
+
+Sem dados; universo privado.
+
+## Bugs
+
+Nenhum registrado.
+
+## Não verificado no Studio
+
+- O jogo inteiro: só foi testado sem Roblox (Lune e harness do servidor e do cliente).
+- A chave de API deste repositório precisa de acesso ao universo 10776791858 para publicar a partir daqui.

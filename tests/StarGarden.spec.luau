@@ -1,10 +1,10 @@
 local Rng = require("../shared/client/Rng")
-local Config = require("../games/slot-01/src/shared/Config")
-local GardenRules = require("../games/slot-01/src/shared/GardenRules")
-local Hints = require("../games/slot-01/src/shared/Hints")
-local PlotLayout = require("../games/slot-01/src/shared/PlotLayout")
-local ShopRules = require("../games/slot-01/src/shared/ShopRules")
-local ShowerRules = require("../games/slot-01/src/shared/ShowerRules")
+local Config = require("../games/01-star-garden/src/shared/Config")
+local GardenRules = require("../games/01-star-garden/src/shared/GardenRules")
+local Hints = require("../games/01-star-garden/src/shared/Hints")
+local PlotLayout = require("../games/01-star-garden/src/shared/PlotLayout")
+local ShopRules = require("../games/01-star-garden/src/shared/ShopRules")
+local ShowerRules = require("../games/01-star-garden/src/shared/ShowerRules")
 
 local function rarityIndex(rarity: string): number
 	return table.find(Config.rarities, rarity) or error(`unknown rarity {rarity}`)

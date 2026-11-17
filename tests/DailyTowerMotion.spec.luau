@@ -1,4 +1,4 @@
-local Motion = require("../games/slot-02/src/shared/Motion")
+local Motion = require("../games/02-daily-tower/src/shared/Motion")
 
 local function near(a: number, b: number): boolean
 	return math.abs(a - b) < 1e-6
