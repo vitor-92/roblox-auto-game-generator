@@ -4,7 +4,7 @@ Interface web para gerenciar a fábrica de protótipos: ler os dados de cada jog
 
 ## Papel no sistema
 
-O trabalho continua sendo feito pelo Claude Code neste repositório (skill `/cycle`). A plataforma não programa jogos: ela **enxerga** e **recomenda**.
+O trabalho continua sendo feito pelo Claude Code neste repositório (skill `/cycle`). A plataforma não programa jogos: ela **enxerga** e **recomenda**. A única coisa que ela grava é o status de uma ideia (descartar ou reativar), na ficha da própria ideia.
 
 ```
 Roblox (jogos no ar)
@@ -107,6 +107,8 @@ Conferir antes de construir: quais APIs públicas de jogos estão estáveis e se
 - 2026-11-17: critérios de ideias v2 na plataforma: nota por pilar com portão, selo de viabilidade e previsão nos cartões de ideia; pesos por pilar na aba de critérios.
 
 - 2026-11-17: prompts de ideias chamam as skills `/idea-new` e `/idea-review <id> <foco>`; `npm run blind -- <id>` gera a cópia sem notas para o avaliador.
+
+- 2026-11-17: botão "Descartar ideia" (com motivo obrigatório) e "Reativar" nos cartões de ideia. É a única escrita da plataforma: muda `status` no cabeçalho da ficha e acrescenta uma linha datada em "Decisão"; nada é commitado. Descartar a ficha não mexe no jogo nem no `slots.json`.
 
 ## Marcos
 

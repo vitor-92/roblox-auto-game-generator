@@ -3,10 +3,12 @@
 // leaves this process.
 
 import express from "express";
+import { setIdeaStatus } from "./ideas.js";
 import { clearCache, gameDetail, ideasOverview, knowledge, portfolio } from "./service.js";
 
 const PORT = 4310;
 const app = express();
+app.use(express.json({ limit: "10kb" }));
 
 app.get("/api/portfolio", async (_request, response) => {
   try {
@@ -35,6 +37,22 @@ app.get("/api/ideas", (_request, response) => {
     response.json(ideasOverview());
   } catch (error) {
     response.status(500).json({ error: error instanceof Error ? error.message : String(error) });
+  }
+});
+
+// The only write the platform does: an idea's status, with the reason
+// recorded in the idea file. Nothing is committed; git shows the change.
+app.post("/api/ideas/:id/status", (request, response) => {
+  const status = request.body?.status;
+  const reason = typeof request.body?.reason === "string" ? request.body.reason : "";
+  if (status !== "rejected" && status !== "candidate") {
+    response.status(400).json({ error: "status must be rejected or candidate" });
+    return;
+  }
+  try {
+    response.json(setIdeaStatus(request.params.id, status, reason));
+  } catch (error) {
+    response.status(400).json({ error: error instanceof Error ? error.message : String(error) });
   }
 });
 

@@ -1,11 +1,11 @@
 import clsx from "clsx";
-import { AlertTriangle, ChevronDown, Lightbulb, Plus, Sparkles } from "lucide-react";
+import { AlertTriangle, ChevronDown, Lightbulb, Plus, RotateCcw, Sparkles, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Criteria, Idea, IdeasOverview } from "../../../shared/types";
 import { api } from "../api";
 import { Markdown } from "../components/Markdown";
 import { IdeaVerdictBadge, PromptBox } from "../components/domain";
-import { Badge, Card, CardBody, CardHeader, EmptyState, PageHeader, Skeleton, Tabs } from "../ui";
+import { Badge, Button, Card, CardBody, CardHeader, EmptyState, PageHeader, Skeleton, Tabs } from "../ui";
 
 type Data = IdeasOverview & { prompts: Record<string, string | null> };
 type Filter = "candidates" | "prototype" | "rejected";
@@ -60,7 +60,99 @@ function ScoreDots({ value }: { value: number }) {
   );
 }
 
-function IdeaCard({ idea, criteria, prompt }: { idea: Idea; criteria: Criteria; prompt: string | null }) {
+// Discard (with a reason) or reactivate an idea. Writes the idea file through
+// the local API; the change shows up in git like any other edit.
+function StatusActions({ idea, onChanged }: { idea: Idea; onChanged: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const send = async (status: "rejected" | "candidate") => {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.setIdeaStatus(idea.id, status, reason);
+      setAsking(false);
+      setReason("");
+      onChanged();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (idea.status === "rejected") {
+    return (
+      <div className="flex items-center justify-between gap-3 border-t border-zinc-100 px-5 py-3 dark:border-zinc-800">
+        <span className="text-xs text-zinc-500 dark:text-zinc-400">{error ?? "Descartada. O motivo está na ficha."}</span>
+        <Button size="sm" icon={RotateCcw} disabled={busy} onClick={() => void send("candidate")}>
+          Reativar
+        </Button>
+      </div>
+    );
+  }
+
+  if (!asking) {
+    return (
+      <div className="flex justify-end border-t border-zinc-100 px-5 py-3 dark:border-zinc-800">
+        <Button size="sm" variant="ghost" icon={Trash2} onClick={() => setAsking(true)}>
+          Descartar ideia
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-2 border-t border-zinc-100 px-5 py-3 dark:border-zinc-800">
+      <label className="block text-sm font-medium text-zinc-800 dark:text-zinc-200" htmlFor={`reason-${idea.id}`}>
+        Por que descartar {idea.name}?
+      </label>
+      <textarea
+        id={`reason-${idea.id}`}
+        value={reason}
+        onChange={(event) => setReason(event.target.value)}
+        rows={2}
+        maxLength={500}
+        placeholder="O motivo fica registrado na ficha e vira lição para as próximas ideias."
+        className="focus-ring w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+      />
+      {idea.slot && (
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          Esta ideia está no {idea.slot}. Descartar a ficha não mexe no jogo nem no slot.
+        </p>
+      )}
+      {error && <p className="text-sm text-rose-600 dark:text-rose-400">{error}</p>}
+      <div className="flex justify-end gap-2">
+        <Button size="sm" variant="ghost" disabled={busy} onClick={() => setAsking(false)}>
+          Cancelar
+        </Button>
+        <Button
+          size="sm"
+          icon={Trash2}
+          disabled={busy || reason.trim().length < 3}
+          className="border-rose-200 text-rose-700 hover:bg-rose-50 dark:border-rose-500/30 dark:text-rose-300 dark:hover:bg-rose-500/10"
+          onClick={() => void send("rejected")}
+        >
+          Descartar
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function IdeaCard({
+  idea,
+  criteria,
+  prompt,
+  onChanged,
+}: {
+  idea: Idea;
+  criteria: Criteria;
+  prompt: string | null;
+  onChanged: () => void;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <Card className="flex flex-col">
@@ -149,6 +241,8 @@ function IdeaCard({ idea, criteria, prompt }: { idea: Idea; criteria: Criteria; 
         </div>
       )}
 
+      <StatusActions idea={idea} onChanged={onChanged} />
+
       <button
         onClick={() => setOpen(!open)}
         className="focus-ring mt-auto flex items-center justify-center gap-1 border-t border-zinc-100 py-2.5 text-sm font-medium text-zinc-600 hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-800/50"
@@ -168,14 +262,16 @@ function IdeaCard({ idea, criteria, prompt }: { idea: Idea; criteria: Criteria; 
 export function Ideas() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<Filter>("candidates");
+  // Until the user picks a tab, show the first one that has ideas.
+  const [chosen, setFilter] = useState<Filter | null>(null);
 
-  useEffect(() => {
+  const load = () => {
     api
       .ideas()
       .then(setData)
       .catch((reason: Error) => setError(reason.message));
-  }, []);
+  };
+  useEffect(load, []);
 
   if (error)
     return (
@@ -201,6 +297,8 @@ export function Ideas() {
     prototype: data.ideas.filter((idea) => idea.status === "prototype"),
     rejected: data.ideas.filter((idea) => idea.status === "rejected"),
   };
+  const order: Filter[] = ["candidates", "prototype", "rejected"];
+  const filter = chosen ?? order.find((key) => groups[key].length > 0) ?? "candidates";
   const shown = groups[filter];
 
   return (
@@ -245,7 +343,7 @@ export function Ideas() {
       ) : (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
           {shown.map((idea) => (
-            <IdeaCard key={idea.id} idea={idea} criteria={data.criteria} prompt={data.prompts[idea.id]} />
+            <IdeaCard key={idea.id} idea={idea} criteria={data.criteria} prompt={data.prompts[idea.id]} onChanged={load} />
           ))}
         </div>
       )}

@@ -1,7 +1,7 @@
 // Project ideas (portfolio/ideas/*.md) scored with the criteria in
 // portfolio/criteria.json, as explained in portfolio/CRITERIA.md.
 
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Criteria, Idea, IdeaVerdict, PillarScore } from "../shared/types.js";
 import { ROOT } from "./repo.js";
@@ -135,4 +135,33 @@ export function readKnowledge(): { market: string | null; criteriaDoc: string | 
     return existsSync(full) ? readFileSync(full, "utf8") : null;
   };
   return { market: read("portfolio/MARKET.md"), criteriaDoc: read("portfolio/CRITERIA.md") };
+}
+
+export type IdeaStatusChange = "rejected" | "candidate";
+
+// Returns the idea file with a new status in its front matter and a dated
+// line appended to its "Decisão" section. Pure: the caller writes the file.
+export function withStatus(markdown: string, status: IdeaStatusChange, reason: string, day: string): string {
+  const note = reason.replace(/\s+/g, " ").trim();
+  if (!/^---\r?\n[\s\S]*?\r?\n---/.test(markdown)) throw new Error("Idea file has no front matter");
+  let text = markdown.replace(/^(---\r?\n[\s\S]*?)^status:.*$/m, `$1status: ${status}`);
+  if (!/^status: /m.test(text)) text = text.replace(/^---\r?\n/, `---\nstatus: ${status}\n`);
+  const line =
+    status === "rejected"
+      ? `${day}: descartada pelo usuário na plataforma. Motivo: ${note}`
+      : `${day}: reativada pelo usuário na plataforma${note ? `. ${note}` : "."}`;
+  const trimmed = text.replace(/\s+$/, "");
+  return /^## Decisão\s*$/m.test(trimmed) ? `${trimmed}\n\n${line}\n` : `${trimmed}\n\n## Decisão\n\n${line}\n`;
+}
+
+// Changes an idea's status on disk. The id must match an existing idea file,
+// so a request can never name an arbitrary path.
+export function setIdeaStatus(id: string, status: IdeaStatusChange, reason: string): Idea {
+  const idea = readIdeas().find((entry) => entry.id === id);
+  if (!idea) throw new Error(`Unknown idea "${id}"`);
+  const note = reason.replace(/\s+/g, " ").trim().slice(0, 500);
+  if (status === "rejected" && note.length < 3) throw new Error("Diga o motivo do descarte");
+  const path = join(ROOT, "portfolio", "ideas", idea.file);
+  writeFileSync(path, withStatus(readFileSync(path, "utf8"), status, note, new Date().toISOString().slice(0, 10)));
+  return readIdeas().find((entry) => entry.id === id) as Idea;
 }

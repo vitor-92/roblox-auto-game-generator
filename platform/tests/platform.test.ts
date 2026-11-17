@@ -3,7 +3,16 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { blindCopy } from "../server/blind.js";
 import { decide, pickFocus, type Rules } from "../server/decision.js";
-import { frontMatter, judgeIdea, parseIdea, pillarScores, readCriteria, readIdeas, scoreIdea } from "../server/ideas.js";
+import {
+  frontMatter,
+  judgeIdea,
+  parseIdea,
+  pillarScores,
+  readCriteria,
+  readIdeas,
+  scoreIdea,
+  withStatus,
+} from "../server/ideas.js";
 import { addShard, dayMetrics, emptyDay, type RawDay, shiftDay, summarize } from "../server/metrics.js";
 import { ROOT, parseGameState, parsePortfolioState, readSlots } from "../server/repo.js";
 import type { MetricsSummary, Slot } from "../shared/types.js";
@@ -116,6 +125,26 @@ describe("ideas and criteria", () => {
     expect(idea.verdict).toBe("blocked");
     expect(idea.failedRequirements).toContain("original");
     expect(scoreIdea(criteria, Object.fromEntries(criteria.criteria.map((c) => [c.id, 3])))).toBe(100);
+  });
+});
+
+describe("changing an idea's status", () => {
+  const file = "---\nid: x\nname: X\nstatus: candidate\nscores:\n  icon: 1\n---\n\n# X\n\n## Gancho\n\nstatus: fake line in the body\n\n## Decisão\n\n2026-01-01: criada.\n";
+
+  it("rejects with the reason recorded in the decision section", () => {
+    const result = withStatus(file, "rejected", "  gênero\nsaturado  ", "2026-11-17");
+    expect(frontMatter(result).data.status).toBe("rejected");
+    expect(result).toContain("status: fake line in the body");
+    expect(result.trimEnd().endsWith("2026-11-17: descartada pelo usuário na plataforma. Motivo: gênero saturado")).toBe(true);
+    expect(result).toContain("2026-01-01: criada.");
+    expect(frontMatter(result).data.scores).toEqual({ icon: 1 });
+  });
+
+  it("reactivates and creates the decision section when missing", () => {
+    const bare = "---\nid: y\nstatus: rejected\n---\n\n# Y\n";
+    const result = withStatus(bare, "candidate", "", "2026-11-18");
+    expect(frontMatter(result).data.status).toBe("candidate");
+    expect(result).toContain("## Decisão\n\n2026-11-18: reativada pelo usuário na plataforma.");
   });
 });
 
