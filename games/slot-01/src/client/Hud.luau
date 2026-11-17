@@ -157,8 +157,13 @@ function Hud.start()
 			local cost = MeteorRules.upgradeCost(equipment, level)
 			local now = MeteorRules.value(equipment, level)
 			local nextValue = if cost then MeteorRules.value(equipment, level + 1) else now
+			local title = `{item.name} Lv {level}`
+			if item.id == "pickaxe" then
+				local look = MeteorRules.pickaxeLook(Config.pickaxeLooks, level)
+				title = `{look.name} Pickaxe Lv {level}`
+			end
 			UIKit.card(window.content, {
-				title = `{item.name} Lv {level}`,
+				title = title,
 				subtitle = if cost
 					then `{item.stat}: {now} → {nextValue}`
 					else `{item.stat}: {now} (max)`,

@@ -5,6 +5,18 @@ local pickaxe = Config.equipment.pickaxe
 local backpack = Config.equipment.backpack
 
 return function(test: (name: string, body: () -> ()) -> ())
+	test("pickaxe looks change with level and cover every level", function()
+		local looks = Config.pickaxeLooks
+		assert(looks[1].level == 1, "first look must start at level 1")
+		for index = 2, #looks do
+			assert(looks[index].level > looks[index - 1].level, "looks must be sorted")
+		end
+		assert(MeteorRules.pickaxeLook(looks, 1).name == "Stone", "level 1")
+		assert(MeteorRules.pickaxeLook(looks, 2).name == "Stone", "level 2")
+		assert(MeteorRules.pickaxeLook(looks, 3).name == "Copper", "level 3")
+		assert(MeteorRules.pickaxeLook(looks, pickaxe.maxLevel).name == "Nebula", "max level")
+	end)
+
 	test("onboarding hints walk a new player through the loop", function()
 		local levels = { pickaxe = 1, backpack = 1, boots = 1, radar = 1 }
 		local function stats(coins, units, broken, lv)

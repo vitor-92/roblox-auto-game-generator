@@ -162,6 +162,18 @@ function MeteorRules.hint(
 	return nil
 end
 
+-- The pickaxe look for a level: the last entry whose `level` is reached.
+-- `looks` is sorted by level and starts at 1.
+function MeteorRules.pickaxeLook(looks: { any }, level: number): any
+	local current = looks[1]
+	for _, look in looks do
+		if level >= look.level then
+			current = look
+		end
+	end
+	return current
+end
+
 -- Visual size of a meteor from its health: bigger means tougher.
 function MeteorRules.size(hp: number): number
 	return math.clamp(3 + math.log(hp, 2), 4, 14)

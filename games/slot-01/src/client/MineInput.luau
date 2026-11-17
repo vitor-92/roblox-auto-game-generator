@@ -59,7 +59,9 @@ local function meteorAt(position: Vector2): BasePart?
 	if not camera then
 		return nil
 	end
-	local ray = camera:ViewportPointToRay(position.X, position.Y)
+	-- Input positions are screen coordinates (below the top bar inset), so
+	-- ScreenPointToRay; ViewportPointToRay aimed above the click.
+	local ray = camera:ScreenPointToRay(position.X, position.Y)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = CollectionService:GetTagged(TAG)

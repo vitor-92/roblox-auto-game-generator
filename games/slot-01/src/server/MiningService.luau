@@ -14,7 +14,6 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
-local StarterPack = game:GetService("StarterPack")
 local Workspace = game:GetService("Workspace")
 
 local Net = require(ServerStorage.Common.Net)
@@ -50,6 +49,7 @@ end
 -- The pickaxe players hold. Mining works by tapping meteors; the tool is
 -- what tells players they can, and lets them tap anywhere near one.
 local PICKAXE = "Pickaxe"
+local pickaxeTemplate: Tool? = nil
 
 local function buildPickaxe(): Tool
 	local tool = Instance.new("Tool")
@@ -83,15 +83,60 @@ local function buildPickaxe(): Tool
 	return tool
 end
 
-local function givePickaxe(player: Player, template: Tool)
-	local backpack = player:FindFirstChildOfClass("Backpack")
+local HEAD_SIZE = Vector3.new(0.5, 0.5, 2.6)
+local HEAD_GROWTH = 0.06 -- head grows 6% per pickaxe level
+
+-- Paints the pickaxe for its level: tier color and material, a slightly
+-- bigger head every level and sparkles on the top tier.
+local function stylePickaxe(tool: Tool, level: number)
+	local look = MeteorRules.pickaxeLook(Config.pickaxeLooks, level)
+	local head = tool:FindFirstChild("Head")
+	if not head or not head:IsA("BasePart") then
+		return
+	end
+	head.Color = Color3.fromRGB(look.color[1], look.color[2], look.color[3])
+	head.Material = (Enum.Material :: any)[look.material]
+	local scale = 1 + HEAD_GROWTH * (level - 1)
+	head.Size = Vector3.new(HEAD_SIZE.X * scale, HEAD_SIZE.Y * scale, HEAD_SIZE.Z * scale)
+	local sparkles = head:FindFirstChildOfClass("Sparkles")
+	if look.sparkles and not sparkles then
+		local effect = Instance.new("Sparkles")
+		effect.SparkleColor = head.Color
+		effect.Parent = head
+	elseif not look.sparkles and sparkles then
+		sparkles:Destroy()
+	end
+	tool.ToolTip = `{look.name} Pickaxe (Lv {level})`
+end
+
+local function findPickaxe(player: Player): Tool?
 	local character = player.Character
-	if
-		backpack
-		and not backpack:FindFirstChild(PICKAXE)
-		and not (character and character:FindFirstChild(PICKAXE))
-	then
-		template:Clone().Parent = backpack
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	local tool = (character and character:FindFirstChild(PICKAXE))
+		or (backpack and backpack:FindFirstChild(PICKAXE))
+	return if tool and tool:IsA("Tool") then tool else nil
+end
+
+-- Makes sure the player holds a pickaxe that matches their level. New
+-- characters get one already in hand so mining is obvious from the start.
+local function equipPickaxe(player: Player, template: Tool)
+	local data = PlayerData.get(player)
+	local level = if data then data.levels.pickaxe else 1
+	local existing = findPickaxe(player)
+	if existing then
+		stylePickaxe(existing, level)
+		return
+	end
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if not backpack then
+		return
+	end
+	local tool = template:Clone()
+	stylePickaxe(tool, level)
+	tool.Parent = backpack
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid:EquipTool(tool)
 	end
 end
 
@@ -167,6 +212,15 @@ local function upgrade(player: Player, item: string): { [string]: any }
 		Telemetry.event(player, `upgrade_{item}`, levels[item])
 		if item == "boots" then
 			applyWalkSpeed(player)
+		elseif item == "pickaxe" then
+			local before = MeteorRules.pickaxeLook(Config.pickaxeLooks, levels.pickaxe - 1)
+			local after = MeteorRules.pickaxeLook(Config.pickaxeLooks, levels.pickaxe)
+			if pickaxeTemplate then
+				equipPickaxe(player, pickaxeTemplate)
+			end
+			if after ~= before then
+				Net.fire(player, "Notify", `New pickaxe: {after.name}!`, "success")
+			end
 		end
 	end
 	sendStats(player)
@@ -182,10 +236,9 @@ function MiningService.start()
 	Net.on("Mine", { isMeteor }, onMine, { rate = 6, burst = 8 })
 	Net.handle("Upgrade", { Net.t.oneOf(ITEMS) }, upgrade, { rate = 3, burst = 5 })
 
-	-- StarterPack hands the pickaxe out on every spawn; players who spawned
-	-- before this ran get a copy directly.
+	-- Template kept out of StarterPack: every spawn gets a styled copy in hand.
 	local pickaxe = buildPickaxe()
-	pickaxe.Parent = StarterPack
+	pickaxeTemplate = pickaxe
 
 	local base = Workspace:WaitForChild("Map"):WaitForChild("Base") :: BasePart
 	base.Touched:Connect(function(hit: BasePart)
@@ -200,13 +253,15 @@ function MiningService.start()
 		player.CharacterAdded:Connect(function(character)
 			character:WaitForChild("Humanoid", 10)
 			applyWalkSpeed(player)
+			equipPickaxe(player, pickaxe)
 		end)
 		if player.Character then
-			givePickaxe(player, pickaxe)
+			equipPickaxe(player, pickaxe)
 		end
 		PlayerData.waitFor(player)
 		if player.Parent then
 			applyWalkSpeed(player)
+			equipPickaxe(player, pickaxe)
 			sendStats(player)
 		end
 	end

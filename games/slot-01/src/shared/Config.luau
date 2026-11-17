@@ -26,6 +26,24 @@ return {
 		radar = { maxLevel = 5, base = 1, growth = 1.5, costBase = 100, costGrowth = 1.6 },
 	},
 
+	-- How the pickaxe looks from each level up: head color, material and a
+	-- sparkle on the last tier. The head also grows a little every level.
+	pickaxeLooks = {
+		{ level = 1, name = "Stone", color = { 130, 125, 120 }, material = "Slate" },
+		{ level = 3, name = "Copper", color = { 205, 120, 70 }, material = "Metal" },
+		{ level = 5, name = "Iron", color = { 180, 185, 200 }, material = "Metal" },
+		{ level = 7, name = "Gold", color = { 255, 200, 60 }, material = "Metal" },
+		{ level = 9, name = "Crystal", color = { 110, 220, 255 }, material = "Glass" },
+		{ level = 11, name = "Void", color = { 140, 60, 220 }, material = "Neon" },
+		{
+			level = 13,
+			name = "Nebula",
+			color = { 255, 110, 200 },
+			material = "Neon",
+			sparkles = true,
+		},
+	},
+
 	-- Meteors by zone. hp in pickaxe-damage units; each break gives `ore`
 	-- units worth `orePrice` coins each to every eligible contributor.
 	meteors = {
