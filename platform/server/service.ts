@@ -1,0 +1,88 @@
+// Builds the portfolio and game views the web app shows: repository state,
+// metrics (only for games that are out: private-test or live) and the
+// decision engine's recommendation.
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import type {
+  DayMetrics,
+  GameDetail,
+  GameOverview,
+  PortfolioOverview,
+  Slot,
+} from "../shared/types.js";
+import { readMetrics } from "./cloud.js";
+import { decide, pickFocus, type Rules } from "./decision.js";
+import { summarize } from "./metrics.js";
+import { ROOT, readGamePlan, readGameState, readPortfolioState, readSlots } from "./repo.js";
+
+const CACHE_MS = 10 * 60 * 1000;
+const cache = new Map<string, { at: number; days: DayMetrics[] }>();
+
+export function readRules(): Rules {
+  return JSON.parse(readFileSync(join(ROOT, "platform", "rules.json"), "utf8")) as Rules;
+}
+
+function hasPlayers(slot: Slot): boolean {
+  return slot.status === "private-test" || slot.status === "live";
+}
+
+export function clearCache() {
+  cache.clear();
+}
+
+async function metricsFor(slot: Slot, days: number): Promise<{ days: DayMetrics[]; error: string | null }> {
+  if (!hasPlayers(slot) || !slot.gameKey) return { days: [], error: null };
+  const key = `${slot.slot}:${days}`;
+  const cached = cache.get(key);
+  if (cached && Date.now() - cached.at < CACHE_MS) return { days: cached.days, error: null };
+  try {
+    const result = await readMetrics(slot, days);
+    cache.set(key, { at: Date.now(), days: result });
+    return { days: result, error: null };
+  } catch (error) {
+    return { days: [], error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+async function overview(slot: Slot, rules: Rules, days: number): Promise<GameOverview & { days: DayMetrics[] }> {
+  const state = readGameState(slot.slot);
+  const metrics = await metricsFor(slot, days);
+  const summary = hasPlayers(slot) && !metrics.error ? summarize(metrics.days) : null;
+  return {
+    slot,
+    state,
+    summary,
+    metricsError: metrics.error,
+    recommendation: decide(slot, state, summary, rules),
+    days: metrics.days,
+  };
+}
+
+export async function portfolio(): Promise<PortfolioOverview> {
+  const rules = readRules();
+  const games = await Promise.all(readSlots().map((slot) => overview(slot, rules, rules.windowDays)));
+  const robuxWindow = games.reduce((total, game) => total + (game.summary?.robux ?? 0), 0);
+  const robux30d = Math.round((robuxWindow / rules.windowDays) * 30);
+  const focus = pickFocus(games);
+  return {
+    generatedAt: new Date().toISOString(),
+    games: games.map(({ days: _days, ...game }) => game),
+    focus: focus ? (({ days: _days, ...game }) => game)(focus) : null,
+    portfolio: readPortfolioState(),
+    finance: {
+      robux30d,
+      earnedRobux30d: Math.round(robux30d * rules.creatorShare),
+      devExMinimum: rules.devExMinimum,
+      monthlyGoalUsd: rules.monthlyGoalUsd,
+      devExRate: rules.devExRate,
+    },
+  };
+}
+
+export async function gameDetail(slotId: string, days: number): Promise<GameDetail | null> {
+  const slot = readSlots().find((entry) => entry.slot === slotId);
+  if (!slot) return null;
+  const game = await overview(slot, readRules(), days);
+  return { ...game, plan: readGamePlan(slot.slot) };
+}

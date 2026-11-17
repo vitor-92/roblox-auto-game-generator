@@ -1,0 +1,142 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { decide, pickFocus, type Rules } from "../server/decision.js";
+import { addShard, dayMetrics, emptyDay, type RawDay, shiftDay, summarize } from "../server/metrics.js";
+import { ROOT, parseGameState, parsePortfolioState, readSlots } from "../server/repo.js";
+import type { MetricsSummary, Slot } from "../shared/types.js";
+
+const rules = JSON.parse(readFileSync(join(ROOT, "platform", "rules.json"), "utf8")) as Rules;
+
+const slot = (status: Slot["status"], rounds = 0): Slot => ({
+  slot: "slot-09",
+  universeId: 1,
+  placeId: 1,
+  status,
+  game: "Test Game",
+  gameKey: "testgame",
+  since: null,
+  rounds,
+});
+
+const summary = (overrides: Partial<MetricsSummary>): MetricsSummary => ({
+  days: 7,
+  players: 1000,
+  sessions: 1500,
+  avgSessionMinutes: 10,
+  d1Retention: 0.2,
+  d7Retention: 0.05,
+  peakCcu: 40,
+  robux: 500,
+  payerRate: 0.01,
+  errorsPerSession: 0.001,
+  ...overrides,
+});
+
+describe("repository parsing", () => {
+  it("reads tasks, bugs and milestone from a game STATE.md", () => {
+    const state = parseGameState(
+      [
+        "# Game — estado",
+        "",
+        "Marco atual: **M2**.",
+        "",
+        "## Tarefas",
+        "",
+        "- [x] Done thing",
+        "- [ ] Next thing: details",
+        "  continued line",
+        "",
+        "## Bugs",
+        "",
+        "Nenhum aberto.",
+        "",
+        "- Resolvido em 2026: old bug",
+        "- Real bug here",
+      ].join("\n"),
+    );
+    expect(state.milestone).toContain("M2");
+    expect(state.tasks).toHaveLength(2);
+    expect(state.tasks[1]).toEqual({ done: false, text: "Next thing: details continued line" });
+    expect(state.bugs).toEqual(["Real bug here"]);
+  });
+
+  it("reads focus and human tasks from portfolio STATE.md", () => {
+    const state = parsePortfolioState(
+      "# Estado\n\n## Foco atual\n\nStar Garden.\n\n## Aguardando humano\n\n- Create products\n- Test in Studio\n",
+    );
+    expect(state.focus).toBe("Star Garden.");
+    expect(state.waitingOnHuman).toEqual(["Create products", "Test in Studio"]);
+  });
+
+  it("reads the real repository files", () => {
+    const slots = readSlots();
+    expect(slots.length).toBeGreaterThan(0);
+    expect(slots[0].slot).toMatch(/^slot-\d\d$/);
+  });
+});
+
+describe("metrics math", () => {
+  const day = "2026-11-10";
+  const raw = new Map<string, RawDay>();
+  raw.set(shiftDay(day, -1), addShard(emptyDay(), { sums: { new_players: 100 } }));
+  const today = emptyDay();
+  addShard(today, { sums: { sessions: 10, session_seconds: 3000, dau: 8, d1_return: 25, robux: 99 }, maxes: { ccu: 3 } });
+  addShard(today, { sums: { sessions: 10, session_seconds: 3000, dau: 7 }, maxes: { ccu: 5 }, errors: { boom: 2 } });
+  raw.set(day, today);
+
+  it("sums shards, keeps maxima and derives rates", () => {
+    const report = dayMetrics(day, raw);
+    expect(report.sessions).toBe(20);
+    expect(report.players).toBe(15);
+    expect(report.avgSessionMinutes).toBe(5);
+    expect(report.peakCcu).toBe(5);
+    expect(report.d1Retention).toBe(0.25);
+    expect(report.topErrors[0]).toEqual({ message: "boom", count: 2 });
+  });
+
+  it("summarizes a window with retention over the previous day's cohort", () => {
+    const days = [dayMetrics(day, raw), dayMetrics(shiftDay(day, -1), raw)];
+    const result = summarize(days);
+    expect(result.sessions).toBe(20);
+    expect(result.d1Retention).toBe(0.25);
+    expect(result.robux).toBe(99);
+  });
+});
+
+describe("decision engine", () => {
+  it("keeps building games building, bugs first", () => {
+    const state = parseGameState("## Tarefas\n\n- [ ] Build the thing\n");
+    expect(decide(slot("building"), state, null, rules).verdict).toBe("build");
+    const buggy = parseGameState("## Tarefas\n\n- [ ] Task\n\n## Bugs\n\n- Crash on join\n");
+    expect(decide(slot("building"), buggy, null, rules).verdict).toBe("fix");
+    const minor = parseGameState("## Tarefas\n\n- [ ] Task\n\n## Bugs\n\n- Baixo: cosmetic glitch\n");
+    expect(decide(slot("building"), minor, null, rules).verdict).toBe("build");
+  });
+
+  it("asks for data before judging a live game", () => {
+    expect(decide(slot("live"), null, summary({ sessions: 50 }), rules).verdict).toBe("collect");
+  });
+
+  it("scales winners, iterates the middle and kills after three rounds", () => {
+    const winner = summary({ d1Retention: 0.35, avgSessionMinutes: 14 });
+    expect(decide(slot("live"), null, winner, rules).verdict).toBe("scale");
+    expect(decide(slot("live"), null, summary({}), rules).verdict).toBe("iterate");
+    const weak = summary({ d1Retention: 0.05, avgSessionMinutes: 3 });
+    expect(decide(slot("live", 1), null, weak, rules).verdict).toBe("iterate");
+    expect(decide(slot("live", 3), null, weak, rules).verdict).toBe("kill");
+  });
+
+  it("puts error storms above everything except scaling", () => {
+    const broken = summary({ errorsPerSession: 0.4, d1Retention: 0.35, avgSessionMinutes: 14 });
+    expect(decide(slot("live"), null, broken, rules).verdict).toBe("fix");
+  });
+
+  it("focuses the portfolio on the most urgent game", () => {
+    const games = [
+      { name: "a", summary: null, recommendation: decide(slot("building"), null, null, rules) },
+      { name: "b", summary: summary({}), recommendation: decide(slot("live"), null, summary({ d1Retention: 0.35, avgSessionMinutes: 14 }), rules) },
+    ];
+    expect(pickFocus(games)?.name).toBe("b");
+  });
+});

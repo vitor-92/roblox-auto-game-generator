@@ -1,0 +1,13 @@
+{
+  "_comment": "Decision thresholds, mirroring the criteria table in portfolio/PLAN.md. Change both together.",
+  "windowDays": 7,
+  "minSessions": 200,
+  "minimum": { "d1": 0.15, "d7": 0.03, "sessionMinutes": 6, "payerRate": 0.005 },
+  "goal": { "d1": 0.3, "d7": 0.08, "sessionMinutes": 12, "payerRate": 0.02 },
+  "maxRounds": 3,
+  "maxErrorsPerSession": 0.05,
+  "devExRate": 0.0038,
+  "devExMinimum": 30000,
+  "creatorShare": 0.7,
+  "monthlyGoalUsd": 3000
+}

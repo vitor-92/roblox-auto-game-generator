@@ -98,6 +98,10 @@ Conferir antes de construir: quais APIs públicas de jogos estão estáveis e se
 - **Código** em `platform/` neste repositório, para ler os arquivos do portfólio direto e versionar junto.
 - **Depois, se fizer sentido**: hospedar para acessar do celular, com autenticação.
 
+## Estado
+
+- 2026-11-17: P1 e P2 em código. `npm run dev` em `platform/` abre o painel em http://127.0.0.1:5310. Testado: API lê repositório e Open Cloud (store vazio do Daily Tower), 10 testes de unidade (leitura de STATE.md, métricas, regras de decisão), build de produção. Não testado com dados reais de jogadores (nenhum jogo no ar). Simplificações: rodadas de ajuste por jogo vêm do campo opcional `rounds` em `portfolio/slots.json`; prompts marcados como feitos ficam só no navegador.
+
 ## Marcos
 
 - **P1 — Painel**: visão do portfólio e página do jogo com dados do repositório e das métricas próprias; coletor de snapshots diários. Critério: o usuário vê o estado de todos os jogos sem abrir o VSCode.

@@ -13,7 +13,7 @@ AI-run portfolio of original Roblox games. Claude Code (in VSCode) is the orches
 - `.claude/skills/cycle/` — the `/cycle` skill: one autonomous work cycle (pick task, implement, validate, publish saved, record state).
 - `scripts/publish.ps1` — lint, build and publish one slot through Open Cloud.
 - `scripts/metrics.ps1 <slot> [-Days N]` — daily metrics JSON (players, sessions, retention, Robux, events, errors) read from the game's `<gameKey>_metrics_v1` DataStore.
-- `platform/` — web platform to manage the portfolio (dashboard, decision engine, prompt generator); plan in `platform/PLAN.md`, not built yet.
+- `platform/` — local web platform to manage the portfolio (dashboard, decision engine, prompt generator); plan in `platform/PLAN.md`. Decision thresholds in `platform/rules.json` mirror the criteria table in `portfolio/PLAN.md`; change both together. Metric snapshots of settled days are cached in `portfolio/metrics/<slot>/<day>.json`.
 - `build/` — generated place files, git-ignored.
 
 ## Commands
@@ -25,6 +25,7 @@ AI-run portfolio of original Roblox games. Claude Code (in VSCode) is the orches
 - Economy sim (Star Garden, slot-01): `lune run tools/economy-sim/stargarden [minutes]` — rerun after any balance change in `games/slot-01/src/shared/Config.luau`; `tests/StarGardenEconomy.spec.luau` locks the pacing targets
 - Test: `lune run tests/run` (pure Luau modules only; register new specs in `tests/run.luau`)
 - Publish: `./scripts/publish.ps1 <slot> -VersionType saved|published` (needs `ROBLOX_API_KEY`)
+- Platform (in `platform/`): `npm run dev` (web on http://127.0.0.1:5310, API on 4310, localhost only), `npm test`, `npx tsc --noEmit`, `npm run snapshot` (save metric history of games with players)
 
 ## Rules
 
