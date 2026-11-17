@@ -55,9 +55,9 @@ local EFFECT_COLORS = {
 	["et-zap"] = { 0x7cfccf, 0x4dd0e1 },
 	["tractor-beam"] = { 0x7cfccf, 0x4dd0e1 },
 	["pumpkin-smash"] = { 0xf57c00, 0xd35400, 0x5d7a2a, 0xffc46b },
-	["worm-bite"] = { 0xf2a0b5, 0xd9849c },
-	["crow-peck"] = { 0x2f2f3a, 0xffb300 },
-	["queen-slam"] = { 0xc5d86d, 0xe4f2a8, 0x9fb44a },
+	["worm-bite"] = { 0x4f9e30, 0x2f8f45, 0xffd23f },
+	["crow-peck"] = { 0xffe07a, 0xd9902e },
+	["queen-slam"] = { 0x8e44ad, 0xffe27a, 0xffc928 },
 	["farmer-stomp"] = { 0x6d4c41, 0xc9a23e, 0x9e9e9e, 0xfff3d6 },
 	["pepper-flame"] = { 0xff5722, 0xff9800, 0xffc928 },
 	["pepper-bottle"] = { 0xd32f2f, 0xff5722, 0xff9800, 0xffc928 },
@@ -760,7 +760,7 @@ function Game:handleEvent(event, time)
 		local hero = self:hero(event.heroId)
 		if event.reward == "blessing" then
 			local ours = event.team == self.viewerTeam
-			self:flash(if ours then L("BÊNÇÃO DA LESMA!") else L("BÊNÇÃO PRO OUTRO TIME…"), if ours then "good" else "bad")
+			self:flash(if ours then L("BÊNÇÃO DO REI!") else L("BÊNÇÃO PRO OUTRO TIME…"), if ours then "good" else "bad")
 		elseif hero then
 			self:float(hero.pos.x, 2.4, hero.pos.y, L("+ADUBO"), "super")
 		end

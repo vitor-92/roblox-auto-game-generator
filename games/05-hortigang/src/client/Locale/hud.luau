@@ -76,7 +76,7 @@ return {
 	["CHUVA DE ABÓBORAS!"] = { en = "PUMPKIN RAIN!", es = "¡LLUVIA DE CALABAZAS!" },
 	["LÁ VEM O FAZENDEIRO!"] = { en = "HERE COMES THE FARMER!", es = "¡AHÍ VIENE EL GRANJERO!" },
 	["CAOS!"] = { en = "CHAOS!", es = "¡CAOS!" },
-	["BÊNÇÃO DA LESMA!"] = { en = "SLUG BLESSING!", es = "¡BENDICIÓN DE LA BABOSA!" },
+	["BÊNÇÃO DO REI!"] = { en = "KING'S BLESSING!", es = "¡BENDICIÓN DEL REY!" },
 	["BÊNÇÃO PRO OUTRO TIME…"] = { en = "BLESSING FOR THE OTHER TEAM…", es = "BENDICIÓN PARA EL OTRO EQUIPO…" },
 	["+ADUBO"] = { en = "+COMPOST", es = "+ABONO" },
 	["+{n} ADUBO"] = { en = "+{n} COMPOST", es = "+{n} ABONO" },

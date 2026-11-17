@@ -1881,7 +1881,7 @@ function Hud:updateObjective(world, player)
 		local blessing = ""
 		if objective.blessing then
 			local color = if objective.blessing.team == "blue" then "6ea8ff" else "ff7b7b"
-			blessing = ` · {font(color, `<b>🐌 {seconds(objective.blessing.ticksLeft)}s</b>`)}`
+			blessing = ` · {font(color, `<b>👑 {seconds(objective.blessing.ticksLeft)}s</b>`)}`
 		end
 		textValue = L("Horta Mãe · onda {n}", { n = objective.wave }) .. blessing
 		trackL, trackR = pct("blue"), pct("red")

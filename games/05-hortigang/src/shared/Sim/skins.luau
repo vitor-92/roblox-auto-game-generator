@@ -38,7 +38,7 @@ return function(S)
 		{ id = "onion-samurai", character = "onion-ninja", name = "Cebola Samurai", rarity = "rare" },
 		{ id = "onion-rings", character = "onion-ninja", name = "Anéis de Cebola", rarity = "epic" },
 		{ id = "cloner-evil", character = "et-cloner", name = "Gêmeo do Mal", rarity = "common" },
-		{ id = "cloner-sheep", character = "et-cloner", name = "Ovelha Clonada", rarity = "rare" },
+		{ id = "cloner-gold", character = "et-cloner", name = "Clone Dourado", rarity = "rare" },
 		{ id = "cloner-hologram", character = "et-cloner", name = "Holograma", rarity = "epic" },
 		{ id = "scientist-toxic", character = "et-scientist", name = "Lixo Tóxico", rarity = "common" },
 		{ id = "scientist-professor", character = "et-scientist", name = "Professor Aloprado", rarity = "rare" },

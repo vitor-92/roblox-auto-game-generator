@@ -31,7 +31,7 @@ return function(S)
 		return table.find(S.UNIT_IDS, kind) ~= nil
 	end
 
-	-- Colheita jungle creatures (minhocas, corvos, Lesma Rainha).
+	-- Colheita jungle creatures (Mato Bravo, Espantalhinho, Espantalho Rei; ids worm, crow, slug-queen).
 	function S.isNeutral(kind)
 		local unit = S.CHARACTERS[kind].unit
 		return unit ~= nil and unit.neutral == true
@@ -287,7 +287,7 @@ return function(S)
 		},
 		worm = {
 			id = "worm",
-			displayName = "Minhoca",
+			displayName = "Mato Bravo",
 			faction = "veggie",
 			role = "minion",
 			maxHp = 1500,
@@ -299,7 +299,7 @@ return function(S)
 		},
 		crow = {
 			id = "crow",
-			displayName = "Corvo",
+			displayName = "Espantalhinho",
 			faction = "veggie",
 			role = "minion",
 			maxHp = 1100,
@@ -311,7 +311,7 @@ return function(S)
 		},
 		["slug-queen"] = {
 			id = "slug-queen",
-			displayName = "Lesma Rainha",
+			displayName = "Espantalho Rei",
 			faction = "veggie",
 			role = "tank",
 			maxHp = 9000,

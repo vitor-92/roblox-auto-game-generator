@@ -1,168 +1,160 @@
 --!nocheck
--- Port of packages/client/src/models/skins/blender-bot.ts
--- Skins of the Robô Liquidificador. Colors and part names come from Models/blender-bot.luau.
--- "torso" is the box body (0.85 x 0.85 x 0.6, bottom at y 0.025, front face at z 0.3) and "jar"
--- sits on it: glass from y 0.12 (radius 0.3) to the rim at y 0.92 (radius 0.42), lid on top.
+-- Skins of the Robô Liquidificador (blocky toy style, docs/ART-STYLE.md). Colors and node names come
+-- from Models/blender-bot.luau.
+-- "torso" has its origin at the hips: the chest is a 0.86 x 0.62 x 0.6 box from y 0.08 to 0.7 (front
+-- at z = 0.3), the red "panel" sits on it at y 0.38. "jar" sits on the chest (its origin at torso
+-- y 0.7): motor base from 0 to 0.16, the glass box 0.78 x 0.9 x 0.64 from 0.16 to 1.06 (front at
+-- z = 0.32), the lid at y 1.13 (0.88 x 0.14 x 0.74). The face is on the smoothie's front (z = 0.26),
+-- "mouth" is the grin.
 
 -- Colors of the original model.
-local RUST = 0x8d6e63
-local RUST_DARK = 0x6d4c41
-local PLATE = 0xbcaaa4
-local STEEL = 0xb0bec5 -- PALETTE.robotSteel
-local STEEL_DARK = 0x78909c
-local LID = 0x9e2a2a
-local SMOOTHIE = 0xe5737a
-local CHUNK = 0xc62828
+local BODY = 0xeef1f4
+local BODY_DARK = 0xb8c2cc
+local RED = 0xe53935
+local LID = 0xd32f2f
+local PANEL = 0xb71c1c
+local DIAL = 0xfff3d6
+local KNOB = 0x3a3f45
+local LIGHT = 0xffd54f
+local STEEL = 0xa3afbf
+local STEEL_DARK = 0x5f6b78
+local BOOT = 0x8a96a3
+local SOLE = 0x4a525c
 local GLASS = 0xe0f7fa
-local PANEL = 0x26a69a
-local KNOB = 0xd32f2f
-local EYE_YELLOW = 0xffd54f
-local BOOT = 0x4e342e
+local SMOOTHIE = 0x7fd64a
+local FOAM = 0xb5ef7a
+local CHUNK = 0x4caf32
+local BLADE = 0xc9d1d9
 
-local CREAM = 0xfff3d6 -- PALETTE.cream
+local CREAM = 0xfff3d6
 local GOLD = 0xffb300 -- PALETTE.superGold
 local WHITE = 0xffffff
 
--- Radius of the glass at height y (jar space).
-local function glassAt(y)
-	return 0.3 + ((y - 0.12) / 0.8) * 0.12
+local CHEST_FRONT = 0.3
+local CHEST_W, CHEST_D = 0.86, 0.6
+
+local function box(G, w, h, d, color, x, y, z)
+	local m = G.part(G.box(w, h, d), color, { flat = true })
+	m.position:set(x or 0, y or 0, z or 0)
+	return m
 end
 
 return {
-	-- A 50s kitchen appliance: pastel mint enamel, cream details, chrome pipes and a vanilla shake.
+	-- A 50s kitchen appliance: pastel mint enamel, cream details, chrome trim and a vanilla shake.
 	["blender-retro"] = {
 		recolor = {
-			[RUST] = 0xa3e0c8,
-			[RUST_DARK] = 0xcfd8dc,
-			[PLATE] = CREAM,
-			[STEEL_DARK] = CREAM,
-			[LID] = 0x5fbfa2,
-			[SMOOTHIE] = 0xffe7a8,
+			[BODY] = 0xa3e0c8,
+			[BODY_DARK] = 0x7fcfb2,
+			[RED] = 0x5fbfa2,
+			[LID] = 0xf48fb1,
 			[PANEL] = CREAM,
+			[KNOB] = 0x5fbfa2,
+			[LIGHT] = 0xf48fb1,
+			[STEEL] = 0xe3e9ec,
+			[STEEL_DARK] = 0xcfd8dc,
 			[BOOT] = 0x5fbfa2,
+			[SOLE] = 0x2f7f6a,
+			[SMOOTHIE] = 0xffe7a8,
+			[FOAM] = 0xfff6d8,
+			[CHUNK] = 0xf3d98b,
 		},
 		extras = function(rig, G, _P)
-			-- Chrome trim around the body, between the mouth and the control panel.
-			local trim = G.part(G.box(0.9, 0.045, 0.66), 0xe3e9ec)
-			trim.position.y = 0.31
-			rig.node("torso"):add(trim)
+			-- Chrome trim around the waist of the body.
+			rig.node("torso"):add(box(G, CHEST_W + 0.04, 0.06, CHEST_D + 0.04, 0xe3e9ec, 0, 0.16, 0))
 		end,
 	},
 
-	-- Strawberry smoothie: the jar is full to the brim with pink, a striped straw pokes out through
-	-- the side of the glass and a strawberry hangs on the rim.
+	-- Strawberry smoothie: pink jar to the brim, a striped straw poking out of the lid and a
+	-- strawberry hooked on the rim.
 	["blender-smoothie"] = {
 		recolor = {
-			[RUST] = 0xffe4d6,
-			[RUST_DARK] = 0xf48fb1,
-			[PLATE] = 0xf8bbd0,
-			[STEEL_DARK] = 0xf06292,
+			[BODY] = 0xffe4d6,
+			[BODY_DARK] = 0xf8bbd0,
+			[RED] = 0xf48fb1,
 			[LID] = 0xec407a,
-			[SMOOTHIE] = 0xf06292,
-			[GLASS] = 0xf8bbd0,
 			[PANEL] = 0x81c784,
-			[KNOB] = 0xec407a,
+			[KNOB] = 0xc2185b,
+			[STEEL_DARK] = 0xf06292,
 			[BOOT] = 0xc2185b,
+			[SOLE] = 0x880e4f,
+			[SMOOTHIE] = 0xf06292,
+			[FOAM] = 0xf8bbd0,
+			[CHUNK] = 0xe53950,
+			[GLASS] = 0xf8bbd0,
 		},
-		extras = function(rig, G, _P)
+		extras = function(rig, G, P)
 			local jar = rig.node("jar")
-			-- Foam up to the brim, over the smoothie of the original (which squashes in the super).
-			local foam = G.part(G.cylinder(glassAt(0.84) - 0.03, glassAt(0.52) - 0.03, 0.32, 12), 0xf8bbd0)
-			foam.position.y = 0.68
-			-- Straw: leaves the jar through the side of the glass, leaning out and a little forward.
-			local from = G.v3(0.12, 0.48, 0.05)
-			local to = G.v3(0.76, 0.9, 0.3)
-			local axis = G.v3():subVectors(to, from)
-			local length = axis:length()
-			local straw = G.group()
-			straw.position:copy(from)
-			straw:setRotationFromUnitVectors(G.v3(0, 1, 0), axis:normalize())
-			local tube = G.part(G.cylinder(0.038, 0.038, length, 8), WHITE)
-			tube.position.y = length / 2
-			straw:add(tube)
-			for i = 0, 3 do
-				local stripe = G.part(G.cylinder(0.042, 0.042, 0.06, 8), 0xe53950)
-				stripe.position.y = length - 0.07 - i * 0.12
-				stripe.rotation.z = 0.35 -- Candy-cane slant.
-				straw:add(stripe)
+			-- Straw: up through the lid, leaning out to the left, with red stripes.
+			local from, to = G.v3(-0.14, 0.7, -0.08), G.v3(-0.42, 1.62, -0.02)
+			local straw = P.blockLimb(from, to, 0.08, 0.08, WHITE)
+			local length = G.v3():subVectors(to, from):length()
+			for i = 0, 2 do
+				straw:add(box(G, 0.09, 0.07, 0.09, 0xe53950, 0, length / 2 - 0.12 - i * 0.18, 0))
 			end
+			jar:add(straw)
 			-- Strawberry hooked on the rim, front left.
-			-- TS: berry.rotation.set(0, yaw, 0) then berry.rotateX(0.12) (a local pitch after the yaw);
-			-- Scene3 Eulers are XYZ only, so the pitch lives on an inner group.
 			local berry = G.group()
-			berry.position:set(-0.4, 0.74, 0.42)
-			berry.rotation:set(0, math.atan2(-0.4, 0.42), 0)
-			local pitch = G.group()
-			pitch.rotation.x = 0.12 -- Leaning out a little, so the crown shows from the front.
-			berry:add(pitch)
-			local fruit = G.part(G.cone(0.16, 0.32, 7), 0xe53950, { flat = true })
-			fruit.rotation.x = math.pi
-			local leaves = G.part(G.cone(0.15, 0.1, 5), 0x66bb6a, { flat = true })
-			leaves.position.y = 0.2
-			pitch:add(fruit, leaves)
-			for _, xy in { { -0.05, 0.08 }, { 0.055, 0.05 }, { 0, -0.03 } } do
-				local x, y = xy[1], xy[2]
-				local seed = G.part(G.sphere(0.022), CREAM)
-				seed.position:set(x, y, 0.16 * ((y + 0.16) / 0.32) * 0.88)
-				pitch:add(seed)
+			berry.position:set(-0.36, 1.0, 0.38)
+			berry.rotation.z = 0.2
+			berry:add(box(G, 0.22, 0.2, 0.18, 0xe53950), box(G, 0.14, 0.1, 0.12, 0xe53950, 0, -0.13, 0))
+			for _, xy in { { -0.06, 0.04 }, { 0.05, -0.03 }, { -0.02, -0.08 } } do
+				berry:add(box(G, 0.03, 0.03, 0.02, CREAM, xy[1], xy[2], 0.095))
 			end
-			jar:add(foam, straw, berry)
+			berry:add(box(G, 0.24, 0.05, 0.2, 0x66bb6a, 0, 0.12, 0))
+			local stem = P.blockLeaf(0.05, 0.1, 0x4caf50)
+			stem.position.y = 0.14
+			berry:add(stem)
+			jar:add(berry)
 		end,
 	},
 
-	-- Collector's edition: matte black body, golden trim, blades, claws and shoes, jewels for
-	-- buttons, champagne in the jar, a gold tooth and a golden bow tie at the neck.
+	-- Collector's edition: matte black body, golden trim, fists and boots, jewels for lamps,
+	-- champagne in the jar, a golden bow tie at the neck and a gold tooth.
 	["blender-gold"] = {
 		recolor = {
-			[RUST] = 0x2b2d33,
-			[RUST_DARK] = 0x3a3f45,
-			[PLATE] = 0xc68400,
+			[BODY] = 0x2b2d33,
+			[BODY_DARK] = 0x15171a,
+			[RED] = 0x3a3f45,
+			[LID] = GOLD,
+			[PANEL] = 0x15171a,
+			[DIAL] = GOLD,
+			[KNOB] = 0x15171a,
+			[LIGHT] = 0x2ecc71,
 			[STEEL] = GOLD,
 			[STEEL_DARK] = 0x15171a,
-			[LID] = GOLD,
+			[BOOT] = GOLD,
+			[SOLE] = 0xc68400,
 			[SMOOTHIE] = 0xffd76a,
+			[FOAM] = CREAM,
 			[CHUNK] = CREAM,
 			[GLASS] = CREAM,
-			[PANEL] = 0x15171a,
-			[KNOB] = GOLD,
-			[EYE_YELLOW] = CREAM,
-			[BOOT] = GOLD,
+			[BLADE] = GOLD,
 		},
 		extras = function(rig, G, _P)
 			local torso = rig.node("torso")
 			-- Golden trim along the top and bottom edges of the body.
-			for _, y in { 0.865, 0.035 } do
-				local trim = G.part(G.box(0.89, 0.045, 0.64), GOLD)
-				trim.position.y = y
-				torso:add(trim)
+			for _, y in { 0.68, 0.11 } do
+				torso:add(box(G, CHEST_W + 0.04, 0.05, CHEST_D + 0.04, GOLD, 0, y))
 			end
-			-- Bow tie at the neck (the jar base), a little crooked.
+			-- Bow tie at the neck, a little crooked.
 			local bow = G.group()
-			bow.position:set(0, 0.95, 0.42)
+			bow.position:set(0, 0.64, CHEST_FRONT + 0.06)
+			bow.rotation.z = -0.1
 			for _, side in { -1, 1 } do
-				-- TS: 4-sided cone; Scene3 cones are round.
-				local wing = G.part(G.cone(0.15, 0.26, 4), GOLD, { flat = true })
-				wing.rotation.z = (side * math.pi) / 2
-				wing.scale.z = 0.45
-				wing.position.x = side * 0.15
+				local wing = box(G, 0.16, 0.16, 0.06, GOLD, side * 0.11, 0)
+				wing.rotation.z = math.pi / 4
 				bow:add(wing)
 			end
-			local knot = G.part(G.box(0.09, 0.11, 0.1), 0xc68400, { flat = true })
-			bow:add(knot)
-			bow.rotation.z = -0.1
+			bow:add(box(G, 0.08, 0.1, 0.08, 0xc68400))
 			torso:add(bow)
-			-- Jewels for buttons: an emerald over the knob, a ruby and an amethyst beside it.
-			for _, j in { { -0.24, 0.045, 0xe53950 }, { -0.12, 0.065, 0x2ecc71 }, { 0, 0.045, 0xab47bc } } do
-				local x, size, color = j[1], j[2], j[3]
-				local gem = G.part(G.octahedron(size), color, { flat = true })
-				gem.position:set(x, 0.17, if x == -0.12 then 0.39 else 0.34)
-				gem.scale.z = 0.7
+			-- Jewels: a ruby and an amethyst over the dial (the lamps turn emerald).
+			for _, j in { { -0.15, 0xe53950 }, { 0.03, 0xab47bc } } do
+				local gem = G.part(G.octahedron(0.06), j[2], { flat = true })
+				gem.position:set(j[1], 0.52, CHEST_FRONT + 0.07)
 				torso:add(gem)
 			end
-			-- Gold tooth.
-			local tooth = G.part(G.box(0.055, 0.12, 0.02), GOLD)
-			tooth.position:set(-0.1, 0.42, 0.35)
-			torso:add(tooth)
+			-- Gold tooth in the grin.
+			rig.node("mouth"):add(box(G, 0.05, 0.06, 0.02, GOLD, -0.06, 0.025, 0.035))
 		end,
 	},
 }

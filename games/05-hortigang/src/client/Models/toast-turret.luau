@@ -1,46 +1,43 @@
 --!nocheck
--- Port of packages/client/src/models/toast-turret.ts
+-- Torradeira de Guarda, blocky toy style (docs/ART-STYLE.md; was a port of packages/client/src/models/toast-turret.ts).
 --
--- Torradeira de Guarda: the turret the Robô Torradeira plants. A small one-slot toaster with a
--- single knob eye, wobbling on a fat spring over a round base. The base, the lid, the band around
--- its foot and the lamp on its antenna are in the team's color, so anyone can tell whose it is from
--- above. Standing guard, the lamp blinks slowly; when it fires, a toast jumps out of the slot.
+-- The turret the Robô Torradeira plants: a small white one-slot toaster with one big angry eye,
+-- wobbling on a blocky spring over a square base. The base, the lid, the band around its foot and
+-- the lamp on its antenna are in the team's color, so anyone can tell whose it is from above.
+-- Standing guard, the lamp blinks slowly; when it fires, a toast jumps out of the slot.
 --
 -- Callable table: `require(script)(G, P, team)` builds the model; `.TOAST_TURRET_DEBRIS` is the
--- debris palette. RoundedBoxGeometry -> box; the lamp's unlit material -> neon (its outline dropped).
+-- debris palette.
 
 local M = {}
 
 local PALETTE = {
 	carrot500 = 0xff8a1f,
-	robotSteel = 0xb0bec5,
 	outline = 0x1a1a1a,
-	cream = 0xfff3d6,
 	teamBlue = 0x3d8bff,
 	tomato500 = 0xff4d4d,
 }
 
-local CHROME = PALETTE.robotSteel
-local CHROME_DARK = 0x78909c
-local BOLT = 0x455a64
+local CHROME = 0xeef0f2 -- the white shell, as on the Robô Torradeira
+local CHROME_DARK = 0x9aa5b1
+local BOLT = 0x4f5964
 local SLOT = 0x20262a
 local HEAT = PALETTE.carrot500
 local TOAST = 0xd9a05b
-local EYE_RING = 0x4e342e
-local DIAL = PALETTE.cream
-local PUPIL = PALETTE.outline
-local BROW = 0x33251f
-local GRILL = 0x263238
-local SPRING = 0x90a4ae
-local BAKELITE = 0x3e2723
+local SPRING = 0x8f9aa6
+local SPRING_DARK = 0x5f6b78
+local BAKELITE = 0x3e3a38
+local LEVER = 0xe53935
+local WHITE = 0xffffff
+local BLACK = PALETTE.outline
 
 M.TOAST_TURRET_DEBRIS = { CHROME, TOAST, BAKELITE }
 
-local BASE_TOP = 0.16
-local SPRING_HEIGHT = 0.7
-local HEAD = { width = 0.9, height = 0.6, depth = 0.58, radius = 0.12 }
-local SLICE = { width = 0.44, height = 0.46, thick = 0.11 }
-local TOAST_TIP = 0.12
+local BASE_TOP = 0.18
+local SPRING_HEIGHT = 0.62
+local HEAD = { width = 0.9, height = 0.62, depth = 0.6 }
+local SLICE = { width = 0.44, height = 0.48, thick = 0.11 }
+local TOAST_TIP = 0.14
 
 -- THREE.Color math (three r152+ works in linear sRGB: hex in and out are sRGB).
 local function toLinear(c)
@@ -78,56 +75,46 @@ local function create(G, _P, team)
 	local light = lerpColor(base0, white, 0.55)
 	local dim = { base0[1] * 0.45, base0[2] * 0.45, base0[3] * 0.45 }
 
-	-- Round base bolted to the ground, in the team's color, with a dark hub for the spring.
-	local base = G.part(G.cylinder(0.5, 0.58, BASE_TOP, 10), color, { flat = true })
-	base.position.y = BASE_TOP / 2
-	root:add(base)
-	local hub = G.part(G.cylinder(0.24, 0.3, 0.1, 8), BAKELITE, { flat = true })
-	hub.position.y = BASE_TOP + 0.04
-	root:add(hub)
-	local boltPieces = {}
-	for i = 0, 4 do
-		local angle = (i / 5) * math.pi * 2 + 0.3
-		table.insert(boltPieces, G.cylinder(0.045, 0.045, 0.05, 6):translate(math.cos(angle) * 0.41, BASE_TOP + 0.01, math.sin(angle) * 0.41))
+	local function box(w, h, d, c, x, y, z)
+		local m = G.part(G.box(w, h, d), c, { flat = true })
+		m.position:set(x or 0, y or 0, z or 0)
+		return m
 	end
-	local bolts = G.part(G.merge(table.unpack(boltPieces)), BOLT)
-	root:add(bolts)
 
-	-- Everything above the base wobbles on the spring.
+	-- Square base bolted to the ground, in the team's color, with a dark hub for the spring.
+	root:add(box(1.0, BASE_TOP, 1.0, color, 0, BASE_TOP / 2))
+	root:add(box(0.5, 0.08, 0.5, BAKELITE, 0, BASE_TOP + 0.04))
+	local boltPieces = {}
+	for _, xz in { { -0.38, -0.38 }, { 0.38, -0.38 }, { -0.38, 0.38 }, { 0.38, 0.38 } } do
+		table.insert(boltPieces, G.box(0.09, 0.05, 0.09):translate(xz[1], BASE_TOP + 0.02, xz[2]))
+	end
+	root:add(G.part(G.merge(table.unpack(boltPieces)), BOLT))
+
+	-- Everything above the base wobbles on the spring: a stack of square coils.
 	local neck = G.group()
 	neck.position.y = BASE_TOP
 	root:add(neck)
-	local spring = G.part(toaster.coilGeometry(G, 0.17, SPRING_HEIGHT + 0.1, 4, 0.045), SPRING)
+	local spring = G.group()
 	neck:add(spring)
+	local COILS = 5
+	for i = 0, COILS - 1 do
+		local y = (i + 0.5) / COILS * SPRING_HEIGHT
+		local big = i % 2 == 0
+		spring:add(box(if big then 0.36 else 0.24, SPRING_HEIGHT / COILS * 1.02, if big then 0.36 else 0.24, if big then SPRING else SPRING_DARK, 0, y))
+	end
 
 	local head = G.group()
 	head.position.y = SPRING_HEIGHT
 	neck:add(head)
-	local plate = G.part(G.box(HEAD.width - 0.12, 0.1, HEAD.depth - 0.12), BAKELITE, { flat = true })
-	plate.position.y = 0.04
-	head:add(plate)
-	local shell = G.part(G.box(HEAD.width, HEAD.height, HEAD.depth), CHROME, { flat = true })
-	shell.position.y = 0.06 + HEAD.height / 2
-	head:add(shell)
+	head:add(box(HEAD.width - 0.12, 0.08, HEAD.depth - 0.12, BAKELITE, 0, 0.04))
+	head:add(box(HEAD.width, HEAD.height, HEAD.depth, CHROME, 0, 0.06 + HEAD.height / 2))
 	local top = 0.06 + HEAD.height
 	-- Team color: a band around the foot of the shell, and the lid around the slot.
-	local band = G.part(G.box(HEAD.width + 0.03, 0.12, HEAD.depth + 0.03), color, { flat = true })
-	band.position.y = 0.2
-	head:add(band)
-	local lid = G.part(G.box(HEAD.width - 0.2, 0.035, HEAD.depth - 0.2), color, { flat = true })
-	lid.position.y = top + 0.008
-	head:add(lid)
-	local slot = G.part(G.box(SLICE.width + 0.12, 0.02, 0.17), SLOT)
-	slot.position.y = top + 0.025
-	head:add(slot)
-	local glow = G.part(
-		G.merge(
-			G.box(SLICE.width + 0.08, 0.012, 0.028):translate(0, top + 0.037, -0.067),
-			G.box(SLICE.width + 0.08, 0.012, 0.028):translate(0, top + 0.037, 0.067)
-		),
-		HEAT,
-		{ neon = true }
-	)
+	head:add(box(HEAD.width + 0.03, 0.12, HEAD.depth + 0.03, color, 0, 0.16))
+	head:add(box(HEAD.width - 0.16, 0.04, HEAD.depth - 0.16, color, 0, top + 0.02))
+	head:add(box(SLICE.width + 0.12, 0.03, 0.18, SLOT, 0, top + 0.03))
+	local glow = G.part(G.box(SLICE.width + 0.06, 0.036, 0.12), HEAT, { neon = true })
+	glow.position.y = top + 0.031
 	head:add(glow)
 	local sliceRest = top + TOAST_TIP - SLICE.height / 2
 	local slice = toaster.toastSlice(G, SLICE.width, SLICE.height, SLICE.thick)
@@ -135,47 +122,26 @@ local function create(G, _P, team)
 	slice.rotation.z = -0.06
 	head:add(slice)
 
-	-- One big knob eye under a heavy brow, and a little vent grill for a mouth.
-	local eye = G.group()
-	eye.position:set(-0.03, 0.42, HEAD.depth / 2 + 0.03)
+	-- One big eye under a heavy angry brow, and a little grin.
+	local front = HEAD.depth / 2
+	local eye = box(0.3, 0.26, 0.05, WHITE, -0.08, 0.4, front + 0.025)
+	local pupil = box(0.15, 0.17, 0.03, BLACK, 0.03, -0.02, 0.025)
+	pupil:add(box(0.04, 0.04, 0.02, WHITE, 0.03, 0.04, 0.02))
+	eye:add(pupil)
 	head:add(eye)
-	local ring = G.part(G.cylinder(0.17, 0.18, 0.08, 10):rotateX(math.pi / 2), EYE_RING, { flat = true })
-	local dial = G.part(G.cylinder(0.135, 0.135, 0.05, 10):rotateX(math.pi / 2), DIAL)
-	dial.position.z = 0.025
-	local pupil = G.group()
-	pupil.position:set(0, -0.015, 0.05)
-	local knob = G.part(G.cylinder(0.07, 0.085, 0.09, 6):rotateX(math.pi / 2), PUPIL, { flat = true })
-	knob.position.z = 0.04
-	local pointer = G.part(G.box(0.024, 0.06, 0.03), 0xffffff)
-	pointer.position:set(0, 0.04, 0.085)
-	pupil:add(knob, pointer)
-	eye:add(ring, dial, pupil)
-	local brow = G.part(G.box(0.42, 0.09, 0.09), BROW, { flat = true })
-	brow.position:set(-0.03, 0.6, HEAD.depth / 2 + 0.09)
-	brow.rotation:set(0.25, 0, 0.12)
+	local brow = box(0.42, 0.1, 0.07, BLACK, -0.06, 0.58, front + 0.05)
+	brow.rotation.z = 0.18
 	head:add(brow)
-	local mouthPieces = {}
-	for _, i in { -1, 0, 1 } do
-		table.insert(mouthPieces, G.box(0.05, 0.08, 0.03):translate(0.27 + i * 0.07, 0.36 - math.abs(i) * 0.012, HEAD.depth / 2))
-	end
-	local mouth = G.part(G.merge(table.unpack(mouthPieces)), GRILL)
+	local mouth = box(0.18, 0.08, 0.04, BLACK, 0.25, 0.3, front + 0.02)
+	mouth.rotation.z = 0.15
+	mouth:add(box(0.14, 0.03, 0.02, WHITE, 0, 0.02, 0.02))
 	head:add(mouth)
-	local ventPieces = {}
-	for i = 0, 2 do
-		table.insert(ventPieces, G.box(0.3, 0.035, 0.02):translate(0.12, 0.52 - i * 0.075, -HEAD.depth / 2))
-	end
-	local vents = G.part(G.merge(table.unpack(ventPieces)), GRILL)
-	head:add(vents)
 
 	-- Lever on the +X end.
-	local track = G.part(G.box(0.03, 0.34, 0.07), SLOT)
-	track.position:set(HEAD.width / 2, 0.42, 0.05)
-	head:add(track)
-	local LEVER_UP = 0.52
+	head:add(box(0.03, 0.36, 0.08, SLOT, HEAD.width / 2 + 0.01, 0.42, 0.06))
+	local LEVER_UP = 0.54
 	local LEVER_DOWN = 0.3
-	local lever = G.part(G.box(0.13, 0.1, 0.2), BAKELITE, { flat = true })
-	lever.position:set(HEAD.width / 2 + 0.07, LEVER_UP, 0.05)
-	lever.rotation.x = -0.15
+	local lever = box(0.14, 0.1, 0.2, LEVER, HEAD.width / 2 + 0.08, LEVER_UP, 0.06)
 	head:add(lever)
 
 	-- Crooked antenna with the guard lamp on its tip. The lamp's color is the model's own.
@@ -183,11 +149,10 @@ local function create(G, _P, team)
 	antenna.position:set(-HEAD.width / 2 + 0.14, top - 0.02, -HEAD.depth / 2 + 0.12)
 	antenna.rotation.z = 0.18
 	head:add(antenna)
-	local stalk = G.part(G.cylinder(0.02, 0.028, 0.26, 5), CHROME_DARK)
-	stalk.position.y = 0.13
-	local lamp = G.part(G.icosahedron(0.075), color, { neon = true })
+	antenna:add(box(0.05, 0.26, 0.05, CHROME_DARK, 0, 0.13))
+	local lamp = G.part(G.box(0.13, 0.13, 0.13), color, { neon = true })
 	lamp.position.y = 0.3
-	antenna:add(stalk, lamp)
+	antenna:add(lamp)
 
 	local function animate(state)
 		local time, attackAge = state.time, state.attackAge
@@ -200,7 +165,9 @@ local function create(G, _P, team)
 		head.position.y = SPRING_HEIGHT * squash
 		neck.rotation:set(math.sin(time * 1.3 + 1) * 0.035 - kick * 0.2, 0, math.sin(time * 1.7) * 0.05)
 		antenna.rotation.z = 0.18 + math.sin(time * 1.7 - 0.8) * 0.12 + kick * 0.3
-		pupil.rotation.z = math.sin(time * 0.8) * 0.9 + kick * 2
+		-- The eye looks around, and squints when it fires.
+		pupil.position.x = 0.03 + math.sin(time * 0.8) * 0.05
+		eye.scale.y = 1 - kick * 0.4
 
 		-- The lamp blinks slowly, and flashes when it fires.
 		local blink = math.max(0, math.sin(time * 2.6)) ^ 2

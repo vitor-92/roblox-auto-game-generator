@@ -1,53 +1,59 @@
 --!nocheck
--- Port of packages/client/src/models/skins/sprinkler-bot.ts
+-- Skins of the Robô Irrigador (blocky toy style, docs/ART-STYLE.md; first ported from
+-- packages/client/src/models/skins/sprinkler-bot.ts). Colors and node names come from Models/sprinkler-bot.luau.
 --
--- Skins of the Robô Irrigador. Colors and part names come from Models/sprinkler-bot.luau.
--- 'torso' holds the pump housing (SPRINKLER_BODY: x ±0.4, y 0.5 to 1.12, the face at z 0.36) and
--- the 'tank' behind it (SPRINKLER_TANK; the 'tank' group's origin is the middle of its bottom, the
--- filler cap at (0.1, 1.06, -0.06) in it). The eyes are at (-0.19, 0.9) and (0.21, 0.93) on the
--- 'face', the tap nose at y 0.73 and the grin at y 0.58. The sprinkler 'head' sits on the riser
--- (SPRINKLER_HEAD_AT); 'head-spin' in it turns all the time, its nozzle aimed out along +X.
---
--- Approximations: icosahedra are spheres; the cones (duck tail, parasol canopy) are Scene3's
--- stacked tapered cylinders; the rainbow's half tori use few segments (5 Parts per band).
+-- Geometry the extras use ('torso' space, model units): the pump housing is SPRINKLER_BODY
+-- (x ±0.46, y 0.6 to 1.32, front at z 0.36, back at z -0.26). The 'face' group sits on the front
+-- (z = 0.36): the eyes are centered at y 1.12, 0.42 apart (0.2 wide, in 0.28 x 0.26 bezels), the
+-- tap nose at y 0.95, the open mouth at y 0.77. The 'tank' group's origin is the middle of the tank's
+-- bottom (SPRINKLER_TANK: 0.7 x 0.86 x 0.42 box, its cap at (0.16, 0.91, -0.04)). The 'head' sits
+-- on the riser at SPRINKLER_HEAD_AT; 'head-spin' in it turns all the time, its nozzle aimed out
+-- along +X.
 
 local sprinkler = require(script.Parent.Parent["sprinkler-bot"])
 local C = sprinkler.SPRINKLER_COLORS
 local T = sprinkler.SPRINKLER_TANK
+local BODY = sprinkler.SPRINKLER_BODY
+local TANK_H = T.top - T.bottom
 
 -- Regador de Jardim.
-local GARDEN = 0x6aa84f
-local GARDEN_DARK = 0x3f7a35
+local GARDEN = 0x6ab84f
+local GARDEN_DARK = 0x3f8a35
 local ENAMEL = 0xf2ead3
 
 -- Dia de Piscina.
 local DUCK = 0xffd84d
 local DUCK_DARK = 0xf2b51d
-local BEAK = 0xff8a1f -- PALETTE.carrot500
+local BEAK = 0xff8a1f
 local SHADES = 0x1d2b33
 local SHADES_FRAME = 0xff6fa8
 local GLINT = 0xfdfdfd
 local PARASOL = 0xff8fc0
-local PARASOL_STRIPE = 0xfff3d6 -- PALETTE.cream
+local PARASOL_STRIPE = 0xfff3d6
 local STICK = 0xd9b26a
+local DOT = 0x1a1a1a
 
 -- Arco-Íris.
--- 0xff8a1f = PALETTE.carrot500, 0x4caf50 = PALETTE.leaf500.
-local RAINBOW = { 0xff7a6b, 0xff8a1f, 0xffd84d, 0x4caf50, 0x6ec6ff, 0xa47cff }
+local RAINBOW = { 0xff6b6b, 0xff9a2e, 0xffd84d, 0x5cc85a, 0x5cb8ff, 0xa47cff }
 local PEARL = 0xf3f0ff
 local LILAC = 0xb39ddb
 local CLOUD = 0xfafafa
-local GOLD = 0xffb300 -- PALETTE.superGold
-local CREAM = 0xfff3d6 -- PALETTE.cream
+local GOLD = 0xffb300
+local CREAM = 0xfff3d6
 
--- A fluffy cloud of a few balls, centered on its origin.
+local function box(G, w, h, d, color, x, y, z)
+	local m = G.part(G.box(w, h, d), color, { flat = true })
+	m.position:set(x or 0, y or 0, z or 0)
+	return m
+end
+
+-- A blocky cloud of three cubes, centered on its origin.
 local function cloud(G, size)
 	return G.part(
 		G.merge(
-			G.icosahedron(size),
-			G.icosahedron(size * 0.75):translate(size * 0.85, -size * 0.2, 0),
-			G.icosahedron(size * 0.7):translate(-size * 0.85, -size * 0.25, 0.05),
-			G.icosahedron(size * 0.6):translate(size * 0.2, -size * 0.35, size * 0.5)
+			G.box(size * 1.6, size, size),
+			G.box(size, size, size):translate(-size * 0.5, size * 0.55, 0),
+			G.box(size * 0.8, size * 0.8, size * 0.9):translate(size * 0.45, size * 0.45, 0.02)
 		),
 		CLOUD,
 		{ flat = true }
@@ -71,83 +77,70 @@ return {
 	-- Pool day: a rubber-duck float around the waist, heart-pink sunglasses, a pink water pistol and
 	-- a cocktail parasol stuck in the tank.
 	["sprinkler-pool"] = {
-		hide = { "mouth" },
 		recolor = {
 			[C.hoop] = 0xf4f7f8,
 			[C.gun] = SHADES_FRAME,
 			[C.gunGrip] = DUCK,
 		},
-		extras = function(rig, G, P)
+		extras = function(rig, G, _P)
 			local torso = rig.node("torso")
-			-- The float, squeezed between the housing and the tank, and the duck's head on its front-left.
+			-- The float: a square ring of fat yellow blocks around the foot of the housing.
+			local cz = BODY.front - BODY.depth / 2
 			local ring = G.group("float")
-			ring.position:set(0, 0.52, 0.06)
-			ring:add(
-				G.part(
-					G.torus(0.5, 0.11, 6, 16):rotateX(math.pi / 2):scale(1, 1, 0.85),
-					DUCK,
-					{ flat = true }
-				)
-			)
+			ring.position:set(0, BODY.bottom + 0.08, cz)
+			local rw, rd, t = BODY.width + 0.3, BODY.depth + 0.3, 0.18
+			ring:add(G.part(
+				G.merge(
+					G.box(rw, t, t):translate(0, 0, rd / 2 - t / 2),
+					G.box(rw, t, t):translate(0, 0, -rd / 2 + t / 2),
+					G.box(t, t, rd - 2 * t):translate(rw / 2 - t / 2, 0, 0),
+					G.box(t, t, rd - 2 * t):translate(-rw / 2 + t / 2, 0, 0)
+				),
+				DUCK,
+				{ flat = true }
+			))
+			-- The duck's head on the front-left corner, and its tail at the back.
 			local duck = G.group()
-			duck.position:set(-0.33, 0.13, 0.34)
-			duck.rotation.y = -0.5
-			duck:add(G.part(G.icosahedron(0.13), DUCK, { flat = true }))
-			local beak = G.part(G.box(0.13, 0.04, 0.1):translate(0, 0, 0.05), BEAK, { flat = true })
-			beak.position:set(0, -0.02, 0.11)
-			duck:add(beak)
-			for _, side in { -1, 1 } do
-				local e = P.eye(0.035, { pupilScale = 0.6 })
-				e.position:set(side * 0.06, 0.05, 0.1)
-				duck:add(e)
-			end
+			duck.position:set(-rw / 2 + 0.1, 0.16, rd / 2 - 0.06)
+			duck.rotation.y = -0.4
+			duck:add(box(G, 0.2, 0.2, 0.2, DUCK))
+			duck:add(box(G, 0.14, 0.05, 0.1, BEAK, 0, -0.03, 0.13))
+			duck:add(G.part(
+				G.merge(G.box(0.04, 0.05, 0.02):translate(-0.05, 0.04, 0.1), G.box(0.04, 0.05, 0.02):translate(0.05, 0.04, 0.1)),
+				DOT,
+				{ flat = true }
+			))
 			ring:add(duck)
-			-- A little tail on the back of the ring.
-			ring:add(
-				G.part(
-					G.cone(0.07, 0.14, 5):rotateZ(-1.0):translate(0.4, 0.1, -0.28),
-					DUCK_DARK,
-					{ flat = true }
-				)
-			)
+			local tail = box(G, 0.12, 0.14, 0.1, DUCK_DARK, rw / 2 - 0.1, 0.12, -rd / 2 + 0.05)
+			tail.rotation.x = -0.4
+			ring:add(tail)
 			torso:add(ring)
 
-			-- Sunglasses over the gauge eyes.
+			-- Sunglasses over the eyes, with pink frames.
 			local face = rig.node("face")
 			local shades = G.group("sunglasses")
-			-- Tilted like the gauges, around their own height (not the face's origin).
-			shades.position:set(0, 0.915, 0.2)
-			shades.rotation.x = -0.22
-			for _, l in { { -0.19, 0.9, 0.19 }, { 0.21, 0.93, 0.16 } } do
-				local x, y, r = l[1], l[2], l[3]
-				local lens =
-					G.part(G.cylinder(r, r, 0.03, 12):rotateX(math.pi / 2), SHADES, { flat = true })
-				lens.position:set(x, y - 0.915, 0)
-				local frame = G.part(G.torus(r, 0.025, 4, 14), SHADES_FRAME, { flat = true })
-				frame.position:set(x, y - 0.915, 0.01)
-				local glint = G.part(G.box(r * 0.8, 0.03, 0.01):rotateZ(-0.6), GLINT)
-				glint.position:set(x - r * 0.25, y - 0.915 + r * 0.3, 0.02)
-				shades:add(lens, frame, glint)
+			shades.position:set(0, BODY.faceY, 0.08)
+			for _, side in { -1, 1 } do
+				shades:add(box(G, 0.3, 0.26, 0.03, SHADES_FRAME, side * 0.21, 0, 0))
+				shades:add(box(G, 0.25, 0.2, 0.03, SHADES, side * 0.21, -0.01, 0.015))
+				local glint = box(G, 0.12, 0.03, 0.02, GLINT, side * 0.21 - 0.04, 0.04, 0.03)
+				glint.rotation.z = 0.5
+				shades:add(glint)
 			end
-			shades:add(G.part(G.box(0.08, 0.03, 0.03):translate(0.005, 0.015, 0.01), SHADES_FRAME))
+			shades:add(box(G, 0.14, 0.05, 0.03, SHADES_FRAME, 0, 0.05, 0))
 			face:add(shades)
 
 			-- A cocktail parasol stuck in the filler cap.
 			local parasol = G.group()
-			parasol.position:set(0.1, T.top - T.bottom + 0.14, -0.06)
+			parasol.position:set(0.16, TANK_H + 0.1, -0.04)
 			parasol.rotation:set(-0.3, 0, -0.35)
-			parasol:add(G.part(G.cylinder(0.012, 0.012, 0.42, 4):translate(0, 0.21, 0), STICK))
-			parasol:add(
-				G.part(G.cone(0.22, 0.1, 8):translate(0, 0.44, 0), PARASOL, { flat = true })
-			)
-			local stripes = {}
-			for _, k in { 0, 2, 4, 6 } do
-				table.insert(
-					stripes,
-					G.box(0.03, 0.012, 0.21):translate(0, 0.43, 0.1):rotateY((k * math.pi) / 4)
-				)
-			end
-			parasol:add(G.part(G.merge(table.unpack(stripes)), PARASOL_STRIPE))
+			parasol:add(box(G, 0.03, 0.46, 0.03, STICK, 0, 0.23, 0))
+			parasol:add(G.part(G.cylinder(0.26, 0.26, 0.05, 10):translate(0, 0.46, 0), PARASOL))
+			parasol:add(G.part(
+				G.merge(G.box(0.53, 0.06, 0.06):translate(0, 0.47, 0), G.box(0.06, 0.06, 0.53):translate(0, 0.47, 0)),
+				PARASOL_STRIPE,
+				{ flat = true }
+			))
 			rig.node("tank"):add(parasol)
 		end,
 	},
@@ -171,36 +164,34 @@ return {
 			[C.hoseStripe] = CREAM,
 			[C.patch] = LILAC,
 			[C.drop] = 0xc9f3ff,
+			[C.gauge] = LILAC,
 		},
 		extras = function(rig, G, _P)
-			-- The arch, behind the nozzle, in the turning part of the head.
+			-- The arch, behind the nozzle, in the turning part of the head: each band is three
+			-- blocks (two legs and a top) stepping round the half circle.
 			local arch = G.group("rainbow")
-			arch.position:set(0, 0.1, -0.13)
+			arch.position:set(0, 0.12, -0.16)
 			for idx, color in RAINBOW do
-				local i = idx - 1 -- TS index
-				-- TS: 18 tubular segments over the half turn; Scene3 draws 5 Parts per band.
-				arch:add(
-					G.part(G.torus(0.62 - i * 0.048, 0.026, 4, 18, math.pi), color, { flat = true })
-				)
+				local r = 0.62 - (idx - 1) * 0.07
+				local geos = {}
+				for k = 0, 2 do
+					local a0, a1 = k * math.pi / 3, (k + 1) * math.pi / 3
+					local x0, y0, x1, y1 = math.cos(a0) * r, math.sin(a0) * r, math.cos(a1) * r, math.sin(a1) * r
+					local len = math.sqrt((x1 - x0) ^ 2 + (y1 - y0) ^ 2) + 0.06
+					table.insert(geos, G.box(len, 0.07, 0.06):rotateZ(math.atan2(y1 - y0, x1 - x0)):translate((x0 + x1) / 2, (y0 + y1) / 2, 0))
+				end
+				arch:add(G.part(G.merge(table.unpack(geos)), color, { flat = true }))
 			end
 			for _, side in { -1, 1 } do
-				local puff = cloud(G, 0.11)
-				puff.position:set(side * 0.5, 0.02, 0)
+				local puff = cloud(G, 0.14)
+				puff.position:set(side * 0.47, 0.0, 0.02)
 				arch:add(puff)
 			end
 			rig.node("head-spin"):add(arch)
 			-- Rainbow bands around the tank.
 			local tank = rig.node("tank")
 			for idx, color in RAINBOW do
-				local i = idx - 1 -- TS index
-				tank:add(
-					G.part(
-						G.cylinder(T.radius + 0.015, T.radius + 0.015, 0.058, 12)
-							:translate(0, 0.62 - i * 0.058, 0),
-						color,
-						{ flat = true }
-					)
-				)
+				tank:add(box(G, T.width + 0.02, 0.07, T.depth + 0.02, color, 0, 0.68 - (idx - 1) * 0.07, 0))
 			end
 		end,
 	},

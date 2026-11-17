@@ -39,7 +39,7 @@ return {
 		recolor = { [ORANGE] = 0x8e44ad, [ORANGE_DARK] = 0x6a3391, [BANDANA] = 0xffc928 },
 	},
 
-	-- Pirate: eye patch, black bandana with a skull, wooden blunderbuss with a golden mouth, a parrot on the shoulder.
+	-- Pirate: eye patch, black bandana with a skull, wooden blunderbuss with a golden mouth, a pirate flag behind the shoulder.
 	["carrot-pirate"] = {
 		recolor = { [BANDANA] = 0x2b2b2b, [GUN] = 0x8d5a3b, [GUN_DARK] = 0x5d4037, [MUZZLE] = 0xb8862b, [TIP] = GOLD },
 		hide = { "eye-right", "brow", "goggles" },
@@ -58,21 +58,17 @@ return {
 			earring.position:set(-SIDE - 0.02, 0.24, 0.05)
 			earring.rotation.y = math.pi / 2
 			head:add(earring)
-			-- Blocky parrot on the left shoulder pad.
-			local parrot = G.group()
-			parrot.position:set(-0.55, 1.19, -0.02)
-			parrot.rotation:set(0, -0.5, 0.12)
-			parrot:add(
-				box(G, 0.16, 0.22, 0.17, 0x43a047),
-				box(G, 0.14, 0.13, 0.14, 0x66bb6a, 0, 0.17, 0.02),
-				box(G, 0.06, 0.07, 0.08, 0xffc928, 0, 0.15, 0.12),
-				box(G, 0.02, 0.03, 0.03, BLACK, 0.07, 0.19, 0.05),
-				box(G, 0.02, 0.03, 0.03, BLACK, -0.07, 0.19, 0.05)
+			-- A little pirate flag on a pole behind the left shoulder (no animals in the game).
+			local flag = G.group()
+			flag.position:set(-0.55, 1.05, -0.12)
+			flag.rotation:set(0, -0.5, 0.12)
+			flag:add(
+				box(G, 0.04, 0.62, 0.04, 0x6d4c41, 0, 0.31, 0),
+				box(G, 0.3, 0.2, 0.02, BLACK, -0.16, 0.5, 0),
+				box(G, 0.08, 0.08, 0.025, 0xf5f5f5, -0.16, 0.52, 0),
+				box(G, 0.12, 0.025, 0.025, 0xf5f5f5, -0.16, 0.45, 0)
 			)
-			local tail = box(G, 0.08, 0.22, 0.04, 0xef5350, 0, -0.16, -0.08)
-			tail.rotation.x = -0.5
-			parrot:add(tail)
-			rig.node("torso"):add(parrot)
+			rig.node("torso"):add(flag)
 		end,
 	},
 

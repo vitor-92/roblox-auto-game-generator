@@ -1,43 +1,39 @@
 --!nocheck
--- Port of packages/client/src/models/onion-ninja.ts
+-- Cebola Ninja, blocky toy style (docs/ART-STYLE.md; was a port of packages/client/src/models/onion-ninja.ts).
 --
--- Cebola Ninja: a small, slim onion, pointed on top (the Alho is fat and flat), with the lines of
--- her layers down the bulb. She takes herself very seriously: a black ninja headband at the height
--- of the eyes, its two ends always flying behind her (there is a dramatic breeze even when she
--- stands still), narrow determined eyes, a green sprout tied up like a bun, and a kitchen knife in
--- each hand (one bigger than the other). She runs like a ninja, leaning forward with her arms
+-- A small, serious purple onion ninja: a rounded purple block head with the lines of her layers,
+-- narrowing to a pointed tip with a curled sprout; a dark ninja headband across the forehead with
+-- its two ends always flying behind her (there is a dramatic breeze even when she stands still),
+-- narrow angry eyes under it; a purple body with a pink sash, dark gloves and boots, and a kitchen
+-- knife in each hand (the right one bigger). She runs like a ninja, leaning forward with her arms
 -- behind her; her super is a dash (`dashing`) and then she is a shadow for a while (`cloaked`):
 -- every part, skins' extras included, is drawn see-through in the shadow's colors.
 --
--- Named parts (skins hang on them): body, torso (bulb coordinates, feet at 0; it leans from the
--- hips), bulb, layers, tip, sprout, band (tied crooked: it holds band-cloth, band-knot, tail-left,
--- tail-right and the face), face, eye-left, eye-right, mouth, arm-left, arm-right (they pivot at the
--- shoulder, the arm hangs along -Y for 0.32), hand-left, hand-right, grip-left, grip-right (in the
--- fist; the knife stands along +Y in it), knife-left, knife-right, leg-left, leg-right, trail, smoke.
---
--- Scene3 approximations: the 12-sided bulb is a stack of round slices (`onionSurface` never goes
--- inside it); Euler 'YXZ' rotations put the Y turn on an unnamed wrapper group above the named node.
+-- Rig contract (skins and animate use these): body, torso (feet at 0 in its coordinates; it leans
+-- from the hips), bulb (the head), layers, tip, sprout, band (tied crooked: it holds band-cloth,
+-- band-knot, tail-left, tail-right and the face), face, eye-left, eye-right, mouth, arm-left,
+-- arm-right (they pivot at the shoulder, the arm hangs along -Y for 0.3), hand-left, hand-right,
+-- grip-left, grip-right (in the fist; the knife stands along +Y in it), knife-left, knife-right,
+-- leg-left, leg-right, trail, smoke, plus the colors in C. Euler 'YXZ' rotations put the Y turn on
+-- an unnamed wrapper group above the named node.
 return function(G, P)
-	local PALETTE = G.PALETTE
-
 	-- Colors of the model. Each logical part has its own hex, so a skin can repaint one without touching the others.
 	local C = {
-		bulb = 0xf3e5f5,
-		layer = 0xce93d8,
-		tip = 0xb98ad6,
-		sprout = PALETTE.leaf500,
-		sproutLeaf = 0x7cb342,
-		band = 0x2a2630,
-		tail = 0x232029,
-		lid = 0x1c1a21,
-		eye = 0xfffdf7,
-		pupil = PALETTE.outline,
+		bulb = 0x9b4fd1,
+		layer = 0x7b3bb0,
+		tip = 0x8a44c2,
+		sprout = 0xb36ae6,
+		sproutLeaf = 0x6f35a5,
+		band = 0x3a2350,
+		tail = 0x2e1b40,
 		mouth = 0x4a2a4f,
-		arm = 0xdcc3ea,
-		leg = 0xcfb2e0,
-		hand = 0x3a3542,
-		boot = 0x2f2b36,
-		blade = PALETTE.robotSteel,
+		body = 0x8040b8,
+		sash = 0xec5f9b,
+		arm = 0x8e44c4,
+		leg = 0x6a2f9a,
+		hand = 0x2a2630,
+		boot = 0x221c2a,
+		blade = 0xcfd8dc,
 		handle = 0x6d4c41,
 	}
 
@@ -49,174 +45,37 @@ return function(G, P)
 	local SMOKE = 0x5e4b7a
 	local TRAIL = 0xe1bee7
 
-	local TURN = math.pi * 2
-	-- The bulb has this many flat sides; the front (azimuth 0) is the middle of one.
-	local FACETS = 12
-	local STEP = TURN / FACETS
-
-	-- The bulb, bottom to top: {height, radius} in the 'torso' group (feet at 0). A teardrop.
-	local PROFILE = {
-		{ 0.25, 0.02 },
-		{ 0.28, 0.24 },
-		{ 0.36, 0.39 },
-		{ 0.48, 0.47 },
-		{ 0.62, 0.5 },
-		{ 0.78, 0.49 },
-		{ 0.94, 0.44 },
-		{ 1.08, 0.36 },
-		{ 1.2, 0.27 },
-		{ 1.31, 0.19 },
-		{ 1.41, 0.13 },
-		{ 1.48, 0.09 },
-		{ 1.51, 0.02 },
-	}
-	local BULB_BOTTOM = PROFILE[1][1]
-
-	-- The headband: between these heights, a little crooked. The eyes sit on it.
-	local ONION_BAND = { bottom = 0.8, top = 1.07, lift = 0.03 }
 	-- Height of the hips (the body leans from here) and of the shoulders.
-	local HIP = 0.34
-	local SHOULDER = 0.7
-	local ARM = 0.32
+	local HIP = 0.36
+	local SHOULDER = 0.62
+	local ARM = 0.3
+	-- The head: bottom, front and band height.
+	local HEAD_W, HEAD_D = 0.86, 0.8
+	local FRONT = HEAD_D / 2
+	local BAND_Y = 1.17
+	local EYE_Y = 0.95
 
-	local function profileRadius(y)
-		if y <= BULB_BOTTOM then
-			return PROFILE[1][2]
-		end
-		for i = 2, #PROFILE do
-			local y0, r0 = PROFILE[i - 1][1], PROFILE[i - 1][2]
-			local y1, r1 = PROFILE[i][1], PROFILE[i][2]
-			if y <= y1 then
-				return r0 + ((r1 - r0) * (y - y0)) / (y1 - y0)
-			end
-		end
-		return PROFILE[#PROFILE][2]
-	end
-
-	-- The drawn bulb: a stack of round slices, one per step of the profile (two where the radius
-	-- changes a lot), a little inside the flat facets. {bottom, top, radius} each.
-	local STACK = {}
-	for i = 1, #PROFILE - 1 do
-		local y0, y1 = PROFILE[i][1], PROFILE[i + 1][1]
-		local n = if math.abs(PROFILE[i + 1][2] - PROFILE[i][2]) > 0.1 then 2 else 1
-		for k = 0, n - 1 do
-			local a, b = y0 + (y1 - y0) * k / n, y0 + (y1 - y0) * (k + 1) / n
-			table.insert(STACK, { a, b, profileRadius((a + b) / 2) * 0.95 })
-		end
-	end
-	local function bulbRadius(y)
-		for _, s in STACK do
-			if y <= s[2] then
-				return s[3]
-			end
-		end
-		return STACK[#STACK][3]
-	end
-
-	-- The bulb is a little lopsided.
-	local function lopsided(azimuth)
-		return 1 + 0.03 * math.sin(azimuth + 2.1) + 0.02 * math.sin(2 * azimuth + 0.5)
-	end
-
-	-- Point on the skin of the bulb (in the 'torso' group) at height `y`, `azimuth` radians around it
-	-- (0 = front, positive = toward +X), `lift` away from it. It follows the flat facets (and never
-	-- goes inside the drawn stack).
-	local function onionSurface(azimuth, y, lift)
-		lift = lift or 0
-		local f = azimuth / STEP - 0.5
-		local k = math.floor(f)
-		local t = f - k
-		local a0 = (k + 0.5) * STEP
-		local a1 = a0 + STEP
-		local r0 = profileRadius(y) * lopsided(a0)
-		local r1 = profileRadius(y) * lopsided(a1)
-		local x = math.sin(a0) * r0 * (1 - t) + math.sin(a1) * r1 * t
-		local z = math.cos(a0) * r0 * (1 - t) + math.cos(a1) * r1 * t
-		local length = math.sqrt(x * x + z * z)
-		if length == 0 then
-			length = 1
-		end
-		local floor = bulbRadius(y)
-		if length < floor then
-			x, z = x / length * floor, z / length * floor
-			length = floor
-		end
-		local out = lift / math.cos((t - 0.5) * STEP)
-		return G.v3(x + (x / length) * out, y, z + (z / length) * out)
-	end
-
-	local function onionRadiusAt(y, azimuth)
-		local p = onionSurface(azimuth or 0, y)
-		return math.sqrt(p.x * p.x + p.z * p.z)
-	end
-
-	-- A whole turn of the bulb between two heights, `lift` above it: a stack of round slices.
-	local function aroundGeo(bottom, top, lift)
-		local ys = { bottom }
-		for _, p in PROFILE do
-			if p[1] > bottom + 0.015 and p[1] < top - 0.015 then
-				table.insert(ys, p[1])
-			end
-		end
-		table.insert(ys, top)
-		local function widest(y)
-			local r = 0
-			for k = 0, 11 do
-				r = math.max(r, onionRadiusAt(y, (k + 0.5) * STEP) + lift)
-			end
-			return r
-		end
-		local geos = {}
-		for i = 1, #ys - 1 do
-			local y0, y1 = ys[i], ys[i + 1]
-			table.insert(geos, G.cylinder(widest(y1), widest(y0), y1 - y0, FACETS):translate(0, (y0 + y1) / 2, 0))
-		end
-		return G.merge(table.unpack(geos))
-	end
-
-	-- A flat blade standing along +Y from its heel (y = 0), cutting edge toward -X; `bend` curves it
-	-- back like a katana. (An extruded outline in three.js: one slab per step here.)
-	local function onionBlade(length, width, bend, color)
-		bend = bend or 0
-		local STEPS = 5
-		local function spineAt(u)
-			return width * 0.3 + bend * u * u
-		end
-		local function taperAt(u)
-			return if u < 0.6 then 1 else 1 - ((u - 0.6) / 0.4) ^ 1.7
-		end
-		local geos = {}
-		for i = 0, STEPS - 1 do
-			local u0, u1 = i / STEPS, (i + 1) / STEPS
-			local back0, back1 = spineAt(u0), spineAt(u1)
-			local edge0, edge1 = back0 - width * taperAt(u0), back1 - width * math.max(taperAt(u1), 0.15)
-			local h = length / STEPS
-			local w = ((back0 - edge0) + (back1 - edge1)) / 2
-			local cx = ((back0 + edge0) + (back1 + edge1)) / 4
-			local lean = math.atan2((back1 + edge1) / 2 - (back0 + edge0) / 2, h)
-			table.insert(geos, G.box(w, h * 1.04, 0.024):rotateZ(-lean):translate(cx, (u0 + u1) / 2 * length, 0))
-		end
-		local g = G.group()
-		g:add(G.part(G.merge(table.unpack(geos)), color or C.blade, { flat = true }))
-		return g
+	local function box(w, h, d, color, x, y, z)
+		local m = G.part(G.box(w, h, d), color, { flat = true })
+		m.position:set(x or 0, y or 0, z or 0)
+		return m
 	end
 
 	-- A little kitchen knife standing along +Y, the handle in the fist (centered on the origin).
 	local function knife(size)
 		local g = G.group()
-		local handle = G.part(G.box(0.06 * size, 0.17 * size, 0.045 * size), C.handle, { flat = true })
-		local blade = onionBlade(0.36 * size, 0.13 * size)
-		blade.position.y = 0.085 * size
-		g:add(handle, blade)
+		g:add(
+			box(0.06 * size, 0.17 * size, 0.05 * size, C.handle),
+			box(0.11 * size, 0.22 * size, 0.025, C.blade, 0.015 * size, 0.195 * size, 0),
+			box(0.06 * size, 0.12 * size, 0.024, C.blade, 0.04 * size, 0.36 * size, 0)
+		)
 		return g
 	end
 
 	-- A strip of cloth hanging from its hinge (the origin) along -Y.
 	local function ribbon(width, length)
 		local hinge = G.group()
-		local cloth = G.part(G.box(width, length, 0.035), C.tail, { flat = true })
-		cloth.position.y = -length / 2
-		hinge:add(cloth)
+		hinge:add(box(width, length, 0.04, C.tail, 0, -length / 2, 0))
 		return hinge
 	end
 
@@ -237,17 +96,16 @@ return function(G, P)
 	local body = G.group("body")
 	root:add(body)
 
-	-- Short thin legs in dark ninja socks.
+	-- Short legs in dark ninja boots.
 	local legs = {}
 	for _, side in { -1, 1 } do
-		local l = P.leg(HIP, 0.055, C.leg, C.boot, 0.8)
-		l.name = if side < 0 then "leg-left" else "leg-right"
-		l.position:set(side * 0.17, HIP, 0)
+		local l = P.blockLeg(HIP, 0.2, C.leg, C.boot, { name = if side < 0 then "leg-left" else "leg-right", bootHeight = 0.18, bootWidth = 0.25, bootLength = 0.36 })
+		l.position:set(side * 0.15, HIP, 0)
 		body:add(l)
 		table.insert(legs, l)
 	end
 
-	-- The body leans and stretches from the hips; inside 'torso' the coordinates are the bulb's (feet at 0).
+	-- The body leans and stretches from the hips; inside 'torso' the coordinates have the feet at 0.
 	local lean = G.group()
 	lean.position.y = HIP
 	body:add(lean)
@@ -255,74 +113,67 @@ return function(G, P)
 	torso.position.y = -HIP
 	lean:add(torso)
 
-	local bulbGeos = {}
-	for _, s in STACK do
-		table.insert(bulbGeos, G.cylinder(s[3], s[3], s[2] - s[1], FACETS):translate(0, (s[1] + s[2]) / 2, 0))
-	end
-	local bulb = G.part(G.merge(table.unpack(bulbGeos)), C.bulb, { flat = true })
-	bulb.name = "bulb"
+	torso:add(box(0.56, 0.36, 0.42, C.body, 0, 0.52))
+	-- Pink sash with its knot on the side.
+	torso:add(box(0.6, 0.08, 0.46, C.sash, 0, 0.4), box(0.1, 0.1, 0.1, C.sash, 0.2, 0.4, 0.22))
+	local sashEnd = box(0.07, 0.16, 0.03, C.sash, 0.23, 0.31, 0.24)
+	sashEnd.rotation.z = 0.2
+	torso:add(sashEnd)
+
+	-- Head: the bulb, rounded at the sides and narrowing to a pointed tip.
+	local bulb = G.group("bulb")
 	torso:add(bulb)
-
-	-- The layers of the onion: a lilac line down every edge of the bulb.
-	local layerGeos = {}
-	for k = 0, FACETS - 1 do
-		local edge = (k + 0.5) * STEP
-		local points = {}
-		for _, y in { 0.31, 0.62, 0.98, 1.33 } do
-			table.insert(points, onionSurface(edge, y, 0.006))
-		end
-		table.insert(layerGeos, G.tube(points, 0.022))
-	end
-	local layers = G.part(G.merge(table.unpack(layerGeos)), C.layer)
-	layers.name = "layers"
-	torso:add(layers)
-	-- The dry pointed tip.
-	local tip = G.part(aroundGeo(1.3, 1.505, 0.008), C.tip, { flat = true })
-	tip.name = "tip"
+	bulb:add(
+		box(HEAD_W - 0.2, 0.08, HEAD_D - 0.2, C.bulb, 0, 0.67),
+		box(HEAD_W, 0.56, HEAD_D, C.bulb, 0, 0.96),
+		box(HEAD_W + 0.08, 0.36, HEAD_D - 0.08, C.bulb, 0, 0.96)
+	)
+	local tip = G.group("tip")
 	torso:add(tip)
-
-	-- Sprout tied up like a bun: a knot and two leaves sticking out of it, crooked.
-	local sprout = G.group("sprout")
-	sprout.position:set(0, 1.49, 0)
-	torso:add(sprout)
-	local bun = G.part(G.dodecahedron(0.1), C.sprout, { flat = true })
-	bun.scale:set(1.1, 0.85, 1.1)
-	bun.position:set(0.01, 0.04, -0.01)
-	sprout:add(bun)
-	for _, l in { { 0.03, -0.03, 0.2, -0.5, -0.45 }, { -0.04, -0.02, 0.15, -0.3, 0.6 } } do
-		local x, z, height, tiltX, tiltZ = l[1], l[2], l[3], l[4], l[5]
-		local leaf = G.part(G.cone(0.045, height, 4), C.sproutLeaf, { flat = true })
-		leaf.rotation:set(tiltX, 0, tiltZ)
-		-- position, then translateY(height / 2) along the leaf's own (turned) Y axis.
-		local k = height / 2
-		leaf.position:set(x - k * math.sin(tiltZ), 0.07 + k * math.cos(tiltZ) * math.cos(tiltX), z + k * math.cos(tiltZ) * math.sin(tiltX))
-		sprout:add(leaf)
+	tip:add(box(HEAD_W - 0.2, 0.14, HEAD_D - 0.2, C.tip, 0, 1.3), box(0.36, 0.1, 0.34, C.tip, 0, 1.41))
+	-- The lines of her layers, down the front corners, the sides and the back.
+	local layers = G.group("layers")
+	torso:add(layers)
+	for _, x in { -0.3, 0.3 } do
+		layers:add(box(0.035, 0.5, 0.02, C.layer, x, 0.95, FRONT + 0.005), box(0.035, 0.5, 0.02, C.layer, x * 0.5, 0.95, -FRONT - 0.005))
+	end
+	for _, side in { -1, 1 } do
+		layers:add(box(0.02, 0.34, 0.035, C.layer, side * (HEAD_W / 2 + 0.045), 0.96, 0))
 	end
 
-	-- Ninja headband at the height of the eyes, tied crooked.
-	local bandY = (ONION_BAND.bottom + ONION_BAND.top) / 2
+	-- Sprout curling out of the tip.
+	local sprout = G.group("sprout")
+	sprout.position:set(0, 1.45, 0)
+	torso:add(sprout)
+	local p1, p2, p3 = G.v3(0, 0, 0), G.v3(0.02, 0.14, -0.02), G.v3(-0.1, 0.24, -0.06)
+	sprout:add(P.blockLimb(p1, p2, 0.1, 0.1, C.sprout), P.blockLimb(p2, p3, 0.07, 0.07, C.sprout))
+	local leaf = P.blockLeaf(0.07, 0.18, C.sproutLeaf, 0.04)
+	leaf.position:set(0.03, 0.06, 0)
+	leaf.rotation.z = -0.7
+	sprout:add(leaf)
+
+	-- Ninja headband across the forehead, tied crooked.
 	local bandTilt = G.group()
-	bandTilt.position.y = bandY
+	bandTilt.position.y = BAND_Y
 	bandTilt.rotation.z = 0.06
 	torso:add(bandTilt)
 	local band = G.group("band")
-	band.position.y = -bandY
+	band.position.y = -BAND_Y
 	bandTilt:add(band)
-	local cloth = G.part(aroundGeo(ONION_BAND.bottom, ONION_BAND.top, ONION_BAND.lift), C.band, { flat = true })
+	local cloth = box(HEAD_W + 0.12, 0.15, HEAD_D + 0.02, C.band, 0, BAND_Y)
 	cloth.name = "band-cloth"
 	band:add(cloth)
-	local knotAt = onionSurface(math.pi, bandY, 0.07)
-	local knot = G.part(G.dodecahedron(0.085), C.tail, { flat = true })
+	local knotAt = G.v3(0, BAND_Y, -FRONT - 0.06)
+	local knot = box(0.14, 0.13, 0.1, C.tail)
 	knot.name = "band-knot"
 	knot.position:copy(knotAt)
 	band:add(knot)
 	-- Its two ends, one longer than the other. Each has two pieces, so that it waves.
 	local tails = {}
-	for _, t in { { "tail-left", -1, 0.3, 0.27, 0.13 }, { "tail-right", 1, 0.25, 0.21, 0.11 } } do
+	for _, t in { { "tail-left", -1, 0.32, 0.28, 0.13 }, { "tail-right", 1, 0.26, 0.22, 0.11 } } do
 		local name, side, first, second, width = t[1], t[2], t[3], t[4], t[5]
 		local base = ribbon(width, first)
 		base.name = name
-		-- Turned in YXZ order: the Y turn on a wrapper.
 		local wrap = G.group()
 		wrap.position:copy(knotAt):add(G.v3(side * 0.05, 0, -0.03))
 		wrap:add(base)
@@ -333,76 +184,50 @@ return function(G, P)
 		table.insert(tails, { base = base, wrap = wrap, tailEnd = tailEnd, side = side })
 	end
 
-	-- Face: narrow white eyes on the band, half shut by angry lids, and a tiny serious mouth.
-	local face = G.group("face")
+	-- Face: narrow angry eyes under the band (the brows bite into them), a tiny serious mouth.
+	local face = P.faceKit({ width = 0.36, eye = 0.19, mood = "angry", mouth = "none", browTilt = 0.45, look = 0.15 })
+	face.position:set(0, EYE_Y, FRONT + 0.01)
 	band:add(face)
 	local eyeWhites = {} -- white -> its pupil
-	for _, e in { { "eye-left", -1, 0.145, bandY - 0.005 }, { "eye-right", 1, 0.165, bandY + 0.005 } } do
-		local name, side, size, y = e[1], e[2], e[3], e[4]
-		local azimuth = side * 0.47
-		local eyeNode = G.group(name)
-		eyeNode.rotation.x = -0.18
-		local wrap = G.group()
-		wrap.position:copy(onionSurface(azimuth, y, 0.0))
-		wrap.rotation.y = azimuth * 0.85
-		wrap:add(eyeNode)
-		-- The dark rim is the eye hole of the mask (it shows when a skin paints the band a light color).
-		local rim = G.part(G.sphere(size), C.lid)
-		rim.scale:set(1.2, 0.78, 0.5)
-		rim.position.z = -0.01
-		local white = G.part(G.sphere(size), C.eye)
-		white.scale:set(1, 0.56, 0.6)
-		local pupil = G.part(G.sphere(size * 0.4), C.pupil)
-		pupil.scale:set(1, 1.5, 1)
-		pupil.position:set(-side * size * 0.18, -size * 0.06, size * 0.84)
-		white:add(pupil)
-		eyeWhites[white] = pupil
-		local lid = G.part(G.box(size * 2.3, size * 0.5, size * 0.7), C.lid, { flat = true })
-		lid.position:set(0, size * 0.5, size * 0.28)
-		lid.rotation.z = side * 0.3
-		eyeNode:add(rim, white, lid)
-		face:add(wrap)
+	for _, name in { "eye-left", "eye-right" } do
+		local white = face:getObjectByName(name)
+		eyeWhites[white] = white.children[1]
 	end
-	local mouth = G.part(G.box(0.12, 0.032, 0.03), C.mouth, { flat = true })
+	local mouth = box(0.12, 0.035, 0.03, C.mouth, 0.02, 0.8, FRONT + 0.01)
 	mouth.name = "mouth"
-	mouth.position:copy(onionSurface(0.03, 0.66, 0.004))
 	mouth.rotation.z = -0.1
 	torso:add(mouth)
 
-	-- Thin arms with wrapped fists, a kitchen knife in each (the right one is bigger).
+	-- Arms with dark gloves, a kitchen knife in each fist (the right one is bigger).
 	local arms = {}
 	for _, side in { -1, 1 } do
 		local group = G.group(if side < 0 then "arm-left" else "arm-right")
 		-- Turned in YXZ order: the Y turn on a wrapper at the shoulder.
 		local wrap = G.group()
-		wrap.position:copy(onionSurface((side * math.pi) / 2, SHOULDER, -0.04))
+		wrap.position:set(side * 0.31, SHOULDER, 0)
 		wrap:add(group)
 		torso:add(wrap)
-		group:add(P.limb(G.v3(0, 0, 0), G.v3(0, -ARM, 0), 0.04, C.arm))
-		local hand = G.part(G.dodecahedron(0.095), C.hand, { flat = true })
+		group:add(box(0.14, ARM, 0.14, C.arm, 0, -ARM / 2, 0))
+		local hand = P.blockHand(0.16, C.hand)
 		hand.name = if side < 0 then "hand-left" else "hand-right"
 		hand.position.y = -ARM
 		local grip = G.group(if side < 0 then "grip-left" else "grip-right")
 		grip.position.y = -ARM
-		local blade = knife(if side < 0 then 0.92 else 1.12)
+		local blade = knife(if side < 0 then 0.95 else 1.15)
 		blade.name = if side < 0 then "knife-left" else "knife-right"
 		grip:add(blade)
 		group:add(hand, grip)
 		table.insert(arms, { group = group, wrap = wrap, grip = grip, side = side })
 	end
 
-	-- Effects, see-through (the model's own materials in three.js). Hidden ones are shrunk to nothing.
+	-- Effects, see-through. Hidden ones are shrunk to nothing.
 	local fx = {}
 	-- Dash trail: streaks behind her, pointing back.
 	local trail = G.group("trail")
 	root:add(trail)
 	local streaks = {}
 	for _, s in { { -0.3, 0.62, 1.2 }, { 0.28, 0.78, 1.5 }, { -0.05, 1.08, 1.0 }, { 0.1, 0.45, 0.9 }, { -0.2, 0.95, 1.3 } } do
-		local streak = G.part(
-			G.cone(0.07, 1, 4):rotateX(-math.pi / 2):translate(0, 0, -0.5),
-			TRAIL,
-			{ neon = true, transparency = 1 - 0.5, castShadow = false }
-		)
+		local streak = G.part(G.box(0.08, 0.08, 1):translate(0, 0, -0.5), TRAIL, { neon = true, transparency = 1 - 0.5, castShadow = false })
 		streak.position:set(s[1], s[2], -0.25)
 		trail:add(streak)
 		fx[streak] = true
@@ -413,7 +238,7 @@ return function(G, P)
 	root:add(smoke)
 	local puffs = {}
 	for _ = 1, 6 do
-		local puff = G.part(G.icosahedron(1), SMOKE, { transparency = 1 - 0.36, castShadow = false })
+		local puff = G.part(G.box(1.6, 1.6, 1.6), SMOKE, { transparency = 1 - 0.36, castShadow = false })
 		smoke:add(puff)
 		fx[puff] = true
 		table.insert(puffs, puff)
@@ -489,7 +314,7 @@ return function(G, P)
 			else 1 + phase * 0.022
 		local squeeze = 1 / math.sqrt(stretch)
 		lean.scale:set(squeeze, stretch, squeeze)
-		lean.rotation.x = if dashing then 1.2 else (if moving then 0.5 else 0) + lunge * 0.28
+		lean.rotation.x = if dashing then 1.2 else (if moving then 0.45 else 0) + lunge * 0.28
 		lean.rotation.z = if dashing then 0 elseif moving then phase * 0.05 else math.sin(time * 1.1) * 0.02
 		-- The cut: the whole body whips around with both knives held out, and comes back.
 		lean.rotation.y = if slashing and not dashing then (0.8 - cut * 1.6) * (1 - back) else 0
@@ -538,7 +363,6 @@ return function(G, P)
 			local wave = math.sin(time * speed - i * 1.3)
 			local lag = math.sin(time * speed - i * 1.3 - 1.1)
 			local side = t.side
-			-- base.rotation.set(x, y, 0) in YXZ order: x on the ribbon, y on its wrapper.
 			if dashing then
 				t.base.rotation:set(math.pi / 2 - 1.2 + wave * 0.04, 0, 0)
 				t.wrap.rotation.y = -side * 0.1

@@ -26,9 +26,9 @@ return {
 	["Brotinho"] = { en = "Sprout", es = "Brotito" },
 	["Espantalho"] = { en = "Scarecrow", es = "Espantapájaros" },
 	["Horta Mãe"] = { en = "Mother Garden", es = "Huerta Madre" },
-	["Minhoca"] = { en = "Worm", es = "Lombriz" },
-	["Corvo"] = { en = "Crow", es = "Cuervo" },
-	["Lesma Rainha"] = { en = "Slug Queen", es = "Babosa Reina" },
+	["Mato Bravo"] = { en = "Wild Weed", es = "Maleza Brava" },
+	["Espantalhinho"] = { en = "Little Scarecrow", es = "Espantapajaritos" },
+	["Espantalho Rei"] = { en = "Scarecrow King", es = "Rey Espantapájaros" },
 
 	-- characters.luau and the menu texts of the new characters (Menu.CHARACTER_UI short names,
 	-- taglines and super names).
@@ -106,7 +106,7 @@ return {
 	["Cebola Samurai"] = { en = "Samurai Onion", es = "Cebolla Samurái" },
 	["Anéis de Cebola"] = { en = "Onion Rings", es = "Aros de Cebolla" },
 	["Gêmeo do Mal"] = { en = "Evil Twin", es = "Gemelo Malvado" },
-	["Ovelha Clonada"] = { en = "Cloned Sheep", es = "Oveja Clonada" },
+	["Clone Dourado"] = { en = "Golden Clone", es = "Clon Dorado" },
 	["Holograma"] = { en = "Hologram", es = "Holograma" },
 	["Lixo Tóxico"] = { en = "Toxic Waste", es = "Basura Tóxica" },
 	["Professor Aloprado"] = { en = "Nutty Professor", es = "Profesor Chiflado" },

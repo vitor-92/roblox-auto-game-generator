@@ -188,9 +188,9 @@ function painters.composteira(P, rand)
 		local d = math.sqrt(rand()) * 3.7
 		P:ellipse(math.cos(a) * d, math.sin(a) * d, (2 + rand() * 4) / 32 * 1.6, (1.5 + rand() * 3) / 32 * 1.6, rand() * 3, colors[i % 4 + 1])
 	end
-	-- Worms.
+	-- Little roots in the soil (they used to be worms; the game has no animals).
 	P:next()
-	local worm = blend(soil, 240, 170, 170, 0.6)
+	local worm = blend(soil, 120, 82, 45, 0.55)
 	for _ = 1, 6 do
 		local x = (rand() - 0.5) * 5
 		local y = (rand() - 0.5) * 5

@@ -1,377 +1,255 @@
 --!nocheck
--- Port of packages/client/src/models/baler-bot.ts
+-- Robô Enfardadeira, blocky toy style (docs/ART-STYLE.md; was a port of packages/client/src/models/baler-bot.ts).
 --
--- Robô Enfardadeira: an old hay baler, patched up and greedy for straw, who spits the bales he
--- presses. A red sheet-metal chamber on two lugged tires; the square mouth in front always has a
--- bale in it, over the pickup (a drum of spring teeth that spins like a chewing jaw). Headlights for
--- eyes (one smaller, under a bent visor), a straw in the corner of the mouth like a farmer's grass
--- stem, a big flywheel on his right side, the knotter's curved needles on his back and the bale
--- chute behind. Straw escapes from every seam.
+-- An old hay baler, patched up and greedy for straw, who spits the bales he presses. A bright red
+-- block chamber on two chunky lugged tires; the face on its front (box eyes, thick angry brows) over
+-- a square mouth that always has a bale in it, a steel lip over the mouth and a grass stem in its
+-- corner like a farmer. Under the mouth the pickup (a drum of spring teeth that spins like a
+-- chewing jaw); a flywheel on his right side, the knotter's needles and the twine spool on the lid,
+-- the bale chute behind and straw escaping from the seams.
 --
 -- His attack presses (the chamber squashes), then spits the bale and rocks back; a new one slides
 -- into his mouth. The super is the same spit, harder.
 --
--- Named parts (skins hang on them): body, torso, chamber, skirt, lid, face, mouth, bale-front,
--- grass-stem, eye-left, eye-right, visor, pickup, pickup-reel, pickup-guard, flywheel, needles,
--- spool, chute, bale-back, patch, straw, wheel-left, wheel-right (each turns its 'wheel-left-spin' /
--- 'wheel-right-spin' child; a skin may move the wheel and put another tire in the spin group).
+-- Rig contract (skins and animate use these): body, torso, chamber, skirt, lid, face, mouth,
+-- bale-front, grass-stem, eye-left, eye-right, brow-left, brow, pickup, pickup-reel, pickup-guard,
+-- flywheel, needles, spool, chute, bale-back, patch, straw, wheel-left, wheel-right (each turns its
+-- 'wheel-left-spin' / 'wheel-right-spin' child; a skin may move the wheel and put another tire in
+-- the spin group), plus the color constants below (BALER_COLORS).
 --
--- The module is a callable table: `require(script)(G, P)` builds the model; the fields are the
--- exports of the TS file (BALER_COLORS, BALER_BOX, hayBale) for the skins.
---
--- Approximations (Roblox mobile part budget): RoundedBoxGeometry -> box; the pickup's spring teeth
--- are one straight tine each (TS: a tapered tine plus a bent tip, 4 Parts per tooth here); the
--- grass stem is a straight cylinder (TS tapers it); the open half-cylinder guard over the pickup is
--- three curved plates along its arc.
+-- The module is a callable table: `require(script)(G, P)` builds the model; the fields
+-- (BALER_COLORS, BALER_BOX, hayBale) are for the skins.
 
 local M = {}
 
-local PALETTE = {
-	robotSteel = 0xb0bec5,
-	cream = 0xfff3d6,
-	tractorRed = 0xb8432f,
-	hay = 0xe8c35a,
-}
-
--- Each logical part has its own hex, so a skin can repaint one without touching the others.
-local SHEET = PALETTE.tractorRed
-local SHEET_DARK = 0x8e3324
-local FRAME = PALETTE.robotSteel
-local FRAME_DARK = 0x6f828c
-local PLATE = 0x9fb0b8
-local BOLT = 0x5f7480
-local TIRE = 0x2f3437
-local HUB = 0xf2e3c2
-local HAY = PALETTE.hay
-local STRAW = 0xf3d98b
-local TWINE = 0x6b4a2b
+-- One hex per role (skins recolor by value).
+local SHEET = 0xe8452f -- chamber
+local SHEET_DARK = 0xb83424 -- skirt, pickup guard
+local FRAME = 0xa3afbf -- lid, lip over the mouth
+local FRAME_DARK = 0x5f6b78 -- under-frame, axle, needles, chute rails
+local PLATE = 0x9fb0b8 -- the patch on his left side
+local TIRE = 0x33393d
+local HUB = 0xffe08a
+local HAY = 0xf7cf4f
+local STRAW = 0xffe38a
+local TWINE = 0x8d5a3b
 local MOUTH = 0x2a1f1a
-local LENS = 0xfff3b0
-local HOUSING = 0x7f9099
-local VISOR = 0x4b5a62
 local REEL = 0x55626a
-local TINE = 0xd7dde0
-local FLYWHEEL = 0x3c474d
-local WEIGHT = PALETTE.cream
+local TINE = 0xdfe6f0
+local FLYWHEEL = 0x3f4a52
+local FLY_FACE = 0xd94a33 -- the flywheel's painted disc
+local WEIGHT = 0xfff3d6
 
--- The colors of the original model, by part (skins repaint them: Skins/baler-bot.luau).
 M.BALER_COLORS = {
 	sheet = SHEET,
 	sheetDark = SHEET_DARK,
 	frame = FRAME,
 	frameDark = FRAME_DARK,
 	plate = PLATE,
-	bolt = BOLT,
 	tire = TIRE,
 	hub = HUB,
 	hay = HAY,
 	straw = STRAW,
 	twine = TWINE,
 	mouth = MOUTH,
-	lens = LENS,
-	housing = HOUSING,
-	visor = VISOR,
 	reel = REEL,
 	tine = TINE,
 	flywheel = FLYWHEEL,
+	flyFace = FLY_FACE,
 	weight = WEIGHT,
 }
 
--- The bale chamber, in the 'torso' group (before the model's scale): a box `width` along X from
--- `bottom` to `top`, from `back` to `front` along Z. The face is on the front.
-M.BALER_BOX = { width = 1.0, bottom = 0.36, top = 1.2, back = -0.56, front = 0.42 }
--- The whole robot is built at this size and scaled up to stand beside the rest of the cast.
-local SCALE = 1.16
+-- The bale chamber, in the 'torso' group (model units; feet on y = 0, front +Z): a box `width`
+-- along X from `bottom` to `top`, from `back` to `front` along Z. The face is on the front.
+M.BALER_BOX = { width = 1.08, bottom = 0.4, top = 1.38, back = -0.6, front = 0.46 }
 local W, B0, TOP, BACK, FRONT =
 	M.BALER_BOX.width, M.BALER_BOX.bottom, M.BALER_BOX.top, M.BALER_BOX.back, M.BALER_BOX.front
 local MID_Z = (BACK + FRONT) / 2
+local DEPTH = FRONT - BACK
+local WHEEL_R, WHEEL_X, WHEEL_Z = 0.36, 0.68, -0.2
+local FACE_Y = 1.14 -- the eyes
+local MOUTH_Y = 0.72
 
--- A square bale of hay centered on its origin, with two bands of twine around it (along X).
-function M.hayBale(G, _P, width, height, depth, colors)
-	colors = colors or { hay = HAY, straw = STRAW, twine = TWINE }
-	local g = G.group()
-	g:add(G.part(G.box(width, height, depth), colors.hay, { flat = true }))
-	-- Bands of twine around the bale, and loose ends of straw on its faces.
-	local bands = {}
-	for i, side in { -1, 1 } do
-		bands[i] = G.box(0.035, height + 0.02, depth + 0.02):translate(side * width * 0.24, 0, 0)
-	end
-	g:add(G.part(G.merge(table.unpack(bands)), colors.twine))
-	g:add(
-		G.part(
-			G.merge(
-				G.box(width * 0.3, 0.02, 0.012)
-					:rotateZ(0.2)
-					:translate(-0.05, height * 0.18, depth / 2),
-				G.box(width * 0.22, 0.02, 0.012)
-					:rotateZ(-0.15)
-					:translate(0.08, -height * 0.15, depth / 2),
-				G.box(width * 0.26, 0.02, 0.012)
-					:rotateZ(0.1)
-					:translate(0.02, height * 0.05, -depth / 2),
-				G.box(width * 0.3, 0.012, 0.02)
-					:rotateY(0.2)
-					:translate(-0.04, height / 2, depth * 0.15)
-			),
-			colors.straw
-		)
-	)
-	return g
+-- A square bale of hay centered on its origin with two bands of twine (3 Parts).
+function M.hayBale(G, P, width, height, depth, colors)
+	colors = colors or { hay = HAY, twine = TWINE }
+	return require(script.Parent["style-farm"])(G, P).hayBale(width, height, depth, colors.hay, colors.twine)
 end
 
 local function create(G, P)
-	local F = require(script.Parent["farm-parts"])(G, P)
+	local S = require(script.Parent["style-farm"])(G, P)
+	local function box(w, h, d, color, x, y, z)
+		local m = G.part(G.box(w, h, d), color, { flat = true })
+		m.position:set(x or 0, y or 0, z or 0)
+		return m
+	end
 
 	local root = G.group("baler-bot")
-
 	local body = G.group("body")
-	body.scale:setScalar(SCALE)
 	root:add(body)
 
 	-- Two fat lugged tires a little behind the middle.
-	local WHEEL_R = 0.31
 	local wheels = {}
 	for _, side in { -1, 1 } do
 		local wheel = G.group(if side < 0 then "wheel-left" else "wheel-right")
-		wheel.position:set(side * 0.62, WHEEL_R, -0.2)
+		wheel.position:set(side * WHEEL_X, WHEEL_R, WHEEL_Z)
 		local spin = G.group(wheel.name .. "-spin")
-		spin:add(F.tractorTire(WHEEL_R, 0.2, { tire = TIRE, hub = HUB, bolt = BOLT }))
+		spin:add(S.tire(WHEEL_R, 0.26, TIRE, HUB, 6))
 		wheel:add(spin)
 		body:add(wheel)
 		table.insert(wheels, spin)
 	end
 
-	-- Everything above the axle rocks together. It leans a little to the left (broken on purpose).
+	-- Everything above the axle rocks together, leaning a little (broken on purpose).
 	local torso = G.group("torso")
 	body:add(torso)
-
-	-- A steel frame under the chamber, and the axle.
-	local frame = G.part(
+	torso:add(G.part(
 		G.merge(
-			G.box(W - 0.12, 0.1, FRONT - BACK - 0.1):translate(0, B0 - 0.03, MID_Z),
-			G.cylinder(0.06, 0.06, 1.2, 6):rotateZ(math.pi / 2):translate(0, WHEEL_R, -0.2)
+			G.box(W - 0.16, 0.1, DEPTH - 0.12):translate(0, B0 - 0.04, MID_Z),
+			G.box(WHEEL_X * 2, 0.1, 0.1):translate(0, WHEEL_R, WHEEL_Z)
 		),
 		FRAME_DARK,
 		{ flat = true }
-	)
-	torso:add(frame)
+	))
 
-	local chamber = G.part(G.box(W, TOP - B0, FRONT - BACK), SHEET, { flat = true })
+	local chamber = box(W, TOP - B0, DEPTH, SHEET, 0, (B0 + TOP) / 2, MID_Z)
 	chamber.name = "chamber"
-	chamber.position:set(0, (B0 + TOP) / 2, MID_Z)
 	torso:add(chamber)
-	-- A darker band around the foot of the chamber.
-	local skirt = G.part(G.box(W + 0.02, 0.1, FRONT - BACK + 0.02), SHEET_DARK, { flat = true })
+	local skirt = box(W + 0.04, 0.12, DEPTH + 0.04, SHEET_DARK, 0, B0 + 0.06, MID_Z)
 	skirt.name = "skirt"
-	skirt.position:set(0, B0 + 0.06, MID_Z)
 	torso:add(skirt)
 
-	-- A steel lid bolted on top, crooked and too small.
+	-- A steel lid on top, crooked and too small, with the knotter's needles and the twine spool.
 	local lid = G.group("lid")
-	lid.position:set(0.04, TOP + 0.02, MID_Z - 0.02)
-	lid.rotation.y = 0.07
-	lid:add(G.part(G.box(W - 0.14, 0.05, FRONT - BACK - 0.2), FRAME, { flat = true }))
-	lid:add(F.bolts({
-		{ -0.38, 0.03, 0.33 },
-		{ 0.38, 0.03, 0.33 },
-		{ -0.38, 0.03, -0.33 },
-		{ 0.38, 0.03, -0.33 },
-		{ 0, 0.03, 0.34 },
-	}, BOLT, G.v3(0, 1, 0)))
+	lid.position:set(0.03, TOP, MID_Z - 0.02)
+	lid.rotation.y = 0.06
+	lid:add(box(W - 0.12, 0.08, DEPTH - 0.16, FRAME, 0, 0.04, 0))
 	torso:add(lid)
-
-	-- The knotter's two curved needles, arched over the back of the lid, and the spool of twine.
-	local needleArcs = {}
-	for i, x in { -0.24, 0.2 } do
-		needleArcs[i] =
-			G.torus(0.2, 0.035, 5, 10, math.pi * 0.95):rotateY(math.pi / 2):translate(x, 0, 0)
+	local needleGeos = {}
+	for _, x in { -0.24, 0.22 } do
+		table.insert(needleGeos, G.box(0.07, 0.3, 0.07):translate(x, 0.15, -0.12))
+		table.insert(needleGeos, G.box(0.07, 0.07, 0.34):rotateX(-0.35):translate(x, 0.33, 0.02))
 	end
-	local needles = G.part(G.merge(table.unpack(needleArcs)), FRAME_DARK, { flat = true })
+	local needles = G.part(G.merge(table.unpack(needleGeos)), FRAME_DARK, { flat = true })
 	needles.name = "needles"
-	needles.position:set(0, TOP + 0.04, MID_Z - 0.06)
+	needles.position:set(0, TOP + 0.06, MID_Z - 0.08)
 	torso:add(needles)
 	local spool = G.group("spool")
-	spool.position:set(-0.02, TOP + 0.13, BACK + 0.17)
-	spool:add(G.part(G.cylinder(0.11, 0.11, 0.2, 8):rotateZ(math.pi / 2), TWINE, { flat = true }))
-	spool:add(
-		G.part(
-			G.cylinder(0.14, 0.14, 0.03, 8):rotateZ(math.pi / 2):translate(0.11, 0, 0),
-			FRAME_DARK
-		)
-	)
-	spool:add(
-		G.part(
-			G.cylinder(0.14, 0.14, 0.03, 8):rotateZ(math.pi / 2):translate(-0.11, 0, 0),
-			FRAME_DARK
-		)
-	)
+	spool.position:set(-0.02, TOP + 0.2, BACK + 0.2)
+	spool:add(G.part(G.cylinder(0.12, 0.12, 0.24, 8):rotateZ(math.pi / 2), TWINE))
+	spool:add(G.part(
+		G.merge(
+			G.box(0.04, 0.3, 0.3):translate(0.14, 0, 0),
+			G.box(0.04, 0.3, 0.3):translate(-0.14, 0, 0)
+		),
+		FRAME_DARK,
+		{ flat = true }
+	))
 	torso:add(spool)
 
-	-- The face, on the front of the chamber.
+	-- The face on the front of the chamber.
 	local face = G.group("face")
 	face.position.z = FRONT
 	torso:add(face)
-	-- The square mouth, with a steel lip over it and a bale always in it.
-	local MOUTH_Y = 0.63
-	local mouth = G.part(G.box(0.7, 0.36, 0.04), MOUTH)
+	local features = P.faceKit({ width = 0.46, eye = 0.22, mood = "angry", mouth = "none", browTilt = 0.4 })
+	features.position.y = FACE_Y
+	face:add(features)
+	local eyes = { features:getObjectByName("eye-left"), features:getObjectByName("eye-right") }
+	local brows = { features:getObjectByName("brow-left"), features:getObjectByName("brow") }
+	local browY = brows[1].position.y
+	-- The square mouth with a steel lip over it and a bale always in it.
+	local mouth = box(0.82, 0.42, 0.04, MOUTH, 0, MOUTH_Y, 0.005)
 	mouth.name = "mouth"
-	mouth.position:set(0, MOUTH_Y, 0.005)
 	face:add(mouth)
-	local lip = G.part(G.box(0.82, 0.08, 0.08), FRAME, { flat = true })
-	lip.position:set(0, MOUTH_Y + 0.22, 0.03)
-	lip.rotation.z = -0.03
-	lip:add(F.bolts({ { -0.33, 0, 0.045 }, { 0.33, 0, 0.045 } }, BOLT))
+	local lip = box(0.94, 0.1, 0.12, FRAME, 0, MOUTH_Y + 0.26, 0.05)
+	lip.rotation.z = -0.04
 	face:add(lip)
-	local BALE = { width = 0.6, height = 0.28, depth = 0.5 }
-	local baleRest = G.v3(0.01, MOUTH_Y - 0.02, -BALE.depth / 2 + 0.13)
-	local baleFront = M.hayBale(G, P, BALE.width, BALE.height, BALE.depth)
+	local baleRest = G.v3(0.01, MOUTH_Y - 0.02, -0.12)
+	local baleFront = S.hayBale(0.68, 0.32, 0.5, HAY, TWINE)
 	baleFront.name = "bale-front"
 	face:add(baleFront)
-	-- A long stem of grass in the corner of the mouth, like a farmer chewing (straight here: the TS
-	-- stem tapers from 0.018 to 0.012, which would be two Parts).
+	-- A long stem of grass in the corner of the mouth, like a farmer chewing.
 	local stem = G.group("grass-stem")
-	stem.position:set(0.3, MOUTH_Y - 0.1, 0.06)
-	stem:add(
-		G.part(
-			G.cylinder(0.015, 0.015, 0.42, 4):translate(0, 0.21, 0):rotateZ(-1.1):rotateY(-0.5),
-			STRAW
-		)
-	)
+	stem.position:set(0.34, MOUTH_Y - 0.14, 0.08)
+	stem:add(G.part(G.box(0.035, 0.48, 0.035):translate(0, 0.24, 0):rotateZ(-1.05):rotateY(-0.4), STRAW, { flat = true }))
 	face:add(stem)
 
-	-- Headlights for eyes: a big one, and a small one under a bent visor.
-	local eyes = {}
-	for _, spec in { { "eye-left", -0.25, 0.99, 0.15 }, { "eye-right", 0.28, 1.02, 0.105 } } do
-		local name, x, y, size = spec[1], spec[2], spec[3], spec[4]
-		local light = F.headlight(size, { housing = HOUSING, lens = LENS })
-		light.group.name = name
-		light.group.position:set(x, y, -0.03)
-		-- Tilted up a little: the camera of the game looks down on him.
-		light.group.rotation.x = -0.25
-		face:add(light.group)
-		table.insert(eyes, light)
-	end
-	local visor = G.part(G.box(0.32, 0.06, 0.22), VISOR, { flat = true })
-	visor.name = "visor"
-	visor.position:set(0, 0.16, 0.12)
-	visor.rotation:set(0.25, 0, 0.32)
-	eyes[2].group:add(visor)
-
-	-- The pickup under the mouth: a drum with rows of spring teeth that turns up into the mouth.
+	-- The pickup under the mouth: a drum with rows of chunky spring teeth turning up into the mouth.
 	local pickup = G.group("pickup")
-	pickup.position:set(0, 0.24, FRONT + 0.2)
+	pickup.position:set(0, 0.28, FRONT + 0.18)
 	torso:add(pickup)
 	local reel = G.group("pickup-reel")
 	pickup:add(reel)
-	reel:add(G.part(G.cylinder(0.1, 0.1, 0.96, 8):rotateZ(math.pi / 2), REEL, { flat = true }))
-	local ROWS = 5
-	local TEETH = 6
+	reel:add(G.part(G.cylinder(0.11, 0.11, 1.0, 8):rotateZ(math.pi / 2), REEL))
 	local teeth = {}
-	for i = 0, ROWS * TEETH - 1 do
-		local row = math.floor(i / TEETH)
-		local x = -0.4 + ((i % TEETH) / (TEETH - 1)) * 0.8 + (row % 2) * 0.05
-		-- TS: a tapered tine (0.02 to 0.016) with its tip bent back; one straight tine here (the
-		-- bent tip and the taper would make 4 Parts per tooth, 120 for the drum).
-		teeth[i + 1] = G.cylinder(0.018, 0.018, 0.15, 4)
-			:translate(0, 0.16, 0)
-			:translate(x, 0, 0)
-			:rotateX((row / ROWS) * math.pi * 2)
+	for row = 0, 2 do
+		for _, x in { -0.34, 0, 0.34 } do
+			table.insert(
+				teeth,
+				G.box(0.06, 0.16, 0.05):translate(x + (row - 1) * 0.06, 0.17, 0):rotateX((row / 3) * math.pi * 2)
+			)
+		end
 	end
-	reel:add(G.part(G.merge(table.unpack(teeth)), TINE))
-	-- The guard over the pickup, open at the front, with the side plates that hold the drum.
-	-- TS: an open cylinder of radius 0.3 (thetaStart 1.45, thetaLength 1.7) turned along X, which
-	-- covers the drum from the top round to the back; three curved plates along that arc here.
-	local guardPieces = {}
-	local GUARD_PLATES = 3
-	for k = 0, GUARD_PLATES - 1 do
-		local theta = 1.45 + (k + 0.5) / GUARD_PLATES * 1.7
-		local width = 0.3 * 1.7 / GUARD_PLATES * 1.08
-		table.insert(
-			guardPieces,
-			G.box(1.0, 0.02, width)
-				:rotateX(math.pi / 2 - theta)
-				:translate(0, 0.3 * math.sin(theta), 0.3 * math.cos(theta))
-		)
-	end
-	for _, side in { -1, 1 } do
-		table.insert(guardPieces, G.box(0.04, 0.22, 0.3):translate(side * 0.5, 0.08, -0.12))
-	end
-	local guard = G.part(G.merge(table.unpack(guardPieces)), SHEET_DARK, { flat = true })
+	reel:add(G.part(G.merge(table.unpack(teeth)), TINE, { flat = true }))
+	local guard = G.part(
+		G.merge(
+			G.box(1.08, 0.06, 0.3):rotateX(0.5):translate(0, 0.22, -0.1),
+			G.box(0.06, 0.28, 0.32):translate(-0.53, 0.04, -0.08),
+			G.box(0.06, 0.28, 0.32):translate(0.53, 0.04, -0.08)
+		),
+		SHEET_DARK,
+		{ flat = true }
+	)
 	guard.name = "pickup-guard"
 	pickup:add(guard)
 
-	-- The flywheel on his right side: a heavy spoked wheel with a cream counterweight, always turning.
+	-- The flywheel on his right side: a heavy wheel with a red face, spokes and a cream
+	-- counterweight, always turning.
 	local flywheel = G.group("flywheel")
-	flywheel.position:set(W / 2 + 0.07, 0.86, 0.04)
+	flywheel.position:set(W / 2 + 0.08, 1.0, 0.14)
 	torso:add(flywheel)
-	local FLY_R = 0.31
-	local wheelParts = G.group()
-	flywheel:add(wheelParts)
-	wheelParts:add(
-		G.part(G.torus(FLY_R, 0.055, 5, 14):rotateY(math.pi / 2), FLYWHEEL, { flat = true })
-	)
-	local spokes = { G.cylinder(0.08, 0.08, 0.12, 8):rotateZ(math.pi / 2) }
-	for i = 0, 3 do
-		table.insert(spokes, G.box(0.04, FLY_R * 2, 0.05):rotateX((i * math.pi) / 4))
-	end
-	wheelParts:add(G.part(G.merge(table.unpack(spokes)), FLYWHEEL, { flat = true }))
-	local weight = G.part(G.box(0.1, 0.12, 0.2), WEIGHT, { flat = true })
-	weight.position:set(0, FLY_R - 0.02, 0)
-	wheelParts:add(weight)
+	local FLY_R = 0.3
+	flywheel:add(G.part(G.cylinder(FLY_R, FLY_R, 0.08, 12):rotateZ(math.pi / 2), FLYWHEEL))
+	flywheel:add(G.part(G.cylinder(FLY_R * 0.72, FLY_R * 0.72, 0.1, 12):rotateZ(math.pi / 2), FLY_FACE))
+	flywheel:add(G.part(
+		G.merge(G.box(0.12, FLY_R * 1.5, 0.07), G.box(0.12, 0.07, FLY_R * 1.5)),
+		FLYWHEEL,
+		{ flat = true }
+	))
+	flywheel:add(G.part(G.cylinder(0.08, 0.08, 0.16, 8):rotateZ(math.pi / 2), WEIGHT))
+	flywheel:add(box(0.14, 0.12, 0.18, WEIGHT, 0, FLY_R - 0.06, 0))
 
 	-- The bale chute behind: two rails sloping down, a bale halfway out on them.
 	local chute = G.group("chute")
-	chute.position:set(0, 0.55, BACK)
-	torso:add(chute)
-	local rails = {}
-	for i, side in { -1, 1 } do
-		rails[i] = G.box(0.06, 0.06, 0.5):translate(side * 0.3, 0, -0.22)
-	end
-	chute:add(G.part(G.merge(table.unpack(rails)), FRAME_DARK, { flat = true }))
+	chute.position:set(0, 0.6, BACK)
 	chute.rotation.x = -0.45
-	local baleBack = M.hayBale(G, P, 0.54, 0.26, 0.42)
+	torso:add(chute)
+	chute:add(G.part(
+		G.merge(G.box(0.08, 0.08, 0.52):translate(-0.32, 0, -0.22), G.box(0.08, 0.08, 0.52):translate(0.32, 0, -0.22)),
+		FRAME_DARK,
+		{ flat = true }
+	))
+	local baleBack = S.hayBale(0.58, 0.28, 0.42, HAY, TWINE)
 	baleBack.name = "bale-back"
-	baleBack.position:set(0, 0.17, -0.16)
+	baleBack.position:set(0, 0.18, -0.18)
 	chute:add(baleBack)
 
 	-- A plate riveted crooked over a hole in his left side.
-	local patch = G.group("patch")
-	patch.position:set(-W / 2 - 0.012, 0.78, -0.1)
-	patch.rotation:set(0.18, -math.pi / 2, 0)
-	patch:add(G.part(G.box(0.36, 0.3, 0.03), PLATE, { flat = true }))
-	patch:add(F.bolts({
-		{ -0.14, 0.11, 0.02 },
-		{ 0.14, 0.11, 0.02 },
-		{ -0.14, -0.11, 0.02 },
-	}, BOLT))
+	local patch = box(0.03, 0.3, 0.36, PLATE, -W / 2 - 0.015, 0.86, -0.12)
+	patch.name = "patch"
+	patch.rotation.x = 0.18
 	torso:add(patch)
-	-- Bolts at the corners of the face and along the sides.
-	torso:add(F.bolts({
-		{ -0.44, 1.14, FRONT + 0.01 },
-		{ 0.44, 1.14, FRONT + 0.01 },
-		{ -0.44, 0.44, FRONT + 0.01 },
-		{ 0.44, 0.44, FRONT + 0.01 },
-	}, BOLT))
 
 	-- Straw escaping from the seams (it shivers when he moves).
 	local straw = G.group("straw")
 	torso:add(straw)
 	local tufts = {}
-	for _, spec in
-		{
-			{ -0.36, MOUTH_Y + 0.18, FRONT + 0.03, { -0.6, 1, 0.5 }, 6, 0.24 },
-			{ 0.36, MOUTH_Y - 0.17, FRONT + 0.03, { 0.7, -0.4, 0.6 }, 5, 0.2 },
-			{ -W / 2, 0.98, 0.25, { -1, 0.5, 0.2 }, 5, 0.22 },
-			{ W / 2, 0.5, -0.36, { 1, 0.2, -0.3 }, 4, 0.18 },
-			{ 0.3, TOP + 0.02, -0.35, { 0.4, 1, -0.4 }, 5, 0.2 },
-			{ -0.25, B0 + 0.1, BACK, { -0.3, -0.1, -1 }, 5, 0.2 },
-		}
-	do
-		local dir = spec[4]
-		local tuft = G.part(
-			F.pointAlong(F.strawGeometry(spec[5], spec[6]), G.v3(dir[1], dir[2], dir[3])),
-			STRAW
-		)
+	for _, spec in {
+		{ -0.42, MOUTH_Y + 0.2, FRONT + 0.03, 0.2, 0.7 },
+		{ -W / 2, 1.06, 0.2, -0.2, 1.2 },
+		{ 0.34, TOP + 0.04, -0.4, -0.3, -0.4 },
+	} do
+		local tuft = G.part(S.strawGeometry(3, 0.26, 1.0):rotateX(spec[4]):rotateZ(spec[5]), STRAW, { flat = true })
 		tuft.position:set(spec[1], spec[2], spec[3])
 		straw:add(tuft)
 		table.insert(tufts, tuft)
@@ -389,14 +267,9 @@ local function create(G, P)
 			then 0
 			elseif attackAge < 0.08 then attackAge / 0.08
 			else math.max(0, 1 - (attackAge - 0.08) / 0.12)
-		local recoil = if firing and attackAge >= 0.08
-			then math.sin(((attackAge - 0.08) / 0.27) * math.pi)
-			else 0
+		local recoil = if firing and attackAge >= 0.08 then math.sin(((attackAge - 0.08) / 0.27) * math.pi) else 0
 
-		local roll = if spinning
-			then time * 16
-			elseif moving or dashing then time * (if dashing then 16 else 9)
-			else 0
+		local roll = if spinning then time * 16 elseif moving or dashing then time * (if dashing then 16 else 9) else 0
 		for _, wheel in wheels do
 			wheel.rotation.x = roll
 		end
@@ -404,29 +277,16 @@ local function create(G, P)
 		body.rotation.y = if spinning then time * 14 else 0
 
 		local breathe = if moving then 0 else math.sin(time * 2) * 0.012
-		torso.scale:set(
-			1 + press * 0.07 - recoil * 0.03,
-			1 - press * 0.1 + recoil * 0.06 + breathe,
-			1 + press * 0.04
-		)
+		torso.scale:set(1 + press * 0.07 - recoil * 0.03, 1 - press * 0.1 + recoil * 0.06 + breathe, 1 + press * 0.04)
 		torso.rotation:set(
-			(if moving then 0.04 + phase * 0.03 else 0)
-				- recoil * 0.16
-				+ (if dashing then 0.14 else 0),
+			(if moving then 0.04 + phase * 0.03 else 0) - recoil * 0.16 + (if dashing then 0.14 else 0),
 			0,
-			0.035
-				+ (
-					if moving
-						then math.sin(time * freq * 0.5) * 0.05
-						else math.sin(time * 1.1) * 0.01
-				)
+			0.03 + (if moving then math.sin(time * freq * 0.5) * 0.05 else math.sin(time * 1.1) * 0.01)
 		)
 		torso.position.z = -recoil * 0.06
 
 		-- The bale in the mouth: pushed out by the press, gone while it flies, then a new one slides in.
-		local reload = if attackAge >= 0.35 and attackAge < 0.7
-			then 1 - (attackAge - 0.35) / 0.35
-			else 0
+		local reload = if attackAge >= 0.35 and attackAge < 0.7 then 1 - (attackAge - 0.35) / 0.35 else 0
 		baleFront.visible = not (attackAge >= 0.12 and attackAge < 0.35)
 		local shove = if firing and attackAge < 0.12 then (attackAge / 0.12) * 0.35 else 0
 		baleFront.position:set(
@@ -437,44 +297,32 @@ local function create(G, P)
 		baleFront.rotation.z = if moving then math.sin(time * freq + 1) * 0.03 else 0
 
 		-- The pickup chews: slow at rest, fast on the move and when he presses.
-		reel.rotation.x = -time * (if dashing or spinning then 20 elseif moving then 12 else 3)
-			- press * 1.2
-		flywheel.rotation.x = time * (if dashing or spinning then 14 elseif moving then 8 else 2.2)
-			+ recoil * 2
+		reel.rotation.x = -time * (if dashing or spinning then 20 elseif moving then 12 else 3) - press * 1.2
+		flywheel.rotation.x = time * (if dashing or spinning then 14 elseif moving then 8 else 2.2) + recoil * 2
 		stem.rotation.z = math.sin(time * (if moving then 9 else 2.5)) * 0.12 - recoil * 0.3
 
-		-- Eyes pop when he spits; the visor jumps.
-		local stare = 1 + recoil * 0.18 - press * 0.25
+		-- Eyes squeeze while he presses and pop when he spits; the brows jump.
+		local stare = 1 + recoil * 0.2 - press * 0.15
 		for _, eye in eyes do
-			eye.ball.scale:set(stare, stare * (1 - press * 0.3), 0.65)
+			eye.scale:set(stare, stare * (1 - press * 0.45), 1)
 		end
-		visor.rotation.z = 0.32 - recoil * 0.3
+		for _, brow in brows do
+			brow.position.y = browY + recoil * 0.05 - press * 0.03
+		end
 
 		local shiver = if moving or firing then 0.14 else 0.05
 		for idx, tuft in tufts do
-			local i = idx - 1 -- TS index
 			tuft.rotation:set(
-				math.sin(time * (if moving then 13 else 3) + i * 1.7) * shiver,
+				math.sin(time * (if moving then 13 else 3) + idx * 1.7) * shiver,
 				0,
-				math.cos(time * (if moving then 11 else 2.6) + i) * shiver
+				math.cos(time * (if moving then 11 else 2.6) + idx) * shiver
 			)
 		end
 		baleBack.rotation.z = if moving then math.sin(time * freq - 1) * 0.06 else 0
 	end
 
 	-- The resting pose is set here, so the model is whole even if nobody animates it.
-	animate({
-		time = 0,
-		moving = false,
-		attackAge = math.huge,
-		superAge = math.huge,
-		dashing = false,
-		spinning = false,
-		form = "normal",
-		heat = 0,
-		dizzy = false,
-		cloaked = false,
-	})
+	animate({ time = 0, moving = false, attackAge = math.huge, dashing = false, spinning = false })
 	return { root = root, animate = animate }
 end
 

@@ -1,30 +1,47 @@
 --!nocheck
--- Port of packages/client/src/models/corn-popper.ts
+-- Milho Pipoqueiro, blocky toy style (docs/ART-STYLE.md; was a port of packages/client/src/models/corn-popper.ts).
 --
--- Milho Pipoqueiro: a corn cob in pilot goggles with popcorn hair, a striped
--- popcorn-bucket blaster and a canister on its back. Glows red and shakes as it
--- overheats; rolls as a giant popcorn ball during its super.
+-- A cocky corn cob: a tall yellow block head ribbed with rows of kernels, a red headband with its
+-- ends flying, popcorn popping out of the top and green husk leaves around the neck; a green shirt,
+-- striped legs, a red-and-white popcorn hopper on the back feeding a popcorn gatling with a flower
+-- badge. The cob glows red and shakes as it overheats; it rolls as a giant popcorn ball in its super.
+--
+-- Rig contract (skins and animate use these): "body", "torso" (origin at the hips), "head" (origin at
+-- the bottom of the cob), "face", "headband", "hair" (the popcorn on top), "husk", "tank", "weapon",
+-- "barrels", plus the color constants below. Every part painted KERNEL glows when hot; a skin's
+-- recolor of KERNEL becomes the resting color.
 return function(G, P)
-	local KERNEL = 0xffc928
-	local KERNEL_DARK = 0xe0a800
-	local HUSK = 0x7cb342
-	local HUSK_DARK = 0x558b2f
+	local KERNEL = 0xffe14a -- kernel rows and the tip of the cob (they glow when hot)
+	local KERNEL_DARK = 0xf0b400 -- the cob between the rows
+	local HUSK = 0x7cc142
+	local HUSK_DARK = 0x4f9a2c
+	local SHIRT = 0x8bc34a
 	local POPCORN = 0xfff3d6
 	local POPCORN_SHADE = 0xf3d98b
-	local GOGGLE = 0x8d5a3b
-	local LENS = 0x4dd0e1
-	local STRIPE_RED = 0xe53935
+	local BAND = 0xe53935 -- headband
+	local BAND_DARK = 0xb71c1c -- its knot and ends
+	local STRIPE_RED = 0xf44336 -- hopper and gatling
 	local STRIPE_WHITE = 0xfafafa
-	local BARREL = 0x6d4c41
-	local BOOT = 0x5d4037
+	local STEEL = 0xb7c0cc -- barrels
+	local STEEL_DARK = 0x3a3f45 -- grip, plates
+	local FLOWER = 0xff7043 -- badge on the gatling
+	local LEG = 0x2f3237
+	local LEG_BAND = 0xf2b705
 	local GLOVE = 0x8d5a3b
+	local BOOT = 0x5d4037
+	local SOLE = 0x3e2a22
+	local BELT = 0x6b4423
+	local BUCKLE = 0xd9a441
+	local HOSE = 0x455a64
 	local HOT = 0xff3d00
 
-	local COB_BOTTOM = 0.75
-	local COB_HEIGHT = 1.35
-	local COB_R = 0.4
+	-- Proportions (model units; 3 studs each in game). Feet on y = 0, front +Z.
+	local HIP = 0.6
+	local CHEST_W, CHEST_H, CHEST_D = 0.66, 0.46, 0.46
+	local COB_W, COB_H, COB_D = 0.72, 1.0, 0.66
+	local WEAPON_Z = 0.45
 
-	-- Linear blend of two hex colors (THREE.Color.lerp in sRGB-ish space).
+	-- Linear blend of two hex colors.
 	local function lerpHex(a, b, t)
 		local ar, ag, ab = bit32.rshift(a, 16) % 256, bit32.rshift(a, 8) % 256, a % 256
 		local br, bg, bb = bit32.rshift(b, 16) % 256, bit32.rshift(b, 8) % 256, b % 256
@@ -34,185 +51,175 @@ return function(G, P)
 		return r * 65536 + g * 256 + bl
 	end
 
-	-- Popcorn puff: a small cluster of lumpy blobs.
+	local function box(w, h, d, color, x, y, z)
+		local m = G.part(G.box(w, h, d), color, { flat = true })
+		m.position:set(x or 0, y or 0, z or 0)
+		return m
+	end
+
+	-- Popcorn puff: a few chunky cubes, turned every which way.
 	local function popcornPuff(size)
 		local g = G.group()
-		for _, b in { { 0, 0, 0, 1 }, { 0.6, 0.3, 0.1, 0.75 }, { -0.5, 0.35, -0.2, 0.7 }, { 0.1, 0.65, -0.3, 0.65 } } do
+		for _, b in { { 0, 0, 0, 1 }, { 0.6, 0.3, 0.1, 0.75 }, { -0.5, 0.35, -0.2, 0.7 } } do
 			local x, y, z, r = b[1], b[2], b[3], b[4]
-			local blob = G.part(G.icosahedron(size * r), if r < 0.8 then POPCORN_SHADE else POPCORN, { flat = true })
-			blob.position:set(x * size, y * size, z * size)
-			g:add(blob)
+			local cube = box(size * r * 1.5, size * r * 1.4, size * r * 1.5, if r < 0.8 then POPCORN_SHADE else POPCORN, x * size, y * size, z * size)
+			cube.rotation:set(x * 1.3, z * 2 + 0.4, y)
+			g:add(cube)
 		end
 		return g
 	end
 
 	local root = G.group("corn-popper")
 
-	-- Named parts are what skins hang their extra parts on, or hide (Skins/corn-popper.luau).
 	local body = G.group("body")
 	root:add(body)
 
+	-- Striped legs in chunky boots.
 	local legs = {}
 	for _, side in { -1, 1 } do
-		local l = P.leg(0.78, 0.08, HUSK_DARK, BOOT, 1.15)
-		l.position:set(side * 0.18, 0.78, 0)
-		body:add(l)
-		table.insert(legs, l)
+		local leg = P.blockLeg(HIP, 0.22, LEG, BOOT, { bootHeight = 0.22, bootWidth = 0.28, bootLength = 0.4, soleColor = SOLE, cuffColor = LEG_BAND })
+		leg.position:set(side * 0.17, HIP, 0)
+		body:add(leg)
+		table.insert(legs, leg)
 	end
 
 	local torso = G.group("torso")
-	torso.position.y = COB_BOTTOM
+	torso.position.y = HIP
 	body:add(torso)
+	torso:add(box(CHEST_W, CHEST_H, CHEST_D, SHIRT, 0, CHEST_H / 2 - 0.02))
+	local belt = P.belt(CHEST_W, CHEST_D, 0.1, BELT, { buckleColor = BUCKLE })
+	belt.position.y = 0.04
+	torso:add(belt)
 
-	-- Cob: kernels as boxes on a cylinder. The core and its dome get repainted when hot.
-	local core = G.part(G.cylinder(COB_R * 0.92, COB_R * 0.8, COB_HEIGHT, 12), KERNEL)
-	core.position.y = COB_HEIGHT / 2
-	torso:add(core)
-	-- TS: upper hemisphere. A full sphere works here: its lower half sinks into the core.
-	local top = G.part(G.sphere(COB_R * 0.92), KERNEL)
-	top.position.y = COB_HEIGHT
-	torso:add(top)
-	local rows = 9
-	local perRow = 12
-	local kernelGeos = {}
-	for r = 0, rows - 1 do
-		local y = 0.12 + (r / (rows - 1)) * (COB_HEIGHT - 0.2)
-		local radius = COB_R * (0.8 + 0.12 * (y / COB_HEIGHT)) + 0.01
-		for k = 0, perRow - 1 do
-			local a = ((k + (r % 2) * 0.5) / perRow) * math.pi * 2
-			table.insert(kernelGeos, G.box(0.11, 0.12, 0.06):rotateY(a):translate(math.sin(a) * radius, y, math.cos(a) * radius))
-		end
+	-- The cob: a darker core ribbed with rows of kernels, a rounded tip on top.
+	local head = G.group("head")
+	head.position.y = CHEST_H - 0.04
+	torso:add(head)
+	local cob = {}
+	head:add(box(COB_W - 0.06, COB_H, COB_D - 0.06, KERNEL_DARK, 0, COB_H / 2))
+	for row = 0, 4 do
+		local m = box(COB_W, 0.15, COB_D, KERNEL, 0, 0.1 + row * 0.2)
+		head:add(m)
+		table.insert(cob, m)
 	end
-	local kernels = G.part(G.merge(table.unpack(kernelGeos)), KERNEL_DARK)
-	torso:add(kernels)
+	for _, tip in { { COB_W - 0.14, 0.12, COB_D - 0.14, COB_H + 0.04 }, { COB_W - 0.34, 0.1, COB_D - 0.32, COB_H + 0.14 } } do
+		local m = box(tip[1], tip[2], tip[3], KERNEL, 0, tip[4])
+		head:add(m)
+		table.insert(cob, m)
+	end
 
-	-- Husk leaves peeling off the bottom.
-	for _, entry in { { -0.9, 0.5 }, { 0.9, 0.55 }, { 2.6, 0.4 }, { -2.5, 0.45 } } do
+	-- Grooves between the kernel columns: dark strips down the sides, the back and the front corners.
+	for _, g in { { 1, -0.11 }, { 1, 0.11 }, { -1, -0.11 }, { -1, 0.11 } } do
+		head:add(box(0.02, 0.96, 0.045, KERNEL_DARK, g[1] * (COB_W / 2 + 0.005), 0.49, g[2]))
+	end
+	for _, g in { { -0.12, -1 }, { 0.12, -1 }, { -0.3, 1 }, { 0.3, 1 } } do
+		head:add(box(0.045, 0.96, 0.02, KERNEL_DARK, g[1], 0.49, g[2] * (COB_D / 2 + 0.005)))
+	end
+
+	local face = P.faceKit({ width = 0.34, eye = 0.17, mood = "angry", mouth = "grin", mouthY = -0.2 })
+	face.position:set(0, 0.42, COB_D / 2)
+	head:add(face)
+
+	-- Red headband, knotted at the back with two ends flying.
+	local headband = G.group("headband")
+	headband.position.y = 0.7
+	head:add(headband)
+	headband:add(box(COB_W + 0.05, 0.13, COB_D + 0.05, BAND), box(0.16, 0.14, 0.1, BAND_DARK, 0.08, 0, -COB_D / 2 - 0.05))
+	local tails = G.group()
+	tails.position:set(0.1, 0, -COB_D / 2 - 0.08)
+	headband:add(tails)
+	for _, t in { { 0.25, 0.42 }, { -0.15, 0.34 } } do
+		local tail = P.blockLimb(G.v3(0, 0, 0), G.v3(0.12 + t[1] * 0.4, t[1] * 0.3 - 0.06, -t[2]), 0.11, 0.035, BAND_DARK)
+		tails:add(tail)
+	end
+
+	-- Husk leaves around the neck, peeling out (none in front: the face stays clear).
+	local husk = G.group("husk")
+	head:add(husk)
+	for _, entry in { { -1.35, 0.5, HUSK }, { 1.35, 0.55, HUSK_DARK }, { 2.4, 0.45, HUSK }, { -2.45, 0.5, HUSK_DARK }, { math.pi, 0.4, HUSK } } do
 		local a, tilt = entry[1], entry[2]
-		local husk = G.part(G.cone(0.2, 1.0, 4):translate(0, 0.5, 0), if a > 0 then HUSK else HUSK_DARK, { flat = true })
-		husk.scale.z = 0.35
-		husk.position:set(math.sin(a) * COB_R * 0.8, 0.1, math.cos(a) * COB_R * 0.8)
-		husk.rotation:set(math.cos(a) * tilt, 0, -math.sin(a) * tilt)
-		torso:add(husk)
+		local leaf = P.blockLeaf(0.2, 0.5, entry[3], 0.06)
+		local yaw = G.group()
+		yaw.position:set(math.sin(a) * COB_W * 0.42, -0.02, math.cos(a) * COB_D * 0.42)
+		yaw.rotation.y = a
+		leaf.rotation.x = tilt
+		yaw:add(leaf)
+		husk:add(yaw)
 	end
 
-	-- Popcorn hair.
-	local hair = popcornPuff(0.24)
+	-- Popcorn popping out of the top.
+	local hair = popcornPuff(0.12)
 	hair.name = "hair"
-	hair.position:set(-0.05, COB_HEIGHT + 0.32, 0)
-	torso:add(hair)
+	hair.position:set(-0.04, COB_H + 0.25, -0.04)
+	head:add(hair)
 
-	-- Face: goggles on the forehead strap, one squinting eye, toothy grin.
-	local face = G.group("face")
-	face.position:set(0, 0.85, COB_R * 0.95)
-	torso:add(face)
-	local strap = G.part(G.torus(COB_R * 1.0, 0.04, 6, 20), GOGGLE)
-	strap.name = "goggle-strap"
-	strap.rotation.x = math.pi / 2
-	strap.position:set(0, 0.28, -COB_R * 0.95)
-	face:add(strap)
-	for _, side in { -1, 1 } do
-		local rim = G.part(G.torus(0.1, 0.035, 6, 14), GOGGLE)
-		rim.name = if side < 0 then "goggle-rim-left" else "goggle-rim-right"
-		rim.position:set(side * 0.13, 0.3, 0.06)
-		face:add(rim)
-		local lens = G.part(G.circle(0.09), LENS)
-		lens.name = if side < 0 then "goggle-lens-left" else "goggle-lens-right"
-		lens.position:set(side * 0.13, 0.3, 0.07)
-		face:add(lens)
-	end
-	local le = P.eye(0.09)
-	le.name = "eye-left"
-	le.position:set(-0.12, 0.08, 0.02)
-	face:add(le)
-	local re = P.eye(0.09, { squint = true })
-	re.name = "eye-right"
-	re.position:set(0.12, 0.08, 0.02)
-	face:add(re)
-	local lb = P.brow(0.18, -0.4)
-	lb.name = "brow"
-	lb.position:set(-0.12, 0.17, 0.06)
-	face:add(lb)
-	local grin = P.teeth(0.26, 0.08, 3)
-	grin.position:set(0.02, -0.1, 0.03)
-	grin.rotation.z = -0.1
-	face:add(grin)
-
-	-- Canister on the back with a hose to the blaster.
+	-- Popcorn hopper on the back: red and white stripes, a lid.
 	local tank = G.group("tank")
-	tank.position:set(0, 0.75, -COB_R - 0.12)
+	tank.position:set(0, 0.32, -0.38)
 	torso:add(tank)
 	for i = 0, 3 do
-		local band = G.part(G.cylinder(0.17, 0.17, 0.12, 10), if i % 2 ~= 0 then STRIPE_WHITE else STRIPE_RED)
-		band.position.y = -0.18 + i * 0.12
-		tank:add(band)
+		tank:add(box(0.38, 0.12, 0.28, if i % 2 ~= 0 then STRIPE_WHITE else STRIPE_RED, 0, -0.18 + i * 0.12))
 	end
-	-- TS: upper hemisphere; a full sphere (its lower half is inside the bands).
-	local tankCap = G.part(G.sphere(0.17), STRIPE_WHITE)
-	tankCap.position.y = 0.06
-	tank:add(tankCap)
+	tank:add(box(0.3, 0.07, 0.22, STRIPE_WHITE, 0, 0.21))
+	local spill = popcornPuff(0.07)
+	spill.position:set(0.02, 0.29, 0)
+	tank:add(spill)
 
-	-- Blaster: striped popcorn bucket with a stubby barrel, held in front.
+	-- Popcorn gatling held at the hip, pointing forward.
 	local blaster = G.group("weapon")
-	blaster.position:set(0.2, 0.5, 0.45)
+	blaster.position:set(0.24, 0.24, WEAPON_Z)
 	torso:add(blaster)
-	-- TS: six 60-degree wedges of CylinderGeometry(0.2, 0.2, 0.42) alternating red/white. Scene3 has
-	-- no partial cylinders: each wedge is a box filling its sixth of a hexagonal prism.
-	local APOTHEM = 0.19
-	for i = 0, 5 do
-		local mid = ((i + 0.5) / 6) * math.pi * 2
-		local len = if i % 2 ~= 0 then 0.42 else 0.416 -- Unequal ends so the end faces don't flicker.
-		local seg = G.part(
-			G.box(2 * APOTHEM * math.tan(math.pi / 6), len, APOTHEM):translate(0, 0, APOTHEM / 2):rotateY(mid),
-			if i % 2 ~= 0 then STRIPE_WHITE else STRIPE_RED
-		)
-		seg.rotation.x = math.pi / 2
-		blaster:add(seg)
-	end
-	local bucketRim = G.part(G.torus(0.2, 0.03, 6, 16), STRIPE_WHITE)
-	bucketRim.position.z = 0.21
-	blaster:add(bucketRim)
-	local barrel = G.part(G.cylinder(0.06, 0.08, 0.4, 8), BARREL)
-	barrel.rotation.x = math.pi / 2
-	barrel.position.z = 0.4
-	blaster:add(barrel)
-	local ammo = popcornPuff(0.08)
-	ammo.position:set(0, 0.15, 0.05)
+	blaster:add(box(0.28, 0.28, 0.38, STRIPE_RED, 0, 0, 0), box(0.12, 0.18, 0.1, STEEL_DARK, 0, -0.18, -0.08))
+	-- Flower badge on the outer side.
+	local badge = box(0.03, 0.2, 0.2, STRIPE_WHITE, 0.155, 0.01, 0.02)
+	badge:add(box(0.02, 0.12, 0.05, FLOWER, 0.015, 0, 0), box(0.02, 0.05, 0.12, FLOWER, 0.015, 0, 0))
+	blaster:add(badge)
+	local ammo = popcornPuff(0.07)
+	ammo.position:set(0, 0.18, -0.06)
 	blaster:add(ammo)
-	torso:add(P.limb(G.v3(0, 0.75, -COB_R - 0.05), G.v3(0.15, 0.5, 0.25), 0.035, 0x455a64))
-	for _, xz in { { 0.38, 0.35 }, { 0.05, 0.55 } } do
-		local glove = G.part(G.dodecahedron(0.08), GLOVE, { flat = true })
-		glove.position:set(xz[1], 0.48, xz[2])
+	local barrels = G.group("barrels")
+	barrels.position.z = 0.2
+	blaster:add(barrels)
+	barrels:add(box(0.24, 0.24, 0.05, STEEL_DARK, 0, 0, 0.02), box(0.24, 0.24, 0.05, STEEL_DARK, 0, 0, 0.3))
+	for _, xy in { { -0.065, -0.065 }, { 0.065, -0.065 }, { -0.065, 0.065 }, { 0.065, 0.065 } } do
+		barrels:add(box(0.075, 0.075, 0.44, STEEL, xy[1], xy[2], 0.2))
+	end
+
+	-- Hose from the hopper to the gatling.
+	torso:add(P.blockLimb(G.v3(0.2, 0.3, -0.38), G.v3(0.4, 0.28, 0.2), 0.06, 0.06, HOSE))
+
+	-- Arms: green sleeves, leather gloves on the grip and under the barrels.
+	local function arm(shoulder, elbow, hand)
+		torso:add(P.blockLimb(shoulder, elbow, 0.16, 0.16, SHIRT))
+		torso:add(P.blockLimb(elbow, hand, 0.15, 0.15, HUSK_DARK))
+		local glove = P.blockHand(0.16, GLOVE)
+		glove.position:copy(hand)
 		torso:add(glove)
 	end
-	torso:add(P.limb(G.v3(COB_R * 0.9, 0.7, 0), G.v3(0.38, 0.48, 0.35), 0.04, HUSK_DARK))
-	torso:add(P.limb(G.v3(-COB_R * 0.9, 0.7, 0.05), G.v3(0.05, 0.48, 0.55), 0.04, HUSK_DARK))
+	arm(G.v3(0.4, 0.4, 0), G.v3(0.44, 0.16, 0.1), G.v3(0.26, 0.08, 0.38))
+	arm(G.v3(-0.4, 0.4, 0), G.v3(-0.36, 0.14, 0.22), G.v3(0.1, 0.16, 0.6))
 
-	-- Super form: a giant popcorn ball.
+	-- Super form: a giant popcorn ball with eyes.
 	local ballForm = G.group()
 	ballForm.visible = false
 	root:add(ballForm)
-	local ballCore = G.part(G.icosahedron(0.75), POPCORN, { flat = true })
+	local ballCore = G.group()
 	ballCore.position.y = 0.8
 	ballForm:add(ballCore)
-	for i = 0, 9 do
+	ballCore:add(box(1.15, 1.15, 1.15, POPCORN), box(0.95, 1.35, 0.95, POPCORN_SHADE))
+	for i = 0, 5 do
 		local puff = popcornPuff(0.16)
 		local a = i * 2.4
 		local yv = math.cos(i * 1.3)
-		puff.position:set(math.cos(a) * 0.7 * math.sqrt(1 - yv * yv), yv * 0.7, math.sin(a) * 0.7 * math.sqrt(1 - yv * yv))
+		puff.position:set(math.cos(a) * 0.62 * math.sqrt(1 - yv * yv), yv * 0.62, math.sin(a) * 0.62 * math.sqrt(1 - yv * yv))
 		ballCore:add(puff)
 	end
-	local ballEyes = G.group()
-	ballEyes.position:set(0, 0.95, 0.72)
+	local ballEyes = P.faceKit({ width = 0.36, eye = 0.2, mood = "angry", mouth = "none" })
+	ballEyes.position:set(0, 0.95, 0.6)
 	ballForm:add(ballEyes)
-	local b1 = P.eye(0.12)
-	b1.position.x = -0.15
-	local b2 = P.eye(0.12, { squint = true })
-	b2.position.x = 0.15
-	ballEyes:add(b1, b2)
 
-	-- The resting color is whatever the core is painted with when we did not paint it ourselves,
-	-- so a skin's recolor (applied to core.color) becomes the new base, like userData.base in TS.
+	-- The resting color is whatever the kernels are painted with when we did not paint them ourselves,
+	-- so a skin's recolor becomes the new base.
 	local baseColor = KERNEL
 	local lastPainted = KERNEL
 
@@ -236,23 +243,27 @@ return function(G, P)
 			local breathe = 1 + math.sin(time * 2.4) * 0.02
 			torso.scale:set(1, breathe, 1)
 			hair.rotation.y = math.sin(time * freq * 0.5) * 0.15
+			tails.rotation.y = math.sin(time * freq * 0.5 + 1) * (if moving then 0.3 else 0.1)
+			tails.rotation.x = if moving then -0.3 else 0
 
-			-- Heat: kernels glow red and the whole cob rattles.
-			if core.color ~= lastPainted then
-				baseColor = core.color
+			-- Heat: the kernels glow red and the whole cob rattles.
+			if cob[1].color ~= lastPainted then
+				baseColor = cob[1].color
 			end
 			local color = lerpHex(baseColor, HOT, math.max(0, heat - 0.3) / 0.7)
-			if color ~= core.color then
-				core:setColor(color)
-				top:setColor(color)
+			if color ~= cob[1].color then
+				for _, m in cob do
+					m:setColor(color)
+				end
 			end
 			lastPainted = color
 			local shake = if heat > 0.6 then (heat - 0.6) * 0.12 else 0
 			torso.position.x = math.sin(time * 70) * shake
 			torso.rotation.z = math.sin(time * 55) * shake
 
-			-- Recoil on each burst.
-			blaster.position.z = if attackAge < 0.15 then 0.45 - (1 - attackAge / 0.15) * 0.12 else 0.45
+			-- Recoil on each burst, and the barrels spin while it fires.
+			blaster.position.z = if attackAge < 0.15 then WEAPON_Z - (1 - attackAge / 0.15) * 0.12 else WEAPON_Z
+			barrels.rotation.z = if attackAge < 0.5 then time * 25 else 0
 		end,
 	}
 end
