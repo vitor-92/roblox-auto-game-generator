@@ -173,7 +173,19 @@ local function buildPlot(parent: Instance, index: number)
 	model.Parent = parent
 end
 
+-- Template places (Baseplate) ship a ground plate whose top sits at the
+-- same height as ours, which flickers (z-fighting), and a spawn that
+-- competes with ours. The game brings its own of both.
+local function removeTemplateParts()
+	for _, child in Workspace:GetChildren() do
+		if child.Name == "Baseplate" or child:IsA("SpawnLocation") then
+			child:Destroy()
+		end
+	end
+end
+
 function MapBuilder.build(): Folder
+	removeTemplateParts()
 	local map = Config.map
 	local folder = Instance.new("Folder")
 	folder.Name = "Map"
