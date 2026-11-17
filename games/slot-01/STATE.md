@@ -10,6 +10,7 @@ Marco atual: M1 com código completo, aguardando validação no Studio (critéri
 - [x] M1: três níveis de picareta: coberto pelas 15 do `Config` e pelo remote `Upgrade`; falta só a interface de compra (entra com o HUD)
 - [x] M1: HUD (`Hud`): moedas e mochila (com aviso de cheia) abaixo da barra do Roblox, janela de melhorias com nível, efeito e preço dos 4 equipamentos, círculo no chão onde o meteoro vai cair, barra de vida sobre o meteoro. Corrigido: só quem dava o golpe final recebia a atualização da mochila; agora todos os premiados recebem
 - [x] M2: simulação de economia (`EconomySim` + `lune run tools/economy-sim/meteorrush`). Primeira versão da curva dava renascimento em 9,6 min (meta 45-60); reajustada (custo das melhorias cresce 1,7-1,8x por nível, minério das zonas 2-5 a ~35% do preço original) para ~55 min, zonas abrindo aos ~3/15/39 min, primeira melhoria em ~30 s. Spec `MeteorRushEconomy` trava a meta
+- [x] Primeiro teste no Studio (2026-11-16, usuário): meteoros caem, mas o jogador "não tem item nem como ganhar moeda" — mineração por clique era invisível. Corrigido: picareta (`Tool` via `StarterPack`), com ela um toque minera o meteoro mais próximo no alcance e segue para o próximo; clique no meteoro equipa a picareta; aviso do motivo quando não dá (longe, ainda caindo); balanço da picareta e flash no golpe; toast "+N ore"; placa "SELL ORE HERE" e base azul; linha de dica no HUD (regra pura `MeteorRules.hint`, testada)
 - [ ] M2: cinco zonas no mapa (anéis em `Config.zones`, meteoros por zona, picareta mínima para minerar em cada uma)
 - [ ] M2: relíquias e álbum (60 relíquias, 5 raridades, bônus permanente pequeno, probabilidade visível)
 - [ ] M2: renascimento (Poeira Estelar, multiplicador permanente) ao atingir picareta 12
@@ -28,4 +29,5 @@ Nenhum registrado.
 
 ## Não verificado no Studio
 
-- Nada do Meteor Rush rodou no Roblox: queda, mapa, recompensa.
+- Queda dos meteoros confirmada no Studio. Ainda não vistos rodando: picareta na mão (Grip e solda da cabeça), mineração, recompensa, venda na base, melhorias, HUD e dicas.
+- Publish saved de 2026-11-16 falhou com `409 Server is busy` (4 tentativas), provavelmente com o place aberto no Studio; repetir no próximo ciclo.

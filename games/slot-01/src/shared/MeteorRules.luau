@@ -127,6 +127,41 @@ function MeteorRules.spawnPoint(rng: any, minRadius: number, maxRadius: number):
 	return math.cos(angle) * radius, math.sin(angle) * radius
 end
 
+-- Onboarding hint for the HUD from the player's stats, or nil when the
+-- player already knows the loop. Order matters: a full backpack wins.
+function MeteorRules.hint(
+	stats: {
+		coins: number,
+		backpack: Backpack,
+		capacity: number,
+		levels: { [string]: number },
+		meteorsBroken: number,
+	},
+	equipment: { [string]: Equipment }
+): string?
+	if stats.backpack.units >= stats.capacity then
+		return "Backpack full! Walk to the blue base to sell your ore."
+	end
+	if stats.meteorsBroken == 0 then
+		return "Walk up to a fallen meteor and tap it with your pickaxe to mine."
+	end
+	local upgrades = 0
+	for _, level in stats.levels do
+		upgrades += level - 1
+	end
+	if upgrades > 0 then
+		return nil
+	end
+	if stats.coins == 0 and stats.backpack.units > 0 then
+		return "Keep mining, or sell your ore at the blue base for coins."
+	end
+	local cost = MeteorRules.upgradeCost(equipment.pickaxe, stats.levels.pickaxe or 1)
+	if cost and stats.coins >= cost then
+		return "Open Upgrades and buy a stronger pickaxe!"
+	end
+	return nil
+end
+
 -- Visual size of a meteor from its health: bigger means tougher.
 function MeteorRules.size(hp: number): number
 	return math.clamp(3 + math.log(hp, 2), 4, 14)

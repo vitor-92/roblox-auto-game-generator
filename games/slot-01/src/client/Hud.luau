@@ -18,6 +18,7 @@ type Stats = {
 	capacity: number,
 	levels: { [string]: number },
 	damage: number,
+	meteorsBroken: number,
 }
 
 local ITEMS = {
@@ -127,6 +128,15 @@ function Hud.start()
 	local _, coinsLabel = panel(gui, UDim2.fromOffset(16, 64), UDim2.fromOffset(220, 52))
 	coinsLabel.TextColor3 = UIKit.theme.warning
 	local _, bagLabel = panel(gui, UDim2.fromOffset(16, 124), UDim2.fromOffset(220, 52))
+	coinsLabel.Text = "Coins: ..."
+	bagLabel.Text = "Ore: ..."
+
+	-- Onboarding line above the toolbar; hidden once the player knows the loop.
+	local hintFrame, hintLabel =
+		panel(gui, UDim2.new(0.5, -300, 1, -150), UDim2.fromOffset(600, 48))
+	hintLabel.TextSize = 22
+	hintLabel.TextWrapped = true
+	hintFrame.Visible = false
 
 	local stats: Stats? = nil
 	local window = UIKit.window(gui, { title = "Upgrades" })
@@ -197,6 +207,9 @@ function Hud.start()
 		bagLabel.Text = `Ore: {value.backpack.units}/{value.capacity}`
 			.. (if full then "  FULL" else "")
 		bagLabel.TextColor3 = if full then UIKit.theme.error else UIKit.theme.text
+		local text = MeteorRules.hint(value, Config.equipment :: any)
+		hintFrame.Visible = text ~= nil
+		hintLabel.Text = text or ""
 		if window.isOpen() then
 			renderUpgrades()
 		end

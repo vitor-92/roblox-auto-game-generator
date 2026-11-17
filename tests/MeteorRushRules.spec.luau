@@ -5,6 +5,32 @@ local pickaxe = Config.equipment.pickaxe
 local backpack = Config.equipment.backpack
 
 return function(test: (name: string, body: () -> ()) -> ())
+	test("onboarding hints walk a new player through the loop", function()
+		local levels = { pickaxe = 1, backpack = 1, boots = 1, radar = 1 }
+		local function stats(coins, units, broken, lv)
+			return {
+				coins = coins,
+				backpack = { units = units, value = units * 2 },
+				capacity = 10,
+				levels = lv or levels,
+				meteorsBroken = broken,
+			}
+		end
+		local equipment = Config.equipment
+		assert(MeteorRules.hint(stats(0, 0, 0), equipment):find("mine"), "first hint")
+		assert(MeteorRules.hint(stats(0, 10, 4), equipment):find("full"), "full bag")
+		assert(MeteorRules.hint(stats(0, 3, 1), equipment):find("sell"), "sell hint")
+		assert(MeteorRules.hint(stats(100, 0, 5), equipment):find("Upgrades"), "upgrade hint")
+		assert(MeteorRules.hint(stats(2, 0, 5), equipment) == nil, "nothing to say")
+		local upgraded = table.clone(levels)
+		upgraded.pickaxe = 2
+		assert(MeteorRules.hint(stats(100, 0, 9, upgraded), equipment) == nil, "knows the loop")
+		assert(
+			MeteorRules.hint(stats(100, 10, 9, upgraded), equipment):find("full"),
+			"full bag always shown"
+		)
+	end)
+
 	test("equipment values and costs grow every level", function()
 		for name, equipment in Config.equipment do
 			local previousValue, previousCost = -1, -1

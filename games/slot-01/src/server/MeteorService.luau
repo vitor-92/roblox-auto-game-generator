@@ -74,8 +74,27 @@ local function buildMap()
 	base.Size = Vector3.new(1, BASE_RADIUS * 2, BASE_RADIUS * 2)
 	base.CFrame = CFrame.new(0, 0.5, 0) * CFrame.Angles(0, 0, math.rad(90))
 	base.Material = Enum.Material.SmoothPlastic
-	base.Color = Color3.fromRGB(60, 70, 110)
+	base.Color = Color3.fromRGB(60, 120, 255)
 	base.Parent = map
+
+	-- Floating sign so new players know where ore turns into coins.
+	local sign = Instance.new("BillboardGui")
+	sign.Name = "SellSign"
+	sign.Size = UDim2.fromOffset(220, 60)
+	sign.StudsOffsetWorldSpace = Vector3.new(0, 9, 0)
+	sign.MaxDistance = 250
+	sign.LightInfluence = 0
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.Text = "SELL ORE HERE"
+	text.TextScaled = true
+	text.Font = Enum.Font.GothamBlack
+	text.TextColor3 = Color3.fromRGB(255, 220, 80)
+	text.TextStrokeTransparency = 0.2
+	text.Parent = sign
+	sign.Adornee = base
+	sign.Parent = base
 
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "Spawn"
@@ -108,6 +127,10 @@ local function reward(player: Player, kind: string)
 	data.backpack = backpack
 	data.meteorsBroken += 1
 	MeteorService.onRewarded(player)
+	local taken = meteor.ore - overflow
+	if taken > 0 then
+		Net.fire(player, "Notify", `+{taken} ore`, "success")
+	end
 	if overflow > 0 then
 		Telemetry.event(player, "ore_overflow", overflow)
 		Net.fire(player, "Notify", "Backpack full! Sell at the base.", "warning")

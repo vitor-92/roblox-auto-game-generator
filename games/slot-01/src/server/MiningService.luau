@@ -14,6 +14,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
+local StarterPack = game:GetService("StarterPack")
 local Workspace = game:GetService("Workspace")
 
 local Net = require(ServerStorage.Common.Net)
@@ -42,7 +43,56 @@ local function statsFor(player: Player): { [string]: any }?
 		capacity = MeteorRules.value(Config.equipment.backpack, data.levels.backpack),
 		levels = data.levels,
 		damage = MeteorRules.value(Config.equipment.pickaxe, data.levels.pickaxe),
+		meteorsBroken = data.meteorsBroken,
 	}
+end
+
+-- The pickaxe players hold. Mining works by tapping meteors; the tool is
+-- what tells players they can, and lets them tap anywhere near one.
+local PICKAXE = "Pickaxe"
+
+local function buildPickaxe(): Tool
+	local tool = Instance.new("Tool")
+	tool.Name = PICKAXE
+	tool.CanBeDropped = false
+	tool.ToolTip = "Tap a fallen meteor to mine it"
+	tool.Grip = CFrame.new(0, -1.2, 0)
+
+	local handle = Instance.new("Part")
+	handle.Name = "Handle"
+	handle.Size = Vector3.new(0.4, 3.2, 0.4)
+	handle.Material = Enum.Material.Wood
+	handle.Color = Color3.fromRGB(125, 85, 50)
+	handle.CanCollide = false
+	handle.Massless = true
+	handle.Parent = tool
+
+	local head = Instance.new("Part")
+	head.Name = "Head"
+	head.Size = Vector3.new(0.5, 0.5, 2.6)
+	head.Material = Enum.Material.Metal
+	head.Color = Color3.fromRGB(170, 175, 190)
+	head.CanCollide = false
+	head.Massless = true
+	head.CFrame = handle.CFrame * CFrame.new(0, 1.5, 0)
+	head.Parent = tool
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = handle
+	weld.Part1 = head
+	weld.Parent = head
+	return tool
+end
+
+local function givePickaxe(player: Player, template: Tool)
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	local character = player.Character
+	if
+		backpack
+		and not backpack:FindFirstChild(PICKAXE)
+		and not (character and character:FindFirstChild(PICKAXE))
+	then
+		template:Clone().Parent = backpack
+	end
 end
 
 local function sendStats(player: Player)
@@ -132,6 +182,11 @@ function MiningService.start()
 	Net.on("Mine", { isMeteor }, onMine, { rate = 6, burst = 8 })
 	Net.handle("Upgrade", { Net.t.oneOf(ITEMS) }, upgrade, { rate = 3, burst = 5 })
 
+	-- StarterPack hands the pickaxe out on every spawn; players who spawned
+	-- before this ran get a copy directly.
+	local pickaxe = buildPickaxe()
+	pickaxe.Parent = StarterPack
+
 	local base = Workspace:WaitForChild("Map"):WaitForChild("Base") :: BasePart
 	base.Touched:Connect(function(hit: BasePart)
 		local model = hit:FindFirstAncestorOfClass("Model")
@@ -146,6 +201,9 @@ function MiningService.start()
 			character:WaitForChild("Humanoid", 10)
 			applyWalkSpeed(player)
 		end)
+		if player.Character then
+			givePickaxe(player, pickaxe)
+		end
 		PlayerData.waitFor(player)
 		if player.Parent then
 			applyWalkSpeed(player)
