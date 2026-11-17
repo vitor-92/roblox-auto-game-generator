@@ -18,7 +18,7 @@ Sessão-alvo: 12 a 20 minutos, com 3 a 6 retornos por dia.
 
 ## Mapa
 
-- Servidor com até 8 jogadores. Cada um recebe um terreno ao entrar (8 terrenos ao redor de uma praça central). O terreno carrega o save do dono: horta e casa aparecem como ele deixou.
+- Servidor com até 10 jogadores (decisão do usuário em 2026-11-16; o valor fica no `Config` para testar 8 contra 12 por retenção e tempo de sessão). Cada um recebe um terreno ao entrar (10 terrenos ao redor de uma praça central). O terreno carrega o save do dono: horta e casa aparecem como ele deixou. O máximo de jogadores do servidor também precisa ser ajustado nas configurações do jogo no Creator Hub.
 - **Praça central**: Loja de Sementes, Mercado (vende colheita), Loja de Construção (blocos básicos e ferramentas), Loja de Decoração (rotativa), relógio da próxima chuva.
 - **Terreno**: área de horta (começa com 12 canteiros, expansível até 60) e área de construção (lote de 64 × 64 studs, altura máxima de 48 studs), mais uma bancada de receitas.
 
@@ -173,4 +173,4 @@ A construção é serializada em texto compacto (uma peça em cerca de 12 bytes)
 - **Escopo grande.** Mitigação: cada marco é jogável sozinho e pode ser lançado; se o M1 não segurar jogadores, o conceito é revisto antes de investir na casa.
 - **Gênero de horta está em alta e cheio de cópias.** Mitigação: diferencial visível no ícone e no primeiro minuto (meteoro caindo na horta e mudando a planta) e a casa como camada que os concorrentes de horta não têm.
 - **Inflação de moedas** com plantas offline. Mitigação: simulação antes de implementar, multiplicadores de mutação somados, decoração e blocos como consumo sem teto.
-- **Desempenho**: 8 casas grandes no mesmo servidor. Mitigação: limite de peças, casas de quem está longe com menos detalhe.
+- **Desempenho**: 10 casas grandes no mesmo servidor (até cerca de 30 mil peças). Mitigação: limite de peças, casas de quem está longe com menos detalhe.
