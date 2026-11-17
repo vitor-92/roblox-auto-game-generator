@@ -122,8 +122,8 @@ function Hud.start()
 
 	-- Travel shortcuts, left column under the fruit bag.
 	local shortcuts = {
-		{ text = "Seeds", color = UIKit.theme.success, action = ShopClient.goToSeedShop },
-		{ text = "Sell", color = UIKit.theme.warning, action = ShopClient.goToMarket },
+		{ text = "Seeds", color = UIKit.theme.success, action = ShopClient.openSeedShop },
+		{ text = "Sell", color = UIKit.theme.warning, action = ShopClient.sellAll },
 		{ text = "Garden", color = UIKit.theme.primary, action = ShopClient.goToGarden },
 	}
 	-- A list layout stacks them: UIKit grows buttons to a touch minimum on

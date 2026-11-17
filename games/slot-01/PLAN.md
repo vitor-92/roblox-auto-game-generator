@@ -19,7 +19,7 @@ Sessão-alvo: 12 a 20 minutos, com 3 a 6 retornos por dia.
 ## Mapa
 
 - Servidor com até 10 jogadores (decisão do usuário em 2026-11-16; o valor fica no `Config` para testar 8 contra 12 por retenção e tempo de sessão). Cada um recebe um terreno ao entrar (10 terrenos ao redor de uma praça central). O terreno carrega o save do dono: horta e casa aparecem como ele deixou. O máximo de jogadores do servidor também precisa ser ajustado nas configurações do jogo no Creator Hub.
-- **Praça central**: Loja de Sementes, Mercado (vende colheita), Loja de Construção (blocos básicos e ferramentas), Loja de Decoração (rotativa), relógio da próxima chuva.
+- **Praça central**: Loja de Sementes, Mercado (vende colheita), Loja de Construção (blocos básicos e ferramentas), Loja de Decoração (rotativa), relógio da próxima chuva. As lojas também abrem por botões no HUD de qualquer lugar, sem mover o personagem (decisão do usuário em 2026-11-16); a praça é ponto de encontro, não obrigação.
 - **Terreno**: área de horta (começa com 12 canteiros, expansível até 60) e área de construção (lote de 64 × 64 studs, altura máxima de 48 studs), mais uma bancada de receitas.
 
 ## Ciclo principal
@@ -120,7 +120,7 @@ Ideia do usuário (2026-11-16). Seres de outros planetas que seguem o jogador, a
 | Canteiros extras | Game pass | 199 | +20 canteiros |
 | Construtor | Game pass | 249 | +1.500 blocos e 2 espaços extras na bancada |
 | Sorte de mutação | Game pass | 349 | Mais impactos de meteoro no seu terreno durante a chuva |
-| VIP | Game pass | 299 | Vender a colheita de qualquer lugar, etiqueta, item de decoração exclusivo |
+| VIP | Game pass | 299 | +10% no Mercado, etiqueta, item de decoração exclusivo (vender de qualquer lugar já é de graça para todos desde 2026-11-16) |
 | Renovar loja agora | Produto | 29 | Renova o estoque de sementes só para o comprador |
 | Semente garantida | Produto | 49 a 199 | Uma semente rara específica, com nome e preço visíveis |
 | Chamar chuva de meteoros | Produto | 99 | Chuva extra para o servidor inteiro, com anúncio do comprador |

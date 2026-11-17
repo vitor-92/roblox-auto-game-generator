@@ -141,19 +141,13 @@ function ShopClient.start()
 	end)
 end
 
--- HUD shortcuts: travel to the stall, then open the shop or sell.
-function ShopClient.goToSeedShop()
-	local result = ClientState.invoke("GoTo", "SeedShop")
-	if result and result.ok then
-		openShop()
-	end
+-- HUD shortcuts: shop and sell from where the player stands.
+function ShopClient.openSeedShop()
+	openShop()
 end
 
-function ShopClient.goToMarket()
-	local result = ClientState.invoke("GoTo", "Market")
-	if result and result.ok then
-		sell()
-	end
+function ShopClient.sellAll()
+	sell()
 end
 
 function ShopClient.goToGarden()

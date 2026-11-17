@@ -1,7 +1,8 @@
 --!strict
 -- Seed Shop and Market. Stock comes from ShopRules (same in every server
--- for a restock window); the server checks stock, coins and that the
--- player stands at the counter.
+-- for a restock window); the server checks stock and coins. Buying and
+-- selling work from anywhere (HUD buttons), by the user's call on
+-- 2026-11-16; the plaza stalls are just another way in.
 --
 -- Remotes:
 --   BuySeed(plantId, quantity)  RemoteFunction -> { ok, error? }
@@ -23,25 +24,10 @@ local PlotService = require(script.Parent.PlotService)
 
 local ShopService = {}
 
-local function atCounter(player: Player, stallName: string): boolean
-	local map = Workspace:FindFirstChild("Map")
-	local stall = map and map:FindFirstChild(stallName)
-	local counter = stall and stall:FindFirstChild("Counter")
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if not counter or not counter:IsA("BasePart") or not root or not root:IsA("BasePart") then
-		return false
-	end
-	return (root.Position - counter.Position).Magnitude <= Config.shop.reach
-end
-
 local function buySeed(player: Player, plantId: string, quantity: number): { [string]: any }
 	local data = PlayerData.get(player)
 	if not data then
 		return { ok = false, error = "Still loading" }
-	end
-	if not atCounter(player, "SeedShop") then
-		return { ok = false, error = "Walk to the Seed Shop" }
 	end
 	local window = ShopRules.window(os.time(), Config.shop.restockSeconds)
 	local ok, shop, cost, err =
@@ -61,9 +47,6 @@ local function sellAll(player: Player): { [string]: any }
 	local data = PlayerData.get(player)
 	if not data then
 		return { ok = false, error = "Still loading" }
-	end
-	if not atCounter(player, "Market") then
-		return { ok = false, error = "Walk to the Market" }
 	end
 	if #data.fruits == 0 then
 		return { ok = false, error = "No fruit to sell" }
