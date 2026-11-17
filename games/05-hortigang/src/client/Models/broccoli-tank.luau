@@ -1,132 +1,125 @@
 --!nocheck
--- Port of packages/client/src/models/broccoli-tank.ts
+-- Brócolis Tanque, blocky toy style (docs/ART-STYLE.md; was a port of packages/client/src/models/broccoli-tank.ts).
 --
--- Brócolis Tanque: a broccoli bodybuilder. Floret crown head, stalk-green brute
--- body, huge fists, steel shoulder pads and a chest plate.
-return function(G, _P)
-	local PALETTE = G.PALETTE
-
-	local CROWN = 0x3f8f2f
-	local CROWN_DARK = 0x2e6b22
-	local STALK = 0x9bc53d
-	local STALK_DARK = 0x7ea52c
-	local PLATE = 0xbcaaa4
-	local STEEL = 0x78909c
-	local BOOT = 0x5f6368
+-- A broccoli bruiser: a huge floret crown over a pale-green stalk face (angry brows, open grin),
+-- a wide blocky green body in a blue chest plate with a shield badge, grey shoulder pads and
+-- gauntlets, cube fists, and a big leaf shield on the left arm.
+--
+-- Rig contract (skins and animate use these): "body", "torso", "shorts", "arm-left", "arm-right",
+-- "head", "crown", "shield", plus the color constants below. The crown's florets keep the layout
+-- of the original (Skins/broccoli-tank.luau computes points on them).
+return function(G, P)
+	local CROWN = 0x4fa83a
+	local CROWN_DARK = 0x3a8a2c
+	local STALK = 0x9bc53d -- face, chest, arms, fists
+	local STALK_DARK = 0x7ea52c -- legs, belly
+	local PLATE = 0x4a6cd4 -- blue chest plate and its shoulder straps
+	local STEEL = 0xa3afbf -- shoulder pads, gauntlets
+	local BOOT = 0x4e7d24
 	local BELT = 0x6d4c41
-	local WHITE = 0xffffff
-	local BLACK = PALETTE.outline
+	local BADGE = 0x2f4fb5
+	local BADGE_RIM = 0xdfe6f0
+	local SHIELD = 0x8bd33a
+	local SHIELD_RIM = 0x4f9a24
+	local VEIN = 0xd2f27a
+
+	-- Proportions (model units; 3 studs each in game). Feet on y = 0, front +Z.
+	local HIP = 0.62
+	local TORSO_Y = 0.75 -- torso group origin (belly bottom)
+	local CHEST_W, CHEST_D = 1.12, 0.72
+	local NECK = 0.9 -- head group, in torso space
+	local FACE_W, FACE_H, FACE_D = 0.74, 0.7, 0.62
+	local FACE_Z = 0.12 -- the face block pokes forward so the crown does not hide it from above
 
 	local root = G.group("broccoli-tank")
 
 	local body = G.group("body")
 	root:add(body)
 
-	-- Legs and boots.
+	-- Stumpy block legs.
 	local legs = {}
 	for _, side in { -1, 1 } do
-		local leg = G.group()
-		leg.position:set(side * 0.34, 0.55, 0)
-		local thigh = G.part(G.cylinder(0.17, 0.15, 0.45, 7), STALK_DARK, { flat = true })
-		thigh.position.y = -0.2
-		leg:add(thigh)
-		local boot = G.part(G.box(0.4, 0.24, 0.52), BOOT, { flat = true })
-		boot.position:set(0, -0.43, 0.06)
-		leg:add(boot)
+		local leg = P.blockLeg(HIP, 0.36, STALK_DARK, BOOT, { bootHeight = 0.26, bootWidth = 0.44, bootLength = 0.56 })
+		leg.position:set(side * 0.3, HIP, 0)
 		body:add(leg)
 		table.insert(legs, leg)
 	end
 
-	-- Shorts and belt.
-	local shorts = G.part(G.cylinder(0.55, 0.5, 0.3, 8), BELT, { flat = true })
+	-- Belt (the "shorts": skins swap it).
+	local shorts = G.part(G.box(0.98, 0.24, 0.64), BELT, { flat = true })
 	shorts.name = "shorts"
-	shorts.position.y = 0.62
+	shorts.position.y = 0.66
+	local buckle = G.part(G.box(0.2, 0.17, 0.05), STEEL, { flat = true })
+	buckle.position.z = 0.33
+	shorts:add(buckle)
 	body:add(shorts)
 
-	-- Torso: wide at the shoulders, faceted.
+	-- Torso: a narrower belly under a wide chest.
 	local torso = G.group("torso")
-	torso.position.y = 0.75
+	torso.position.y = TORSO_Y
 	body:add(torso)
-	local chest = G.part(G.cylinder(0.78, 0.52, 0.95, 7), STALK, { flat = true })
-	chest.position.y = 0.45
-	torso:add(chest)
-	local plate = G.part(G.box(0.78, 0.5, 0.08), PLATE, { flat = true })
-	plate.position:set(0, 0.42, 0.62)
-	plate.rotation.x = -0.18
-	plate.rotation.z = 0.06 -- Hangs a bit crooked.
-	torso:add(plate)
-	for _, xy in { { -0.27, 0.6 }, { 0.27, 0.6 }, { -0.27, 0.24 }, { 0.27, 0.24 } } do
-		local rivet = G.part(G.sphere(0.035), STEEL)
-		rivet.position:set(xy[1], xy[2], 0.68)
-		torso:add(rivet)
-	end
+	local belly = G.part(G.box(0.9, 0.32, 0.6), STALK_DARK, { flat = true })
+	belly.position.y = 0.16
+	local chest = G.part(G.box(CHEST_W, 0.6, CHEST_D), STALK, { flat = true })
+	chest.position.y = 0.6
+	torso:add(belly, chest)
 
-	-- Shoulder pads: the left one droops (broken on purpose).
-	-- TS uses a hemisphere (SphereGeometry thetaLength PI/2); Scene3 has none, so the dome
-	-- is a half-height ellipsoid sitting on y = 0 with the same radius.
+	-- Blue chest plate with straps over the shoulders and a shield badge.
+	local plate = G.part(G.box(0.84, 0.46, 0.08), PLATE, { flat = true })
+	plate.position:set(0, 0.56, CHEST_D / 2 + 0.03)
+	torso:add(plate)
 	for _, side in { -1, 1 } do
-		local pad = G.part(G.sphere(0.34):scale(1, 0.5, 1):translate(0, 0.17, 0), STEEL, { flat = true })
-		pad.position:set(side * 0.72, 0.86 + (if side < 0 then -0.07 else 0), 0)
-		pad.rotation.z = side * -0.45 + (if side < 0 then 0.25 else 0)
-		pad.scale:set(1, 0.8, 1.05)
+		local strap = G.part(G.box(0.22, 0.08, CHEST_D + 0.08), PLATE, { flat = true })
+		strap.position:set(side * 0.3, 0.92, 0)
+		torso:add(strap)
+	end
+	local badge = P.shieldBadge(0.34, BADGE, BADGE_RIM, SHIELD)
+	badge.position:set(0, 0.54, CHEST_D / 2 + 0.08)
+	torso:add(badge)
+
+	-- Grey shoulder pads: the left one droops (broken on purpose).
+	for _, side in { -1, 1 } do
+		local pad = G.part(G.box(0.44, 0.24, 0.6), STEEL, { flat = true })
+		pad.position:set(side * 0.66, 0.9 + (if side < 0 then -0.04 else 0), 0)
+		pad.rotation.z = side * -0.32 + (if side < 0 then 0.12 else 0)
+		local rim = G.part(G.box(0.46, 0.06, 0.62), PLATE, { flat = true })
+		rim.position.y = -0.1
+		pad:add(rim)
 		torso:add(pad)
 	end
 
-	-- Arms with giant fists.
+	-- Arms: thick boxes, steel gauntlets, cube fists.
 	local arms = {}
 	for _, side in { -1, 1 } do
-		local arm = G.group(if side < 0 then "arm-left" else "arm-right")
-		arm.position:set(side * 0.8, 0.78, 0)
-		arm.rotation.z = side * 0.25
-		local upper = G.part(G.cylinder(0.2, 0.17, 0.6, 7), STALK, { flat = true })
-		upper.position.y = -0.3
-		arm:add(upper)
-		local fist = G.part(G.dodecahedron(0.34), STALK, { flat = true })
-		fist.position:set(0, -0.72, 0.08)
-		fist.scale:set(1, 0.9, 1.1)
-		arm:add(fist)
+		local arm = P.blockArm(0.62, 0.3, STALK, STALK, 0.42, { name = if side < 0 then "arm-left" else "arm-right", cuffColor = STEEL })
+		arm.position:set(side * 0.74, 0.8, 0)
+		arm.rotation.z = side * 0.22
 		torso:add(arm)
 		table.insert(arms, arm)
 	end
 
-	-- Face on the top of the stalk.
+	-- Leaf shield strapped to the left forearm, facing front and a little outward.
+	local shield = P.leafShield(1.36, SHIELD, SHIELD_RIM, VEIN)
+	shield.position:set(-0.2, -0.46, 0.4)
+	shield.rotation:set(0, -0.22, 0.22)
+	arms[1]:add(shield)
+
+	-- Head: the stalk end with the face, under the floret crown.
 	local head = G.group("head")
-	head.position.y = 1.32
+	head.position.y = NECK
 	torso:add(head)
-	local face = G.part(G.cylinder(0.42, 0.5, 0.5, 8), STALK, { flat = true })
-	face.position.y = 0.12
+	local face = G.part(G.box(FACE_W, FACE_H, FACE_D), STALK, { flat = true })
+	face.position:set(0, FACE_H / 2, FACE_Z)
 	head:add(face)
+	local features = P.faceKit({ width = 0.34, eye = 0.17, mood = "angry", mouth = "open", mouthY = -0.17 })
+	features.position:set(0, 0.32, FACE_Z + FACE_D / 2)
+	head:add(features)
 
-	local function eye(x, size)
-		local white = G.part(G.sphere(size), WHITE)
-		white.position:set(x, 0.2, 0.4)
-		white.scale.z = 0.6
-		local pupil = G.part(G.sphere(size * 0.5), BLACK)
-		pupil.position:set(0, -size * 0.1, size * 0.8)
-		white:add(pupil)
-		head:add(white)
-		local brow = G.part(G.box(size * 2.3, 0.06, 0.06), BLACK)
-		brow.position:set(x, 0.2 + size + 0.02, 0.44)
-		brow.rotation.z = if x < 0 then -0.45 else 0.45 -- Angry V.
-		head:add(brow)
-	end
-	eye(-0.17, 0.1)
-	eye(0.17, 0.12)
-
-	-- Gritted teeth.
-	local mouth = G.part(G.box(0.42, 0.13, 0.08), WHITE)
-	mouth.position:set(0, -0.02, 0.44)
-	head:add(mouth)
-	for i = -1, 1 do
-		local gap = G.part(G.box(0.012, 0.13, 0.09), BLACK)
-		gap.position:set(i * 0.1, -0.02, 0.445)
-		head:add(gap)
-	end
-
-	-- Floret crown: a lumpy cluster, tilted off-center.
+	-- Floret crown: a lumpy cluster, tilted off-center, set back so the face shows from above.
 	local crown = G.group("crown")
-	crown.position.y = 0.55
+	crown.position:set(0, 0.8, -0.22)
 	crown.rotation.z = -0.12
+	crown.scale:setScalar(1.18)
 	head:add(crown)
 	local function blob(x, y, z, r, color)
 		local m = G.part(G.icosahedron(r), color, { flat = true })
@@ -157,7 +150,8 @@ return function(G, _P)
 			-- Crown jiggles behind the body (secondary motion).
 			crown.rotation.x = math.sin(time * (if moving then 7 else 2) - 0.6) * (if moving then 0.1 else 0.03)
 
-			arms[1].rotation.x = -stride * 0.45
+			-- The shield arm stays forward; the right arm swings and throws.
+			arms[1].rotation.x = -0.25 - stride * 0.2
 			arms[2].rotation.x = stride * 0.45
 			-- Overhand throw with the right arm.
 			if attackAge < 0.35 then

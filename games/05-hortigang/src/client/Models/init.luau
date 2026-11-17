@@ -65,8 +65,8 @@ end
 
 -- Colors of the chunks a character breaks into when hit or defeated.
 local DEBRIS = {
-	["carrot-sniper"] = { 0xff8a1f, 0xd96a0a, 0x4caf50 },
-	["broccoli-tank"] = { 0x3f8f2f, 0x9bc53d, 0x2e6b22 },
+	["carrot-sniper"] = { 0xff8a1f, 0xf07818, 0x5cbf3a },
+	["broccoli-tank"] = { 0x4fa83a, 0x9bc53d, 0x4a6cd4 },
 	["tomato-kamikaze"] = { 0xe53935, 0xb71c1c, 0x4caf50 },
 	["corn-popper"] = { 0xffc928, 0xfff3d6, 0x7cb342 },
 	["et-abductor"] = { 0x5fd3a6, 0x78909c, 0x7cfccf },

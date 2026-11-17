@@ -1,17 +1,19 @@
 --!nocheck
--- Port of packages/client/src/models/skins/broccoli-tank.ts
--- Skins of the Brócolis Tanque. Colors and part names come from Models/broccoli-tank.luau.
+-- Skins of the Brócolis Tanque (blocky toy style, docs/ART-STYLE.md; first ported from
+-- packages/client/src/models/skins/broccoli-tank.ts). Colors and part names come from Models/broccoli-tank.luau.
 -- The floret crown ("crown", inside "head") is a big blob in the middle, a ring of six around it
 -- and two on top; hats sit on top of it, so the skins only dress its sides.
+-- "head" holds the face block: 0.74 wide, 0.7 tall (from y = 0), 0.62 deep centered on z = 0.12
+-- (front at z = 0.43). The chest front is at z = 0.36 in "torso" space and the neck at y = 0.9.
 
 -- Colors of the original model.
-local CROWN = 0x3f8f2f
-local CROWN_DARK = 0x2e6b22
+local CROWN = 0x4fa83a
+local CROWN_DARK = 0x3a8a2c
 local STALK = 0x9bc53d
 local STALK_DARK = 0x7ea52c
-local PLATE = 0xbcaaa4
-local STEEL = 0x78909c
-local BOOT = 0x5f6368
+local PLATE = 0x4a6cd4
+local STEEL = 0xa3afbf
+local BOOT = 0x4e7d24
 
 local WHITE = 0xffffff
 local CREAM = 0xfff3d6 -- PALETTE.cream
@@ -112,15 +114,15 @@ return {
 				onFloret(MIDDLE_FLORET, { -0.45, 0.5, 0.75 }),
 			}, 0.1, CREAM)
 			crown:add(gold, red, cream)
-			-- Scarf around the neck, with one end hanging over the chest.
+			-- Chunky scarf around the neck, with one end hanging over the chest.
 			local torso = rig.node("torso")
-			local scarf = G.part(G.torus(0.47, 0.13, 6, 10), RED, { flat = true })
-			scarf.rotation.x = math.pi / 2
-			scarf.scale.z = 0.85
-			scarf.position.y = 1.07
+			local scarf = G.part(G.box(0.9, 0.18, 0.8), RED, { flat = true })
+			scarf.position:set(0, 0.97, 0.1)
+			local stripe = G.part(G.box(0.92, 0.05, 0.82), CREAM, { flat = true })
+			scarf:add(stripe)
 			local scarfEnd = G.part(G.box(0.22, 0.42, 0.07), RED, { flat = true })
-			scarfEnd.position:set(-0.26, 0.8, 0.7)
-			scarfEnd.rotation:set(0.1, -0.35, 0.12)
+			scarfEnd.position:set(-0.24, 0.74, 0.46)
+			scarfEnd.rotation:set(0.1, -0.2, 0.12)
 			local fringe = G.part(G.box(0.23, 0.09, 0.075), CREAM)
 			fringe.position.y = -0.2
 			scarfEnd:add(fringe)
@@ -144,12 +146,13 @@ return {
 		extras = function(rig, G, _P)
 			-- The pot, worn at the hips: the legs come out through the bottom.
 			local POT = 0x2e6f73
-			local pot = G.part(G.cylinder(0.66, 0.48, 0.5, 8), POT, { flat = true })
-			pot.position.y = 0.58
-			pot.rotation.y = math.pi / 8
-			local rim = G.part(G.cylinder(0.73, 0.73, 0.1, 8), 0x3d8a8c, { flat = true })
-			rim.position.y = 0.26
-			pot:add(rim)
+			local pot = G.part(G.box(1.12, 0.3, 0.8), POT, { flat = true })
+			pot.position.y = 0.66
+			local base = G.part(G.box(0.96, 0.22, 0.68), POT, { flat = true })
+			base.position.y = -0.24
+			local rim = G.part(G.box(1.22, 0.1, 0.9), 0x3d8a8c, { flat = true })
+			rim.position.y = 0.18
+			pot:add(base, rim)
 			-- Kintsugi: a crack mended with gold on the front.
 			local crack = G.part(
 				G.merge(
@@ -159,25 +162,22 @@ return {
 				),
 				GOLD
 			)
-			crack.position:set(-0.1, 0.56, 0.54)
-			crack.rotation.x = 0.33
+			crack.position:set(-0.1, 0.56, 0.41)
 			rig.node("body"):add(pot, crack)
 
 			-- Hachimaki: white band with a red dot, knotted at the back.
 			local head = rig.node("head")
-			local band = G.part(G.cylinder(0.52, 0.53, 0.11, 8), WHITE, { flat = true })
-			band.position.y = 0.37
-			band.rotation.y = math.pi / 8
-			local dot = G.part(G.cylinder(0.045, 0.045, 0.02, 10), RED)
-			dot.rotation.x = math.pi / 2
-			dot.position:set(0, 0.37, 0.52 * math.cos(math.pi / 8) + 0.005)
+			local band = G.part(G.box(0.79, 0.1, 0.67), WHITE, { flat = true })
+			band.position:set(0, 0.52, 0.12)
+			local dot = G.part(G.box(0.08, 0.08, 0.02), RED, { flat = true })
+			dot.position:set(0, 0.52, 0.465)
 			local knot = G.part(G.box(0.14, 0.12, 0.1), WHITE, { flat = true })
-			knot.position:set(0.05, 0.37, -0.52)
+			knot.position:set(0.05, 0.52, -0.23)
 			head:add(band, dot, knot)
 			for idx, lean in { 0.35, -0.2 } do
 				local i = idx - 1 -- TS map index (0-based)
 				local tail = G.part(G.box(0.13, 0.5 - i * 0.1, 0.04):translate(0, -0.25 + i * 0.05, 0), WHITE, { flat = true })
-				tail.position:set(0.05, 0.33, -0.56)
+				tail.position:set(0.05, 0.48, -0.26)
 				tail.rotation:set(-0.4, 0, lean)
 				head:add(tail)
 			end
@@ -194,8 +194,8 @@ return {
 
 			-- Copper training wire coiled around the right branch.
 			local coils = {}
-			for _, y in { -0.14, -0.28, -0.42 } do
-				table.insert(coils, G.torus(0.2, 0.02, 4, 10):rotateX(math.pi / 2 + 0.28):translate(0, y, 0))
+			for _, y in { -0.08, -0.18, -0.28 } do
+				table.insert(coils, G.torus(0.24, 0.022, 4, 10):rotateX(math.pi / 2 + 0.28):translate(0, y, 0))
 			end
 			rig.node("arm-right"):add(G.part(G.merge(table.unpack(coils)), 0xc77b3a))
 		end,
