@@ -4,6 +4,7 @@
 -- Port of packages/server/src/room.ts. A "connection" here is a Player.
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local IS_STUDIO = game:GetService("RunService"):IsStudio()
 
 local S = require(ReplicatedStorage.Shared.Sim)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -555,6 +556,26 @@ function Room:setInput(conn, input, seq)
 	end
 end
 
+-- Studio only (called from tick behind IS_STUDIO): a player whose "Autopilot" attribute
+-- is true is played by the bot AI, so gameplay videos can be recorded with the real
+-- camera and HUD. Set it from the Studio command bar on the server:
+--   game.Players:GetPlayers()[1]:SetAttribute("Autopilot", true)
+function Room:applyAutopilot()
+	for _, slot in self.slots do
+		local hero = slot.conn and self:heroOf(slot)
+		if hero then
+			local on = slot.conn:GetAttribute("Autopilot") == true
+			if on ~= (slot.autopilot == true) then
+				slot.autopilot = on
+				hero.bot = on
+				if on then
+					hero.botLevel = "hard"
+				end
+			end
+		end
+	end
+end
+
 -- The client is looking at the chest / result: the hero stands still.
 function Room:idle(conn)
 	local slot = self:slotOf(conn)
@@ -641,6 +662,9 @@ function Room:tick()
 	end
 	for _, slot in self.slots do
 		slot.ackSeq = slot.seq
+	end
+	if IS_STUDIO then
+		self:applyAutopilot()
 	end
 	S.step(self.world)
 	if self.tutorial then

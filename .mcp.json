@@ -7,7 +7,7 @@
 		},
 		"engram": {
 			"type": "stdio",
-			"command": "engram",
+			"command": "C:\\Users\\vitor\\bin\\engram.exe",
 			"args": ["mcp", "--tools=agent"],
 			"env": { "ENGRAM_PROJECT": "autogaming" }
 		}
