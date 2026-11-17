@@ -1,0 +1,32 @@
+{
+  "_comment": "Scoring for new project ideas. Explained in portfolio/CRITERIA.md; keep both in sync. Each criterion is scored 0-3 in the idea's file; the weighted score is 0-100.",
+  "scale": {
+    "0": "ausente ou contra",
+    "1": "fraco",
+    "2": "bom",
+    "3": "excelente, com prova (jogo parecido que funciona ou teste nosso)"
+  },
+  "requirements": [
+    { "id": "original", "name": "Original", "question": "Não copia nome, personagens, arte ou fases de um jogo existente?" },
+    { "id": "allAges", "name": "Todas as idades", "question": "Funciona com classificação Mínima ou Leve, para abrir ao público mais novo depois?" },
+    { "id": "englishFirst", "name": "Inglês primeiro", "question": "Texto em inglês desde o protótipo, português antes do lançamento?" },
+    { "id": "mobileFirst", "name": "Celular primeiro", "question": "Jogável com toque, sem precisão de mouse nem teclado?" },
+    { "id": "firstMinute", "name": "Primeiro minuto", "question": "Primeira recompensa em menos de 60 segundos?" },
+    { "id": "noPaidRandom", "name": "Sem aleatório pago", "question": "Nada aleatório vendido por Robux?" },
+    { "id": "serverAuthority", "name": "Servidor manda", "question": "Moedas, itens e ranking decididos no servidor?" },
+    { "id": "artFeasible", "name": "Arte viável", "question": "A arte do protótipo sai de formas simples, IA ou assets que já temos?" }
+  ],
+  "criteria": [
+    { "id": "retention", "name": "Motivo para voltar", "weight": 18, "question": "Há algo que puxa o jogador amanhã (crescimento offline, estoque que renova, evento, sequência)?" },
+    { "id": "monetization", "name": "Compras repetíveis", "weight": 14, "question": "Há pontos naturais de compra pequena e repetível, não só game pass?" },
+    { "id": "coreLoop", "name": "Ciclo principal", "weight": 12, "question": "O ciclo de 1 a 5 minutos é divertido e entendido em 10 segundos?" },
+    { "id": "social", "name": "Social", "weight": 12, "question": "Um jogador afeta, ajuda, vê ou exibe para outro? Há algo para mostrar, trocar ou comparar?" },
+    { "id": "audience16", "name": "Público 16+", "weight": 10, "question": "Agrada a adolescentes mais velhos e adultos (primeiro público e o que mais gasta) sem afastar os mais novos?" },
+    { "id": "demand", "name": "Demanda", "weight": 10, "question": "O gênero tem jogos grandes hoje, e o tema surfa uma tendência como embalagem?" },
+    { "id": "sessionDepth", "name": "Profundidade", "weight": 8, "question": "Sustenta sessões de 12 minutos ou mais e semanas de progressão?" },
+    { "id": "differentiation", "name": "Diferencial visível", "weight": 6, "question": "O diferencial aparece no ícone e no primeiro minuto?" },
+    { "id": "buildCost", "name": "Custo para construir", "weight": 5, "question": "Dá para ter um protótipo jogável em 2 a 3 semanas reaproveitando a base? (3 = barato)" },
+    { "id": "liveOps", "name": "Conteúdo barato", "weight": 5, "question": "Atualizações semanais saem de tabelas de dados, sem arte nova pesada?" }
+  ],
+  "thresholds": { "prototype": 65, "review": 50 }
+}

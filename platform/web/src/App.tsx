@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import type { PortfolioOverview } from "../../shared/types";
 import { api } from "./api";
 import { GamePage } from "./GamePage";
+import { IdeasPage } from "./IdeasPage";
+import { KnowledgePage } from "./KnowledgePage";
 import { Portfolio } from "./Portfolio";
 
 function useHash(): string {
@@ -38,6 +40,7 @@ export function App() {
   }, [load]);
 
   const gameMatch = /^#\/game\/([\w-]+)/.exec(hash);
+  const page = hash.startsWith("#/ideas") ? "ideas" : hash.startsWith("#/criteria") ? "criteria" : "portfolio";
 
   return (
     <div className="page">
@@ -45,6 +48,17 @@ export function App() {
         <a href="#/" className="brand">
           Autogaming
         </a>
+        <nav className="nav">
+          <a href="#/" className={page === "portfolio" ? "active" : ""}>
+            Portfólio
+          </a>
+          <a href="#/ideas" className={page === "ideas" ? "active" : ""}>
+            Ideias
+          </a>
+          <a href="#/criteria" className={page === "criteria" ? "active" : ""}>
+            Critérios e mercado
+          </a>
+        </nav>
         <div className="topbar-actions">
           {data && <span className="muted">Atualizado {new Date(data.generatedAt).toLocaleTimeString("pt-BR")}</span>}
           <button onClick={() => void load(true)} disabled={loading}>
@@ -54,7 +68,11 @@ export function App() {
       </header>
       <main>
         {error && <p className="error">Erro: {error}. O servidor local está rodando (npm run dev)?</p>}
-        {gameMatch ? (
+        {page === "ideas" ? (
+          <IdeasPage />
+        ) : page === "criteria" ? (
+          <KnowledgePage />
+        ) : gameMatch ? (
           <GamePage slot={gameMatch[1]} key={`${gameMatch[1]}-${data?.generatedAt ?? ""}`} />
         ) : data ? (
           <Portfolio data={data} />

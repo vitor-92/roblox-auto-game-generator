@@ -50,7 +50,7 @@ export function decide(
       verdict: "kill",
       title: "Encerrado",
       reason: `${name} foi encerrado; o slot pode receber um conceito novo.`,
-      prompt: `O ${id} está encerrado. Proponha 3 conceitos novos para ele seguindo a estratégia do portfolio/PLAN.md (gêneros que retêm e monetizam, plano de uma página cada: gancho, ciclo, motivo de voltar, social, monetização) e recomende um.`,
+      prompt: `O ${id} está encerrado. Veja o ranking de portfolio/ideas (nota pelos critérios de portfolio/CRITERIA.md) e recomende a melhor ideia com nota de protótipo para ele; se nenhuma servir, proponha 3 novas como arquivos em portfolio/ideas a partir do TEMPLATE.md.`,
       priority: 1,
     };
   }
@@ -60,7 +60,7 @@ export function decide(
       verdict: "build",
       title: "Slot vazio",
       reason: "Nenhum jogo neste slot.",
-      prompt: `O ${id} está vazio. Proponha 3 conceitos de protótipo para ele seguindo a estratégia do portfolio/PLAN.md, com plano de uma página cada, e recomende um.`,
+      prompt: `O ${id} está vazio. Veja o ranking de portfolio/ideas (critérios em portfolio/CRITERIA.md, mercado em portfolio/MARKET.md) e recomende a melhor ideia com nota de protótipo; se nenhuma servir, proponha 3 novas como arquivos em portfolio/ideas a partir do TEMPLATE.md.`,
       priority: 2,
     };
   }
@@ -140,7 +140,7 @@ export function decide(
       verdict: "kill",
       title: "Encerrar",
       reason: `Abaixo do mínimo após ${rounds} rodadas: ${metricsLine}.`,
-      prompt: `O ${name} (${id}) ficou abaixo do mínimo depois de ${rounds} rodadas de ajuste (${metricsLine}). Registre a decisão de encerrar em portfolio/STATE.md, marque o slot como dead em portfolio/slots.json e proponha 3 conceitos para reciclar o slot.`,
+      prompt: `O ${name} (${id}) ficou abaixo do mínimo depois de ${rounds} rodadas de ajuste (${metricsLine}). Registre a decisão de encerrar em portfolio/STATE.md, marque o slot como dead em portfolio/slots.json, marque a ideia dele em portfolio/ideas como rejected com o motivo e adicione a lição em "Lições do próprio portfólio" no portfolio/CRITERIA.md.`,
       priority: 6,
     };
   }

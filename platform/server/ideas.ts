@@ -1,0 +1,106 @@
+// Project ideas (portfolio/ideas/*.md) scored with the criteria in
+// portfolio/criteria.json, as explained in portfolio/CRITERIA.md.
+
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import type { Criteria, Idea, IdeaVerdict } from "../shared/types.js";
+import { ROOT } from "./repo.js";
+
+// Minimal front matter: "key: value" lines, and one level of nested maps
+// ("key:" followed by indented "child: value" lines).
+export function frontMatter(markdown: string): { data: Record<string, unknown>; body: string } {
+  const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(markdown);
+  if (!match) return { data: {}, body: markdown };
+  const data: Record<string, unknown> = {};
+  let parent: Record<string, unknown> | null = null;
+  for (const line of match[1].split(/\r?\n/)) {
+    if (!line.trim() || line.trim().startsWith("#")) continue;
+    const nested = /^\s+([\w-]+):\s*(.*)$/.exec(line);
+    const top = /^([\w-]+):\s*(.*)$/.exec(line);
+    if (nested && parent) {
+      parent[nested[1]] = parseValue(nested[2]);
+    } else if (top) {
+      if (top[2] === "") {
+        parent = {};
+        data[top[1]] = parent;
+      } else {
+        parent = null;
+        data[top[1]] = parseValue(top[2]);
+      }
+    }
+  }
+  return { data, body: match[2] };
+}
+
+function parseValue(raw: string): unknown {
+  const value = raw.replace(/\s+#.*$/, "").trim();
+  if (/^-?\d+(\.\d+)?$/.test(value)) return Number(value);
+  if (value === "yes" || value === "true") return true;
+  if (value === "no" || value === "false") return false;
+  return value;
+}
+
+export function scoreIdea(criteria: Criteria, scores: Record<string, number>): number {
+  let total = 0;
+  for (const criterion of criteria.criteria) {
+    const value = Math.min(Math.max(Number(scores[criterion.id] ?? 0), 0), 3);
+    total += (criterion.weight * value) / 3;
+  }
+  return Math.round(total * 10) / 10;
+}
+
+export function judgeIdea(criteria: Criteria, score: number, failed: string[]): IdeaVerdict {
+  if (failed.length > 0) return "blocked";
+  if (score >= criteria.thresholds.prototype) return "prototype";
+  if (score >= criteria.thresholds.review) return "review";
+  return "discard";
+}
+
+export function parseIdea(criteria: Criteria, file: string, markdown: string): Idea {
+  const { data, body } = frontMatter(markdown);
+  const requirements = (data.requirements ?? {}) as Record<string, boolean>;
+  const scores = (data.scores ?? {}) as Record<string, number>;
+  const failed = criteria.requirements.filter((requirement) => requirements[requirement.id] !== true).map((r) => r.id);
+  const missingScores = criteria.criteria.filter((criterion) => scores[criterion.id] === undefined).map((c) => c.id);
+  const score = scoreIdea(criteria, scores);
+  const hook = /##\s+Gancho\s*\r?\n+([^\n#][^\n]*)/.exec(body)?.[1]?.trim() ?? null;
+  return {
+    file,
+    id: String(data.id ?? file.replace(/\.md$/, "")),
+    name: String(data.name ?? file),
+    status: String(data.status ?? "candidate"),
+    slot: data.slot ? String(data.slot) : null,
+    genre: data.genre ? String(data.genre) : null,
+    date: data.date ? String(data.date) : null,
+    hook,
+    requirements,
+    failedRequirements: failed,
+    scores,
+    missingScores,
+    score,
+    verdict: judgeIdea(criteria, score, failed),
+    body,
+  };
+}
+
+export function readCriteria(): Criteria {
+  return JSON.parse(readFileSync(join(ROOT, "portfolio", "criteria.json"), "utf8")) as Criteria;
+}
+
+export function readIdeas(): Idea[] {
+  const folder = join(ROOT, "portfolio", "ideas");
+  if (!existsSync(folder)) return [];
+  const criteria = readCriteria();
+  return readdirSync(folder)
+    .filter((file) => file.endsWith(".md") && file !== "TEMPLATE.md")
+    .map((file) => parseIdea(criteria, file, readFileSync(join(folder, file), "utf8")))
+    .sort((a, b) => b.score - a.score);
+}
+
+export function readKnowledge(): { market: string | null; criteriaDoc: string | null } {
+  const read = (path: string) => {
+    const full = join(ROOT, path);
+    return existsSync(full) ? readFileSync(full, "utf8") : null;
+  };
+  return { market: read("portfolio/MARKET.md"), criteriaDoc: read("portfolio/CRITERIA.md") };
+}

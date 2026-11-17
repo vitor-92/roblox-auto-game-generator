@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { decide, pickFocus, type Rules } from "../server/decision.js";
+import { frontMatter, parseIdea, readCriteria, readIdeas, scoreIdea } from "../server/ideas.js";
 import { addShard, dayMetrics, emptyDay, type RawDay, shiftDay, summarize } from "../server/metrics.js";
 import { ROOT, parseGameState, parsePortfolioState, readSlots } from "../server/repo.js";
 import type { MetricsSummary, Slot } from "../shared/types.js";
@@ -73,6 +74,39 @@ describe("repository parsing", () => {
     const slots = readSlots();
     expect(slots.length).toBeGreaterThan(0);
     expect(slots[0].slot).toMatch(/^slot-\d\d$/);
+  });
+});
+
+describe("ideas and criteria", () => {
+  it("parses front matter with nested maps", () => {
+    const { data, body } = frontMatter("---\nid: x\nscores:\n  retention: 2\n  social: 3 # note\nok: yes\n---\n# Body\n");
+    expect(data).toEqual({ id: "x", scores: { retention: 2, social: 3 }, ok: true });
+    expect(body).toBe("# Body\n");
+  });
+
+  it("weights sum to 100 and every criterion is asked", () => {
+    const criteria = readCriteria();
+    expect(criteria.criteria.reduce((total, criterion) => total + criterion.weight, 0)).toBe(100);
+    expect(criteria.thresholds.prototype).toBeGreaterThan(criteria.thresholds.review);
+  });
+
+  it("scores the real idea files the way CRITERIA.md calibrates them", () => {
+    const ideas = new Map(readIdeas().map((idea) => [idea.id, idea]));
+    expect(ideas.get("star-garden")?.verdict).toBe("prototype");
+    expect(ideas.get("meteor-rush")?.verdict).toBe("discard");
+    expect(ideas.get("rocket-yard")?.verdict).toBe("review");
+    for (const idea of ideas.values()) {
+      expect(idea.missingScores).toEqual([]);
+      expect(idea.failedRequirements).toEqual([]);
+    }
+  });
+
+  it("blocks ideas that fail a hard requirement", () => {
+    const criteria = readCriteria();
+    const idea = parseIdea(criteria, "x.md", "---\nid: x\nrequirements:\n  original: no\nscores:\n  retention: 3\n---\n");
+    expect(idea.verdict).toBe("blocked");
+    expect(idea.failedRequirements).toContain("original");
+    expect(scoreIdea(criteria, Object.fromEntries(criteria.criteria.map((c) => [c.id, 3])))).toBe(100);
   });
 });
 

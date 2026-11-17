@@ -9,6 +9,7 @@ AI-run portfolio of original Roblox games. Claude Code (in VSCode) is the orches
 - `portfolio/PLAN.md` — monetization rules, shared modules, metrics and build order common to all games. Read it and the game's `PLAN.md` before working on a game.
 - `shared/src/` — server code reused by every game, mounted at `ServerStorage.Common`. Put anything needed by two or more games here.
 - `shared/client/` — code reused by every game that clients must reach (UI, deterministic `Rng`), mounted at `ReplicatedStorage.CommonClient`; the server can require it too. Never put secrets or server-only logic here; clients can read it.
+- `portfolio/MARKET.md` — Roblox market data (dated, sourced, with confidence) and what it changes for us. `portfolio/CRITERIA.md` (+ machine-readable `portfolio/criteria.json`) — how new projects are chosen: hard requirements, weighted score 0-100, one-page template, lessons from our own games. `portfolio/ideas/<id>.md` — one file per idea (from `TEMPLATE.md`), scored; the platform ranks them.
 - `portfolio/STATE.md` and `games/<slot>/STATE.md` — living state: current focus, task lists, bugs, experiments, metric snapshots, items waiting on the user.
 - `.claude/skills/cycle/` — the `/cycle` skill: one autonomous work cycle (pick task, implement, validate, publish saved, record state).
 - `scripts/publish.ps1` — lint, build and publish one slot through Open Cloud.
@@ -31,6 +32,7 @@ AI-run portfolio of original Roblox games. Claude Code (in VSCode) is the orches
 
 - Universes are created by hand; never try to create one. Work only inside the slots in `portfolio/slots.json`.
 - Games must be original. Working inside a genre is fine; copying a specific existing game's name, characters, art or levels is not.
+- New project concepts follow `portfolio/CRITERIA.md` and are written as `portfolio/ideas/<id>.md`; game text is English first, Portuguese before launch.
 - Build and lint must pass before any publish.
 - Publishing as `published` (live to players) and anything that spends Robux need the user's confirmation.
 - Prefix DataStore names with the game name and a version, because a recycled slot keeps the old universe data.

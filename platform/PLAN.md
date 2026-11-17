@@ -102,6 +102,8 @@ Conferir antes de construir: quais APIs públicas de jogos estão estáveis e se
 
 - 2026-11-17: P1 e P2 em código. `npm run dev` em `platform/` abre o painel em http://127.0.0.1:5310. Testado: API lê repositório e Open Cloud (store vazio do Daily Tower), 10 testes de unidade (leitura de STATE.md, métricas, regras de decisão), build de produção. Não testado com dados reais de jogadores (nenhum jogo no ar). Simplificações: rodadas de ajuste por jogo vêm do campo opcional `rounds` em `portfolio/slots.json`; prompts marcados como feitos ficam só no navegador.
 
+- 2026-11-17: base de conhecimento para projetos novos: `portfolio/MARKET.md` (mercado), `portfolio/CRITERIA.md` + `criteria.json` (requisitos e nota ponderada), fichas em `portfolio/ideas/`. Plataforma ganhou as abas Ideias (ranking, nota, requisitos falhando, prompt do próximo passo, prompt para gerar ideias novas) e Critérios e mercado. Isso adianta a parte de ideias do P3; finanças completas continuam pendentes.
+
 ## Marcos
 
 - **P1 — Painel**: visão do portfólio e página do jogo com dados do repositório e das métricas próprias; coletor de snapshots diários. Critério: o usuário vê o estado de todos os jogos sem abrir o VSCode.

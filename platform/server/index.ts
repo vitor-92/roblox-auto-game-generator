@@ -3,7 +3,7 @@
 // leaves this process.
 
 import express from "express";
-import { clearCache, gameDetail, portfolio } from "./service.js";
+import { clearCache, gameDetail, ideasOverview, knowledge, portfolio } from "./service.js";
 
 const PORT = 4310;
 const app = express();
@@ -25,6 +25,22 @@ app.get("/api/games/:slot", async (request, response) => {
       return;
     }
     response.json(detail);
+  } catch (error) {
+    response.status(500).json({ error: error instanceof Error ? error.message : String(error) });
+  }
+});
+
+app.get("/api/ideas", (_request, response) => {
+  try {
+    response.json(ideasOverview());
+  } catch (error) {
+    response.status(500).json({ error: error instanceof Error ? error.message : String(error) });
+  }
+});
+
+app.get("/api/knowledge", (_request, response) => {
+  try {
+    response.json(knowledge());
   } catch (error) {
     response.status(500).json({ error: error instanceof Error ? error.message : String(error) });
   }

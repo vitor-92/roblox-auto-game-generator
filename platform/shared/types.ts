@@ -94,6 +94,47 @@ export interface PortfolioOverview {
   };
 }
 
+export interface Criteria {
+  scale: Record<string, string>;
+  requirements: { id: string; name: string; question: string }[];
+  criteria: { id: string; name: string; weight: number; question: string }[];
+  thresholds: { prototype: number; review: number };
+}
+
+// "blocked": a hard requirement failed; otherwise by score thresholds.
+export type IdeaVerdict = "prototype" | "review" | "discard" | "blocked";
+
+export interface Idea {
+  file: string;
+  id: string;
+  name: string;
+  status: string; // candidate | chosen | prototype | rejected
+  slot: string | null;
+  genre: string | null;
+  date: string | null;
+  hook: string | null;
+  requirements: Record<string, boolean>;
+  failedRequirements: string[];
+  scores: Record<string, number>;
+  missingScores: string[];
+  score: number;
+  verdict: IdeaVerdict;
+  body: string;
+}
+
+export interface IdeasOverview {
+  criteria: Criteria;
+  ideas: Idea[];
+  freeSlots: string[];
+  newIdeaPrompt: string;
+}
+
+export interface Knowledge {
+  market: string | null;
+  criteriaDoc: string | null;
+  criteria: Criteria;
+}
+
 export interface GameDetail extends GameOverview {
   days: DayMetrics[];
   plan: string | null;

@@ -23,6 +23,9 @@ Marco atual: M1, M2 e M3 com código completo, aguardando validação no Studio 
 - [x] M3: torre infinita (`EndlessService`): uma por servidor, semente aleatória, construída 6 segmentos acima do jogador mais alto (máximo 150), sobe para -Z/-X e nunca cruza a torre diária; entrada por pad no lobby; queda volta ao último pouso; 2 moedas por segmento novo com teto de 100 segmentos pagos por dia; recorde pessoal no perfil; passe do kit dá velocidade 20 só nela
 - [ ] M4: interface revisada no celular, efeitos e sons, tutorial de 20 s, ícone e miniaturas (depende do teste no Studio e de arte/decisões humanas)
 
+- [ ] Antes do lançamento: tradução para português (LocalizationTable) de todo texto do jogo; inglês continua o idioma base (`portfolio/MARKET.md`)
+- [ ] Revisar o conceito pelos critérios novos: nota 60, faixa de revisar (`portfolio/ideas/daily-tower.md`); pontos fracos: social e profundidade
+
 ## Experimentos
 
 Nenhum.

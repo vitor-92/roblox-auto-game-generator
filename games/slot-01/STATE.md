@@ -21,6 +21,8 @@ Marco atual: **M2 (salvar e construir)**. M1 (horta e chuva) validado no Studio 
 - Studio sem DataStore começa com 5.000 moedas e 10 de cada material, para testar construção e bancada na hora (`GardenService`, só perfil descartável).
 - [ ] M2: salvamento validado (precisa de "Enable Studio Access to API Services" no Studio) com crescimento offline e casa salva
 
+- [ ] Antes do lançamento: tradução para português (LocalizationTable) de todo texto do jogo; inglês continua o idioma base (`portfolio/MARKET.md`)
+
 ## Experimentos
 
 Nenhum.

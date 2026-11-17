@@ -6,6 +6,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type {
   DayMetrics,
+  Idea,
+  IdeasOverview,
+  Knowledge,
   GameDetail,
   GameOverview,
   PortfolioOverview,
@@ -13,6 +16,7 @@ import type {
 } from "../shared/types.js";
 import { readMetrics } from "./cloud.js";
 import { decide, pickFocus, type Rules } from "./decision.js";
+import { readCriteria, readIdeas, readKnowledge } from "./ideas.js";
 import { summarize } from "./metrics.js";
 import { ROOT, readGamePlan, readGameState, readPortfolioState, readSlots } from "./repo.js";
 
@@ -85,4 +89,46 @@ export async function gameDetail(slotId: string, days: number): Promise<GameDeta
   if (!slot) return null;
   const game = await overview(slot, readRules(), days);
   return { ...game, plan: readGamePlan(slot.slot) };
+}
+
+const NEW_IDEA_PROMPT =
+  "Proponha 3 ideias de projeto novas para o portfólio seguindo portfolio/CRITERIA.md e os dados de portfolio/MARKET.md. " +
+  "Para cada uma, crie portfolio/ideas/<id>.md a partir de portfolio/ideas/TEMPLATE.md, com requisitos, notas de 0 a 3 e uma linha de justificativa por nota (nota 3 só com prova). " +
+  "Considere as lições do portfólio no fim do CRITERIA.md. Não escreva código de jogo.";
+
+// What to do with an idea: a prompt for the next step, or null.
+export function ideaPrompt(idea: Idea, criteria: ReturnType<typeof readCriteria>, freeSlots: string[]): string | null {
+  if (idea.status === "rejected" || idea.status === "prototype") return null;
+  if (idea.verdict === "blocked") {
+    return `A ideia ${idea.name} (portfolio/ideas/${idea.file}) falha nos requisitos ${idea.failedRequirements.join(", ")} de portfolio/CRITERIA.md. Proponha mudanças no conceito que resolvam isso, ou recomende descartar.`;
+  }
+  if (idea.verdict === "prototype") {
+    const slot = idea.slot ?? freeSlots[0];
+    return slot
+      ? `Comece o protótipo de ${idea.name} no ${slot}: escreva games/${slot}/PLAN.md detalhado a partir de portfolio/ideas/${idea.file}, com M1 e M2 enxutos para o público 16+, atualize portfolio/slots.json e marque a ideia como prototype. Não publique ao vivo.`
+      : `${idea.name} tem nota de protótipo, mas não há slot livre. Compare com os jogos atuais e recomende qual slot reciclar, ou se devo criar um universo novo.`;
+  }
+  const weakest = [...criteria.criteria]
+    .sort((a, b) => (idea.scores[a.id] ?? 0) * b.weight - (idea.scores[b.id] ?? 0) * a.weight)
+    .slice(0, 2)
+    .map((criterion) => criterion.name.toLowerCase());
+  if (idea.verdict === "review") {
+    return `A ideia ${idea.name} (portfolio/ideas/${idea.file}) tem nota ${idea.score}, na faixa de revisar. Proponha mudanças no conceito para melhorar ${weakest.join(" e ")}, reavalie as notas com justificativa e atualize o arquivo.`;
+  }
+  return `A ideia ${idea.name} (portfolio/ideas/${idea.file}) tem nota ${idea.score}, abaixo da faixa de revisar. Diga se vale salvar algo dela como tema para outra ideia e marque como rejected com o motivo.`;
+}
+
+export function ideasOverview(): IdeasOverview & { prompts: Record<string, string | null> } {
+  const criteria = readCriteria();
+  const ideas = readIdeas();
+  const freeSlots = readSlots()
+    .filter((slot) => slot.status === "empty" || slot.status === "dead")
+    .map((slot) => slot.slot);
+  const prompts: Record<string, string | null> = {};
+  for (const idea of ideas) prompts[idea.id] = ideaPrompt(idea, criteria, freeSlots);
+  return { criteria, ideas, freeSlots, newIdeaPrompt: NEW_IDEA_PROMPT, prompts };
+}
+
+export function knowledge(): Knowledge {
+  return { ...readKnowledge(), criteria: readCriteria() };
 }
