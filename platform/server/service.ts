@@ -93,7 +93,8 @@ export async function gameDetail(slotId: string, days: number): Promise<GameDeta
 
 const NEW_IDEA_PROMPT =
   "Proponha 3 ideias de projeto novas para o portfólio seguindo portfolio/CRITERIA.md e os dados de portfolio/MARKET.md. " +
-  "Para cada uma, crie portfolio/ideas/<id>.md a partir de portfolio/ideas/TEMPLATE.md, com requisitos, notas de 0 a 3 e uma linha de justificativa por nota (nota 3 só com prova). " +
+  "Para cada uma, crie portfolio/ideas/<id>.md a partir de portfolio/ideas/TEMPLATE.md, com requisitos, viabilidade e previsão. " +
+  "As notas não são suas: lance um agente novo que receba só a ficha e as âncoras do CRITERIA.md e pontue às cegas, com uma linha de justificativa por nota (nota 3 só com prova). " +
   "Considere as lições do portfólio no fim do CRITERIA.md. Não escreva código de jogo.";
 
 // What to do with an idea: a prompt for the next step, or null.
@@ -113,7 +114,8 @@ export function ideaPrompt(idea: Idea, criteria: ReturnType<typeof readCriteria>
     .slice(0, 2)
     .map((criterion) => criterion.name.toLowerCase());
   if (idea.verdict === "review") {
-    return `A ideia ${idea.name} (portfolio/ideas/${idea.file}) tem nota ${idea.score}, na faixa de revisar. Proponha mudanças no conceito para melhorar ${weakest.join(" e ")}, reavalie as notas com justificativa e atualize o arquivo.`;
+    const gates = idea.failedGates.length > 0 ? ` O pilar ${idea.failedGates.join(" e ")} está abaixo do portão.` : "";
+    return `A ideia ${idea.name} (portfolio/ideas/${idea.file}) tem nota ${idea.score}, na faixa de revisar.${gates} Proponha mudanças no conceito para melhorar ${weakest.join(" e ")}. Depois peça a um agente novo que reavalie as notas às cegas com as âncoras de portfolio/CRITERIA.md e atualize o arquivo.`;
   }
   return `A ideia ${idea.name} (portfolio/ideas/${idea.file}) tem nota ${idea.score}, abaixo da faixa de revisar. Diga se vale salvar algo dela como tema para outra ideia e marque como rejected com o motivo.`;
 }

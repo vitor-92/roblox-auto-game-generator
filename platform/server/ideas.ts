@@ -3,7 +3,7 @@
 
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import type { Criteria, Idea, IdeaVerdict } from "../shared/types.js";
+import type { Criteria, Idea, IdeaVerdict, PillarScore } from "../shared/types.js";
 import { ROOT } from "./repo.js";
 
 // Minimal front matter: "key: value" lines, and one level of nested maps
@@ -49,11 +49,34 @@ export function scoreIdea(criteria: Criteria, scores: Record<string, number>): n
   return Math.round(total * 10) / 10;
 }
 
-export function judgeIdea(criteria: Criteria, score: number, failed: string[]): IdeaVerdict {
+// Points per pillar; a pillar passes with at least `gate` of its points.
+export function pillarScores(criteria: Criteria, scores: Record<string, number>): PillarScore[] {
+  return criteria.pillars.map((pillar) => {
+    let points = 0;
+    let max = 0;
+    for (const criterion of criteria.criteria) {
+      if (criterion.pillar !== pillar.id) continue;
+      const value = Math.min(Math.max(Number(scores[criterion.id] ?? 0), 0), 3);
+      points += (criterion.weight * value) / 3;
+      max += criterion.weight;
+    }
+    points = Math.round(points * 10) / 10;
+    return { id: pillar.id, name: pillar.name, points, max, passed: points >= max * criteria.gate - 1e-9 };
+  });
+}
+
+// A failed requirement blocks; below the review line is a discard; the
+// prototype band needs every pillar gate; everything else is a review.
+export function judgeIdea(
+  criteria: Criteria,
+  score: number,
+  failed: string[],
+  failedGates: string[] = [],
+): IdeaVerdict {
   if (failed.length > 0) return "blocked";
-  if (score >= criteria.thresholds.prototype) return "prototype";
-  if (score >= criteria.thresholds.review) return "review";
-  return "discard";
+  if (score < criteria.thresholds.review) return "discard";
+  if (score >= criteria.thresholds.prototype && failedGates.length === 0) return "prototype";
+  return "review";
 }
 
 export function parseIdea(criteria: Criteria, file: string, markdown: string): Idea {
@@ -63,6 +86,11 @@ export function parseIdea(criteria: Criteria, file: string, markdown: string): I
   const failed = criteria.requirements.filter((requirement) => requirements[requirement.id] !== true).map((r) => r.id);
   const missingScores = criteria.criteria.filter((criterion) => scores[criterion.id] === undefined).map((c) => c.id);
   const score = scoreIdea(criteria, scores);
+  const pillars = pillarScores(criteria, scores);
+  const failedGates = pillars.filter((pillar) => !pillar.passed).map((pillar) => pillar.name);
+  const prediction: Record<string, string> = {};
+  for (const [key, value] of Object.entries((data.prediction ?? {}) as Record<string, unknown>))
+    prediction[key] = String(value);
   const hook = /##\s+Gancho\s*\r?\n+([^\n#][^\n]*)/.exec(body)?.[1]?.trim() ?? null;
   return {
     file,
@@ -78,7 +106,11 @@ export function parseIdea(criteria: Criteria, file: string, markdown: string): I
     scores,
     missingScores,
     score,
-    verdict: judgeIdea(criteria, score, failed),
+    pillars,
+    failedGates,
+    viability: data.viability ? String(data.viability) : null,
+    prediction,
+    verdict: judgeIdea(criteria, score, failed, failedGates),
     body,
   };
 }

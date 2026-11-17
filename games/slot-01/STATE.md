@@ -23,6 +23,8 @@ Marco atual: **M2 (salvar e construir)**. M1 (horta e chuva) validado no Studio 
 
 - [ ] Antes do lançamento: traduções para português e espanhol de todo texto do jogo, pelo módulo compartilhado de textos; inglês continua o idioma base (`portfolio/MARKET.md`)
 
+- [ ] Antes do lançamento: motivo para jogar junto (ponto fraco nos critérios v2, jogar com amigos = 1): adiantar do M3 visitas e curtidas, e avaliar regar a horta do amigo, chuva cooperativa ou trocas
+
 ## Experimentos
 
 Nenhum.

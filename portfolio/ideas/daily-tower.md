@@ -6,26 +6,30 @@ slot: slot-02
 genre: daily procedural obby
 author: Claude
 date: 2026-11-14
+viability: A
 requirements:
   original: yes
   allAges: yes
-  englishFirst: yes
+  audience16: yes
+  languages: yes
   mobileFirst: yes
-  firstMinute: yes
   noPaidRandom: yes
   serverAuthority: yes
   artFeasible: yes
 scores:
-  retention: 2
-  monetization: 2
-  coreLoop: 2
-  social: 1
-  audience16: 1
-  demand: 2
-  sessionDepth: 1
-  differentiation: 2
-  buildCost: 3
-  liveOps: 3
+  icon: 2
+  shareable: 1
+  market: 1
+  firstMinutes: 3
+  comeBack: 2
+  friends: 1
+  depth: 1
+  repeatable: 2
+  ceiling: 1
+prediction:
+  d1: 8-15%
+  sessionMinutes: 5-8
+  ccu14d: 5-30 com anúncio de teto baixo
 ---
 
 # Daily Tower
@@ -36,19 +40,25 @@ Plano completo em `games/slot-02/PLAN.md`. Avaliada depois de construída (M1 a 
 
 Uma torre nova todo dia, igual para o mundo inteiro, com ranking do dia.
 
+
 ## Notas
 
-- Motivo para voltar 2: torre do dia e sequência de dias.
-- Compras repetíveis 2: pular trecho, salvar sequência, moedas; cosméticos.
-- Social 1: ranking e ver os outros subindo; pouco para exibir além de cosméticos.
-- Público 16+ 1: obby agrada mais aos mais novos.
-- Profundidade 1: uma torre por dia rende sessões curtas; a torre infinita ajuda pouco.
-- Custo 3 e conteúdo 3: já construída; segmentos são tabelas.
+Critérios v2 (2026-11-17). Nota 54,0: aquisição 13,3 de 30, retenção 27,3 de 45, receita 13,3 de 25.
+
+- Promessa no ícone 2: "torre nova todo dia" é claro.
+- Momentos compartilháveis 1: queda e tempo final interessam pouco a quem assiste.
+- Momento do mercado 1: obby de torre é gênero cheio; a torre diária é diferencial pequeno.
+- Primeiros 3 minutos 3: pular em segundos, com outros jogadores na mesma torre; padrão provado pelo gênero.
+- Motivo para voltar 2: torre do dia e sequência.
+- Jogar com amigos 1: outros visíveis, sem interação.
+- Profundidade 1: uma torre por dia.
+- Compras repetíveis 2: pular trecho, salvar sequência, moedas.
+- Teto de gasto 1: só cosméticos simples.
 
 ## Riscos
 
-Nota na faixa de revisão (60): o ponto fraco é social e profundidade. Ideias para subir: corrida em grupo com fantasmas dos amigos, torre de clã semanal.
+Nota v2 de 54,0, um ponto abaixo da faixa de revisar: fraco em compartilhar, mercado, amigos, profundidade e teto de gasto. Ideias para subir: corrida em grupo com fantasmas dos amigos, torre de clã semanal.
 
 ## Decisão
 
-2026-11-14: escolhida pelo usuário entre as três primeiras propostas. Falta o teste no Studio.
+2026-11-14: escolhida pelo usuário entre as três primeiras propostas. 2026-11-17: pelos critérios v2 cai para descartar por 1 ponto. Como já está construído (viabilidade A), a decisão do usuário é lançar como está, como teste barato de dados, sem investir no M4.

@@ -6,26 +6,30 @@ slot: slot-03
 genre: space program tycoon
 author: Claude
 date: 2026-11-17
+viability: C
 requirements:
   original: yes
   allAges: yes
-  englishFirst: yes
+  audience16: yes
+  languages: yes
   mobileFirst: yes
-  firstMinute: yes
   noPaidRandom: yes
   serverAuthority: yes
   artFeasible: yes
 scores:
-  retention: 2
-  monetization: 3
-  coreLoop: 2
-  social: 2
-  audience16: 2
-  demand: 2
-  sessionDepth: 2
-  differentiation: 2
-  buildCost: 1
-  liveOps: 3
+  icon: 2
+  shareable: 2
+  market: 2
+  firstMinutes: 2
+  comeBack: 2
+  friends: 1
+  depth: 2
+  repeatable: 3
+  ceiling: 1
+prediction:
+  d1: sem previsão
+  sessionMinutes: sem previsão
+  ccu14d: sem previsão
 ---
 
 # Rocket Yard
@@ -80,20 +84,22 @@ Tema espacial e engenharia agradam a 16+ e adultos; visual de foguete e explosõ
 
 Foguetes, plataformas e sondas de formas simples; cenário por camadas com céu e partículas. Expedições e contratos são telas e tabelas, sem modelos novos. Reaproveita da base: `PlayerData`, `DailyReward`, `Leaderboard`, `Monetization`, `UIKit`; do Star Garden, a lógica de tempo real, janela global e "terminar agora".
 
+
 ## Notas
 
-- **Motivo para voltar 2** (era 1): expedições offline, janelas com hora marcada e contratos diários dão três motivos para abrir o jogo amanhã. Não é 3 porque o ciclo principal (lançar) é ativo e o offline é secundário; no Star Garden o próprio ciclo é offline. Sem prova com jogadores.
-- **Compras repetíveis 3** (era 2): "terminar agora" escalado ao tempo, combustível consumível e compras para o servidor são a categoria que mais rende em jogos com cronômetro; agora existe um ponto de compra a cada expedição. Prova: o padrão é o mesmo dos maiores jogos de horta e criação com tempo real; ainda não medido por nós.
-- **Ciclo principal 2:** lançar com a separação de estágios como habilidade é bom no papel; não testado.
-- **Social 2:** placar, lançamentos visíveis e janelas globais; nada para trocar nem cooperar ainda.
-- **Público 16+ 2:** tema espacial e engenharia.
-- **Demanda 2:** tycoon e simulador com tempo real são grandes; foguete não é tendência agora.
-- **Profundidade 2:** marcos de altitude, peças, fábrica, expedições e renascimento sustentam semanas; sessões de 12 min ou mais dependem do voo não cansar.
-- **Diferencial 2:** foguete subindo à vista do servidor; expedições são comuns no gênero.
-- **Custo para construir 1:** continua o maior escopo do portfólio (voo, peças com visual, fábrica, expedições, contratos), mesmo reaproveitando a lógica de tempo do Star Garden.
-- **Conteúdo barato 3** (era 2): contratos, expedições, destinos e peças são tabelas; um destino novo pede só uma camada de cenário.
+Critérios v2 (2026-11-17). Nota 65,0: aquisição 20 de 30, retenção 26,7 de 45, receita 18,3 de 25. Faixa de revisar.
 
-Nota nova: 71,3 (era 59). Faixa de protótipo.
+- Promessa no ícone 2: foguete subindo é claro.
+- Momentos compartilháveis 2: lançamento que explode ou bate recorde rende clipe ocasional.
+- Momento do mercado 2: tycoon tem demanda; foguete não está cheio de clones.
+- Primeiros 3 minutos 2: primeiro lançamento em 45 s, sozinho.
+- Motivo para voltar 2: expedições offline, janelas e contratos; o ciclo principal é ativo.
+- Jogar com amigos 1: os outros veem o lançamento, sem interação.
+- Profundidade 2: marcos, peças, fábrica, renascimento.
+- Compras repetíveis 3: terminar expedição, combustível, prolongar janela.
+- Teto de gasto 1: pouco para exibir além do recorde.
+
+Ponto fraco: jogar com amigos e teto de gasto. Viabilidade C: maior escopo do portfólio.
 
 ## Riscos
 
@@ -103,4 +109,4 @@ Nota nova: 71,3 (era 59). Faixa de protótipo.
 
 ## Decisão
 
-2026-11-17: conceito revisado pelo Claude, nota 71,3. Aguardando escolha do usuário. Se aprovado, atualizar `games/slot-03/PLAN.md` com expedições, janelas, contratos e os produtos novos antes do M1.
+2026-11-17: conceito revisado pelo Claude (71,3 na v1). Pelos critérios v2 a nota é 65,0, faixa de revisar: não construir sem uma mecânica de grupo (lançamento cooperativo ou missão do servidor). Se um dia aprovado, atualizar `games/slot-03/PLAN.md` com expedições, janelas, contratos e os produtos novos antes do M1.

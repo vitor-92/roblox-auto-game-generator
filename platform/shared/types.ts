@@ -97,8 +97,19 @@ export interface PortfolioOverview {
 export interface Criteria {
   scale: Record<string, string>;
   requirements: { id: string; name: string; question: string }[];
-  criteria: { id: string; name: string; weight: number; question: string }[];
+  pillars: { id: string; name: string }[];
+  gate: number; // share of a pillar's points needed to pass
+  criteria: { id: string; pillar: string; name: string; weight: number; question: string; anchors: string[] }[];
+  viability: Record<string, string>;
   thresholds: { prototype: number; review: number };
+}
+
+export interface PillarScore {
+  id: string;
+  name: string;
+  points: number;
+  max: number;
+  passed: boolean;
 }
 
 // "blocked": a hard requirement failed; otherwise by score thresholds.
@@ -118,6 +129,10 @@ export interface Idea {
   scores: Record<string, number>;
   missingScores: string[];
   score: number;
+  pillars: PillarScore[];
+  failedGates: string[]; // pillar names below the gate
+  viability: string | null; // A, B or C; ordering only, not part of the score
+  prediction: Record<string, string>;
   verdict: IdeaVerdict;
   body: string;
 }

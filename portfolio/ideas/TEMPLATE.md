@@ -5,31 +5,35 @@ status: candidate
 genre: genre in a few words
 author: who proposed it
 date: 2026-01-01
+viability: B
 requirements:
   original: yes
   allAges: yes
-  englishFirst: yes
+  audience16: yes
+  languages: yes
   mobileFirst: yes
-  firstMinute: yes
   noPaidRandom: yes
   serverAuthority: yes
   artFeasible: yes
 scores:
-  retention: 0
-  monetization: 0
-  coreLoop: 0
-  social: 0
-  audience16: 0
-  demand: 0
-  sessionDepth: 0
-  differentiation: 0
-  buildCost: 0
-  liveOps: 0
+  icon: 0
+  shareable: 0
+  market: 0
+  firstMinutes: 0
+  comeBack: 0
+  friends: 0
+  depth: 0
+  repeatable: 0
+  ceiling: 0
+prediction:
+  d1: sem previsão
+  sessionMinutes: sem previsão
+  ccu14d: sem previsão
 ---
 
 # Idea Name
 
-Copie este arquivo para `portfolio/ideas/<id>.md`. Status: `candidate` (avaliando), `chosen` (escolhida, esperando slot), `prototype` (em um slot), `rejected` (descartada, com motivo em "Decisão"). Critérios e pesos em `portfolio/CRITERIA.md`.
+Copie este arquivo para `portfolio/ideas/<id>.md`. Status: `candidate` (avaliando), `chosen` (escolhida, esperando slot), `prototype` (em um slot), `rejected` (descartada, com motivo em "Decisão"). Critérios, âncoras de nota e processo em `portfolio/CRITERIA.md`. Quem propõe a ideia não dá a nota final: um agente novo pontua às cegas com as âncoras. Viabilidade: A (barato), B (médio), C (caro); não entra na nota.
 
 ## Gancho
 
@@ -43,17 +47,21 @@ O que o jogador faz em 1 a 5 minutos, em passos.
 
 O que puxa o jogador amanhã.
 
-## Social
+## Jogar com amigos
 
-Como um jogador afeta, ajuda, vê ou exibe para outro.
+Por que o jogo é melhor em grupo e o que faz alguém convidar um amigo.
+
+## Momentos compartilháveis
+
+O que vira vídeo curto ou conversa.
 
 ## Monetização
 
-Compras pequenas e repetíveis, e passes.
+Compras pequenas e repetíveis, e o que há para exibir (teto de gasto).
 
-## Público
+## Mercado
 
-Por que agrada a 16+ e continua liberado para todas as idades.
+Jogos parecidos hoje, quão cheio está o gênero e qual é o espaço.
 
 ## Arte e custo
 
@@ -61,9 +69,13 @@ Como a arte do protótipo sai sem artista; o que reaproveita da base.
 
 ## Notas
 
-Uma linha de justificativa por critério com nota 2 ou 3.
+Uma linha por critério, citando a âncora que justifica a nota. Nota 3 só com prova. Se houve duas avaliações que diferem em 2 pontos ou mais, registrar as duas.
 
 ## Riscos
+
+## Resultado
+
+Preencher com 14 dias no ar e 200 sessões ou mais: D1, D7, sessão média, abandono em 3 minutos, CCU médio e pico, taxa de pagantes, Robux por jogador, e a comparação com a previsão.
 
 ## Decisão
 

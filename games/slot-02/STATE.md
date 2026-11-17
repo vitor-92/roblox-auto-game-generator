@@ -24,7 +24,7 @@ Marco atual: M1, M2 e M3 com código completo, aguardando validação no Studio 
 - [ ] M4: interface revisada no celular, efeitos e sons, tutorial de 20 s, ícone e miniaturas (depende do teste no Studio e de arte/decisões humanas)
 
 - [ ] Antes do lançamento: traduções para português e espanhol de todo texto do jogo, pelo módulo compartilhado de textos; inglês continua o idioma base (`portfolio/MARKET.md`)
-- [ ] Revisar o conceito pelos critérios novos: nota 60, faixa de revisar (`portfolio/ideas/daily-tower.md`); pontos fracos: social e profundidade
+- [ ] Decisão do usuário (2026-11-17): pelos critérios v2 a nota é 54,0, um ponto abaixo da faixa de revisar (`portfolio/ideas/daily-tower.md`). Como o jogo já está construído, lançar como está para o público 16+ como teste barato de dados, sem investir no M4. Precisa antes: teste no Studio e produtos criados no Creator Hub
 
 ## Experimentos
 

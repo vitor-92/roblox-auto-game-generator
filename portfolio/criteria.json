@@ -1,32 +1,151 @@
 {
-  "_comment": "Scoring for new project ideas. Explained in portfolio/CRITERIA.md; keep both in sync. Each criterion is scored 0-3 in the idea's file; the weighted score is 0-100.",
+  "_comment": "Scoring for new project ideas (v2, 2026-11-17). Explained in portfolio/CRITERIA.md; keep both in sync. Each criterion is scored 0-3 in the idea's file; the weighted score is 0-100. Each pillar must reach `gate` of its points or the idea cannot pass 'review'.",
+  "version": 2,
   "scale": {
     "0": "ausente ou contra",
     "1": "fraco",
     "2": "bom",
-    "3": "excelente, com prova (jogo parecido que funciona ou teste nosso)"
+    "3": "excelente, com prova (jogo parecido que funciona hoje ou teste nosso)"
   },
   "requirements": [
     { "id": "original", "name": "Original", "question": "Não copia nome, personagens, arte ou fases de um jogo existente?" },
     { "id": "allAges", "name": "Todas as idades", "question": "Funciona com classificação Mínima ou Leve, para abrir ao público mais novo depois?" },
-    { "id": "englishFirst", "name": "Inglês primeiro", "question": "Texto em inglês desde o protótipo, com português e espanhol antes do lançamento?" },
+    { "id": "audience16", "name": "Não afasta 16+", "question": "Tema e tom não afastam adolescentes mais velhos e adultos, o primeiro público de todo jogo novo?" },
+    { "id": "languages", "name": "Inglês, português e espanhol", "question": "Texto em inglês desde o protótipo, com português e espanhol antes do lançamento?" },
     { "id": "mobileFirst", "name": "Celular primeiro", "question": "Jogável com toque, sem precisão de mouse nem teclado?" },
-    { "id": "firstMinute", "name": "Primeiro minuto", "question": "Primeira recompensa em menos de 60 segundos?" },
     { "id": "noPaidRandom", "name": "Sem aleatório pago", "question": "Nada aleatório vendido por Robux?" },
     { "id": "serverAuthority", "name": "Servidor manda", "question": "Moedas, itens e ranking decididos no servidor?" },
     { "id": "artFeasible", "name": "Arte viável", "question": "A arte do protótipo sai de formas simples, IA ou assets que já temos?" }
   ],
-  "criteria": [
-    { "id": "retention", "name": "Motivo para voltar", "weight": 18, "question": "Há algo que puxa o jogador amanhã (crescimento offline, estoque que renova, evento, sequência)?" },
-    { "id": "monetization", "name": "Compras repetíveis", "weight": 14, "question": "Há pontos naturais de compra pequena e repetível, não só game pass?" },
-    { "id": "coreLoop", "name": "Ciclo principal", "weight": 12, "question": "O ciclo de 1 a 5 minutos é divertido e entendido em 10 segundos?" },
-    { "id": "social", "name": "Social", "weight": 12, "question": "Um jogador afeta, ajuda, vê ou exibe para outro? Há algo para mostrar, trocar ou comparar?" },
-    { "id": "audience16", "name": "Público 16+", "weight": 10, "question": "Agrada a adolescentes mais velhos e adultos (primeiro público e o que mais gasta) sem afastar os mais novos?" },
-    { "id": "demand", "name": "Demanda", "weight": 10, "question": "O gênero tem jogos grandes hoje, e o tema surfa uma tendência como embalagem?" },
-    { "id": "sessionDepth", "name": "Profundidade", "weight": 8, "question": "Sustenta sessões de 12 minutos ou mais e semanas de progressão?" },
-    { "id": "differentiation", "name": "Diferencial visível", "weight": 6, "question": "O diferencial aparece no ícone e no primeiro minuto?" },
-    { "id": "buildCost", "name": "Custo para construir", "weight": 5, "question": "Dá para ter um protótipo jogável em 2 a 3 semanas reaproveitando a base? (3 = barato)" },
-    { "id": "liveOps", "name": "Conteúdo barato", "weight": 5, "question": "Atualizações semanais saem de tabelas de dados, sem arte nova pesada?" }
+  "pillars": [
+    { "id": "acquisition", "name": "Aquisição" },
+    { "id": "retention", "name": "Retenção" },
+    { "id": "revenue", "name": "Receita" }
   ],
-  "thresholds": { "prototype": 65, "review": 50 }
+  "gate": 0.4,
+  "criteria": [
+    {
+      "id": "icon",
+      "pillar": "acquisition",
+      "name": "Promessa no ícone",
+      "weight": 10,
+      "question": "O ícone e o título prometem algo que dá vontade de clicar? (prevê a taxa de clique)",
+      "anchors": [
+        "não dá para mostrar numa imagem",
+        "promessa genérica do gênero (mais um simulador)",
+        "promessa clara e um pouco diferente (Fisch)",
+        "promessa que gera curiosidade na hora (Steal a Brainrot, Dress to Impress)"
+      ]
+    },
+    {
+      "id": "shareable",
+      "pillar": "acquisition",
+      "name": "Momentos compartilháveis",
+      "weight": 10,
+      "question": "O jogo gera momentos que viram vídeo curto ou conversa entre amigos?",
+      "anchors": [
+        "nada digno de vídeo",
+        "conquista pessoal sem graça para quem assiste",
+        "momentos raros ou engraçados ocasionais",
+        "o ciclo gera clipes sozinho: roubo, drop raro, susto em grupo (Dead Rails, 99 Nights in the Forest)"
+      ]
+    },
+    {
+      "id": "market",
+      "pillar": "acquisition",
+      "name": "Momento do mercado",
+      "weight": 10,
+      "question": "Há demanda viva pelo gênero e espaço livre, ou ele está cheio de clones? Refazer perto do lançamento.",
+      "anchors": [
+        "gênero cheio de clones e sem novidade",
+        "gênero cheio, com diferencial pequeno",
+        "demanda viva, com espaço ou diferencial claro",
+        "onda começando e poucos concorrentes (Grow a Garden em março de 2025)"
+      ]
+    },
+    {
+      "id": "firstMinutes",
+      "pillar": "retention",
+      "name": "Primeiros 3 minutos",
+      "weight": 12,
+      "question": "Em quanto tempo o jogador se diverte? (prevê o abandono na primeira sessão)",
+      "anchors": [
+        "precisa de tutorial longo",
+        "recompensa só depois de 3 minutos",
+        "diversão em menos de 1 minuto, sozinho",
+        "diversão em menos de 1 minuto e junto com outros (Brookhaven, RIVALS)"
+      ]
+    },
+    {
+      "id": "comeBack",
+      "pillar": "retention",
+      "name": "Motivo para voltar",
+      "weight": 13,
+      "question": "O que traz o jogador de volta amanhã? (prevê dias de jogo por usuário)",
+      "anchors": [
+        "nada muda entre sessões",
+        "só progresso salvo",
+        "um gancho: diário, offline ou evento",
+        "vários ganchos com hora marcada (crescimento offline, estoque que renova e eventos)"
+      ]
+    },
+    {
+      "id": "friends",
+      "pillar": "retention",
+      "name": "Jogar com amigos",
+      "weight": 10,
+      "question": "O jogo é melhor em grupo e dá motivo para convidar? (prevê dias de jogo em grupo)",
+      "anchors": [
+        "solo, os outros não importam",
+        "outros visíveis, sem interação",
+        "interação opcional: visita, troca, placar",
+        "melhor em grupo, o convite faz parte do ciclo (99 Nights in the Forest, Dress to Impress)"
+      ]
+    },
+    {
+      "id": "depth",
+      "pillar": "retention",
+      "name": "Profundidade",
+      "weight": 10,
+      "question": "Quanto conteúdo e progressão existem? (prevê tempo de jogo por usuário)",
+      "anchors": [
+        "acaba em uma sessão",
+        "de 1 a 3 horas de conteúdo",
+        "semanas de progressão",
+        "meses: coleção, troca e metajogo (Fisch, RIVALS)"
+      ]
+    },
+    {
+      "id": "repeatable",
+      "pillar": "revenue",
+      "name": "Compras repetíveis",
+      "weight": 15,
+      "question": "Há compras pequenas que o mesmo jogador repete? (prevê dias com gasto)",
+      "anchors": [
+        "só cosmético único",
+        "passes únicos",
+        "consumíveis ligados ao ciclo",
+        "um ponto de compra a cada ciclo: pular espera, renovar estoque"
+      ]
+    },
+    {
+      "id": "ceiling",
+      "pillar": "revenue",
+      "name": "Teto de gasto",
+      "weight": 10,
+      "question": "Há status, coleção ou exibição que justifiquem gastar muito? (prevê Robux por usuário)",
+      "anchors": [
+        "nada para exibir",
+        "vantagem pequena",
+        "coleção ou status visível aos outros",
+        "raridade exibida e disputada (pets mutados, skins)"
+      ]
+    }
+  ],
+  "viability": {
+    "A": "barato: protótipo em até 2 semanas, ou já construído",
+    "B": "médio: 2 a 4 semanas reaproveitando a base",
+    "C": "caro: mais de 4 semanas, muito sistema novo ou arte pesada"
+  },
+  "thresholds": { "prototype": 70, "review": 55 }
 }

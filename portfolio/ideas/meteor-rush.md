@@ -6,26 +6,30 @@ slot: slot-01
 genre: mining simulator
 author: Claude
 date: 2026-11-14
+viability: B
 requirements:
   original: yes
   allAges: yes
-  englishFirst: yes
+  audience16: yes
+  languages: yes
   mobileFirst: yes
-  firstMinute: yes
   noPaidRandom: yes
   serverAuthority: yes
   artFeasible: yes
 scores:
-  retention: 1
-  monetization: 2
-  coreLoop: 1
-  social: 1
-  audience16: 1
-  demand: 2
-  sessionDepth: 2
-  differentiation: 1
-  buildCost: 2
-  liveOps: 2
+  icon: 1
+  shareable: 1
+  market: 0
+  firstMinutes: 2
+  comeBack: 1
+  friends: 1
+  depth: 2
+  repeatable: 2
+  ceiling: 1
+prediction:
+  d1: sem previsão
+  sessionMinutes: sem previsão
+  ccu14d: sem previsão
 ---
 
 # Meteor Rush
@@ -36,12 +40,15 @@ Avaliada depois do fato, para calibrar a régua: a nota baixa bate com o que o t
 
 Meteoros caem pelo mapa e os jogadores correm para minerá-los.
 
+
 ## Notas
 
-- Motivo para voltar 1: só um drone planejado para o M3.
-- Ciclo 1: usuário testou e achou raso (minerar, vender, melhorar).
-- Social 1: meteoro compartilhado, sem nada para exibir.
-- Diferencial 1: tema novo, mecânica de simulador de mineração comum.
+Critérios v2 (2026-11-17). Nota 42,3: aquisição 6,7 de 30 (portão falha), retenção 20,3 de 45, receita 15 de 25.
+
+- Promessa no ícone 1 e momentos compartilháveis 1: mais um simulador de mineração.
+- Momento do mercado 0: gênero cheio de clones, sem novidade.
+- Motivo para voltar 1: só progresso salvo.
+- Jogar com amigos 1: meteoro compartilhado, sem interação real.
 
 ## Decisão
 

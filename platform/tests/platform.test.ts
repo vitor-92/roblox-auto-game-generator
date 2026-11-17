@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { decide, pickFocus, type Rules } from "../server/decision.js";
-import { frontMatter, parseIdea, readCriteria, readIdeas, scoreIdea } from "../server/ideas.js";
+import { frontMatter, judgeIdea, parseIdea, pillarScores, readCriteria, readIdeas, scoreIdea } from "../server/ideas.js";
 import { addShard, dayMetrics, emptyDay, type RawDay, shiftDay, summarize } from "../server/metrics.js";
 import { ROOT, parseGameState, parsePortfolioState, readSlots } from "../server/repo.js";
 import type { MetricsSummary, Slot } from "../shared/types.js";
@@ -88,14 +88,23 @@ describe("ideas and criteria", () => {
     const criteria = readCriteria();
     expect(criteria.criteria.reduce((total, criterion) => total + criterion.weight, 0)).toBe(100);
     expect(criteria.thresholds.prototype).toBeGreaterThan(criteria.thresholds.review);
+    const pillarIds = criteria.pillars.map((pillar) => pillar.id);
+    for (const criterion of criteria.criteria) {
+      expect(pillarIds).toContain(criterion.pillar);
+      expect(criterion.anchors).toHaveLength(4);
+    }
   });
 
   it("scores the real idea files the way CRITERIA.md calibrates them", () => {
     const ideas = new Map(readIdeas().map((idea) => [idea.id, idea]));
     expect(ideas.get("star-garden")?.verdict).toBe("prototype");
+    expect(ideas.get("star-garden")?.score).toBe(72.7);
+    // Meteor Rush must stay rejected, and for the real reason: nobody would click.
     expect(ideas.get("meteor-rush")?.verdict).toBe("discard");
+    expect(ideas.get("meteor-rush")?.failedGates).toContain("Aquisição");
     // Candidates move as their concepts are revised; only calibration games are pinned.
-    expect(ideas.get("daily-tower")?.verdict).toBe("review");
+    expect(ideas.get("daily-tower")?.verdict).toBe("discard");
+    expect(ideas.get("rocket-yard")?.verdict).toBe("review");
     for (const idea of ideas.values()) {
       expect(idea.missingScores).toEqual([]);
       expect(idea.failedRequirements).toEqual([]);
@@ -104,10 +113,35 @@ describe("ideas and criteria", () => {
 
   it("blocks ideas that fail a hard requirement", () => {
     const criteria = readCriteria();
-    const idea = parseIdea(criteria, "x.md", "---\nid: x\nrequirements:\n  original: no\nscores:\n  retention: 3\n---\n");
+    const idea = parseIdea(criteria, "x.md", "---\nid: x\nrequirements:\n  original: no\nscores:\n  comeBack: 3\n---\n");
     expect(idea.verdict).toBe("blocked");
     expect(idea.failedRequirements).toContain("original");
     expect(scoreIdea(criteria, Object.fromEntries(criteria.criteria.map((c) => [c.id, 3])))).toBe(100);
+  });
+});
+
+describe("pillar gates (calibration cases from CRITERIA.md)", () => {
+  const criteria = readCriteria();
+  const order = ["icon", "shareable", "market", "firstMinutes", "comeBack", "friends", "depth", "repeatable", "ceiling"];
+  const judge = (values: number[]) => {
+    const scores = Object.fromEntries(order.map((id, index) => [id, values[index]]));
+    const failed = pillarScores(criteria, scores)
+      .filter((pillar) => !pillar.passed)
+      .map((pillar) => pillar.id);
+    const score = scoreIdea(criteria, scores);
+    return { score, failed, verdict: judgeIdea(criteria, score, [], failed) };
+  };
+
+  it("approves a hit like Grow a Garden", () => {
+    expect(judge([2, 3, 3, 3, 3, 2, 2, 3, 3])).toMatchObject({ score: 90, verdict: "prototype" });
+  });
+
+  it("stops a late clone at the acquisition gate despite strong retention and revenue", () => {
+    expect(judge([1, 1, 0, 3, 3, 2, 2, 3, 2])).toMatchObject({ score: 66.7, failed: ["acquisition"], verdict: "review" });
+  });
+
+  it("flags a crowd hit with weak revenue (Dead Rails) instead of approving it", () => {
+    expect(judge([3, 3, 3, 3, 1, 3, 2, 1, 1])).toMatchObject({ failed: ["revenue"], verdict: "review" });
   });
 });
 

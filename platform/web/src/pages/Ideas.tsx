@@ -75,6 +75,9 @@ function IdeaCard({ idea, criteria, prompt }: { idea: Idea; criteria: Criteria; 
             <span>{STATUS_LABEL[idea.status] ?? idea.status}</span>
             {idea.slot && <span>· {idea.slot}</span>}
             {idea.genre && <span>· {idea.genre}</span>}
+            {idea.viability && (
+              <span title={criteria.viability[idea.viability] ?? ""}>· viabilidade {idea.viability}</span>
+            )}
           </div>
           {idea.hook && <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-300">{idea.hook}</p>}
         </div>
@@ -87,18 +90,58 @@ function IdeaCard({ idea, criteria, prompt }: { idea: Idea; criteria: Criteria; 
         </div>
       )}
 
-      <div className="border-t border-zinc-100 px-5 py-3 dark:border-zinc-800">
-        <div className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
-          {criteria.criteria.map((criterion) => (
-            <div key={criterion.id} className="flex items-center justify-between gap-3 text-sm" title={criterion.question}>
-              <span className="truncate text-zinc-600 dark:text-zinc-300">
-                {criterion.name} <span className="text-xs text-zinc-400">×{criterion.weight}</span>
+      <div className="divide-y divide-zinc-100 border-t border-zinc-100 dark:divide-zinc-800 dark:border-zinc-800">
+        {idea.pillars.map((pillar) => (
+          <div key={pillar.id} className="px-5 py-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">{pillar.name}</span>
+              <span className={clsx("text-xs font-medium tabular-nums", pillar.passed ? "text-zinc-500" : "text-rose-600 dark:text-rose-400")}>
+                {pillar.points.toLocaleString("pt-BR")}/{pillar.max}
               </span>
-              <ScoreDots value={idea.scores[criterion.id] ?? 0} />
             </div>
-          ))}
-        </div>
+            <div className="relative mt-1.5 h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800" title={`Portão: ${Math.round(criteria.gate * 100)}% dos pontos`}>
+              <div
+                className={clsx("h-full rounded-full", pillar.passed ? "bg-indigo-500" : "bg-rose-500")}
+                style={{ width: `${(pillar.points / pillar.max) * 100}%` }}
+              />
+              <div className="absolute -top-0.5 h-2.5 w-0.5 bg-zinc-400" style={{ left: `${criteria.gate * 100}%` }} />
+            </div>
+            <div className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
+              {criteria.criteria
+                .filter((criterion) => criterion.pillar === pillar.id)
+                .map((criterion) => {
+                  const value = idea.scores[criterion.id] ?? 0;
+                  return (
+                    <div
+                      key={criterion.id}
+                      className="flex items-center justify-between gap-2 text-sm"
+                      title={`${criterion.question}\nNota ${value}: ${criterion.anchors[value] ?? ""}`}
+                    >
+                      <span className="truncate text-zinc-600 dark:text-zinc-300">{criterion.name}</span>
+                      <ScoreDots value={value} />
+                    </div>
+                  );
+                })}
+            </div>
+          </div>
+        ))}
       </div>
+
+      {idea.failedGates.length > 0 && (
+        <div className="mx-5 my-3 flex items-start gap-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          Pilar abaixo do portão: {idea.failedGates.join(", ")}. Sem isso a ideia não passa de “revisar”.
+        </div>
+      )}
+
+      {Object.values(idea.prediction).some((value) => value !== "sem previsão") && (
+        <div className="flex flex-wrap gap-x-5 gap-y-1 border-t border-zinc-100 px-5 py-3 text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+          <span className="font-semibold uppercase tracking-wide">Previsão</span>
+          <span>D1 {idea.prediction.d1}</span>
+          <span>Sessão {idea.prediction.sessionMinutes} min</span>
+          <span>CCU em 14 dias: {idea.prediction.ccu14d}</span>
+        </div>
+      )}
 
       {prompt && (
         <div className="border-t border-zinc-100 px-5 py-4 dark:border-zinc-800">
@@ -164,7 +207,7 @@ export function Ideas() {
     <div className="space-y-6">
       <PageHeader
         title="Ideias"
-        description={`Cada ideia é avaliada pelos critérios do portfólio. Protótipo a partir de ${data.criteria.thresholds.prototype} pontos, revisão a partir de ${data.criteria.thresholds.review}.`}
+        description={`Nota de 0 a 100 em três pilares: aquisição, retenção e receita. Protótipo com ${data.criteria.thresholds.prototype} ou mais e os três pilares acima do portão; revisão a partir de ${data.criteria.thresholds.review}.`}
       />
 
       <Card>

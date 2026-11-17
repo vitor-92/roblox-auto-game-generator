@@ -49,6 +49,32 @@ Fontes: resultados do 3º trimestre de 2026 (cobertura em gaming.net, wnhub, ggr
 
 Fontes: Statista (usuários por região), Countly (estimativa por país, jun/2026), RoWatcher, pesquisa de 2026-11-17.
 
+## Como o Roblox recomenda jogos
+
+| Dado | Valor | Confiança |
+|---|---|---|
+| Sinais "mais importantes" da Home | taxa de clique no "Recomendados", abandono na primeira sessão (até 60 s e de 61 a 180 s), dias de jogo por usuário (dia 1, dias 2 a 7, dias 8 a 28), tempo de jogo por usuário (até 60 min por dia) | confirmado (documentação oficial) |
+| Sinais "importantes" | dias de jogo em grupo intencional, sessões qualificadas por usuário, dias com gasto, Robux gasto por usuário | confirmado |
+| Objetivo declarado | promover jogos com retenção forte de longo prazo; monetização ajuda depois que a retenção está forte | confirmado |
+| Jogo novo | não precisa esperar 28 dias; é testado com um grupo pequeno; miniatura própria é obrigatória para aparecer | confirmado |
+| Anúncios | jogadores que chegam por anúncio não contam nos sinais de recomendação | confirmado |
+| Pesos de cada sinal | não publicados | confirmado |
+
+Fontes: create.roblox.com/docs/discovery e /docs/discovery-faq, lidos em 2026-11-17.
+
+## Concentração e duração dos sucessos
+
+| Dado | Valor | Confiança |
+|---|---|---|
+| Picos de 2025 | Grow a Garden 22,3 mi de CCU (ago/2025); Steal a Brainrot 25,4 mi | confirmado (várias fontes) |
+| Queda | Grow a Garden saiu do top 10 até dez/2025; Steal a Brainrot perdeu cerca de 30% das visitas mensais do pico até dezembro | relatado (Newzoo) |
+| Concentração | o maior jogo passou de 22% para 43% das visitas do top 10 entre o 1º e o 4º trimestre de 2025; três jogos somavam mais de 70% no fim do ano | relatado (Newzoo) |
+| Perenes | Brookhaven e Blox Fruits no top 10 em todos os meses de 2025 | relatado (Newzoo) |
+| Ritmo de atualização do Grow a Garden | cerca de uma atualização a cada 5 a 7 dias na fase de crescimento | estimativa (RoLearn, sem fonte) |
+| Receita por jogo | só estimativas de terceiros, que divergem até 10 vezes entre si | não usar como base |
+
+O que muda para nós: a nota de ideias prevê pico e retenção inicial, não longevidade; e a chance de qualquer ideia chegar a 500 CCU continua baixa mesmo com nota alta.
+
 ## Economia de um jogo
 
 | Dado | Valor | Confiança |

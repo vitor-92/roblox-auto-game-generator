@@ -54,21 +54,34 @@ export function Knowledge() {
           </Card>
           <div className="space-y-6">
             <Card>
-              <CardHeader icon={Scale} title="Pesos da nota" description="Soma 100. Cada critério vale 0 a 3." />
-              <CardBody className="space-y-3">
-                {[...data.criteria.criteria]
-                  .sort((a, b) => b.weight - a.weight)
-                  .map((criterion) => (
-                    <div key={criterion.id} title={criterion.question}>
-                      <div className="mb-1 flex justify-between text-sm">
-                        <span className="text-zinc-700 dark:text-zinc-300">{criterion.name}</span>
-                        <span className="tabular-nums text-zinc-500">{criterion.weight}</span>
+              <CardHeader
+                icon={Scale}
+                title="Pesos da nota"
+                description={`Soma 100. Cada critério vale 0 a 3. Cada pilar precisa de ${Math.round(data.criteria.gate * 100)}% dos seus pontos.`}
+              />
+              <CardBody className="space-y-5">
+                {data.criteria.pillars.map((pillar) => {
+                  const items = data.criteria.criteria.filter((criterion) => criterion.pillar === pillar.id);
+                  return (
+                    <div key={pillar.id} className="space-y-2.5">
+                      <div className="flex justify-between text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+                        <span>{pillar.name}</span>
+                        <span>{items.reduce((total, criterion) => total + criterion.weight, 0)}</span>
                       </div>
-                      <div className="h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800">
-                        <div className="h-full rounded-full bg-indigo-500" style={{ width: `${(criterion.weight / 20) * 100}%` }} />
-                      </div>
+                      {items.map((criterion) => (
+                        <div key={criterion.id} title={criterion.question}>
+                          <div className="mb-1 flex justify-between text-sm">
+                            <span className="text-zinc-700 dark:text-zinc-300">{criterion.name}</span>
+                            <span className="tabular-nums text-zinc-500">{criterion.weight}</span>
+                          </div>
+                          <div className="h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800">
+                            <div className="h-full rounded-full bg-indigo-500" style={{ width: `${(criterion.weight / 15) * 100}%` }} />
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                  );
+                })}
               </CardBody>
             </Card>
             <Card>

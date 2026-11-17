@@ -104,6 +104,8 @@ Conferir antes de construir: quais APIs públicas de jogos estão estáveis e se
 
 - 2026-11-17: base de conhecimento para projetos novos: `portfolio/MARKET.md` (mercado), `portfolio/CRITERIA.md` + `criteria.json` (requisitos e nota ponderada), fichas em `portfolio/ideas/`. Plataforma ganhou as abas Ideias (ranking, nota, requisitos falhando, prompt do próximo passo, prompt para gerar ideias novas) e Critérios e mercado. Isso adianta a parte de ideias do P3; finanças completas continuam pendentes.
 
+- 2026-11-17: critérios de ideias v2 na plataforma: nota por pilar com portão, selo de viabilidade e previsão nos cartões de ideia; pesos por pilar na aba de critérios.
+
 ## Marcos
 
 - **P1 — Painel**: visão do portfólio e página do jogo com dados do repositório e das métricas próprias; coletor de snapshots diários. Critério: o usuário vê o estado de todos os jogos sem abrir o VSCode.
