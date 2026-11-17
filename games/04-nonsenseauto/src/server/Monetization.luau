@@ -10,6 +10,7 @@ local Monetization = require(ReplicatedStorage.Shared.Config.Monetization)
 local Economy = require(script.Parent.Economy)
 local Net = require(script.Parent.Net)
 local PlayerData = require(script.Parent.PlayerData)
+local Metrics = require(script.Parent.Metrics)
 local Retention = require(script.Parent.Retention)
 
 local MonetizationService = {}
@@ -83,6 +84,8 @@ local function processReceipt(info): Enum.ProductPurchaseDecision
 			grant(player, data, product)
 		end
 		data.receipts[purchaseId] = os.time()
+		Metrics.purchase(info.CurrencySpent)
+		Metrics.add("purchase_" .. product.key)
 		pruneReceipts(data.receipts)
 		Net.notify(player, "Notify_Purchase", nil, "success")
 	end

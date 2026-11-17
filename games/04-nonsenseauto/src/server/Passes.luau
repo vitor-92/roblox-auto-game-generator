@@ -11,6 +11,8 @@ local Passes = {}
 local owned: { [Player]: { [string]: boolean } } = {}
 local changedCallbacks: { (Player) -> () } = {}
 
+local purchaseHook: (robux: number?, key: string) -> () = function(_robux, _key) end
+
 local function passById(id: number)
 	for _, pass in Monetization.PASSES do
 		if pass.id == id then
@@ -65,6 +67,11 @@ function Passes.load(player: Player): boolean
 	return complete
 end
 
+-- Set by the bootstrap so Metrics can count pass purchases (Passes loads before PlayerData).
+function Passes.onPurchase(callback: (robux: number?, key: string) -> ())
+	purchaseHook = callback
+end
+
 function Passes.init()
 	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
 		if not purchased then
@@ -73,6 +80,12 @@ function Passes.init()
 		local pass = passById(passId)
 		if pass then
 			setOwned(player, pass.key)
+			task.spawn(function()
+				local ok, info = pcall(function()
+					return MarketplaceService:GetProductInfo(passId, Enum.InfoType.GamePass)
+				end)
+				purchaseHook(if ok and info then info.PriceInRobux else nil, pass.key)
+			end)
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)

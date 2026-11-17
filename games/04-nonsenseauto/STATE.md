@@ -13,7 +13,8 @@ Trazido do repositório `nonsenseauto` em 2026-11-17 (o histórico git ficou no 
 - [ ] Confirmar com o usuário o estado real do lançamento: está público? Os passes e produtos já foram criados e os ids colados em `Config/Monetization.luau`?
 - [ ] Fase 4: música, ícone e miniaturas (há versões em `assets/thumbnails`), questionário de maturidade, publicar
 - [ ] Tradução para espanhol (regra do portfólio: inglês, português e espanhol antes do lançamento); hoje só PT e EN em `src/shared/Locale.luau`
-- [ ] Métricas do portfólio: o jogo não grava em `<gameKey>_metrics_v1`, então a plataforma não mostra jogadores, retenção nem Robux. Ligar o módulo `Metrics` da base compartilhada (ou um equivalente) e definir `gameKey` em `portfolio/slots.json`
+- [x] Métricas do portfólio (2026-11-17): `src/server/Metrics.luau` grava em `nonsenseauto_metrics_v1` no mesmo formato da base compartilhada (usa o `Core` de `shared/src/Metrics`, montado em `ServerStorage.MetricsCore`): sessões, segundos de sessão, jogadores do dia, novos, retorno D1 e D7, pico de simultâneos, Robux e compras (produtos pelo `CurrencySpent` do recibo, passes pelo preço do catálogo, mais um contador por item), erros de script. Campos novos no save: `firstDay` e `metricsDay`. Quem já tinha save entra como "legado": conta como jogador do dia, mas não como novo nem em D1 e D7. Nada é gravado a partir do Studio. `gameKey` definido; `./scripts/metrics.ps1 04-nonsenseauto` lê o store (vazio até o código ser publicado)
+- [ ] Publicar o código com as métricas. Não usar `scripts/publish.ps1` sem conferir antes: o jogo era sincronizado por `rojo serve` para dentro do place, e um place construído pelo Rojo substitui o place inteiro, apagando o que só existe lá (por exemplo modelos em `ReplicatedStorage.Assets.Characters`)
 - [ ] Fase 5: live-ops (atualização semanal, eventos ao vivo)
 
 ## Experimentos
@@ -22,7 +23,7 @@ Nenhum.
 
 ## Métricas
 
-Sem dados na plataforma (ver tarefa de métricas).
+Sem dados ainda: as métricas começam a gravar quando o código de 2026-11-17 for publicado.
 
 ## Bugs
 

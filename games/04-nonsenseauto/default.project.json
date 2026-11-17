@@ -10,6 +10,12 @@
       }
     },
 
+    "ServerStorage": {
+      "MetricsCore": {
+        "$path": "../../shared/src/Metrics/Core.luau"
+      }
+    },
+
     "ServerScriptService": {
       "Server": {
         "$path": "src/server"

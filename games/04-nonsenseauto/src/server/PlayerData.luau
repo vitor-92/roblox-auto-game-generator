@@ -40,6 +40,8 @@ export type Data = {
 	tutorialStep: number,
 	settings: { music: boolean, sfx: boolean, lowFx: boolean },
 	stats: { bought: number, fused: number, collected: number, timePlayed: number },
+	firstDay: number, -- Metrics: day number of the first session (0 = not set, -1 = unknown)
+	metricsDay: number, -- Metrics: last day number this player was counted
 }
 
 local STORE_NAME = "PlayerData_live1"
@@ -112,6 +114,8 @@ local function newData(): Data
 		tutorialStep = 0,
 		settings = { music = true, sfx = true, lowFx = false },
 		stats = { bought = 0, fused = 0, collected = 0, timePlayed = 0 },
+		firstDay = 0,
+		metricsDay = 0,
 	}
 end
 
@@ -131,6 +135,8 @@ local function reconcile(raw: any): Data
 	data.lastOnline = num(raw.lastOnline, 0)
 	data.starterPack = bool(raw.starterPack, false)
 	data.tutorialStep = math.floor(num(raw.tutorialStep, 0))
+	data.firstDay = math.floor(num(raw.firstDay, 0))
+	data.metricsDay = math.floor(num(raw.metricsDay, 0))
 
 	if type(raw.characters) == "table" then
 		data.characters = {}
