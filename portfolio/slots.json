@@ -1,6 +1,6 @@
 {
   "slots": [
-    { "slot": "slot-01", "universeId": 10776782375, "placeId": 135084261628244, "status": "planned", "game": "Star Garden", "gameKey": "stargarden", "since": null },
+    { "slot": "slot-01", "universeId": 10776782375, "placeId": 135084261628244, "status": "building", "game": "Star Garden", "gameKey": "stargarden", "since": null },
     { "slot": "slot-02", "universeId": 10776782613, "placeId": 78916184303270, "status": "building", "game": "Daily Tower", "gameKey": "dailytower", "since": null },
     { "slot": "slot-03", "universeId": 10776782741, "placeId": 110990629033915, "status": "planned", "game": "Rocket Yard", "gameKey": "rocketyard", "since": null }
   ]

@@ -166,6 +166,7 @@ A construção é serializada em texto compacto (uma peça em cerca de 12 bytes)
 - **M3 (loja, pets e social)**: pets interestelares (ovos de meteoro e de moedas, chocar, seguir, bônus, morar na casa), Loja de Decoração rotativa, Galeria Exclusiva, todos os passes e produtos, visitas e curtidas, placares, recompensa diária, 60 receitas, telemetria completa.
 - **M4 (polimento)**: construção no celular afinada, efeitos e sons, tutorial guiado, ícone e miniaturas. Lançamento.
 - **Depois**: plantas novas a cada duas semanas, temporadas de decoração, concursos de casa, trocas.
+- **Backlog de ideias** (propostas em 2026-11-16, sem decisão do usuário; avaliar com dados): clima extra (aurora acelera crescimento, eclipse só brota mítica), pedidos de vizinhos alienígenas, maior colheita exposta num pedestal na praça, concurso semanal de casa com tema, permissão para amigo construir no terreno, expedições de pets.
 
 ## Riscos
 

@@ -2,7 +2,7 @@
 
 ## Foco atual
 
-Star Garden (slot-01) **em fase de ideias com o usuário**: não escrever código do jogo até ele dizer que o plano está fechado (pedido de 2026-11-16). Enquanto isso, ciclos trabalham no Daily Tower (slot-02), que tem M1 a M3 em código e espera o teste no Studio para fechar M1 e seguir ao M4. Rocket Yard (slot-03) será reavaliado com o mesmo critério do Star Garden (gancho, retorno, social) antes de começar.
+Star Garden (slot-01): plano fechado pelo usuário em 2026-11-16; M1 (horta e chuva) com código completo, aguardando teste no Studio. Próximo: M2 (salvar e construir). Daily Tower (slot-02) tem M1 a M3 em código e espera o teste no Studio para fechar M1 e seguir ao M4. Rocket Yard (slot-03) será reavaliado com o mesmo critério do Star Garden (gancho, retorno, social) antes de começar.
 
 ## Base compartilhada
 
@@ -27,7 +27,7 @@ Star Garden (slot-01) **em fase de ideias com o usuário**: não escrever códig
   - Game passes: VIP (249), Full Shop (149), Endless Tower Kit (199)
   - Servidores privados: ativar a 50 R$/mês
 - Adicionar à chave de API (create.roblox.com/dashboard/credentials, chave `autogaming`) o sistema **luau-execution-sessions** nos 3 universes, com leitura e escrita. Permite smoke test automático: rodar o servidor do jogo na nuvem a cada ciclo e checar se tudo carrega sem erro. Testado em 2026-11-15: `rbxcloud luau execute` respondeu `http 403: permission denied`.
-- Fechar as ideias do Star Garden (slot-01) em `games/slot-01/PLAN.md` e liberar o desenvolvimento.
+- Teste no Studio do Star Garden (slot-01): `rojo serve games/slot-01`, Play. Ver se nasce no próprio terreno, se planta (escolher semente na barra, tocar no canteiro), se cresce e colhe, se a Loja de Sementes e o Mercado abrem, e a chuva aos 3 min. Mandar o Output.
 - Teste no Studio do Daily Tower (slot-02): rodar `rojo serve games/slot-02`, conectar o plugin Rojo num place vazio, dar Play e subir a torre. Relatar: a torre aparece? saltos parecem justos? plataforma móvel carrega o personagem? esteira empurra? plataforma que some funciona? erros no Output? M1 completo em código: deve dar para largar, ver o cronômetro no topo, passar os 4 checkpoints, voltar ao checkpoint ao cair e ver o tempo final. Esse teste fecha o M1.
 
 

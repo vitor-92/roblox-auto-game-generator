@@ -1,12 +1,16 @@
 --!strict
--- Meteor Rush client entry point.
+-- Star Garden client entry point.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local UIKit = require(ReplicatedStorage.CommonClient.UIKit)
+local ClientState = require(script.Parent.ClientState)
+local GardenClient = require(script.Parent.GardenClient)
 local Hud = require(script.Parent.Hud)
-local MineInput = require(script.Parent.MineInput)
+local ShopClient = require(script.Parent.ShopClient)
 
 UIKit.listenToServer()
+ClientState.start()
 Hud.start()
-MineInput.start()
+ShopClient.start()
+GardenClient.start()

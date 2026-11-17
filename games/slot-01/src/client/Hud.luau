@@ -1,43 +1,27 @@
 --!strict
--- Meteor Rush HUD: coins and backpack, the upgrades window, landing
--- markers for falling meteors and health bars on landed ones.
+-- Star Garden HUD: coins, fruit bag, meteor shower countdown, the seed bar
+-- (pick what to plant), Harvest All and the onboarding hint line.
 
-local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage.Shared.Config)
-local MeteorRules = require(ReplicatedStorage.Shared.MeteorRules)
+local Hints = require(ReplicatedStorage.Shared.Hints)
 local UIKit = require(ReplicatedStorage.CommonClient.UIKit)
+local ClientState = require(script.Parent.ClientState)
 
 local Hud = {}
 
-type Stats = {
-	coins: number,
-	backpack: { units: number, value: number },
-	capacity: number,
-	levels: { [string]: number },
-	damage: number,
-	meteorsBroken: number,
-}
-
-local ITEMS = {
-	{ id = "pickaxe", name = "Pickaxe", stat = "damage" },
-	{ id = "backpack", name = "Backpack", stat = "capacity" },
-	{ id = "boots", name = "Boots", stat = "speed" },
-	{ id = "radar", name = "Radar", stat = "range" },
-}
-
-local TAG = "Meteor"
-
-local function remote(name: string): Instance
-	return ReplicatedStorage:WaitForChild("Remotes"):WaitForChild(name)
-end
-
-local function panel(gui: ScreenGui, position: UDim2, size: UDim2): (Frame, TextLabel)
+local function panel(
+	gui: ScreenGui,
+	position: UDim2,
+	size: UDim2,
+	anchor: Vector2?
+): (Frame, TextLabel)
 	local frame = Instance.new("Frame")
 	frame.Position = position
 	frame.Size = size
+	frame.AnchorPoint = anchor or Vector2.zero
 	frame.BackgroundColor3 = UIKit.theme.background
 	frame.BackgroundTransparency = 0.2
 	local corner = Instance.new("UICorner")
@@ -45,185 +29,174 @@ local function panel(gui: ScreenGui, position: UDim2, size: UDim2): (Frame, Text
 	corner.Parent = frame
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
-	label.Size = UDim2.fromScale(1, 1)
+	label.Size = UDim2.new(1, -16, 1, 0)
+	label.Position = UDim2.fromOffset(8, 0)
 	label.FontFace = UIKit.theme.font
-	label.TextSize = 26
+	label.TextSize = 24
+	label.TextWrapped = true
 	label.TextColor3 = UIKit.theme.text
 	label.Parent = frame
 	frame.Parent = gui
 	return frame, label
 end
 
--- Red ring on the ground where a falling meteor will land.
-local function watchLanding(meteor: BasePart)
-	local landAt = meteor:GetAttribute("LandAt")
-	if typeof(landAt) ~= "Vector3" or meteor:GetAttribute("Landed") == true then
-		return
-	end
-	local ring = Instance.new("Part")
-	ring.Name = "LandingMarker"
-	ring.Anchored = true
-	ring.CanCollide = false
-	ring.CanQuery = false
-	ring.CanTouch = false
-	ring.Shape = Enum.PartType.Cylinder
-	ring.Material = Enum.Material.Neon
-	ring.Color = Color3.fromRGB(255, 70, 50)
-	ring.Transparency = 0.4
-	ring.Size = Vector3.new(0.2, meteor.Size.X * 1.4, meteor.Size.X * 1.4)
-	ring.CFrame = CFrame.new(landAt.X, 0.15, landAt.Z) * CFrame.Angles(0, 0, math.rad(90))
-	ring.Parent = Workspace
-
-	local function cleanup()
-		if ring.Parent then
-			ring:Destroy()
-		end
-	end
-	meteor:GetAttributeChangedSignal("Landed"):Connect(cleanup)
-	meteor.Destroying:Connect(cleanup)
+local function clock(seconds: number): string
+	local total = math.max(math.ceil(seconds), 0)
+	return string.format("%d:%02d", total // 60, total % 60)
 end
 
--- Health bar over a meteor, driven by its Health/MaxHealth attributes.
-local function watchHealth(meteor: BasePart)
-	local billboard = Instance.new("BillboardGui")
-	billboard.Size = UDim2.fromOffset(120, 14)
-	billboard.StudsOffsetWorldSpace = Vector3.new(0, meteor.Size.Y / 2 + 2, 0)
-	billboard.AlwaysOnTop = true
-	billboard.MaxDistance = 120
-	billboard.Enabled = false
-	local back = Instance.new("Frame")
-	back.Size = UDim2.fromScale(1, 1)
-	back.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
-	back.Parent = billboard
-	local fill = Instance.new("Frame")
-	fill.Size = UDim2.fromScale(1, 1)
-	fill.BackgroundColor3 = UIKit.theme.success
-	fill.BorderSizePixel = 0
-	fill.Parent = back
-	billboard.Parent = meteor
-
-	local function update()
-		local health = meteor:GetAttribute("Health")
-		local maxHealth = meteor:GetAttribute("MaxHealth")
-		if typeof(health) == "number" and typeof(maxHealth) == "number" and maxHealth > 0 then
-			fill.Size = UDim2.fromScale(math.clamp(health / maxHealth, 0, 1), 1)
-			billboard.Enabled = meteor:GetAttribute("Landed") == true and health < maxHealth
-		end
-	end
-	meteor:GetAttributeChangedSignal("Health"):Connect(update)
-	meteor:GetAttributeChangedSignal("Landed"):Connect(update)
-	update()
+local function color(rgb: { number }): Color3
+	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 end
 
-local function onMeteor(instance: Instance)
-	if instance:IsA("BasePart") then
-		watchLanding(instance)
-		watchHealth(instance)
+-- Plant ids sorted by seed cost, so the bar reads cheap to rare.
+local function sortedPlants(): { string }
+	local ids = {}
+	for id in Config.plants do
+		table.insert(ids, id)
 	end
+	table.sort(ids, function(a, b)
+		return Config.plants[a].cost < Config.plants[b].cost
+	end)
+	return ids
 end
 
 function Hud.start()
 	local gui = UIKit.screen("Hud")
-	-- Below the Roblox top bar.
-	local _, coinsLabel = panel(gui, UDim2.fromOffset(16, 64), UDim2.fromOffset(220, 52))
-	coinsLabel.TextColor3 = UIKit.theme.warning
-	local _, bagLabel = panel(gui, UDim2.fromOffset(16, 124), UDim2.fromOffset(220, 52))
-	coinsLabel.Text = "Coins: ..."
-	bagLabel.Text = "Ore: ..."
 
-	-- Onboarding line above the toolbar; hidden once the player knows the loop.
+	-- Left column, below the Roblox top bar.
+	local _, coinsLabel = panel(gui, UDim2.fromOffset(16, 64), UDim2.fromOffset(230, 50))
+	coinsLabel.TextColor3 = UIKit.theme.warning
+	coinsLabel.Text = "Coins: ..."
+	local _, bagLabel = panel(gui, UDim2.fromOffset(16, 120), UDim2.fromOffset(230, 64))
+	bagLabel.TextSize = 20
+	bagLabel.Text = "Fruit: ..."
+
+	-- Shower countdown, top center.
+	local showerFrame, showerLabel =
+		panel(gui, UDim2.new(0.5, 0, 0, 64), UDim2.fromOffset(360, 50), Vector2.new(0.5, 0))
+	showerLabel.TextSize = 22
+
+	-- Hint line above the seed bar.
 	local hintFrame, hintLabel =
-		panel(gui, UDim2.new(0.5, -300, 1, -150), UDim2.fromOffset(600, 48))
-	hintLabel.TextSize = 22
-	hintLabel.TextWrapped = true
+		panel(gui, UDim2.new(0.5, 0, 1, -128), UDim2.fromOffset(620, 46), Vector2.new(0.5, 1))
+	hintLabel.TextSize = 20
 	hintFrame.Visible = false
 
-	local stats: Stats? = nil
-	local window = UIKit.window(gui, { title = "Upgrades" })
-
-	local function renderUpgrades()
-		for _, child in window.content:GetChildren() do
-			if child:IsA("Frame") then
-				child:Destroy()
-			end
-		end
-		local current = stats
-		if not current then
-			return
-		end
-		for order, item in ITEMS do
-			local equipment = (Config.equipment :: any)[item.id]
-			local level = current.levels[item.id] or 1
-			local cost = MeteorRules.upgradeCost(equipment, level)
-			local now = MeteorRules.value(equipment, level)
-			local nextValue = if cost then MeteorRules.value(equipment, level + 1) else now
-			local title = `{item.name} Lv {level}`
-			if item.id == "pickaxe" then
-				local look = MeteorRules.pickaxeLook(Config.pickaxeLooks, level)
-				title = `{look.name} Pickaxe Lv {level}`
-			end
-			UIKit.card(window.content, {
-				title = title,
-				subtitle = if cost
-					then `{item.stat}: {now} → {nextValue}`
-					else `{item.stat}: {now} (max)`,
-				action = if cost then UIKit.Layout.formatNumber(cost) .. " coins" else "Max",
-				actionColor = if cost and current.coins >= cost
-					then UIKit.theme.success
-					else UIKit.theme.surface,
-				order = order,
-				onPress = function()
-					if not cost then
-						return
-					end
-					local upgrade = remote("Upgrade") :: RemoteFunction
-					local ok, result = pcall(upgrade.InvokeServer, upgrade, item.id)
-					if
-						ok
-						and typeof(result) == "table"
-						and not result.ok
-						and typeof(result.error) == "string"
-					then
-						UIKit.notify(result.error, "warning")
-					end
-				end,
-			})
-		end
-	end
+	-- Seed bar, bottom center.
+	local bar = Instance.new("ScrollingFrame")
+	bar.Name = "SeedBar"
+	bar.AnchorPoint = Vector2.new(0.5, 1)
+	bar.Position = UDim2.new(0.5, 0, 1, -12)
+	bar.Size = UDim2.fromOffset(720, 104)
+	bar.BackgroundTransparency = 1
+	bar.BorderSizePixel = 0
+	bar.ScrollBarThickness = 4
+	bar.ScrollingDirection = Enum.ScrollingDirection.X
+	bar.AutomaticCanvasSize = Enum.AutomaticSize.X
+	bar.CanvasSize = UDim2.new()
+	local list = Instance.new("UIListLayout")
+	list.FillDirection = Enum.FillDirection.Horizontal
+	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	list.Padding = UDim.new(0, 8)
+	list.SortOrder = Enum.SortOrder.LayoutOrder
+	list.Parent = bar
+	bar.Parent = gui
 
 	UIKit.button(gui, {
-		text = "Upgrades",
-		color = UIKit.theme.primary,
-		position = UDim2.new(0, 16, 0.5, 0),
+		text = "Harvest All",
+		color = UIKit.theme.success,
+		position = UDim2.new(1, -16, 1, -180),
+		anchor = Vector2.new(1, 1),
+		size = UDim2.fromOffset(180, 56),
 		onClick = function()
-			window.toggle()
-			renderUpgrades()
+			local result = ClientState.invoke("HarvestAll")
+			if result and result.count == 0 then
+				UIKit.notify("Nothing ready nearby. Stand in your garden.", "info", 2)
+			elseif result then
+				UIKit.notify(`Harvested {result.count}!`, "success", 2)
+			end
 		end,
 	})
 
-	local statsRemote = remote("Stats") :: RemoteEvent
-	statsRemote.OnClientEvent:Connect(function(value: any)
-		if typeof(value) ~= "table" then
+	local order = sortedPlants()
+	local function renderBar()
+		for _, child in bar:GetChildren() do
+			if child:IsA("TextButton") then
+				child:Destroy()
+			end
+		end
+		local stats = ClientState.stats
+		if not stats then
 			return
 		end
-		stats = value
-		coinsLabel.Text = "Coins: " .. UIKit.Layout.formatNumber(value.coins)
-		local full = value.backpack.units >= value.capacity
-		bagLabel.Text = `Ore: {value.backpack.units}/{value.capacity}`
-			.. (if full then "  FULL" else "")
-		bagLabel.TextColor3 = if full then UIKit.theme.error else UIKit.theme.text
-		local text = MeteorRules.hint(value, Config.equipment :: any)
-		hintFrame.Visible = text ~= nil
-		hintLabel.Text = text or ""
-		if window.isOpen() then
-			renderUpgrades()
+		for position, id in order do
+			local count = stats.seeds[id] or 0
+			if count > 0 then
+				local plant = Config.plants[id]
+				local selected = ClientState.selectedSeed == id
+				local button = UIKit.button(bar, {
+					text = `{plant.name}\nx{count}`,
+					textSize = 18,
+					color = if selected then UIKit.theme.primary else UIKit.theme.surface,
+					size = UDim2.fromOffset(130, 88),
+					anchor = Vector2.zero,
+					onClick = function()
+						ClientState.select(if ClientState.selectedSeed == id then nil else id)
+					end,
+				})
+				button.LayoutOrder = position
+				button.TextWrapped = true
+				local swatch = Instance.new("Frame")
+				swatch.Size = UDim2.new(1, -16, 0, 6)
+				swatch.Position = UDim2.new(0, 8, 1, -12)
+				swatch.BackgroundColor3 = color(plant.color)
+				swatch.BorderSizePixel = 0
+				swatch.Parent = button
+			end
+		end
+	end
+
+	local function render()
+		local stats = ClientState.stats
+		if not stats then
+			return
+		end
+		coinsLabel.Text = "Coins: " .. UIKit.Layout.formatNumber(stats.coins)
+		bagLabel.Text = `Fruit: {stats.fruits}/{stats.maxFruits}\nworth {UIKit.Layout.formatNumber(
+			stats.fruitValue
+		)}`
+		bagLabel.TextColor3 = if stats.fruits >= stats.maxFruits
+			then UIKit.theme.error
+			else UIKit.theme.text
+		local hint = Hints.pick(Config, stats :: any)
+		hintFrame.Visible = hint ~= nil
+		hintLabel.Text = hint or ""
+		renderBar()
+	end
+	ClientState.changed:Connect(render)
+
+	-- Countdown refresh.
+	task.spawn(function()
+		while true do
+			local start = Workspace:GetAttribute("ShowerStart")
+			local finish = Workspace:GetAttribute("ShowerEnd")
+			local now = ClientState.now()
+			if typeof(start) == "number" and typeof(finish) == "number" then
+				showerFrame.Visible = true
+				if now >= start and now < finish then
+					showerLabel.Text = `METEOR SHOWER! {clock(finish - now)}`
+					showerLabel.TextColor3 = UIKit.theme.warning
+				else
+					showerLabel.Text = `Meteor shower in {clock(start - now)}`
+					showerLabel.TextColor3 = UIKit.theme.text
+				end
+			else
+				showerFrame.Visible = false
+			end
+			task.wait(0.5)
 		end
 	end)
-
-	for _, meteor in CollectionService:GetTagged(TAG) do
-		onMeteor(meteor)
-	end
-	CollectionService:GetInstanceAddedSignal(TAG):Connect(onMeteor)
 end
 
 return Hud

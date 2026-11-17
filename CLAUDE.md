@@ -21,7 +21,7 @@ AI-run portfolio of original Roblox games. Claude Code (in VSCode) is the orches
 - Lint: `selene games shared` (covers `shared/src` and `shared/client`)
 - Format: `stylua games shared tests`
 - Live sync to Studio: `rojo serve games/<slot>`
-- Economy sim: `lune run tools/economy-sim/meteorrush` (old Meteor Rush in slot-01; Star Garden will replace it with its own sim) — rerun after any balance change in `games/slot-01/src/shared/Config.luau`
+- Star Garden balance (slot-01): `tests/StarGarden.spec.luau` checks plant profitability, stock odds and mutation math; rerun `lune run tests/run` after any change in `games/slot-01/src/shared/Config.luau` (a full economy sim is an M2 task)
 - Test: `lune run tests/run` (pure Luau modules only; register new specs in `tests/run.luau`)
 - Publish: `./scripts/publish.ps1 <slot> -VersionType saved|published` (needs `ROBLOX_API_KEY`)
 
