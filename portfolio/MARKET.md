@@ -38,6 +38,17 @@ Fontes: resultados do 3º trimestre de 2026 (cobertura em gaming.net, wnhub, ggr
 | Divisão da venda | Criador fica com 70% de cada compra dentro do jogo | confirmado |
 | Publicação | Sem revisão de loja, sem conta paga, sem build por plataforma | confirmado |
 
+## Regiões e línguas
+
+| Dado | Valor | Confiança |
+|---|---|---|
+| Usuários diários por região, 2º tri 2026 | Ásia-Pacífico 41 mi (maior região), Europa 26 mi, EUA e Canadá 22 mi | relatado |
+| Usuários mensais por país (estimativa de terceiros, jun/2026) | EUA ~65 mi, Brasil ~45 mi, México ~30 mi, Indonésia ~25 mi | estimativa |
+| Crescimento | Sudeste Asiático é a região que mais cresce (~25% no ano, estimado) | estimativa |
+| Europa | Alemanha, Reino Unido e França entre os maiores públicos europeus | estimativa |
+
+Fontes: Statista (usuários por região), Countly (estimativa por país, jun/2026), RoWatcher, pesquisa de 2026-11-17.
+
 ## Economia de um jogo
 
 | Dado | Valor | Confiança |
@@ -52,6 +63,7 @@ Fontes: resultados do 3º trimestre de 2026 (cobertura em gaming.net, wnhub, ggr
 1. **Disputa mais dura.** A plataforma parou de crescer no ano e os pagantes caíram 16%: cada jogo precisa de gancho visível no ícone e retenção desde o primeiro dia. Ideia "ok" não basta.
 2. **Feito para 16+ e para todas as idades.** O primeiro público de qualquer jogo novo é 16+ (Kids e Select), adultos gastam mais e o Roblox está empurrando esse público. Mas ~70% do público é menor, então o conteúdo precisa ser liberado para todas as idades (classificação Mínima ou Leve) para escalar depois. Tema e humor que funcionem para os dois.
 3. **Inglês como base, com português e espanhol.** EUA e Canadá concentram gasto; o Brasil é o mercado que conhecemos; espanhol cobre América Latina e Espanha. Todo texto do jogo em inglês desde o protótipo; traduções para português e espanhol antes do lançamento (decisão do usuário em 2026-11-17).
+   Próximas línguas (proposta de 2026-11-17, só para o jogo que vencer, confirmar com dados de língua dos jogadores): indonésio (público grande, gasto menor), alemão e francês (Europa, gasto maior); depois japonês, coreano e tailandês se os dados mostrarem público. Filipinas joga em inglês.
 4. **Monetização em compras pequenas e repetíveis**, nunca item aleatório pago.
 5. **Conteúdo barato de atualizar** (tabelas de dados) para sustentar o ritmo semanal se o jogo vencer.
 
