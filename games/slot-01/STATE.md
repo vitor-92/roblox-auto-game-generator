@@ -24,7 +24,9 @@ Sem dados.
 
 ## Bugs
 
-- Publish saved do slot-01 falha com `409 Server is busy` desde 2026-11-16 (3 tentativas de 4 retries cada), enquanto o slot-02 publica normal no mesmo minuto. Hipótese: place do slot-01 aberto no Studio com edição colaborativa, que trava o Open Cloud. Pedir ao usuário para fechar esse place no Studio (ou testar com `rojo serve` num Baseplate local) e repetir.
+Nenhum aberto.
+
+- Resolvido em 2026-11-16: publish saved do slot-01 falhava com `409 Server is busy` porque o place estava aberto no Studio. Com o place fechado, publicou (versão 27). Regra: testar com `rojo serve` num Baseplate local, não no place publicado.
 
 ## Não verificado no Studio
 
