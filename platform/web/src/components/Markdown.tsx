@@ -54,8 +54,8 @@ export function Markdown({ text }: { text: string }) {
       }
       const [head, ...body] = rows;
       blocks.push(
-        <div className="table-wrap" key={index}>
-          <table className="doc-table">
+        <div className="overflow-x-auto" key={index}>
+          <table>
             <thead>
               <tr>{head.map((cell, i) => <th key={i}>{inline(cell)}</th>)}</tr>
             </thead>
@@ -89,5 +89,9 @@ export function Markdown({ text }: { text: string }) {
     }
     blocks.push(<p key={index}>{inline(paragraph.join(" "))}</p>);
   }
-  return <div className="markdown">{blocks}</div>;
+  return (
+    <div className="prose prose-sm prose-zinc max-w-none dark:prose-invert prose-headings:font-semibold prose-headings:tracking-tight prose-table:text-sm prose-th:font-medium">
+      {blocks}
+    </div>
+  );
 }

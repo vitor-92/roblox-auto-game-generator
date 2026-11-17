@@ -1,26 +1,43 @@
-import { useCallback, useEffect, useState } from "react";
+import { AlertTriangle } from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import type { PortfolioOverview } from "../../shared/types";
 import { api } from "./api";
-import { GamePage } from "./GamePage";
-import { IdeasPage } from "./IdeasPage";
-import { KnowledgePage } from "./KnowledgePage";
-import { Portfolio } from "./Portfolio";
+import { Shell, type Route } from "./layout/Shell";
+import { Ideas } from "./pages/Ideas";
+import { Knowledge } from "./pages/Knowledge";
+import { Overview } from "./pages/Overview";
+import { Card, EmptyState, Skeleton } from "./ui";
 
-function useHash(): string {
-  const [hash, setHash] = useState(window.location.hash);
+// Charts are heavy; load the game page only when it is opened.
+const GameDetail = lazy(() => import("./pages/GameDetail").then((module) => ({ default: module.GameDetail })));
+
+function parseRoute(hash: string): Route {
+  const game = /^#\/game\/([\w-]+)/.exec(hash);
+  if (game) return { page: "game", slot: game[1] };
+  if (hash.startsWith("#/ideas")) return { page: "ideas" };
+  if (hash.startsWith("#/criteria")) return { page: "knowledge" };
+  return { page: "overview" };
+}
+
+function useRoute(): Route {
+  const [route, setRoute] = useState(() => parseRoute(window.location.hash));
   useEffect(() => {
-    const update = () => setHash(window.location.hash);
+    const update = () => {
+      setRoute(parseRoute(window.location.hash));
+      window.scrollTo({ top: 0 });
+    };
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
-  return hash;
+  return route;
 }
 
 export function App() {
-  const hash = useHash();
+  const route = useRoute();
   const [data, setData] = useState<PortfolioOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [version, setVersion] = useState(0);
 
   const load = useCallback(async (fresh: boolean) => {
     setLoading(true);
@@ -28,6 +45,7 @@ export function App() {
     try {
       if (fresh) await api.refresh();
       setData(await api.portfolio());
+      setVersion((value) => value + 1);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
     } finally {
@@ -39,47 +57,44 @@ export function App() {
     void load(false);
   }, [load]);
 
-  const gameMatch = /^#\/game\/([\w-]+)/.exec(hash);
-  const page = hash.startsWith("#/ideas") ? "ideas" : hash.startsWith("#/criteria") ? "criteria" : "portfolio";
+  let page;
+  if (error && !data) {
+    page = (
+      <Card>
+        <EmptyState icon={AlertTriangle} title="Servidor local indisponível">
+          {error}. Rode <code className="font-mono">npm run dev</code> na pasta platform.
+        </EmptyState>
+      </Card>
+    );
+  } else if (route.page === "game") {
+    page = (
+      <Suspense fallback={<Skeleton className="h-96" />}>
+        <GameDetail key={`${route.slot}-${version}`} slot={route.slot} />
+      </Suspense>
+    );
+  } else if (route.page === "ideas") {
+    page = <Ideas key={version} />;
+  } else if (route.page === "knowledge") {
+    page = <Knowledge key={version} />;
+  } else if (data) {
+    page = <Overview data={data} />;
+  } else {
+    page = (
+      <div className="space-y-6">
+        <Skeleton className="h-10 w-56" />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} className="h-28" />
+          ))}
+        </div>
+        <Skeleton className="h-48" />
+      </div>
+    );
+  }
 
   return (
-    <div className="page">
-      <header className="topbar">
-        <a href="#/" className="brand">
-          Autogaming
-        </a>
-        <nav className="nav">
-          <a href="#/" className={page === "portfolio" ? "active" : ""}>
-            Portfólio
-          </a>
-          <a href="#/ideas" className={page === "ideas" ? "active" : ""}>
-            Ideias
-          </a>
-          <a href="#/criteria" className={page === "criteria" ? "active" : ""}>
-            Critérios e mercado
-          </a>
-        </nav>
-        <div className="topbar-actions">
-          {data && <span className="muted">Atualizado {new Date(data.generatedAt).toLocaleTimeString("pt-BR")}</span>}
-          <button onClick={() => void load(true)} disabled={loading}>
-            {loading ? "Atualizando..." : "Atualizar dados"}
-          </button>
-        </div>
-      </header>
-      <main>
-        {error && <p className="error">Erro: {error}. O servidor local está rodando (npm run dev)?</p>}
-        {page === "ideas" ? (
-          <IdeasPage />
-        ) : page === "criteria" ? (
-          <KnowledgePage />
-        ) : gameMatch ? (
-          <GamePage slot={gameMatch[1]} key={`${gameMatch[1]}-${data?.generatedAt ?? ""}`} />
-        ) : data ? (
-          <Portfolio data={data} />
-        ) : (
-          !error && <p className="muted">Carregando portfólio...</p>
-        )}
-      </main>
-    </div>
+    <Shell route={route} data={data} loading={loading} onRefresh={() => void load(true)}>
+      {page}
+    </Shell>
   );
 }
