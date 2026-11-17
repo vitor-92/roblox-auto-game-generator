@@ -47,8 +47,20 @@ return function(S)
 		{ id = "toaster-burnt", character = "toaster-bot", name = "Torrada Queimada", rarity = "rare" },
 		{ id = "toaster-breakfast", character = "toaster-bot", name = "Café da Manhã", rarity = "epic" },
 		{ id = "vacuum-pink", character = "vacuum-bot", name = "Faxina Rosa", rarity = "common" },
-		{ id = "vacuum-cat", character = "vacuum-bot", name = "Carona do Gato", rarity = "rare" },
+		{ id = "vacuum-disco", character = "vacuum-bot", name = "Faxina Disco", rarity = "rare" },
 		{ id = "vacuum-ghost", character = "vacuum-bot", name = "Caça-Assombração", rarity = "epic" },
+		{ id = "baler-green", character = "baler-bot", name = "Enfardadeira Verde", rarity = "common" },
+		{ id = "baler-junino", character = "baler-bot", name = "Fardo Junino", rarity = "rare" },
+		{ id = "baler-monster", character = "baler-bot", name = "Fardo Monstro", rarity = "epic" },
+		{ id = "sprinkler-garden", character = "sprinkler-bot", name = "Regador de Jardim", rarity = "common" },
+		{ id = "sprinkler-pool", character = "sprinkler-bot", name = "Dia de Piscina", rarity = "rare" },
+		{ id = "sprinkler-rainbow", character = "sprinkler-bot", name = "Arco-Íris", rarity = "epic" },
+		{ id = "harvester-red", character = "harvester-bot", name = "Colheitadeira Vermelha", rarity = "common" },
+		{ id = "harvester-rust", character = "harvester-bot", name = "Sucata Enferrujada", rarity = "rare" },
+		{ id = "harvester-mecha", character = "harvester-bot", name = "Mecha da Safra", rarity = "epic" },
+		{ id = "seeder-vintage", character = "seeder-bot", name = "Semeadeira Antiga", rarity = "common" },
+		{ id = "seeder-sunflower", character = "seeder-bot", name = "Girassol", rarity = "rare" },
+		{ id = "seeder-pumpkin", character = "seeder-bot", name = "Abóbora Assombrada", rarity = "epic" },
 	}
 
 	-- Skin ids in catalog order.

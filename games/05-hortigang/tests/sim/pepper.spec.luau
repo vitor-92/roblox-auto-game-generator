@@ -111,6 +111,8 @@ return function(t, S)
 						radius = 2.4,
 						slow = 0,
 						damagePerSecond = 400,
+						healPerSecond = 0,
+						slowsAllies = false,
 						ticksLeft = 150,
 						totalTicks = 150,
 					})

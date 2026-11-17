@@ -76,8 +76,20 @@ local EFFECT_COLORS = {
 	["shrink-beam"] = { 0xec407a, 0xf8bbd0, 0xffffff },
 	["clone-summon"] = { 0x7cfccf, 0xb2ebf2, 0xffffff },
 	["clone-pop"] = { 0x7cfccf, 0xb388ff, 0xffffff },
+	["hay-bale"] = { 0xe6c15a, 0xf3d98b, 0xb8902e },
+	["hay-roll"] = { 0xe6c15a, 0xf3d98b, 0xb8902e, 0x8d6e63 },
+	["water-jet"] = { 0x4fc3f7, 0xe1f5fe, 0x81d4fa },
+	["sprinkler-head"] = { 0x4fc3f7, 0xe1f5fe, 0x8d6e63 },
+	["sprinkler-rain"] = { 0x4fc3f7, 0x81d4fa },
+	["seed-mine"] = { 0x6d4c41, 0x7cb342, 0xff8a1f, 0xffc46b },
+	["harvester-reel"] = { 0xffc928, 0xe6c15a },
+	["harvester-sweep"] = { 0xe6c15a, 0xf3d98b, 0xb8902e, 0xffc928 },
 	generic = { 0xeeeeee },
 }
+
+-- Drops dripping off a soaked hero, made the first time it gets wet. The TS draws 6 cones in one
+-- InstancedMesh in the hero's group; here 6 thin cylinders (one Part each) in the same group.
+local SOAK_DROPS = 6
 
 local CHAOS_TEXT = {
 	["pumpkin-rain"] = "CHUVA DE ABÓBORAS!",
@@ -332,6 +344,7 @@ function Game:buildModel(view, hero)
 	view.group = group
 	view.model = model
 	view.skin = skin
+	view.drops = nil
 end
 
 function Game:syncViews()
@@ -441,6 +454,11 @@ function Game:render(alpha, frameDt, time)
 			local sinceHit = time - view.hitTime
 			local squash = if sinceHit < 0.15 then 1 - math.sin((sinceHit / 0.15) * math.pi) * 0.25 else 1
 			view.group.scale:set((2 - squash) * view.size, squash * view.size, (2 - squash) * view.size)
+			if hero.alive and hero.status and hero.status.kind == "soaked" then
+				self:dripDrops(view, hero.radius, time)
+			elseif view.drops then
+				view.drops.visible = false
+			end
 			local yaw = math.atan2(math.cos(facing), math.sin(facing))
 			view.model.root.rotation.y = yaw
 			if visible then
@@ -483,6 +501,26 @@ function Game:render(alpha, frameDt, time)
 	if self.hud then
 		self.hud.botSeats = self.botSeats
 		safe(self.hud.update, self.hud, world, self.heroPositions, self.hidden, self.names, self.camera)
+	end
+end
+
+-- Drips water off a soaked hero: drops falling from its head all around it (in the hero's group).
+function Game:dripDrops(view, radius, time)
+	if not view.drops then
+		local drops = G.group("soak-drops")
+		for i = 1, SOAK_DROPS do
+			drops:add(G.part(G.cylinder(0.045, 0.045, 0.22, 4), 0x4fc3f7, { transparency = 0.1, castShadow = false }))
+		end
+		view.group:add(drops)
+		G.remount(view.group)
+		view.drops = drops
+	end
+	view.drops.visible = true
+	for idx, drop in view.drops.children do
+		local i = idx - 1 -- TS index
+		local angle = (i / SOAK_DROPS) * math.pi * 2 + time * 0.8
+		local fall = (time * 1.6 + i * 0.37) % 1
+		drop.position:set(math.cos(angle) * radius * 0.9, 2.1 - fall * 1.7, math.sin(angle) * radius * 0.9)
 	end
 end
 
@@ -706,7 +744,16 @@ function Game:handleEvent(event, time)
 			view.prev = { x = target.pos.x, y = target.pos.y }
 		end
 	elseif t == "projectile-end" then
+		if event.kind == "hay-roll" then
+			-- The giant roll falls apart against the wall in a burst of straw.
+			self:burst(event.pos.x, 0.8, event.pos.y, EFFECT_COLORS["hay-roll"], { count = 18, speed = 8, size = 0.2, life = 0.9 })
+			self:shock(event.pos.x, 0.3, event.pos.y, 1.6, 0xe6c15a)
+			return
+		end
 		self:burst(event.pos.x, 0.8, event.pos.y, EFFECT_COLORS[event.kind] or { 0xeeeeee }, { count = 3, speed = 3, size = 0.08, life = 0.35 })
+	elseif t == "mine-planted" then
+		-- A puff of soil where the seed buries itself.
+		self:burst(event.pos.x, 0.2, event.pos.y, { 0x6d4c41, 0x8d6e63 }, { count = 4, speed = 2.5, size = 0.1, life = 0.4 })
 	elseif t == "chaos-warning" then
 		self:flash(L(CHAOS_TEXT[event.kind] or "CAOS!"), "bad")
 	elseif t == "jungle-reward" then
@@ -721,7 +768,11 @@ function Game:handleEvent(event, time)
 		local colors = EFFECT_COLORS[event.kind] or { 0xff8a1f, 0xffc46b }
 		self:shock(event.pos.x, 0.4, event.pos.y, event.radius, colors[#colors])
 		local chaos = event.kind == "pumpkin-smash" or event.kind == "farmer-stomp"
-		local big = event.kind == "broccoli-seed" or event.kind == "tomato-burst" or event.kind == "pepper-bottle" or chaos
+		local big = event.kind == "broccoli-seed"
+			or event.kind == "tomato-burst"
+			or event.kind == "pepper-bottle"
+			or event.kind == "harvester-sweep"
+			or chaos
 		self:burst(event.pos.x, 0.4, event.pos.y, colors, {
 			count = if big then 18 else 7,
 			speed = if big then 9 else 6,
@@ -735,13 +786,19 @@ function Game:handleEvent(event, time)
 		if away < 9 then
 			self:bump((if big then 0.5 else 0.2) * (1 - away / 9))
 		end
-		local word = if event.kind == "tomato-burst" then "SPLASH!" elseif event.kind == "pumpkin-smash" then "PLOC!" elseif event.kind == "farmer-stomp" then "PISÃO!" else nil
+		local word = if event.kind == "tomato-burst"
+			then "SPLASH!"
+			elseif event.kind == "pumpkin-smash" then "PLOC!"
+			elseif event.kind == "farmer-stomp" then "PISÃO!"
+			elseif event.kind == "harvester-sweep" then "PALHA!"
+			elseif event.kind == "sprinkler-head" then "CHUVA!"
+			else nil
 		if word then
 			self:float(event.pos.x, 2.4, event.pos.y, L(word), "ko")
 		end
 	elseif t == "melee" then
 		if self.fx then
-			self.fx:slash(v3(event.pos.x, 0, event.pos.y), event.angle, event.range, event.arc, if event.kind == "tomato-headbutt" then 0xffab91 else 0xeceff1)
+			self.fx:slash(v3(event.pos.x, 0, event.pos.y), event.angle, event.range, event.arc, if event.kind == "tomato-headbutt" then 0xffab91 elseif event.kind == "harvester-reel" then 0xffc928 else 0xeceff1)
 		end
 	elseif t == "overheat" then
 		self:shock(event.pos.x, 0.8, event.pos.y, event.radius, 0xffe082)

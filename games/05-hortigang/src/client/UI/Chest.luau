@@ -36,6 +36,10 @@ local CHARACTER_ICON = {
 	["onion-ninja"] = "🧅",
 	["garlic-healer"] = "🧄",
 	["pepper-flamer"] = "🌶️",
+	["baler-bot"] = "🌾",
+	["sprinkler-bot"] = "💦",
+	["harvester-bot"] = "🚜",
+	["seeder-bot"] = "🌱",
 }
 
 -- Per rarity: metal trim of the crate, light of the rays, color of the title.

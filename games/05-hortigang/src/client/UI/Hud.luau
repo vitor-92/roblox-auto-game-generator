@@ -61,6 +61,10 @@ local CHARACTER_ICON = {
 	["onion-ninja"] = "🧅",
 	["garlic-healer"] = "🧄",
 	["pepper-flamer"] = "🌶️",
+	["baler-bot"] = "🌾",
+	["sprinkler-bot"] = "💦",
+	["harvester-bot"] = "🚜",
+	["seeder-bot"] = "🌱",
 }
 Hud.CHARACTER_ICON = CHARACTER_ICON
 

@@ -8,6 +8,8 @@ return function(S)
 	local FACE_LOCK_TICKS = S.round(S.FACE_LOCK_SECONDS * TICK_RATE)
 	-- Attacking gives away your position for this long.
 	local REVEAL_TICKS = TICK_RATE
+	-- A carried enemy is dropped once it is this much farther than touching distance from the hero.
+	local CARRY_SLACK = 0.6
 	-- Spin damage is applied in pulses this many ticks apart, not every tick.
 	local SPIN_DAMAGE_INTERVAL_TICKS = 6
 
@@ -21,7 +23,7 @@ return function(S)
 		return hero.dash ~= nil or hero.pull ~= nil or hero.spinTicks > 0 or hero.form ~= "normal"
 	end
 
-	local swing, addHeat, useAbility, updatePull, updateDash, endDash, spinTick, swallowProjectiles
+	local swing, addHeat, useAbility, updatePull, updateDash, carryAlong, endDash, spinTick, swallowProjectiles
 
 	-- Fires the super or basic attack if the hero's input asks for it and it is ready.
 	function S.handleAttacks(world, hero)
@@ -245,6 +247,9 @@ return function(S)
 		hero.pos.y += dash.dir.y * ability.speed * DT
 		hero.facing = math.atan2(dash.dir.y, dash.dir.x)
 		dash.ticksLeft -= 1
+		if ability.carry then
+			carryAlong(world, hero, ability, dash.dir, dash.hitIds)
+		end
 
 		-- Bounce off the arena walls and obstacles.
 		local halfW = world.arena.width / 2 - hero.radius
@@ -294,30 +299,34 @@ return function(S)
 		end
 	end
 
+	-- Enemies already touched by a carrying dash move along with the hero, as long as they are still
+	-- right in front of it (one that steps out of reach is dropped). Structures and pulled heroes stay put.
+	function carryAlong(world, hero, ability, dir, carried)
+		for _, id in carried do
+			local target = S.find(world.heroes, function(h)
+				return h.id == id
+			end)
+			local unit = target and S.CHARACTERS[target.character].unit
+			if not target or not S.isTargetable(target) or target.pull or (unit and unit.static) then
+				continue
+			end
+			local d = S.hypot(target.pos.x - hero.pos.x, target.pos.y - hero.pos.y)
+			if d > hero.radius + target.radius + ability.contactRadius + CARRY_SLACK then
+				continue
+			end
+			target.pos.x += dir.x * ability.speed * DT
+			target.pos.y += dir.y * ability.speed * DT
+			target.vel = S.vec2()
+		end
+	end
+
 	function endDash(world, hero, ability)
 		local chargesSuper = hero.dash ~= nil and hero.dash.ability == "attack"
 		local dir = if hero.dash and hero.dash.dir ~= nil then hero.dash.dir else S.vec2(1, 0)
 		hero.dash = nil
+		-- `allyKnockback` ("broken on purpose") also shoves teammates around, without damage.
 		if ability.endExplosion then
 			S.explodeAt(world, hero.pos, ability.endExplosion, hero.side, hero.id, chargesSuper, ability.kind, dir)
-			-- "Broken on purpose": the blast also shoves teammates around (no damage).
-			for _, ally in world.heroes do
-				if ally == hero or not S.isTargetable(ally) or ally.side ~= hero.side then
-					continue
-				end
-				local dx = ally.pos.x - hero.pos.x
-				local dy = ally.pos.y - hero.pos.y
-				local d = S.hypot(dx, dy)
-				if d > ability.endExplosion.radius + ally.radius then
-					continue
-				end
-				S.pushHero(
-					ally,
-					if d > 1e-6 then dx / d else dir.x,
-					if d > 1e-6 then dy / d else dir.y,
-					ability.endExplosion.allyKnockback
-				)
-			end
 		end
 		if ability.transform then
 			hero.form = ability.transform.form

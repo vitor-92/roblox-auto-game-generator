@@ -71,12 +71,17 @@ return function(S)
 				pull = spec.pull,
 				status = spec.status,
 				hitsAllies = hitsAllies,
+				allyHeal = if spec.allyHeal ~= nil then spec.allyHeal else 0,
+				mine = if spec.lob and spec.mine then spec.mine else nil,
+				parked = false,
+				mineTicks = 0,
 			})
 		end
 		return baseAngle
 	end
 
-	local advanceProjectile, canHit, finish, detonate, spawnChain, bounceOffWalls, hitBall, applyDirectHit
+	local advanceProjectile, canHit, healsThrough, finish, detonate, spawnChain, bounceOffWalls, hitBall, applyDirectHit
+	local land, witherExtraMines, updateMine
 
 	function S.updateProjectiles(world)
 		local current = world.projectiles
@@ -92,6 +97,7 @@ return function(S)
 			table.insert(survivors, p)
 		end
 		world.projectiles = survivors
+		witherExtraMines(world)
 	end
 
 	function canHit(p, hero)
@@ -101,8 +107,21 @@ return function(S)
 		return p.hitsAllies or hero.side ~= p.side
 	end
 
+	-- An ally the projectile only passes through, healing it on the way.
+	function healsThrough(p, hero)
+		return p.allyHeal > 0
+			and not p.hitsAllies
+			and hero.side == p.side
+			and hero.id ~= p.ownerId
+			and S.isTargetable(hero)
+			and not table.find(p.hitIds, hero.id)
+	end
+
 	-- Moves one projectile a tick, resolving hits, bounces and detonation. Returns false when it is gone.
 	function advanceProjectile(world, p)
+		if p.parked then
+			return updateMine(world, p)
+		end
 		local from = p.pos
 		local speed = speedOf(p.vel)
 		local stepLen = math.min(speed * DT, p.range - p.traveled)
@@ -112,12 +131,13 @@ return function(S)
 			-- Hits along the swept segment, nearest first so piercing order is correct.
 			local hits = {}
 			for _, hero in world.heroes do
-				if not canHit(p, hero) then
+				local heal = healsThrough(p, hero)
+				if not heal and not canHit(p, hero) then
 					continue
 				end
 				local t = S.segmentCircleHit(from, to, hero.pos, hero.radius + p.radius)
 				if t ~= nil then
-					table.insert(hits, { hero = hero, t = t })
+					table.insert(hits, { hero = hero, t = t, heal = heal })
 				end
 			end
 			S.stableSort(hits, function(a, b)
@@ -142,6 +162,12 @@ return function(S)
 					if hitBall(world, p) then
 						return finish(world, p, S.vec2(ball.pos.x, ball.pos.y))
 					end
+				end
+				if h.heal then
+					-- Teammates in the way drink up and let it through.
+					table.insert(p.hitIds, hero.id)
+					S.healHero(world, hero, p.allyHeal, p.ownerId, p.chargesSuper)
+					continue
 				end
 				applyDirectHit(world, p, hero, p.traveled + stepLen * t)
 				if p.pierceLeft > 0 then
@@ -184,9 +210,102 @@ return function(S)
 			return finish(world, p, S.vec2(p.pos.x, p.pos.y))
 		end
 		if p.traveled >= p.range - 1e-9 then
-			return finish(world, p, S.vec2(p.pos.x, p.pos.y))
+			return if p.mine then land(world, p) else finish(world, p, S.vec2(p.pos.x, p.pos.y))
 		end
 		return true
+	end
+
+	-- Heroes on another side than the mine's (the ones it hurts), anywhere within `reach` of their edge.
+	local function enemyNear(world, p, reach)
+		return S.some(world.heroes, function(h)
+			return S.isTargetable(h) and h.side ~= p.side and S.hypot(h.pos.x - p.pos.x, h.pos.y - p.pos.y) <= reach + h.radius
+		end)
+	end
+
+	-- A mine reaching the ground: on top of an enemy it goes off at once; otherwise it parks there.
+	function land(world, p)
+		if enemyNear(world, p, p.radius) then
+			return finish(world, p, S.vec2(p.pos.x, p.pos.y))
+		end
+		p.parked = true
+		p.vel = S.vec2()
+		p.mineTicks = 0
+		table.insert(world.events, { type = "mine-planted", kind = p.kind, pos = S.vec2(p.pos.x, p.pos.y) })
+		return true
+	end
+
+	-- Too many mines of one owner on the ground: the oldest ones wither away (no blast).
+	function witherExtraMines(world)
+		-- Owners in order of first appearance (a JS Map keeps insertion order).
+		local owners = {}
+		local counts = {}
+		for _, p in world.projectiles do
+			if p.parked then
+				if counts[p.ownerId] == nil then
+					counts[p.ownerId] = 0
+					table.insert(owners, p.ownerId)
+				end
+				counts[p.ownerId] += 1
+			end
+		end
+		local withered = {}
+		local any = false
+		for _, ownerId in owners do
+			local count = counts[ownerId]
+			local planted = S.stableSort(
+				S.filter(world.projectiles, function(p)
+					return p.parked and p.ownerId == ownerId
+				end),
+				function(a, b)
+					return a.id < b.id
+				end
+			)
+			local max = math.huge
+			for _, p in planted do
+				max = math.min(max, p.mine.maxPerOwner)
+			end
+			if count <= max then
+				continue
+			end
+			for i = 1, count - max do
+				local p = planted[i]
+				withered[p.id] = true
+				any = true
+				table.insert(world.events, { type = "projectile-end", kind = p.kind, pos = S.vec2(p.pos.x, p.pos.y) })
+			end
+		end
+		if any then
+			world.projectiles = S.filter(world.projectiles, function(p)
+				return not withered[p.id]
+			end)
+		end
+	end
+
+	-- A parked mine: ages, and once armed goes off when anyone but its owner steps near. Enemies (any
+	-- other side, units too) get the explosion; teammates (heroes, not units) set it off too but only
+	-- take its `allyKnockback`. Withers away when its time is up.
+	function updateMine(world, p)
+		local mine = p.mine
+		p.mineTicks += 1
+		if p.mineTicks >= S.round(mine.lifeSeconds * TICK_RATE) then
+			table.insert(world.events, { type = "projectile-end", kind = p.kind, pos = S.vec2(p.pos.x, p.pos.y) })
+			return false
+		end
+		if p.mineTicks < S.round(mine.armSeconds * TICK_RATE) then
+			return true
+		end
+		local stepper = S.some(world.heroes, function(h)
+			return S.isTargetable(h)
+				and h.id ~= p.ownerId
+				and (h.side ~= p.side or not S.CHARACTERS[h.character].unit)
+				and S.hypot(h.pos.x - p.pos.x, h.pos.y - p.pos.y) <= mine.triggerRadius + h.radius
+		end)
+		return if stepper then finish(world, p, S.vec2(p.pos.x, p.pos.y)) else true
+	end
+
+	-- Whether a mine on the ground is ready to go off.
+	function S.mineArmed(p)
+		return p.parked == true and p.mine ~= nil and p.mineTicks >= S.round(p.mine.armSeconds * TICK_RATE)
 	end
 
 	-- `end` in TS (a Luau keyword). Removes a projectile, detonating it first if it

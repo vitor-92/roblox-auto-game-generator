@@ -67,7 +67,7 @@ return function(S)
 				kind = "carrot-shot",
 				speed = 30,
 				radius = 0.15,
-				damage = 740,
+				damage = 715,
 				range = 10,
 				pierce = 1,
 				bounces = 0,
@@ -265,6 +265,9 @@ return function(S)
 		provisional = false,
 	}
 
+	-- Robô Liquidificador: lunges with a hit in a wide arc; the super spins it, dragging and hurting
+	-- whoever is near, and leaves it
+	-- dizzy afterwards.
 	local BLENDER_BOT = {
 		attack = {
 			type = "melee",
@@ -329,7 +332,7 @@ return function(S)
 	local PEPPER_FLAMER = {
 		attack = {
 			type = "projectile",
-			projectile = { kind = "pepper-flame", speed = 14, radius = 0.36, damage = 305, range = 5, pierce = 3, bounces = 0, knockback = 0 },
+			projectile = { kind = "pepper-flame", speed = 14, radius = 0.36, damage = 315, range = 5, pierce = 3, bounces = 0, knockback = 0 },
 			count = 3,
 			spread = 0.4,
 			recoil = 0,
@@ -504,7 +507,7 @@ return function(S)
 		maxAmmo = 3,
 		reloadSeconds = 1.1,
 		fireIntervalSeconds = 0.45,
-		superChargeDamage = 2500,
+		superChargeDamage = 2700,
 		provisional = false,
 	}
 
@@ -520,8 +523,9 @@ return function(S)
 
 	-- Robô Torradeira: pops two toasts that ricochet off walls and obstacles; the super sets a guard
 	-- toaster on the ground, a turret that shoots whoever comes near for a while.
+	-- The projectile and unit ids ("toast", "toast-turret") stay from the toaster days.
 	local TOASTER_BOT = {
-		attack = toast(330, 8.5, 2, 2),
+		attack = toast(320, 8.5, 2, 2),
 		super = {
 			type = "summon",
 			kind = "turret-summon",
@@ -537,7 +541,7 @@ return function(S)
 		provisional = false,
 	}
 
-	-- The guard toaster: one toast at a time, no ricochet, never a super.
+	-- The guard nest (id "toast-turret"): one egg at a time, no ricochet, never a super.
 	local TOAST_TURRET = {
 		attack = toast(260, 6.5, 0, 1),
 		super = toast(260, 6.5, 0, 1),
@@ -549,7 +553,8 @@ return function(S)
 	}
 
 	-- Robô Aspirador: a slow, heavy tank. Its nozzle drags whoever is in front toward it; the super
-	-- spins the turbine: everyone near is pulled in and enemy shots inside are swallowed.
+	-- spins the turbine: everyone near is pulled in and enemy shots inside are
+	-- eaten (and heal it).
 	local VACUUM_BOT = {
 		attack = {
 			type = "melee",
@@ -578,6 +583,157 @@ return function(S)
 		provisional = false,
 	}
 
+	-- Robô Enfardadeira: spits hay bales that roll along the ground and shove the first enemy away;
+	-- the super lets loose a giant hay roll that runs over everyone in its way until it hits a wall.
+	-- The roll does not pick sides: it bowls teammates over too (no damage, just the shove).
+	local BALER_BOT = {
+		attack = {
+			type = "projectile",
+			projectile = { kind = "hay-bale", speed = 16, radius = 0.45, damage = 720, range = 8, pierce = 0, bounces = 0, knockback = 7 },
+			count = 1,
+			spread = 0,
+			recoil = 0,
+		},
+		super = {
+			type = "projectile",
+			projectile = {
+				kind = "hay-roll",
+				speed = 11,
+				radius = 1.1,
+				damage = 900,
+				range = 12,
+				pierce = 99,
+				bounces = 0,
+				knockback = 10,
+				allyHitChance = 1,
+			},
+			count = 1,
+			spread = 0,
+			recoil = 0,
+		},
+		maxAmmo = 3,
+		reloadSeconds = 1.2,
+		fireIntervalSeconds = 0.5,
+		superChargeDamage = 2800,
+		provisional = false,
+	}
+
+	-- Robô Irrigador: a fan of water jets that soak enemies (a little slower for a moment) and heal the
+	-- allies they pass through; the super plants a spinning sprinkler that heals its side inside the
+	-- rain and turns the ground to mud. The mud slows everyone, teammates included.
+	local SPRINKLER_BOT = {
+		attack = {
+			type = "projectile",
+			projectile = {
+				kind = "water-jet",
+				speed = 20,
+				radius = 0.24,
+				damage = 280,
+				range = 6,
+				pierce = 0,
+				bounces = 0,
+				knockback = 0.5,
+				status = { kind = "soaked", seconds = 1.5, damageFactor = 1, scale = 1, speedFactor = 0.75 },
+				allyHeal = 120,
+			},
+			count = 3,
+			spread = 0.3,
+			recoil = 0,
+		},
+		super = {
+			type = "projectile",
+			projectile = {
+				kind = "sprinkler-head",
+				speed = 13,
+				radius = 0.35,
+				damage = 0,
+				range = 7,
+				pierce = 0,
+				bounces = 0,
+				knockback = 0,
+				lob = true,
+				zone = { kind = "sprinkler-rain", radius = 3.2, durationSeconds = 6, slow = 0.35, healPerSecond = 380, slowsAllies = true },
+			},
+			count = 1,
+			spread = 0,
+			recoil = 0,
+		},
+		maxAmmo = 3,
+		reloadSeconds = 1.2,
+		fireIntervalSeconds = 0.45,
+		superChargeDamage = 3000,
+		provisional = false,
+	}
+
+	-- Robô Colheitadeira: the biggest machine. Its reel sweeps a wide arc in front and drags whoever it
+	-- hits closer; the super drives forward carrying the enemies it meets and spits them all out in a
+	-- cloud of straw that also throws teammates around.
+	local HARVESTER_BOT = {
+		attack = {
+			type = "melee",
+			kind = "harvester-reel",
+			range = 2.6,
+			arc = 2.1,
+			damage = 830,
+			knockback = -3,
+			lunge = 0,
+		},
+		super = {
+			type = "dash",
+			kind = "harvester-sweep",
+			distance = 7,
+			aimedDistance = true,
+			speed = 13,
+			contactRadius = 0.3,
+			contactDamage = 600,
+			contactKnockback = 0,
+			bounces = 0,
+			endOnContact = false,
+			carry = true,
+			endExplosion = { radius = 2.5, damage = 550, knockback = 10, allyKnockback = 8 },
+		},
+		maxAmmo = 3,
+		reloadSeconds = 1.4,
+		fireIntervalSeconds = 0.5,
+		superChargeDamage = 4000,
+		provisional = false,
+	}
+
+	local function seedMine(count, spread)
+		return {
+			type = "projectile",
+			projectile = {
+				kind = "seed-mine",
+				speed = 13,
+				radius = 0.45,
+				damage = 0,
+				range = 7,
+				pierce = 0,
+				bounces = 0,
+				knockback = 0,
+				lob = true,
+				explosion = { radius = 1.7, damage = 800, knockback = 6, allyKnockback = 6 },
+				mine = { armSeconds = 0.5, lifeSeconds = 10, triggerRadius = 1.3, maxPerOwner = 6 },
+			},
+			count = count,
+			spread = spread,
+			recoil = 0,
+		}
+	end
+
+	-- Robô Semeadeira: lobs seed mines that bury themselves, sprout after a moment and blow up when
+	-- someone comes near; the super plants a whole field of them at once. A sprouted mine does not know
+	-- whose team stepped on it: allies set it off too (only the shove, no damage).
+	local SEEDER_BOT = {
+		attack = seedMine(1, 0),
+		super = seedMine(5, 1.22),
+		maxAmmo = 3,
+		reloadSeconds = 1.3,
+		fireIntervalSeconds = 0.5,
+		superChargeDamage = 2600,
+		provisional = false,
+	}
+
 	local IMPLEMENTED = {
 		["carrot-sniper"] = CARROT_SNIPER,
 		["broccoli-tank"] = BROCCOLI_TANK,
@@ -592,6 +748,10 @@ return function(S)
 		["et-scientist"] = ET_SCIENTIST,
 		["toaster-bot"] = TOASTER_BOT,
 		["vacuum-bot"] = VACUUM_BOT,
+		["baler-bot"] = BALER_BOT,
+		["sprinkler-bot"] = SPRINKLER_BOT,
+		["harvester-bot"] = HARVESTER_BOT,
+		["seeder-bot"] = SEEDER_BOT,
 	}
 
 	-- Colheita units. Their super never charges.

@@ -69,6 +69,8 @@ return {
 	["PISÃO!"] = { en = "STOMP!", es = "¡PISOTÓN!" },
 	["POP!"] = { en = "POP!", es = "¡POP!" },
 	["OPS!"] = { en = "OOPS!", es = "¡UPS!" },
+	["PALHA!"] = { en = "HAY!", es = "¡PAJA!" },
+	["CHUVA!"] = { en = "RAIN!", es = "¡LLUVIA!" },
 	["ABDUZIDO!"] = { en = "ABDUCTED!", es = "¡ABDUCIDO!" },
 	["SUPER!"] = { en = "SUPER!", es = "¡SÚPER!" },
 	["CHUVA DE ABÓBORAS!"] = { en = "PUMPKIN RAIN!", es = "¡LLUVIA DE CALABAZAS!" },

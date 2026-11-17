@@ -259,37 +259,50 @@ return function(S)
 			if not S.isTargetable(hero) then
 				return
 			end
-			if hero.side == side then
-				-- A healing blast gives life back to the thrower's allies caught in it (not to the thrower).
-				local near = S.hypot(hero.pos.x - at.x, hero.pos.y - at.y) <= explosion.radius + hero.radius
-				local heal = explosion.heal
-				if heal and heal ~= 0 and hero.id ~= ownerId and near then
-					S.healHero(world, hero, heal, ownerId, chargesSuper)
-				end
-				return
-			end
 			local dx = hero.pos.x - at.x
 			local dy = hero.pos.y - at.y
 			local d = S.hypot(dx, dy)
-			if d > explosion.radius + hero.radius then
-				return
-			end
+			local near = d <= explosion.radius + hero.radius
 			local nx = if d > 1e-6 then dx / d else fallbackDir.x
 			local ny = if d > 1e-6 then dy / d else fallbackDir.y
+			if hero.side == side then
+				-- A healing blast gives life back to the thrower's allies caught in it (not to the thrower),
+				-- and a "broken" one shoves them around without hurting them.
+				if hero.id == ownerId or not near then
+					return
+				end
+				local heal = explosion.heal
+				if heal and heal ~= 0 then
+					S.healHero(world, hero, heal, ownerId, chargesSuper)
+				end
+				local allyKnockback = explosion.allyKnockback
+				if allyKnockback and allyKnockback ~= 0 then
+					S.pushHero(hero, nx, ny, allyKnockback)
+				end
+				return
+			end
+			if not near then
+				return
+			end
 			S.pushHero(hero, nx, ny, explosion.knockback)
 			S.dealDamage(world, hero, explosion.damage, ownerId, chargesSuper, kind)
 		end)
 	end
 
-	-- Puts `spec` on `target` for its duration (replacing whatever was there). Structures are immune.
+	-- Puts `spec` on `target` for its duration, replacing whatever was there, except a status of another
+	-- kind with more time left (a quick soak does not wash a shrink away). Structures are immune.
 	function S.applyStatus(target, spec)
 		local stats = S.CHARACTERS[target.character]
 		if not target.alive or (stats.unit and stats.unit.static) then
 			return
 		end
+		local ticks = S.round(spec.seconds * S.TICK_RATE)
+		if target.status and target.status.kind ~= spec.kind and target.status.ticksLeft > ticks then
+			return
+		end
 		target.status = {
 			kind = spec.kind,
-			ticksLeft = S.round(spec.seconds * S.TICK_RATE),
+			ticksLeft = ticks,
 			damageFactor = spec.damageFactor,
 			scale = spec.scale,
 			speedFactor = spec.speedFactor,
@@ -319,6 +332,8 @@ return function(S)
 			radius = spec.radius,
 			slow = spec.slow,
 			damagePerSecond = if spec.damagePerSecond ~= nil then spec.damagePerSecond else 0,
+			healPerSecond = if spec.healPerSecond ~= nil then spec.healPerSecond else 0,
+			slowsAllies = if spec.slowsAllies ~= nil then spec.slowsAllies else false,
 			ticksLeft = ticks,
 			totalTicks = ticks,
 		})
@@ -422,27 +437,36 @@ return function(S)
 		return S.hypot(hero.pos.x - zone.pos.x, hero.pos.y - zone.pos.y) <= zone.radius + hero.radius * 0.5
 	end
 
+	local ZONE_EFFECT = { ["pepper-fire"] = "pepper-fire", ["sprinkler-rain"] = "sprinkler-rain" }
+
 	function S.updateZones(world)
 		local pulse = zonePulseTicks()
 		forOf(world.zones, function(zone)
 			zone.ticksLeft -= 1
-			-- Burning zones hurt enemies inside in pulses (never their own side; the super does not recharge from it).
+			-- Burning zones hurt enemies inside in pulses, and healing ones give their own side life back
+			-- (the owner too). Neither recharges the super.
 			local age = zone.totalTicks - zone.ticksLeft
-			if zone.damagePerSecond <= 0 or S.jsmod(age, pulse) ~= 0 then
+			if (zone.damagePerSecond <= 0 and zone.healPerSecond <= 0) or S.jsmod(age, pulse) ~= 0 then
 				return
 			end
 			forOf(world.heroes, function(hero)
-				if hero.side == zone.side or not S.isTargetable(hero) or not S.inZone(zone, hero) then
+				if not S.isTargetable(hero) or not S.inZone(zone, hero) then
 					return
 				end
-				S.dealDamage(
-					world,
-					hero,
-					zone.damagePerSecond * S.ZONE_PULSE_SECONDS,
-					zone.ownerId,
-					false,
-					if zone.kind == "pepper-fire" then "pepper-fire" else "generic"
-				)
+				if hero.side == zone.side then
+					if zone.healPerSecond > 0 then
+						S.healHero(world, hero, zone.healPerSecond * S.ZONE_PULSE_SECONDS, zone.ownerId, false)
+					end
+				elseif zone.damagePerSecond > 0 then
+					S.dealDamage(
+						world,
+						hero,
+						zone.damagePerSecond * S.ZONE_PULSE_SECONDS,
+						zone.ownerId,
+						false,
+						ZONE_EFFECT[zone.kind] or "generic"
+					)
+				end
 			end)
 		end)
 		world.zones = S.filter(world.zones, function(z)
@@ -450,11 +474,12 @@ return function(S)
 		end)
 	end
 
-	-- Move speed multiplier from enemy zones and enemy sauce puddles. Overlapping slows do not stack.
+	-- Move speed multiplier from enemy zones (and "broken" zones that slow their own side too) and enemy
+	-- sauce puddles. Overlapping slows do not stack.
 	function S.speedMultiplier(world, hero)
 		local multiplier = 1
 		for _, zone in world.zones do
-			if zone.side == hero.side then
+			if zone.side == hero.side and not zone.slowsAllies then
 				continue
 			end
 			local d = S.hypot(hero.pos.x - zone.pos.x, hero.pos.y - zone.pos.y)

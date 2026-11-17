@@ -215,7 +215,7 @@ return function(t, S)
 			expect(toward("carrot-sniper", "tomato-kamikaze", 4, hurt)).toBeLessThan(-0.5)
 			-- The Cebola is much faster than the Brócolis and almost out of its 3.5 already.
 			expect(toward("onion-ninja", "broccoli-tank", 3.2, hurt)).toBeLessThan(-0.5)
-			-- From the Torradeira (8.5 of reach) she would be a target for a long while: she fights on.
+			-- From the Torradeira (8.5 of reach) it would be a target for a long while: it fights on.
 			expect(toward("onion-ninja", "toaster-bot", 3.2, hurt)).toBeGreaterThan(0.5)
 		end)
 
@@ -311,6 +311,96 @@ return function(t, S)
 			-- Left alone it shoots the minion beside it (+x, +y); with an intruder at the tower it turns on him (-y).
 			expect(aimOf(false).x).toBeGreaterThan(0.5)
 			expect(aimOf(true).y).toBeLessThan(-3)
+		end)
+
+		it("Irrigador: with no enemy in reach, the jets go to a hurt ally", function()
+			local world = S.createWorld()
+			local bot = S.spawnHero(world, "sprinkler-bot", "blue", { x = 0, y = 0 }, { bot = true })
+			local friend = S.spawnHero(world, "blender-bot", "blue", { x = -4, y = 0 })
+			S.spawnHero(world, "carrot-sniper", "red", { x = 0, y = -12 })
+			friend.hp = friend.maxHp * 0.4
+			local input = S.computeBotInput(world, bot)
+			expect(input.attack).toBe(true)
+			expect(input.aim.x).toBeLessThan(-3)
+		end)
+
+		it("Irrigador: Chuva Boa lands where the friend is fighting, next to the friend", function()
+			local world = S.createWorld()
+			local bot = S.spawnHero(world, "sprinkler-bot", "blue", { x = 0, y = 4 }, { bot = true })
+			local friend = S.spawnHero(world, "blender-bot", "blue", { x = 4, y = 0 })
+			local enemy = S.spawnHero(world, "tomato-kamikaze", "red", { x = 4, y = -2.5 })
+			bot.superCharge = 1
+			local input = S.computeBotInput(world, bot)
+			expect(input.super).toBe(true)
+			local spot = { x = bot.pos.x + input.aim.x, y = bot.pos.y + input.aim.y }
+			-- Covers the friend and is between it and the enemy.
+			expect(S.hypot(spot.x - friend.pos.x, spot.y - friend.pos.y)).toBeLessThan(2)
+			expect(spot.y).toBeLessThan(friend.pos.y)
+			expect(spot.y).toBeGreaterThan(enemy.pos.y)
+		end)
+
+		it("Colheitadeira: the carrying dash goes for the crowd, not the lone closest enemy", function()
+			local world = S.createWorld()
+			local bot = S.spawnHero(world, "harvester-bot", "blue", { x = 0, y = 0 }, { bot = true })
+			S.spawnHero(world, "carrot-sniper", "red", { x = -3, y = 0 })
+			S.spawnHero(world, "corn-popper", "red", { x = 4, y = 0.5 })
+			S.spawnHero(world, "et-abductor", "red", { x = 4.5, y = -1 })
+			bot.superCharge = 1
+			local input = S.computeBotInput(world, bot)
+			expect(input.super).toBe(true)
+			expect(input.aim.x).toBeGreaterThan(4.5)
+		end)
+
+		it("Semeadeira: plants a mine on the way of an enemy still out of reach", function()
+			local world = S.createWorld()
+			local bot = S.spawnHero(world, "seeder-bot", "blue", { x = 0, y = 0 }, { bot = true })
+			S.spawnHero(world, "tomato-kamikaze", "red", { x = 0, y = -9.5 })
+			local input = S.computeBotInput(world, bot)
+			expect(input.attack).toBe(true)
+			-- Between the bot and the enemy, short of it.
+			expect(input.aim.y).toBeLessThan(-4)
+			expect(input.aim.y).toBeGreaterThan(-8)
+			-- Not twice on the same spot.
+			S.setHeroInput(world, bot.id, input)
+			bot.input = input
+			S.step(world)
+			expect(S.computeBotInput(world, bot).attack).toBe(false)
+		end)
+
+		it("Semeadeira: drops a mine at its feet when a melee enemy is closing in", function()
+			local world = S.createWorld()
+			local bot = S.spawnHero(world, "seeder-bot", "blue", { x = 0, y = 0 }, { bot = true })
+			S.spawnHero(world, "blender-bot", "red", { x = 0, y = -5 })
+			local input = S.computeBotInput(world, bot)
+			expect(input.attack).toBe(true)
+			-- The shortest lob, toward the enemy: it has to walk over it to reach the bot.
+			expect(input.aim.y).toBeCloseTo(-1, 1)
+			expect(math.abs(input.aim.x)).toBeLessThan(0.1)
+			-- With that mine on its way, the next one goes at the enemy itself.
+			S.setHeroInput(world, bot.id, input)
+			bot.input = input
+			S.step(world)
+			expect(S.computeBotInput(world, bot).aim.y).toBeLessThan(-3)
+		end)
+
+		it("medium bots step around armed enemy mines; easy bots walk over them", function()
+			local function move(level, mined)
+				local world = S.createWorld()
+				local seeder = S.spawnHero(world, "seeder-bot", "red", { x = 10, y = 10 })
+				local bot = S.spawnHero(world, "broccoli-tank", "blue", { x = 0.5, y = 0 }, { bot = true, botLevel = level })
+				if mined then
+					seeder.input = { move = { x = 0, y = 0 }, aim = { x = -10, y = -10 }, attack = true, super = false }
+					local i = 0
+					while i < S.TICK_RATE * 3 and not S.some(world.projectiles, S.mineArmed) do
+						S.step(world)
+						i += 1
+					end
+					world.projectiles[1].pos = { x = 0, y = 0 }
+				end
+				return S.computeBotInput(world, bot).move
+			end
+			expect(move("medium", true).x).toBeGreaterThan(0.9)
+			expect(move("easy", true)).toEqual(move("easy", false))
 		end)
 	end)
 end

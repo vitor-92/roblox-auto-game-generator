@@ -9,26 +9,27 @@
 -- sack behind (`vacuumBagSurface`): it puffs up when he gulps, and 'bag-tail' on it wags (its +Y
 -- points out of the sack, up and back; +Z up and forward).
 --
+-- The disco skin (vacuum-disco) replaced the cat skin on 2026-11-17: no animals in the game.
 -- Approximations: the slanted hazard stripes are stepped panels; the glass dome of the ghost trap
 -- is a whole stretched glass sphere (its lower half sinks into the sack); the ghost's sheet is a
 -- stack of cylinders.
 
 local Models = script.Parent.Parent
 local vac = require(Models["vacuum-bot"])
-local toaster = require(Models["toaster-bot"])
 local C = vac.VACUUM_COLORS
 local VACUUM_HOOPS = vac.VACUUM_HOOPS
 
 local TURN = math.pi * 2
 
 local WHITE = 0xfdfdfd
-local CREAM = 0xfff3d6 -- PALETTE.cream
 
--- Carona do Gato.
-local FUR = 0xff8a1f -- PALETTE.carrot500
-local FUR_DARK = 0xd96a0a
-local CAT_EYE = 0xc5e86c
-local CAT_NOSE = 0xf48fb1
+-- Faxina Disco.
+local DISCO_PURPLE = 0x6a1b9a
+local DISCO_VIOLET = 0x8e24aa
+local DISCO_GOLD = 0xffc107
+local DISCO_PINK = 0xff4fd8
+local DISCO_CYAN = 0x4fe3ff
+local MIRROR = 0xd8dde3
 
 -- Caça-Assombração.
 local SOOT = 0x2a2d31
@@ -41,97 +42,54 @@ local function vec(v)
 	return Vector3.new(v.x, v.y, v.z)
 end
 
--- A paw print: a pad and three toes ahead of it. Flat on a surface that faces `normal`, walking toward `ahead`.
-local function pawPrint(G, at, normal, ahead)
-	local function disc(radius, x, y)
-		return G.cylinder(radius, radius, 0.02, 7):rotateX(math.pi / 2):translate(x, y, 0)
-	end
-	-- TS scales the pad by (1.15, 0.9, 1) after placing it: a round pad of the mean radius here.
-	local geo = G.merge(disc(0.058 * 1.025, 0, -0.03 * 0.9), disc(0.027, -0.062, 0.05), disc(0.029, 0, 0.078), disc(0.027, 0.062, 0.05))
-	local forward = ahead:clone():addScaledVector(normal, -(ahead.x * normal.x + ahead.y * normal.y + ahead.z * normal.z)):normalize()
-	local f, n = vec(forward), vec(normal)
-	local side = f:Cross(n)
-	return vac.applyCFrame(geo, CFrame.fromMatrix(vec(at), side, f, n))
-end
-
--- The kitten, in the 'bag' group: flat on its belly on top of the sack, claws in, looking ahead over the lid.
-local function kitten(G, P)
+-- The mirror ball, in the 'bag' group: on a short gold stand on top of the sack, covered in
+-- small mirror tiles, with a few of them lit (neon) in party colors.
+local function discoBall(G)
 	local UP = G.v3(0, 1, 0)
-	local cat = G.group("cat")
-
+	local RADIUS = 0.24
+	local ball = G.group("disco-ball")
 	local seat = vac.vacuumBagSurface(G, math.pi, 1.02, 0.1)
-	-- The trunk and the haunches at its sides are one piece.
-	local trunk = G.part(
-		G.merge(
-			G.icosahedron(1):scale(0.21, 0.17, 0.29),
-			G.icosahedron(0.11):translate(-0.19, -0.05, -0.15),
-			G.icosahedron(0.11):translate(0.19, -0.05, -0.15)
-		),
-		FUR,
-		{ flat = true }
-	)
-	trunk.position:copy(seat.at)
-	trunk:setRotationFromUnitVectors(UP, seat.normal)
-	-- Tabby stripes across the back.
-	local stripeGeos = {}
-	for _, z in { -0.13, -0.01, 0.11 } do
-		table.insert(stripeGeos, G.box(0.25, 0.04, 0.05):translate(0, 0.148 - math.abs(z) * 0.12, z))
-	end
-	trunk:add(G.part(G.merge(table.unpack(stripeGeos)), FUR_DARK))
-	cat:add(trunk)
+	ball.position:copy(seat.at)
+	ball:setRotationFromUnitVectors(UP, seat.normal)
 
-	-- Head, low between the shoulders: big scared eyes, ears flat out.
-	local head = G.group()
-	head.position:copy(vac.vacuumBagSurface(G, math.pi, 1.42, 0.16).at):add(G.v3(0, 0, 0.1))
-	head.rotation:set(0.12, 0, -0.1)
-	head:add(G.part(
-		G.merge(
-			G.icosahedron(0.19):scale(1.12, 0.92, 0.95),
-			G.cone(0.075, 0.14, 4):rotateZ(0.5):translate(-0.14, 0.17, -0.01),
-			G.cone(0.075, 0.14, 4):rotateZ(-0.5):translate(0.14, 0.17, -0.01)
-		),
-		FUR,
-		{ flat = true }
-	))
-	for _, side in { -1, 1 } do
-		local e = P.eye(0.065, { iris = CAT_EYE, pupilScale = 0.62 })
-		e.position:set(side * 0.085, 0.03, 0.15)
-		e.rotation.y = side * 0.25
-		head:add(e)
-	end
-	local muzzle = G.part(G.sphere(0.075):scale(1.25, 0.75, 0.8), CREAM, { flat = true })
-	muzzle.position:set(0, -0.065, 0.15)
-	local nose = G.part(G.sphere(0.024), CAT_NOSE)
-	nose.position:set(0, -0.035, 0.215)
-	head:add(muzzle, nose)
-	cat:add(head)
+	local stand = G.part(G.cylinder(0.05, 0.08, 0.16, 8), DISCO_GOLD)
+	stand.position.y = 0.08
+	ball:add(stand)
 
-	-- Front legs stretched ahead, paws dug into the sack.
-	for _, side in { -1, 1 } do
-		local shoulder = seat.at:clone():add(G.v3(side * 0.15, 0.05, 0.17))
-		local grip = vac.vacuumBagSurface(G, math.pi - side * 2.2, 1.12, 0.035).at
-		cat:add(P.limb(shoulder, grip, 0.05, FUR))
-		local paw = G.part(G.sphere(0.07):scale(1, 0.75, 1.15), CREAM, { flat = true })
-		paw.position:copy(grip)
-		cat:add(paw)
-	end
-	return cat
-end
+	local core = G.part(G.sphere(RADIUS), MIRROR)
+	core.position.y = 0.16 + RADIUS
+	ball:add(core)
 
--- The kitten's tail, in the 'bag-tail' group (which wags): up from its base and curled forward at the tip.
-local function kittenTail(G)
-	local tail = G.group("cat-tail")
-	local path = toaster.catmullRom(G, {
-		G.v3(0, 0.02, 0.03),
-		G.v3(0, 0.26, 0),
-		G.v3(0.02, 0.45, 0.06),
-		G.v3(0.05, 0.56, 0.2),
-	})
-	local fur = G.part(toaster.tubeAlong(G, path, 8, 0.05), FUR, { flat = true })
-	local tip = G.part(G.sphere(0.068), CREAM, { flat = true })
-	tip.position:copy(path.getPoint(1))
-	tail:add(fur, tip)
-	return tail
+	-- Tiles: 3 rings of 8, each a thin box flat on the sphere; one in three is lit.
+	local plain, lit = {}, {}
+	local colors = { DISCO_PINK, DISCO_CYAN, DISCO_GOLD }
+	local index = 0
+	for _, lat in { -0.55, 0, 0.55 } do
+		for i = 0, 7 do
+			local lon = (i + (if lat == 0 then 0 else 0.5)) * math.pi / 4
+			local normal = Vector3.new(math.cos(lat) * math.sin(lon), math.sin(lat), math.cos(lat) * math.cos(lon))
+			local at = normal * (RADIUS + 0.006)
+			local right = Vector3.new(0, 1, 0):Cross(normal)
+			right = if right.Magnitude > 1e-6 then right.Unit else Vector3.new(1, 0, 0)
+			local up = normal:Cross(right).Unit
+			local tile = vac.applyCFrame(G.box(0.1, 0.1, 0.014), CFrame.fromMatrix(at, right, up, normal))
+			index += 1
+			if index % 3 == 0 then
+				table.insert(lit, { tile, colors[(index // 3 - 1) % 3 + 1] })
+			else
+				table.insert(plain, tile)
+			end
+		end
+	end
+	local tiles = G.part(G.merge(table.unpack(plain)), 0xf5f7fa, { name = "mirror-tiles" })
+	tiles.position.y = core.position.y
+	ball:add(tiles)
+	for _, entry in lit do
+		local light = G.part(entry[1], entry[2], { neon = true })
+		light.position.y = core.position.y
+		ball:add(light)
+	end
+	return ball
 end
 
 -- Black slanted stripes over a hoop of the drum (danger tape), in the 'torso' group: each stripe is
@@ -247,40 +205,30 @@ return {
 		},
 	},
 
-	-- The cat that rides the robot vacuum: an orange kitten flat on the dust bag (a blanket for it),
-	-- holding on for dear life, its tail wagging where the sack's knot was; paw prints across the lid
-	-- and up the drum show the way it climbed.
-	["vacuum-cat"] = {
+	-- Disco night cleanup: purple enamel with gold trim, a neon pink hose and a mirror ball spinning
+	-- party lights on top of the dust bag. The whirlwind of the turbo goes pink and gold.
+	["vacuum-disco"] = {
 		recolor = {
-			[C.bag] = 0x8fbfa9,
-			[C.patchA] = CREAM,
-			[C.patchB] = 0xffd54f,
-			[C.stitch] = 0x5f8f7b,
+			[C.drum] = DISCO_PURPLE,
+			[C.lid] = DISCO_VIOLET,
+			[C.cap] = DISCO_GOLD,
+			[C.vent] = DISCO_PINK,
+			[C.stripe] = DISCO_GOLD,
+			[C.housing] = DISCO_GOLD,
+			[C.hub] = DISCO_GOLD,
+			[C.hose] = DISCO_PINK,
+			[C.hoseRib] = DISCO_GOLD,
+			[C.cuff] = DISCO_GOLD,
+			[C.bag] = 0x311b92,
+			[C.patchA] = DISCO_PINK,
+			[C.patchB] = DISCO_CYAN,
+			[C.stitch] = DISCO_GOLD,
+			[C.vortexFill] = 0xff80e5,
+			[C.vortexRim] = DISCO_GOLD,
+			[C.vortexSpeck] = 0xfff8e1,
 		},
-		hide = { "bag-knot" },
-		extras = function(rig, G, P)
-			local UP = G.v3(0, 1, 0)
-			rig.node("bag"):add(kitten(G, P))
-			rig.node("bag-tail"):add(kittenTail(G))
-
-			-- Paw prints: up the drum on his left, then around the lid to the back, where the cat is.
-			local prints = {}
-			local function side(azimuth)
-				return G.v3(math.sin(azimuth), 0, math.cos(azimuth))
-			end
-			for _, def in { { -0.98, 0.78, 0.35 }, { -1.12, 1.03, -0.2 } } do
-				local azimuth, y, lean = def[1], def[2], def[3]
-				local ahead = UP:clone():addScaledVector(side(azimuth - math.pi / 2), lean)
-				table.insert(prints, pawPrint(G, vac.vacuumDrumSurface(G, azimuth, y, 0.012), side(azimuth), ahead))
-			end
-			local step = TURN / 14
-			for _, def in { { -2, 0.42 }, { -3, 0.6 }, { -4, 0.4 }, { -5, 0.6 } } do
-				local azimuth = (def[1] + 0.5) * step
-				local s = vac.vacuumLidSurface(G, azimuth, def[2], 0.006)
-				table.insert(prints, pawPrint(G, s.at, s.normal, side(azimuth - math.pi / 2)))
-			end
-			local paws = G.part(G.merge(table.unpack(prints)), CREAM, { name = "paw-prints" })
-			rig.node("torso"):add(paws)
+		extras = function(rig, G, _P)
+			rig.node("bag"):add(discoBall(G))
 		end,
 	},
 

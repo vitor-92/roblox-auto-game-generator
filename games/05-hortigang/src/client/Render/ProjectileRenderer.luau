@@ -202,6 +202,148 @@ local function createSeed()
 	return g
 end
 
+local HAY = 0xe6c15a
+local HAY_DARK = 0xb8902e
+local TWINE = 0x8d6e63
+local WATER = 0x4fc3f7
+local SOIL = 0x6d4c41
+
+-- A round hay bale lying on its side, as wide as the projectile: it rolls along the ground (the
+-- renderer spins `userData.roller` by the distance traveled). The Enfardadeira's bale and giant roll.
+-- The TS twine bands are tori around the barrel; here a thin cylinder a hair wider than it (one Part).
+local function createHayRoll(projectile, length)
+	local r = projectile.radius
+	local g = G.group(projectile.kind)
+	local roller = G.group()
+	g:add(roller)
+	-- Cylinder axis along X: perpendicular to the direction it rolls (+Z).
+	local body = G.part(G.cylinder(1, 1, 1, 12), HAY)
+	body.scale:set(r, length * r, r)
+	body.rotation.z = math.pi / 2
+	roller:add(body)
+	for _, side in { -1, 1 } do
+		local face = G.part(G.circle(0.82), HAY_DARK)
+		face.scale:setScalar(r)
+		face.position.x = (side * length * r) / 2 + side * 0.01
+		face.rotation.y = (side * math.pi) / 2
+		roller:add(face)
+		local core = G.part(G.circle(0.4), 0xf3d98b)
+		core.scale:setScalar(r)
+		core.position.x = (side * length * r) / 2 + side * 0.02
+		core.rotation.y = (side * math.pi) / 2
+		roller:add(core)
+		local band = G.part(G.cylinder(1.03, 1.03, 0.07, 12), TWINE)
+		band.scale:set(r, 1, r)
+		band.position.x = side * length * r * 0.25
+		band.rotation.z = math.pi / 2
+		roller:add(band)
+	end
+	-- Straw poking out all around.
+	for i = 0, 7 do
+		local a = (i / 8) * math.pi * 2 + 0.3
+		local straw = G.part(G.box(0.03, 0.03, 0.3), if i % 2 == 1 then HAY else 0xf3d98b)
+		straw.scale.z = 0.8 + r
+		straw.position:set(((i % 3) - 1) * length * r * 0.3, math.cos(a) * r, math.sin(a) * r)
+		straw.rotation.x = -a
+		straw.rotation.y = 0.5 * ((i % 2) * 2 - 1)
+		roller:add(straw)
+	end
+	g.userData.roller = roller
+	return g
+end
+
+-- The Irrigador's jet: a fat drop of water with a splashy glow.
+local function createWaterJet()
+	local g = G.group("water-jet")
+	local core = G.part(G.capsule(0.11, 0.38), 0xe1f5fe, { neon = true, castShadow = false })
+	core.rotation.x = math.pi / 2
+	g:add(core)
+	local glow = G.part(G.capsule(0.2, 0.5), WATER, { neon = true, transparency = 0.45, castShadow = false })
+	glow.rotation.x = math.pi / 2
+	g:add(glow)
+	return g
+end
+
+-- The Irrigador's super in the air: a garden sprinkler (spike, body and a spray arm).
+local function createSprinklerHead()
+	local g = G.group("sprinkler-head")
+	local body = G.part(G.cylinder(0.16, 0.2, 0.22, 8), 0xffc928)
+	local spike = G.part(G.cone(0.07, 0.3, 5), PALETTE.robotSteel)
+	spike.position.y = -0.25
+	spike.rotation.x = math.pi
+	local arm = G.part(G.box(0.55, 0.06, 0.06), PALETTE.robotSteel)
+	arm.position.y = 0.15
+	local nozzle = G.part(G.sphere(0.06), WATER)
+	nozzle.position:set(0.28, 0.15, 0)
+	g:add(body, spike, arm, nozzle)
+	return g
+end
+
+-- The Semeadeira's seed mine: a striped seed while it flies; once planted, a mound of soil with a
+-- sprout (and a ring in the thrower's team color, so everyone can read whose it is). The sprout
+-- grows and its bulb throbs once the mine is armed. The TS ring is a RingGeometry around the
+-- mound; here a team-colored disc just under it (one Part instead of a ring of them).
+local function createSeedMine(projectile)
+	local g = G.group("seed-mine")
+	local seed = G.group()
+	local shell = G.part(G.sphere(0.17), 0x8d6e63)
+	shell.scale:set(0.8, 0.7, 1.25)
+	local stripe = G.part(G.box(0.05, 0.2, 0.36), PALETTE.carrot500)
+	stripe.position.y = 0.05
+	seed:add(shell, stripe)
+	g:add(seed)
+
+	local planted = G.group()
+	local ring = G.part(G.circle(0.56), G.TEAM_COLORS[projectile.team] or 0xffffff, { transparency = 0.15, castShadow = false })
+	ring.rotation.x = -math.pi / 2
+	ring.position.y = 0.015
+	planted:add(ring)
+	local mound = G.part(G.circle(0.42), SOIL, { transparency = 0.1, castShadow = false })
+	mound.rotation.x = -math.pi / 2
+	mound.position.y = 0.03
+	planted:add(mound)
+	local sprout = G.group()
+	local stem = G.part(G.cylinder(0.035, 0.05, 0.4, 5), PALETTE.leaf500)
+	stem.position.y = 0.2
+	sprout:add(stem)
+	for _, side in { -1, 1 } do
+		local leaf = G.part(G.sphere(0.13), 0x7cb342)
+		leaf.scale:set(1.3, 0.35, 0.7)
+		leaf.position:set(side * 0.13, 0.33, 0)
+		leaf.rotation.z = side * 0.5
+		sprout:add(leaf)
+	end
+	local bulb = G.part(G.icosahedron(0.15), PALETTE.carrot500)
+	bulb.position.y = 0.45
+	sprout:add(bulb)
+	planted:add(sprout)
+	planted.visible = false
+	g:add(planted)
+	g.userData.mine = { seed = seed, planted = planted, sprout = sprout, bulb = bulb }
+	return g
+end
+
+-- A planted mine: small sprout while it arms, full-grown with a throbbing bulb once it can go off.
+local function poseMine(parts, armed, time, phase)
+	parts.seed.visible = false
+	parts.planted.visible = true
+	local target = if armed then 1 else 0.35
+	local grown = parts.sprout.scale.x + (target - parts.sprout.scale.x) * 0.2
+	parts.sprout.scale:setScalar(grown)
+	parts.sprout.rotation.z = math.sin(time * 3 + phase) * 0.12
+	parts.bulb.scale:setScalar(if armed then 1 + math.sin(time * 8 + phase) * 0.18 else 0.7)
+end
+
+-- projectiles.ts imports mineArmed from the sim; the same rule here if the sim cannot be loaded.
+local function mineArmed(p)
+	local S = Util.sim()
+	if S and S.mineArmed then
+		return S.mineArmed(p)
+	end
+	local tickRate = Util.simConst("TICK_RATE", 30)
+	return p.parked == true and p.mine ~= nil and p.mineTicks >= math.floor(p.mine.armSeconds * tickRate + 0.5)
+end
+
 local function lowerChildren(g)
 	for _, c in g.children do
 		c.position.y -= 0.3
@@ -229,15 +371,24 @@ local BUILDERS = {
 	["science-ray"] = createScienceRay,
 	toast = createToast,
 	["shrink-beam"] = createShrinkBeam,
+	["hay-bale"] = function(p)
+		return createHayRoll(p, 1.3)
+	end,
+	["hay-roll"] = function(p)
+		return createHayRoll(p, 1.5)
+	end,
+	["water-jet"] = createWaterJet,
+	["sprinkler-head"] = createSprinklerHead,
+	["seed-mine"] = createSeedMine,
 	generic = createGeneric,
 }
 
 -- Models that look the same can share a pool.
 local function lookKey(p)
-	if p.kind == "generic" then
-		return "generic:" .. tostring(p.team)
-	elseif p.kind == "shrink-beam" then
-		return string.format("shrink-beam:%.3f", p.radius)
+	if p.kind == "generic" or p.kind == "seed-mine" then
+		return p.kind .. ":" .. tostring(p.team)
+	elseif p.kind == "shrink-beam" or p.kind == "hay-bale" or p.kind == "hay-roll" then
+		return string.format("%s:%.3f", p.kind, p.radius)
 	end
 	return p.kind
 end
@@ -265,6 +416,13 @@ function ProjectileRenderer:acquire(p)
 		object.visible = true
 		local r = object.userData.rotation
 		object.rotation:set(r.x, r.y, r.z)
+		local mine = object.userData.mine
+		if mine then
+			-- Back to a seed in the air.
+			mine.seed.visible = true
+			mine.planted.visible = false
+			mine.sprout.scale:setScalar(1)
+		end
 	else
 		object = (BUILDERS[p.kind] or createGeneric)(p)
 		object.userData.rotation = object.rotation:clone()
@@ -332,7 +490,22 @@ function ProjectileRenderer:sync(world, alpha, time)
 		view.shownX, view.shownY = x, z
 		view.shownTraveled = view.prevTraveled + (p.traveled - view.prevTraveled) * a
 		local object = view.object
-		if p.lob then
+		local mine = object.userData.mine
+		local roller = object.userData.roller
+		if p.parked and mine then
+			-- A mine on the ground: no more arc, no more shadow.
+			object.position:set(x, 0, z)
+			object.rotation:set(0, p.id * 1.7, 0)
+			if view.shadow then
+				view.shadow.Visible = false
+			end
+			poseMine(mine, mineArmed(p), time, p.id)
+		elseif roller then
+			-- Rolls along the ground: sits on it and turns by the distance covered.
+			object.position:set(x, p.radius, z)
+			object.rotation.y = math.atan2(p.vel.x, p.vel.y)
+			roller.rotation.x = view.shownTraveled / p.radius
+		elseif p.lob then
 			-- Parabolic arc: peak height grows with throw distance.
 			local traveled = view.prevTraveled + (p.traveled - view.prevTraveled) * a
 			local k = if p.range > 0 then math.min(1, traveled / p.range) else 1

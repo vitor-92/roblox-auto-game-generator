@@ -115,7 +115,8 @@ function ShotPrediction:visible(projectiles)
 	end
 	local out = {}
 	for _, p in projectiles do
-		if not self.hidden[p.id] then
+		-- A mine that landed is the server's to show: the ghost only stood for the throw.
+		if p.parked or not self.hidden[p.id] then
 			table.insert(out, p)
 		end
 	end

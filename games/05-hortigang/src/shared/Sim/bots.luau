@@ -68,6 +68,20 @@ return function(S)
 	local RETREAT_MAX_SECONDS = 1.5
 	-- ...or if a teammate is this close to cover it.
 	local RETREAT_COVER_DISTANCE = 10
+	-- Bots keep this much farther than a visible enemy mine's trigger reach.
+	local MINE_CAUTION = 0.25
+	-- Mine layers plant on the way in for enemies up to this far beyond their reach...
+	local MINE_AHEAD = 4
+	-- ...and not where one of their own mines (planted or in the air) is already this close.
+	local MINE_SPACING = 1.6
+	-- A short-reach enemy closing in this much beyond its reach gets a mine at the layer's feet (it must walk over it).
+	local TRAP_AHEAD = 3.5
+	-- How far ahead of its feet the layer drops that mine (the shortest lob).
+	local TRAP_REACH = 1
+	-- A healing rain is worth it when a friend is this close to the edge of where it would land next to an enemy.
+	local RAIN_FIGHT_DISTANCE = 4
+	-- A carrying dash aims this far past the enemy it goes for, to carry it along.
+	local DASH_CARRY_EXTRA = 2
 	-- Hard bots react to shots that would hit within this many seconds.
 	local DODGE_HORIZON_SECONDS = 0.5
 	-- Easy bots only notice a chaos mark when it is about to land.
@@ -175,17 +189,17 @@ return function(S)
 		return false
 	end
 
-	-- How far this kit's basic attack can heal allies (0: it does not).
+	-- How far this kit's basic attack can heal allies (0: it does not): a healing blast, or shots that heal who they pass through.
 	local function healRange(kit)
 		if kit.attack.type ~= "projectile" then
 			return 0
 		end
-		local explosion = kit.attack.projectile.explosion
+		local projectile = kit.attack.projectile
+		local explosion = projectile.explosion
 		local heal = explosion and explosion.heal
-		if heal ~= nil and heal ~= 0 and heal ~= false then
-			return kit.attack.projectile.range
-		end
-		return 0
+		local healsBlast = heal ~= nil and heal ~= 0 and heal ~= false
+		local healsThrough = projectile.allyHeal ~= nil and projectile.allyHeal ~= 0
+		return if healsBlast or healsThrough then projectile.range else 0
 	end
 
 	-- The ally (not the bot itself, not a unit) most hurt within `range`, if any is below 65% life.
@@ -584,6 +598,8 @@ return function(S)
 		return nil
 	end
 
+	local rainSpot, crowdDashAim, mineAt
+
 	local function fightInput(world, hero)
 		local profile = PROFILES[hero.botLevel]
 		local kit = S.KITS[hero.character]
@@ -705,6 +721,26 @@ return function(S)
 			}
 		end
 
+		local superReady = hero.superCharge >= 1 and hesitation < profile.superChance
+		-- A healing rain goes where the bot's side is fighting (often on the bot itself).
+		local superZone = if kit.super.type == "projectile" then kit.super.projectile.zone else nil
+		local healZone = if superZone and superZone.healPerSecond ~= nil and superZone.healPerSecond ~= 0
+			then superZone
+			else nil
+		if healZone and superReady then
+			local spot = rainSpot(world, hero, healZone, S.abilityRange(kit.super), target)
+			if spot then
+				return { move = steerAroundObstacles(world, hero, move), aim = spot, attack = false, super = true }
+			end
+		end
+		-- A dash that carries enemies along goes for the thickest crowd it can reach.
+		if kit.super.type == "dash" and kit.super.carry and superReady then
+			local aim = crowdDashAim(world, hero, kit.super, target)
+			if aim then
+				return { move = steerAroundObstacles(world, hero, move), aim = aim, attack = false, super = true }
+			end
+		end
+
 		-- Healers: a hurt ally in reach gets the throw when no enemy is, or when the ally is in real trouble.
 		local patient = if healRange(kit) > 0 then woundedAlly(world, hero, healRange(kit)) else nil
 		if
@@ -721,13 +757,132 @@ return function(S)
 			}
 		end
 
+		local inReach = dist <= range * 0.95 + target.radius
+		-- Mine layers also plant on the way in: between the bot and an enemy coming closer, where no mine of theirs is yet.
+		-- A short-reach enemy about to get on them gets one at their feet instead: to hit them it has to stand on it.
+		local layer = kit.attack.type == "projectile" and kit.attack.projectile.mine ~= nil
+		local closing = layer
+			and enemyRange < range * 0.6
+			and dist > enemyReach + target.radius
+			and dist <= enemyReach + TRAP_AHEAD
+		local mineSpot = nil
+		if closing then
+			mineSpot = mineAt(world, hero, dir, TRAP_REACH)
+		elseif layer and not inReach and dist <= range + MINE_AHEAD then
+			mineSpot = mineAt(world, hero, dir, range * 0.85)
+		end
+		if mineSpot and not tooHot and hesitation < profile.fireChance then
+			return { move = steerAroundObstacles(world, hero, move), aim = mineSpot, attack = true, super = false }
+		end
+
 		return {
 			move = steerAroundObstacles(world, hero, move),
 			-- Offset to the target, so lobbed attacks and aimed dashes land on it.
 			aim = vec2(math.cos(aimAngle) * aimDist, math.sin(aimAngle) * aimDist),
-			attack = dist <= range * 0.95 + target.radius and not tooHot and hesitation < profile.fireChance,
-			super = hero.superCharge >= 1 and dist <= superReach and hesitation < profile.superChance,
+			attack = inReach and not tooHot and hesitation < profile.fireChance,
+			super = superReady and dist <= superReach,
 		}
+	end
+
+	-- Position of an armed enemy mine (a sprout grown on the ground) that `hero` is about to step on.
+	local function enemyMineNear(world, hero)
+		for _, p in world.projectiles do
+			if not p.mine or not S.mineArmed(p) or p.side == hero.side then
+				continue
+			end
+			if S.hypot(hero.pos.x - p.pos.x, hero.pos.y - p.pos.y) <= p.mine.triggerRadius + hero.radius + MINE_CAUTION then
+				return p.pos
+			end
+		end
+		return nil
+	end
+
+	-- Where to drop a healing rain: between the enemy and whoever on the bot's side (the bot included)
+	-- is closest to it, a little toward the friend so they stand in it. Nil when nobody is fighting.
+	function rainSpot(world, hero, zone, range, target)
+		local friend = nil
+		local friendDist = math.huge
+		for _, h in world.heroes do
+			if h.side ~= hero.side or not S.isTargetable(h) or unitOf(h) then
+				continue
+			end
+			if S.hypot(h.pos.x - hero.pos.x, h.pos.y - hero.pos.y) > range then
+				continue
+			end
+			local d = S.hypot(target.pos.x - h.pos.x, target.pos.y - h.pos.y)
+			if d < friendDist then
+				friend = h
+				friendDist = d
+			end
+		end
+		if not friend or friendDist > zone.radius + RAIN_FIGHT_DISTANCE then
+			return nil
+		end
+		local k = if friendDist > 1e-6 then math.min(0.5, (zone.radius * 0.6) / friendDist) else 0
+		local spot = vec2(
+			friend.pos.x + (target.pos.x - friend.pos.x) * k,
+			friend.pos.y + (target.pos.y - friend.pos.y) * k
+		)
+		local offset = vec2(spot.x - hero.pos.x, spot.y - hero.pos.y)
+		return if S.hypot(offset.x, offset.y) <= range then offset else nil
+	end
+
+	-- Aim for a carrying dash: at the reachable enemy with the most other enemies around it (the final
+	-- blast catches them all), a bit past it so it gets carried. Nil when nobody is close enough.
+	function crowdDashAim(world, hero, dash, target)
+		local crowd = (if dash.endExplosion then dash.endExplosion.radius else 2) * 1.2
+		local foes = S.filter(world.heroes, function(h)
+			return S.isTargetable(h) and S.isFoe(world, h, hero.side) and not S.isHiddenFrom(world, h, hero.side)
+		end)
+		local best = target
+		local bestScore = -math.huge
+		for _, foe in foes do
+			local d = S.hypot(foe.pos.x - hero.pos.x, foe.pos.y - hero.pos.y)
+			if d > dash.distance * 0.8 then
+				continue
+			end
+			local around = 0
+			for _, o in foes do
+				if o ~= foe and S.hypot(o.pos.x - foe.pos.x, o.pos.y - foe.pos.y) <= crowd then
+					around += 1
+				end
+			end
+			local score = around * 10 - d
+			if score > bestScore then
+				best = foe
+				bestScore = score
+			end
+		end
+		if bestScore == -math.huge then
+			return nil
+		end
+		local dx = best.pos.x - hero.pos.x
+		local dy = best.pos.y - hero.pos.y
+		local d = S.hypot(dx, dy)
+		if d == 0 then
+			d = 1 -- `|| 1`
+		end
+		local reach = math.min(dash.distance, d + DASH_CARRY_EXTRA)
+		return vec2((dx / d) * reach, (dy / d) * reach)
+	end
+
+	-- Aim offset to plant a mine `reach` ahead of the bot toward `dir`, or nil when a mine of its own is already there.
+	function mineAt(world, hero, dir, reach)
+		local spot = vec2(hero.pos.x + dir.x * reach, hero.pos.y + dir.y * reach)
+		-- Mines still in the air count where they are going to land.
+		local function landing(p)
+			local speed = S.hypot(p.vel.x, p.vel.y)
+			local left = p.range - p.traveled
+			return if speed > 0 then vec2(p.pos.x + (p.vel.x / speed) * left, p.pos.y + (p.vel.y / speed) * left) else p.pos
+		end
+		local taken = S.some(world.projectiles, function(p)
+			if not p.mine or p.ownerId ~= hero.id then
+				return false
+			end
+			local at = landing(p)
+			return S.hypot(at.x - spot.x, at.y - spot.y) < MINE_SPACING
+		end)
+		return if taken then nil else vec2(dir.x * reach, dir.y * reach)
 	end
 
 	-- Summoned units: go for the nearest enemy and attack from most of their range; with nobody around, tag along with the owner.
@@ -884,17 +1039,20 @@ return function(S)
 		end
 		if not strike then
 			-- Burning ground of the other side: step out of it (easy bots stand there and cook).
+			local careful = PROFILES[hero.botLevel].fireChance >= 1
 			local fire = nil
-			if not (PROFILES[hero.botLevel].fireChance < 1) then
+			if careful then
 				fire = S.find(world.zones, function(z)
 					return z.damagePerSecond > 0 and z.side ~= hero.side and S.inZone(z, hero)
 				end)
 			end
-			if not fire then
+			-- Enemy mines on the ground are visible: step around them too (easy bots walk right over them).
+			local hazard = if fire then fire.pos elseif careful then enemyMineNear(world, hero) else nil
+			if not hazard then
 				return input
 			end
-			local fx = hero.pos.x - fire.pos.x
-			local fy = hero.pos.y - fire.pos.y
+			local fx = hero.pos.x - hazard.x
+			local fy = hero.pos.y - hazard.y
 			local fd = S.hypot(fx, fy)
 			local out = if fd > 1e-3 then vec2(fx / fd, fy / fd) else vec2(if hero.id % 2 == 0 then 1 else -1, 0)
 			return withMove(input, steerAroundObstacles(world, hero, out))

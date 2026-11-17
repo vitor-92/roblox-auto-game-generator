@@ -38,6 +38,10 @@ local CHARACTER_IDS = {
 	"et-scientist",
 	"toaster-bot",
 	"vacuum-bot",
+	"baler-bot",
+	"sprinkler-bot",
+	"harvester-bot",
+	"seeder-bot",
 }
 
 local function loadModule(parent, name)
@@ -74,6 +78,10 @@ local DEBRIS = {
 	["et-scientist"] = { 0x5fd3a6, 0xfafafa, 0xec407a },
 	["toaster-bot"] = { 0xb0bec5, 0xd9a05b, 0x8d6e63 },
 	["vacuum-bot"] = { 0x607d8b, 0xb0bec5, 0xffb300 },
+	["baler-bot"] = { 0xb8432f, 0xe8c35a, 0xb0bec5 },
+	["sprinkler-bot"] = { 0x2ec4d6, 0xb0bec5, 0xd4a73a },
+	["harvester-bot"] = { 0xf2c12e, 0xb0bec5, 0x2f3437 },
+	["seeder-bot"] = { 0xff8a1f, 0xd9b26a, 0x9c6b43 },
 }
 
 -- Decoys are drawn as the character they copy (with its skin).

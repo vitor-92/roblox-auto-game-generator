@@ -1,6 +1,6 @@
 --!nocheck
 -- Port of packages/client/src/render/zones.ts: mirrors `world.zones` (broccoli forest, burning
--- hot sauce, cloud of tears): pop in, pulse, shrink away at the end.
+-- hot sauce, cloud of tears, healing rain): pop in, pulse, shrink away at the end.
 --
 --   local zones = ZoneRenderer.new(folder)
 --   zones:sync(world, time)   -- every frame
@@ -121,6 +121,77 @@ KINDS["onion-tears"] = {
 	end,
 }
 
+-- Chuva Boa (the Robô Irrigador's super): muddy ground with the owner's team edge, a garden
+-- sprinkler spinning in the middle and rain falling all over. The TS draws 18 cone drops in one
+-- InstancedMesh; here 12 thin cylinders (one Part each, moved every frame).
+local RAIN_DROPS = 12
+local RAIN_HEIGHT = 2.6
+local PUDDLES = 6
+KINDS["sprinkler-rain"] = {
+	fill = 0x5d4037,
+	flicker = false,
+	build = function(root)
+		local props = {}
+		-- Mud puddles.
+		for i = 1, PUDDLES do
+			local puddle = G.part(G.circle(1), 0x8d6e63, { transparency = 0.4, castShadow = false })
+			puddle.rotation.x = -math.pi / 2
+			root:add(puddle)
+			props[i] = puddle
+		end
+		-- The sprinkler: a spike in the ground, a yellow body and a spinning arm with two nozzles.
+		local sprinkler = G.group()
+		local post = G.part(G.cylinder(0.06, 0.08, 0.5, 6), G.PALETTE.robotSteel)
+		post.position.y = 0.25
+		local body = G.part(G.cylinder(0.2, 0.24, 0.26, 8), 0xffc928)
+		body.position.y = 0.6
+		local arm = G.group()
+		arm.position.y = 0.78
+		arm:add(G.part(G.box(1.1, 0.07, 0.07), G.PALETTE.robotSteel))
+		for _, side in { -1, 1 } do
+			local nozzle = G.part(G.sphere(0.08), 0x4fc3f7)
+			nozzle.position.x = side * 0.55
+			arm:add(nozzle)
+		end
+		sprinkler:add(post, body, arm)
+		sprinkler.userData.baseScale = 1
+		sprinkler.userData.delay = 0
+		root:add(sprinkler)
+		table.insert(props, sprinkler)
+		-- Rain: each drop falls on its own loop.
+		local drops = {}
+		for i = 1, RAIN_DROPS do
+			local drop = G.part(G.cylinder(0.045, 0.045, 0.26, 4), 0x81d4fa, { transparency = 0.15, castShadow = false })
+			root:add(drop)
+			drops[i] = drop
+		end
+		return props, { arm = arm, drops = drops, spots = {} }
+	end,
+	layout = function(zone, props, extra)
+		for i = 0, PUDDLES - 1 do
+			local puddle = props[i + 1]
+			local angle = hash(zone.id, i) * math.pi * 2
+			local r = zone.radius * math.sqrt(0.1 + hash(i, zone.id) * 0.65)
+			puddle.position:set(math.cos(angle) * r, 0.035 + Util.FLAT_LIFT / SCALE, math.sin(angle) * r)
+			puddle.userData.baseScale = 0.35 + hash(zone.id + 2, i) * 0.4
+			puddle.userData.delay = hash(zone.id, i + 30) * 0.2
+		end
+		for i = 0, RAIN_DROPS - 1 do
+			local angle = hash(zone.id, i + 70) * math.pi * 2
+			local r = zone.radius * math.sqrt(hash(i + 70, zone.id))
+			extra.spots[i + 1] = { x = math.cos(angle) * r, z = math.sin(angle) * r, phase = hash(i, 71), speed = 0.9 + hash(i, 72) * 0.5 }
+		end
+	end,
+	animate = function(extra, time)
+		extra.arm.rotation.y = time * 5
+		for i, drop in extra.drops do
+			local spot = extra.spots[i]
+			local fall = (time * spot.speed + spot.phase) % 1
+			drop.position:set(spot.x, RAIN_HEIGHT * (1 - fall), spot.z)
+		end
+	end,
+}
+
 function ZoneRenderer.new(parent)
 	local folder = Instance.new("Folder")
 	folder.Name = "Zones"
@@ -139,18 +210,20 @@ function ZoneRenderer:acquire(zone)
 	local view = pool and table.remove(pool)
 	if not view then
 		local root = G.group(zone.kind)
-		local sprouts = spec.build(root)
+		local sprouts, extra = spec.build(root)
 		G.mount(root, self.folder)
 		view = {
 			kind = zone.kind,
 			root = root,
 			sprouts = sprouts,
+			extra = extra,
+			animate = spec.animate,
 			fill = Util.flat(self.anchor, spec.fill, 0.65),
 			edge = Util.flat(self.anchor, 0xffffff, 0.15),
 			flicker = spec.flicker,
 		}
 	end
-	spec.layout(zone, view.sprouts)
+	spec.layout(zone, view.sprouts, view.extra)
 	view.settled = false
 	view.root.visible = true
 	view.root.position:set(zone.pos.x, 0, zone.pos.y)
@@ -185,7 +258,7 @@ function ZoneRenderer:sync(world, time)
 		local age = (zone.totalTicks - zone.ticksLeft) / tickRate
 		local left = zone.ticksLeft / tickRate
 		local fade = math.min(1, left / FADE_SECONDS)
-		local still = not view.flicker and fade >= 1
+		local still = not view.flicker and not view.animate and fade >= 1
 		for _, sprout in view.sprouts do
 			local base = sprout.userData.baseScale
 			local pop = math.min(1, math.max(0, (age - sprout.userData.delay) / POP_SECONDS))
@@ -200,6 +273,10 @@ function ZoneRenderer:sync(world, time)
 				sprout.scale.y *= 1 + math.sin(time * 13 + phase) * 0.3
 				sprout.rotation.z = math.sin(time * 9 + phase) * 0.18
 			end
+		end
+		-- Extra animation every frame (a spinning sprinkler, falling drops).
+		if view.animate then
+			view.animate(view.extra, time)
 		end
 		-- A grown forest stands still: place it once more, then leave it until it fades.
 		if not (still and view.settled) then

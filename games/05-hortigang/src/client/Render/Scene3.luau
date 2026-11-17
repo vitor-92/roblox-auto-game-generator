@@ -117,6 +117,12 @@ G.PALETTE = {
 	robotSteel = 0xb0bec5,
 	outline = 0x1a1a1a,
 	cream = 0xfff3d6,
+	-- Function colors of the farm-machine robots (design/README.md).
+	tractorRed = 0xb8432f,
+	harvestYellow = 0xf2c12e,
+	hay = 0xe8c35a,
+	water500 = 0x2ec4d6,
+	wood500 = 0x9c6b43,
 }
 G.TEAM_COLORS = { blue = G.PALETTE.teamBlue, red = G.PALETTE.tomato500 }
 

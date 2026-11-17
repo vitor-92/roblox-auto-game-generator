@@ -64,6 +64,10 @@ Menu.CHARACTER_UI = {
 	["onion-ninja"] = { short = "Cebola", icon = "🧅", tagline = "Rápida, sorrateira e faz todo mundo chorar.", superName = "Sumiço de Lágrimas", color = hex("c9a7e8") },
 	["garlic-healer"] = { short = "Alho", icon = "🧄", tagline = "Cura os amigos. Espanta o resto.", superName = "Bafo de Alho", color = hex("e8e0c8") },
 	["pepper-flamer"] = { short = "Pimenta", icon = "🌶️", tagline = "Arde na ida. Arde na volta.", superName = "Molho Infernal", color = hex("ff5722") },
+	["baler-bot"] = { short = "Enfardadeira", icon = "🌾", tagline = "Fardo na cara. Rolo em todo mundo.", superName = "Rolo Gigante", color = hex("d9534f") },
+	["sprinkler-bot"] = { short = "Irrigador", icon = "💦", tagline = "Molha os inimigos. Rega os amigos.", superName = "Chuva Boa", color = hex("4fb3d9") },
+	["harvester-bot"] = { short = "Colheitadeira", icon = "🚜", tagline = "Colhe tudo. Inclusive você.", superName = "Colheita Total", color = hex("f2b632") },
+	["seeder-bot"] = { short = "Semeadeira", icon = "🌱", tagline = "Planta hoje. Explode amanhã.", superName = "Safra Explosiva", color = hex("ff9a3c") },
 }
 
 Menu.ROLE_LABEL = {

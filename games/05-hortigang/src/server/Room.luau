@@ -558,7 +558,8 @@ end
 
 -- Studio only (called from tick behind IS_STUDIO): a player whose "Autopilot" attribute
 -- is true is played by the bot AI, so gameplay videos can be recorded with the real
--- camera and HUD. Set it from the Studio command bar on the server:
+-- camera and HUD. While it is on, the player also plays under a made-up name like the bots',
+-- so their Roblox name never shows in a recording. Set it from the Studio command bar on the server:
 --   game.Players:GetPlayers()[1]:SetAttribute("Autopilot", true)
 function Room:applyAutopilot()
 	for _, slot in self.slots do
@@ -570,6 +571,11 @@ function Room:applyAutopilot()
 				hero.bot = on
 				if on then
 					hero.botLevel = "hard"
+					slot.realName = slot.name
+					slot.name = self:newBotName(slot)
+				elseif slot.realName then
+					slot.name = slot.realName
+					slot.realName = nil
 				end
 			end
 		end

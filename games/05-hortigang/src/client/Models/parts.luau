@@ -79,5 +79,18 @@ return function(G)
 		return g
 	end
 
+	-- A coil spring standing on y = 0, `height` tall (TubeGeometry along a helix). One Part per step:
+	-- TS samples 9 steps per turn; 6 here (a hexagonal helix reads the same at game size).
+	function P.coilGeometry(radius, height, turns, wire)
+		local segments = math.max(3, math.floor(turns * 6 + 0.5))
+		local points = {}
+		for i = 0, segments do
+			local t = i / segments
+			local angle = t * turns * math.pi * 2
+			points[i + 1] = G.v3(math.cos(angle) * radius, t * height, math.sin(angle) * radius)
+		end
+		return G.tube(points, wire)
+	end
+
 	return P
 end

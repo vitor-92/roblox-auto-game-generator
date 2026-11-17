@@ -11,6 +11,12 @@
 --
 -- World fields: tick, arena, heroes, projectiles, zones, obstacles, bushes, match?, objective?,
 -- chaos?, events, nextId, rngState.
+--
+-- Projectiles also carry `allyHeal` (life given to each ally it passes through, 0: none), `mine`
+-- (the MineSpec of a lobbed mine, nil otherwise), `parked` (sitting on the ground as a mine) and
+-- `mineTicks` (ticks since it parked). Zones carry `healPerSecond` (0: does not heal) and
+-- `slowsAllies`. Statuses: "shrink" (ET Cientista) or "soaked" (Robô Irrigador).
+-- Event `{ type = "mine-planted", kind, pos }`: a lobbed mine landed and buried itself.
 return function(S)
 	-- Arena is a rectangle centered on the origin. Blue base sits at +y, red at -y.
 	S.DEFAULT_ARENA = { width = 30, height = 50 }
