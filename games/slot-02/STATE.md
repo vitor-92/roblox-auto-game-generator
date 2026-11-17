@@ -33,6 +33,7 @@ Sem dados; jogo ainda não publicado ao vivo.
 
 ## Bugs
 
+- Corrigido em 2026-11-16 (achado no teste do Star Garden): `PlayerData.onLoaded` entregava uma cópia do perfil (`BindableEvent` copia tabelas), então a recompensa diária do `DailyReward` era dada numa cópia e nunca salva, e o dia nunca ficava marcado como resgatado. Agora os ouvintes recebem a tabela real.
 - Baixo: zerar `AssemblyLinearVelocity` no servidor ao teleportar não afeta o personagem, que é simulado no cliente; o jogador mantém a velocidade da queda. Aceitável por ora.
 
 ## Não verificado no Studio

@@ -24,7 +24,7 @@ function Hints.pick(config: any, stats: Stats): string?
 	end
 
 	if stats.fruits >= stats.maxFruits then
-		return "Fruit bag full! Sell it at the Market in the plaza."
+		return "Fruit bag full! Tap Sell to sell it at the Market."
 	end
 	if stats.harvested == 0 then
 		if stats.planted == 0 and seeds > 0 then
@@ -35,10 +35,10 @@ function Hints.pick(config: any, stats: Stats): string?
 		end
 	end
 	if stats.fruits > 0 and stats.coins < cheapest then
-		return "Sell your harvest at the Market in the plaza."
+		return "Tap Sell to sell your harvest at the Market."
 	end
 	if seeds == 0 and stats.planted == 0 then
-		return "Buy seeds at the Seed Shop in the plaza."
+		return "Tap Seeds to buy more at the Seed Shop."
 	end
 	return nil
 end

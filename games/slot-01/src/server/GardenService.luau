@@ -252,6 +252,20 @@ local function onLoaded(player: Player, data: { [string]: any })
 		end
 		data.starterGiven = true
 	end
+	-- Never stuck: no coins for the cheapest seed, no seeds, plants or fruit.
+	local seedCount = 0
+	for _, count in data.seeds do
+		seedCount += count
+	end
+	if
+		seedCount == 0
+		and next(data.tiles) == nil
+		and #data.fruits == 0
+		and data.coins < Config.plants.lunar_carrot.cost
+	then
+		data.seeds.lunar_carrot = 1
+		Telemetry.event(player, "rescue_seed")
+	end
 	-- Drop tiles of plants removed from Config so they never break drawing.
 	for key, tile in data.tiles do
 		if not Config.plants[tile.p] then

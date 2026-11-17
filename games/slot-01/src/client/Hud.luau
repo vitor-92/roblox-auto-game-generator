@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Hints = require(ReplicatedStorage.Shared.Hints)
 local UIKit = require(ReplicatedStorage.CommonClient.UIKit)
 local ClientState = require(script.Parent.ClientState)
+local ShopClient = require(script.Parent.ShopClient)
 
 local Hud = {}
 
@@ -118,6 +119,23 @@ function Hud.start()
 			end
 		end,
 	})
+
+	-- Travel shortcuts, left column under the fruit bag.
+	local shortcuts = {
+		{ text = "Seeds", color = UIKit.theme.success, action = ShopClient.goToSeedShop },
+		{ text = "Sell", color = UIKit.theme.warning, action = ShopClient.goToMarket },
+		{ text = "Garden", color = UIKit.theme.primary, action = ShopClient.goToGarden },
+	}
+	for position, shortcut in shortcuts do
+		UIKit.button(gui, {
+			text = shortcut.text,
+			color = shortcut.color,
+			position = UDim2.fromOffset(16, 196 + (position - 1) * 64),
+			anchor = Vector2.zero,
+			size = UDim2.fromOffset(150, 54),
+			onClick = shortcut.action,
+		})
+	end
 
 	local order = sortedPlants()
 	local function renderBar()

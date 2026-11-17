@@ -19,6 +19,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local GardenRules = require(ReplicatedStorage.Shared.GardenRules)
 local ShopRules = require(ReplicatedStorage.Shared.ShopRules)
 local GardenService = require(script.Parent.GardenService)
+local PlotService = require(script.Parent.PlotService)
 
 local ShopService = {}
 
@@ -76,7 +77,42 @@ local function sellAll(player: Player): { [string]: any }
 	return { ok = true, coins = coins }
 end
 
+-- Quick travel from the HUD: to a stall's counter or back to the garden.
+local function goTo(player: Player, place: string): { [string]: any }
+	local character = player.Character
+	if not character or not character:FindFirstChild("HumanoidRootPart") then
+		return { ok = false }
+	end
+	if place == "Garden" then
+		local spot = PlotService.spawnCFrame(player)
+		if not spot then
+			return { ok = false }
+		end
+		character:PivotTo(spot)
+		return { ok = true }
+	end
+	local map = Workspace:FindFirstChild("Map")
+	local stall = map and map:FindFirstChild(place)
+	local counter = stall and stall:FindFirstChild("Counter")
+	if not counter or not counter:IsA("BasePart") then
+		return { ok = false }
+	end
+	-- Stand in front of the counter (plaza side), facing it.
+	local spot = counter.Position + Vector3.new(0, 3, counter.Size.Z / 2 + 5)
+	character:PivotTo(
+		CFrame.lookAt(spot, Vector3.new(counter.Position.X, spot.Y, counter.Position.Z))
+	)
+	Telemetry.event(player, "goto_" .. string.lower(place))
+	return { ok = true }
+end
+
 function ShopService.start()
+	Net.handle(
+		"GoTo",
+		{ Net.t.oneOf({ "SeedShop", "Market", "Garden" }) },
+		goTo,
+		{ rate = 1, burst = 3 }
+	)
 	local ids = {}
 	for id in Config.plants do
 		table.insert(ids, id)

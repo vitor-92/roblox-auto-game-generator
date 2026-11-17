@@ -43,7 +43,10 @@ local PlayerData = {}
 local store: DataStore? = nil
 local template: { [string]: any } = {}
 local profiles: { [Player]: Profile } = {}
-local loadedEvent = Instance.new("BindableEvent")
+-- Plain callbacks, not a BindableEvent: BindableEvent:Fire deep-copies
+-- tables, so listeners would edit a copy and their changes (starter items,
+-- daily rewards) would never reach the saved profile.
+local loadedListeners: { (player: Player, data: { [string]: any }) -> () } = {}
 local started = false
 
 local function keyFor(player: Player): string
@@ -150,7 +153,9 @@ local function load(player: Player)
 	end
 
 	profiles[player] = profile
-	loadedEvent:Fire(player, profile.data)
+	for _, listener in loadedListeners do
+		task.spawn(listener, player, profile.data)
+	end
 end
 
 local function release(player: Player)
@@ -223,7 +228,7 @@ function PlayerData.waitFor(player: Player): { [string]: any }?
 end
 
 function PlayerData.onLoaded(callback: (player: Player, data: { [string]: any }) -> ())
-	loadedEvent.Event:Connect(callback)
+	table.insert(loadedListeners, callback)
 	for player, profile in profiles do
 		task.spawn(callback, player, profile.data)
 	end

@@ -14,6 +14,8 @@ local ClientState = require(script.Parent.ClientState)
 
 local ShopClient = {}
 
+local openShop: () -> () = function() end
+
 local function clock(seconds: number): string
 	local total = math.max(math.ceil(seconds), 0)
 	return string.format("%d:%02d", total // 60, total % 60)
@@ -121,18 +123,41 @@ function ShopClient.start()
 		end
 	end)
 
+	openShop = function()
+		render()
+		window.open()
+	end
+
 	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt)
 		local stall = prompt.Parent and prompt.Parent.Parent
 		if not stall then
 			return
 		end
 		if stall.Name == "SeedShop" then
-			render()
-			window.open()
+			openShop()
 		elseif stall.Name == "Market" then
 			sell()
 		end
 	end)
+end
+
+-- HUD shortcuts: travel to the stall, then open the shop or sell.
+function ShopClient.goToSeedShop()
+	local result = ClientState.invoke("GoTo", "SeedShop")
+	if result and result.ok then
+		openShop()
+	end
+end
+
+function ShopClient.goToMarket()
+	local result = ClientState.invoke("GoTo", "Market")
+	if result and result.ok then
+		sell()
+	end
+end
+
+function ShopClient.goToGarden()
+	ClientState.invoke("GoTo", "Garden")
 end
 
 return ShopClient

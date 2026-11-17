@@ -15,9 +15,28 @@ local owned: { [Player]: Model } = {}
 -- Called after a plot is assigned (GardenService draws the tiles).
 PlotService.onAssigned = function(_player: Player, _plot: Model) end
 
+-- Plot indices from the middle of the rows outward, so the first players
+-- of a server get the plots closest to the shops.
+local function plotOrder(): { number }
+	local order = {}
+	for index = 1, Config.maxPlayers do
+		table.insert(order, index)
+	end
+	local center = (Config.map.plotsPerRow - 1) / 2
+	table.sort(order, function(a, b)
+		local da = math.abs((a - 1) % Config.map.plotsPerRow - center)
+		local db = math.abs((b - 1) % Config.map.plotsPerRow - center)
+		if da ~= db then
+			return da < db
+		end
+		return a < b
+	end)
+	return order
+end
+
 local function freePlot(): Model?
 	assert(plotsFolder, "PlotService not started")
-	for index = 1, Config.maxPlayers do
+	for _, index in plotOrder() do
 		local plot = plotsFolder:FindFirstChild(`Plot_{index}`)
 		if plot and plot:IsA("Model") and plot:GetAttribute("Owner") == 0 then
 			return plot
