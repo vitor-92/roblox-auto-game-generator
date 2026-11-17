@@ -30,6 +30,14 @@ AI-run portfolio of original Roblox games. Claude Code (in VSCode) is the orches
 - Studio MCP: `.mcp.json` at the repository root configures the `Roblox_Studio` MCP server (Play/Stop, Output, `execute_luau`, screenshots), brought from the nonsenseauto repository; it needs the user's approval when the session starts
 - Platform (in `platform/`): `npm run dev` (web on http://127.0.0.1:5310, API on 4310, localhost only), `npm test`, `npx tsc --noEmit`, `npm run snapshot` (save metric history of games with players)
 
+## Memory (Engram, on trial since 2026-11-17)
+
+You have access to Engram persistent memory via MCP tools (mem_save, mem_search, mem_session_summary, etc.), registered for this project in `.mcp.json` (binary `engram` 3.7.2 in `C:\Users\vitor\bin`, data in `~/.engram`, project `autogaming`).
+
+- Save proactively after significant work — don't wait to be asked.
+- After any compaction or context reset, first persist the injected summary with `mem_session_summary`. Request `mem_context` only if additional context is needed.
+- Repository files stay the source of truth (`STATE.md`, plans, ideas); Engram holds what does not belong in them: decisions in progress, user preferences, dead ends tried and why. Never store secrets or the API key.
+
 ## Rules
 
 - Universes are created by hand; never try to create one. Work only inside the slots in `portfolio/slots.json`.
