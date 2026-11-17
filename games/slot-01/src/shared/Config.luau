@@ -21,7 +21,9 @@ return {
 		mutated = 0,
 		materials = {}, -- [materialId] = count
 		blocks = {}, -- [blockId] = count, placeable in any shape
-		build = {}, -- ["x,y,z" cell] = { b = blockId, s = shape, r = 0..3 }
+		items = {}, -- [itemId] = count (furniture)
+		build = {}, -- ["x,y,z" cell] = { b = blockId, s = shape, r } or { i = itemId, r }
+		discovered = {}, -- [materialId or "mut:<id>"] = true; reveals recipes
 		onboarding = 0, -- furthest onboarding funnel step logged (see onboardingSteps)
 	},
 
@@ -219,6 +221,391 @@ return {
 		wedge = { name = "Ramp", size = { 4, 4, 4 }, wedge = true },
 	},
 	shapeOrder = { "cube", "slab", "plate", "wedge" },
+
+	-- Furniture, placed in build mode like blocks (one per cell). Each is
+	-- drawn from boxes: size and offset (from the cell floor center) in
+	-- studs, color, Roblox Material name and optional neon glow.
+	items = {
+		chair = {
+			name = "Chair",
+			parts = {
+				{
+					size = { 2, 0.4, 2 },
+					offset = { 0, 1.4, 0 },
+					color = { 150, 105, 70 },
+					material = "Wood",
+				},
+				{
+					size = { 2, 2, 0.3 },
+					offset = { 0, 2.6, 0.85 },
+					color = { 150, 105, 70 },
+					material = "Wood",
+				},
+				{
+					size = { 0.3, 1.2, 0.3 },
+					offset = { -0.8, 0.6, -0.8 },
+					color = { 120, 85, 55 },
+					material = "Wood",
+				},
+				{
+					size = { 0.3, 1.2, 0.3 },
+					offset = { 0.8, 0.6, -0.8 },
+					color = { 120, 85, 55 },
+					material = "Wood",
+				},
+				{
+					size = { 0.3, 1.2, 0.3 },
+					offset = { -0.8, 0.6, 0.8 },
+					color = { 120, 85, 55 },
+					material = "Wood",
+				},
+				{
+					size = { 0.3, 1.2, 0.3 },
+					offset = { 0.8, 0.6, 0.8 },
+					color = { 120, 85, 55 },
+					material = "Wood",
+				},
+			},
+		},
+		table = {
+			name = "Table",
+			parts = {
+				{
+					size = { 3.6, 0.3, 3.6 },
+					offset = { 0, 2.5, 0 },
+					color = { 150, 105, 70 },
+					material = "Wood",
+				},
+				{
+					size = { 0.5, 2.4, 0.5 },
+					offset = { 0, 1.2, 0 },
+					color = { 120, 85, 55 },
+					material = "Wood",
+				},
+				{
+					size = { 2, 0.3, 2 },
+					offset = { 0, 0.15, 0 },
+					color = { 120, 85, 55 },
+					material = "Wood",
+				},
+			},
+		},
+		bed = {
+			name = "Bed",
+			parts = {
+				{
+					size = { 3.6, 1, 3.8 },
+					offset = { 0, 0.5, 0 },
+					color = { 120, 85, 55 },
+					material = "Wood",
+				},
+				{
+					size = { 3.4, 0.5, 3.6 },
+					offset = { 0, 1.25, 0 },
+					color = { 235, 235, 255 },
+					material = "Fabric",
+				},
+				{
+					size = { 1.6, 0.4, 1 },
+					offset = { 0, 1.7, 1.2 },
+					color = { 255, 255, 255 },
+					material = "Fabric",
+				},
+				{
+					size = { 3.6, 2, 0.3 },
+					offset = { 0, 1.5, 1.85 },
+					color = { 120, 85, 55 },
+					material = "Wood",
+				},
+			},
+		},
+		lamp = {
+			name = "Glow Lamp",
+			parts = {
+				{
+					size = { 0.4, 3, 0.4 },
+					offset = { 0, 1.5, 0 },
+					color = { 175, 180, 200 },
+					material = "Metal",
+				},
+				{
+					size = { 1.4, 1, 1.4 },
+					offset = { 0, 3.3, 0 },
+					color = { 120, 255, 160 },
+					material = "Neon",
+					light = true,
+				},
+			},
+		},
+		planter = {
+			name = "Rock Planter",
+			parts = {
+				{
+					size = { 2.4, 1.6, 2.4 },
+					offset = { 0, 0.8, 0 },
+					color = { 110, 105, 120 },
+					material = "Slate",
+				},
+				{
+					size = { 1.4, 1.4, 1.4 },
+					offset = { 0, 2.2, 0 },
+					color = { 120, 255, 160 },
+					material = "Grass",
+				},
+			},
+		},
+		fence = {
+			name = "Star Fence",
+			parts = {
+				{
+					size = { 4, 0.4, 0.3 },
+					offset = { 0, 1.4, 0 },
+					color = { 150, 105, 70 },
+					material = "Wood",
+				},
+				{
+					size = { 4, 0.4, 0.3 },
+					offset = { 0, 2.4, 0 },
+					color = { 150, 105, 70 },
+					material = "Wood",
+				},
+				{
+					size = { 0.4, 3, 0.4 },
+					offset = { -1.8, 1.5, 0 },
+					color = { 120, 85, 55 },
+					material = "Wood",
+				},
+				{
+					size = { 0.4, 3, 0.4 },
+					offset = { 1.8, 1.5, 0 },
+					color = { 120, 85, 55 },
+					material = "Wood",
+				},
+			},
+		},
+		door = {
+			name = "Door",
+			parts = {
+				{
+					size = { 3, 4, 0.4 },
+					offset = { 0, 2, 0 },
+					color = { 150, 105, 70 },
+					material = "WoodPlanks",
+				},
+				{
+					size = { 0.3, 0.3, 0.3 },
+					offset = { 1.1, 2, -0.3 },
+					color = { 255, 200, 60 },
+					material = "Metal",
+				},
+			},
+			walkThrough = true,
+		},
+		rug = {
+			name = "Moon Rug",
+			parts = {
+				{
+					size = { 3.8, 0.1, 3.8 },
+					offset = { 0, 0.05, 0 },
+					color = { 200, 200, 255 },
+					material = "Fabric",
+				},
+			},
+			walkThrough = true,
+		},
+		bookshelf = {
+			name = "Bookshelf",
+			parts = {
+				{
+					size = { 3.6, 4, 1.2 },
+					offset = { 0, 2, 1.3 },
+					color = { 120, 85, 55 },
+					material = "Wood",
+				},
+				{
+					size = { 3.2, 0.8, 0.8 },
+					offset = { 0, 1.2, 1 },
+					color = { 200, 80, 80 },
+					material = "SmoothPlastic",
+				},
+				{
+					size = { 3.2, 0.8, 0.8 },
+					offset = { 0, 2.6, 1 },
+					color = { 80, 120, 220 },
+					material = "SmoothPlastic",
+				},
+			},
+		},
+		sofa = {
+			name = "Cloud Sofa",
+			parts = {
+				{
+					size = { 3.8, 1.2, 2.4 },
+					offset = { 0, 0.6, -0.2 },
+					color = { 235, 235, 255 },
+					material = "Fabric",
+				},
+				{
+					size = { 3.8, 2, 0.8 },
+					offset = { 0, 1.6, 1.2 },
+					color = { 235, 235, 255 },
+					material = "Fabric",
+				},
+			},
+		},
+		crystal_lamp = {
+			name = "Crystal Lamp",
+			parts = {
+				{
+					size = { 1.2, 0.4, 1.2 },
+					offset = { 0, 0.2, 0 },
+					color = { 110, 105, 120 },
+					material = "Slate",
+				},
+				{
+					size = { 0.8, 2.4, 0.8 },
+					offset = { 0, 1.6, 0 },
+					color = { 110, 220, 255 },
+					material = "Neon",
+					light = true,
+				},
+			},
+		},
+		golden_fountain = {
+			name = "Golden Fountain",
+			parts = {
+				{
+					size = { 3.8, 1, 3.8 },
+					offset = { 0, 0.5, 0 },
+					color = { 110, 105, 120 },
+					material = "Slate",
+				},
+				{
+					size = { 3, 0.2, 3 },
+					offset = { 0, 1.05, 0 },
+					color = { 80, 170, 255 },
+					material = "Glass",
+				},
+				{
+					size = { 0.8, 2.4, 0.8 },
+					offset = { 0, 2, 0 },
+					color = { 255, 200, 50 },
+					material = "Neon",
+					light = true,
+				},
+			},
+		},
+		void_lantern = {
+			name = "Void Lantern",
+			parts = {
+				{
+					size = { 0.3, 3.4, 0.3 },
+					offset = { 0, 1.7, 0 },
+					color = { 40, 30, 60 },
+					material = "Metal",
+				},
+				{
+					size = { 1.2, 1.2, 1.2 },
+					offset = { 0, 3.6, 0 },
+					color = { 140, 60, 220 },
+					material = "Neon",
+					light = true,
+				},
+			},
+		},
+	},
+
+	-- Workbench recipes. Inputs: materials by id, and optionally a fruit
+	-- carrying a mutation. Output: blocks or items. Shown in full once the
+	-- player has owned every ingredient at least once.
+	recipes = {
+		{
+			id = "star_planks",
+			inputs = { star_wood = 2 },
+			output = { block = "star_plank", amount = 8 },
+		},
+		{
+			id = "moon_cloth",
+			inputs = { fiber = 2 },
+			output = { block = "moon_cloth", amount = 6 },
+		},
+		{
+			id = "rock_blocks",
+			inputs = { space_rock = 2 },
+			output = { block = "rock_block", amount = 6 },
+		},
+		{
+			id = "iron_blocks",
+			inputs = { star_iron = 1 },
+			output = { block = "iron_block", amount = 4 },
+		},
+		{
+			id = "crystal_blocks",
+			inputs = { star_crystal = 1 },
+			output = { block = "crystal_block", amount = 4 },
+		},
+		{
+			id = "glow_blocks",
+			inputs = { glow_spore = 2 },
+			output = { block = "glow_block", amount = 4 },
+		},
+		{
+			id = "void_blocks",
+			inputs = { void_shard = 1 },
+			output = { block = "void_block", amount = 2 },
+		},
+		{ id = "chair", inputs = { star_wood = 2 }, output = { item = "chair", amount = 1 } },
+		{ id = "table", inputs = { star_wood = 3 }, output = { item = "table", amount = 1 } },
+		{
+			id = "bed",
+			inputs = { star_wood = 3, fiber = 3 },
+			output = { item = "bed", amount = 1 },
+		},
+		{
+			id = "lamp",
+			inputs = { glow_spore = 2, star_iron = 1 },
+			output = { item = "lamp", amount = 1 },
+		},
+		{
+			id = "planter",
+			inputs = { space_rock = 2, glow_spore = 1 },
+			output = { item = "planter", amount = 1 },
+		},
+		{ id = "fence", inputs = { star_wood = 1 }, output = { item = "fence", amount = 2 } },
+		{
+			id = "door",
+			inputs = { star_wood = 3, star_iron = 1 },
+			output = { item = "door", amount = 1 },
+		},
+		{ id = "rug", inputs = { fiber = 4 }, output = { item = "rug", amount = 1 } },
+		{
+			id = "bookshelf",
+			inputs = { star_wood = 4 },
+			output = { item = "bookshelf", amount = 1 },
+		},
+		{
+			id = "sofa",
+			inputs = { fiber = 4, star_wood = 2 },
+			output = { item = "sofa", amount = 1 },
+		},
+		{
+			id = "crystal_lamp",
+			inputs = { star_crystal = 1, glow_spore = 1 },
+			output = { item = "crystal_lamp", amount = 1 },
+		},
+		{
+			id = "golden_fountain",
+			inputs = { space_rock = 4 },
+			mutatedFruit = "golden",
+			output = { item = "golden_fountain", amount = 1 },
+		},
+		{
+			id = "void_lantern",
+			inputs = { void_shard = 1, glow_spore = 2 },
+			mutatedFruit = "void",
+			output = { item = "void_lantern", amount = 1 },
+		},
+	},
 
 	build = {
 		cell = 4, -- studs per grid cell

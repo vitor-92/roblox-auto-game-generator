@@ -5,7 +5,8 @@
 --
 -- Remotes:
 --   Place(x, y, z, blockId, shape, rotation)  RemoteFunction -> { ok, error? }
---   Remove(x, y, z)                           RemoteFunction -> { ok, error? }
+--   PlaceItem(x, y, z, itemId, rotation)      RemoteFunction -> { ok, error? }
+--   Remove(x, y, z)                           RemoteFunction -> { ok, error? } (block or item)
 --   BuyBlocks(blockId)                        RemoteFunction -> { ok, error? } (one pack)
 -- House parts carry attributes Plot (index) and Cell ("x,y,z").
 
@@ -33,29 +34,72 @@ local function houseFolder(plot: Model): Folder
 	return folder
 end
 
+local function styled(part: BasePart, color: { number }, material: string, plot: Model, key: string)
+	part.Anchored = true
+	part.Color = Color3.fromRGB(color[1], color[2], color[3])
+	part.Material = (Enum.Material :: any)[material]
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	-- Every part carries its cell so a tap on any of them finds the piece.
+	part:SetAttribute("Plot", plot:GetAttribute("Index"))
+	part:SetAttribute("Cell", key)
+end
+
+-- Furniture: a model of boxes standing on the cell floor.
+local function drawItem(plot: Model, base: BasePart, key: string, placed: BuildRules.Placed)
+	local item = Config.items[placed.i :: string]
+	local x, y, z = BuildRules.parse(key)
+	if not item or not x or not y or not z then
+		return
+	end
+	local fx, fy, fz = BuildRules.cellFloor(Config, x, y, z)
+	local origin = base.CFrame
+		* CFrame.new(fx, fy, fz)
+		* CFrame.Angles(0, math.rad(90 * placed.r), 0)
+	local model = Instance.new("Model")
+	model.Name = key
+	for _, box in item.parts do
+		local part = Instance.new("Part")
+		part.Size = Vector3.new(box.size[1], box.size[2], box.size[3])
+		part.CFrame = origin * CFrame.new(box.offset[1], box.offset[2], box.offset[3])
+		part.CanCollide = not item.walkThrough
+		styled(part, box.color, box.material, plot, key)
+		if box.light then
+			local light = Instance.new("PointLight")
+			light.Color = part.Color
+			light.Range = 14
+			light.Brightness = 1.5
+			light.Parent = part
+		end
+		part.Parent = model
+	end
+	model.Parent = houseFolder(plot)
+end
+
 local function draw(plot: Model, key: string, placed: BuildRules.Placed)
 	local base = plot.PrimaryPart
-	local block = Config.blocks[placed.b]
-	local shape = Config.shapes[placed.s]
+	if not base then
+		return
+	end
+	if placed.i then
+		drawItem(plot, base, key, placed)
+		return
+	end
+	local block = Config.blocks[placed.b :: string]
+	local shape = Config.shapes[placed.s :: string]
 	local x, y, z = BuildRules.parse(key)
-	if not base or not block or not shape or not x or not y or not z then
+	if not block or not shape or not x or not y or not z then
 		return
 	end
 	local part: BasePart = if shape.wedge then Instance.new("WedgePart") else Instance.new("Part")
 	part.Name = key
-	part.Anchored = true
 	part.Size = Vector3.new(shape.size[1], shape.size[2], shape.size[3])
-	part.Color = Color3.fromRGB(block.color[1], block.color[2], block.color[3])
-	part.Material = (Enum.Material :: any)[block.material]
 	part.Transparency = block.transparency or 0
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
-	local lx, ly, lz = BuildRules.localCenter(Config, x, y, z, placed.s)
+	styled(part, block.color, block.material, plot, key)
+	local lx, ly, lz = BuildRules.localCenter(Config, x, y, z, placed.s :: string)
 	part.CFrame = base.CFrame
 		* CFrame.new(lx, ly, lz)
 		* CFrame.Angles(0, math.rad(90 * placed.r), 0)
-	part:SetAttribute("Plot", plot:GetAttribute("Index"))
-	part:SetAttribute("Cell", key)
 	part.Parent = houseFolder(plot)
 end
 
@@ -100,6 +144,33 @@ local function place(
 	return { ok = true }
 end
 
+local function placeItem(
+	player: Player,
+	x: number,
+	y: number,
+	z: number,
+	itemId: string,
+	rotation: number
+): { [string]: any }
+	local data = PlayerData.get(player)
+	local plot = PlotService.plotOf(player)
+	if not data or not plot then
+		return { ok = false, error = "Still loading" }
+	end
+	local err = BuildRules.itemError(Config, data.build, data.items, x, y, z, itemId, rotation)
+	if err then
+		return { ok = false, error = err }
+	end
+	local key = BuildRules.key(x, y, z)
+	local placed = { i = itemId, r = rotation }
+	data.items[itemId] -= 1
+	data.build[key] = placed
+	draw(plot, key, placed)
+	Telemetry.event(player, "build_item_" .. itemId)
+	GardenService.sendStats(player)
+	return { ok = true }
+end
+
 local function remove(player: Player, x: number, y: number, z: number): { [string]: any }
 	local data = PlayerData.get(player)
 	local plot = PlotService.plotOf(player)
@@ -112,7 +183,11 @@ local function remove(player: Player, x: number, y: number, z: number): { [strin
 		return { ok = false, error = "Nothing there" }
 	end
 	data.build[key] = nil
-	data.blocks[placed.b] = (data.blocks[placed.b] or 0) + 1
+	if placed.i then
+		data.items[placed.i] = (data.items[placed.i] or 0) + 1
+	else
+		data.blocks[placed.b] = (data.blocks[placed.b] or 0) + 1
+	end
 	local part = houseFolder(plot):FindFirstChild(key)
 	if part then
 		part:Destroy()
@@ -161,6 +236,16 @@ function BuildService.start()
 		Net.t.oneOf(shapeIds),
 		Net.t.integerRange(0, 3),
 	}, place, { rate = 8, burst = 12 })
+	local itemIds = {}
+	for id in Config.items do
+		table.insert(itemIds, id)
+	end
+	Net.handle(
+		"PlaceItem",
+		{ coordinate, level, coordinate, Net.t.oneOf(itemIds), Net.t.integerRange(0, 3) },
+		placeItem,
+		{ rate = 8, burst = 12 }
+	)
 	Net.handle("Remove", { coordinate, level, coordinate }, remove, { rate = 8, burst = 12 })
 	Net.handle("BuyBlocks", { Net.t.oneOf(blockIds) }, buyBlocks, { rate = 3, burst = 5 })
 

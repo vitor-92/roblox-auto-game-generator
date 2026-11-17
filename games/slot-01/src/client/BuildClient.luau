@@ -20,7 +20,8 @@ local TAP_PIXELS = 12
 local TAP_SECONDS = 0.35
 
 local player = Players.LocalPlayer
-local selectedBlock: string? = nil
+-- What taps place: a block kind (in the current shape) or a furniture item.
+local selected: { kind: string, id: string }? = nil
 local shapeIndex = 1
 local rotation = 0
 local removing = false
@@ -30,6 +31,7 @@ local palette: Frame
 local blockBar: ScrollingFrame
 local modeLabel: TextLabel
 local shopWindow: UIKit.Window
+local renderBlocks: () -> ()
 
 local function rgb(values: { number }): Color3
 	return Color3.fromRGB(values[1], values[2], values[3])
@@ -85,6 +87,17 @@ local function target(ray: Ray): (number?, number?, number?)
 	return BuildRules.cellAt(Config, lp.X, lp.Y, lp.Z)
 end
 
+local function selectedColor(): Color3
+	local pick = selected
+	if not pick then
+		return Color3.new(1, 1, 1)
+	end
+	if pick.kind == "block" then
+		return rgb(Config.blocks[pick.id].color)
+	end
+	return rgb(Config.items[pick.id].parts[1].color)
+end
+
 local function updateGhost(ray: Ray?)
 	local part = ghost
 	if not part then
@@ -96,20 +109,21 @@ local function updateGhost(ray: Ray?)
 	if ray then
 		x, y, z = target(ray)
 	end
-	if not base or not x or not y or not z or (not removing and not selectedBlock) then
+	if not base or not x or not y or not z or (not removing and not selected) then
 		part.Transparency = 1
 		return
 	end
-	local shapeId = if removing then "cube" else shape()
+	-- Items show as a slightly smaller box filling their cell.
+	local isItem = not removing and selected ~= nil and selected.kind == "item"
+	local shapeId = if removing or isItem then "cube" else shape()
 	local size = Config.shapes[shapeId].size
-	part.Size = Vector3.new(size[1], size[2], size[3]) + Vector3.new(0.1, 0.1, 0.1)
+	local shrink = if isItem then 0.4 else -0.1
+	part.Size = Vector3.new(size[1] - shrink, size[2] - shrink, size[3] - shrink)
 	local lx, ly, lz = BuildRules.localCenter(Config, x, y, z, shapeId)
 	part.CFrame = base.CFrame
 		* CFrame.new(lx, ly, lz)
 		* CFrame.Angles(0, math.rad(90 * rotation), 0)
-	part.Color = if removing
-		then Color3.fromRGB(255, 70, 70)
-		else rgb(Config.blocks[selectedBlock :: string].color)
+	part.Color = if removing then Color3.fromRGB(255, 70, 70) else selectedColor()
 	part.Transparency = 0.55
 end
 
@@ -119,10 +133,13 @@ local function act(ray: Ray)
 		return
 	end
 	local result
+	local pick = selected
 	if removing then
 		result = ClientState.invoke("Remove", x, y, z)
-	elseif selectedBlock then
-		result = ClientState.invoke("Place", x, y, z, selectedBlock, shape(), rotation)
+	elseif pick and pick.kind == "block" then
+		result = ClientState.invoke("Place", x, y, z, pick.id, shape(), rotation)
+	elseif pick then
+		result = ClientState.invoke("PlaceItem", x, y, z, pick.id, rotation)
 	else
 		UIKit.notify("Pick a block below first. Buy some in the Shop.", "info", 2)
 		return
@@ -132,7 +149,41 @@ local function act(ray: Ray)
 	end
 end
 
-local function renderBlocks()
+local function paletteButton(
+	order: number,
+	kind: string,
+	id: string,
+	name: string,
+	count: number,
+	color: Color3
+)
+	local isSelected = selected ~= nil
+		and selected.kind == kind
+		and selected.id == id
+		and not removing
+	local button = UIKit.button(blockBar, {
+		text = `{name}\nx{count}`,
+		textSize = 16,
+		color = if isSelected then UIKit.theme.primary else UIKit.theme.surface,
+		size = UDim2.fromOffset(120, 76),
+		anchor = Vector2.zero,
+		onClick = function()
+			selected = { kind = kind, id = id }
+			removing = false
+			renderBlocks()
+		end,
+	})
+	button.LayoutOrder = order
+	button.TextWrapped = true
+	local swatch = Instance.new("Frame")
+	swatch.Size = UDim2.new(1, -16, 0, 6)
+	swatch.Position = UDim2.new(0, 8, 1, -12)
+	swatch.BackgroundColor3 = color
+	swatch.BorderSizePixel = 0
+	swatch.Parent = button
+end
+
+renderBlocks = function()
 	for _, child in blockBar:GetChildren() do
 		if child:IsA("TextButton") then
 			child:Destroy()
@@ -142,44 +193,52 @@ local function renderBlocks()
 	if not stats then
 		return
 	end
-	local ids = {}
+	local entries = {}
 	for id, count in stats.blocks do
 		if count > 0 and Config.blocks[id] then
-			table.insert(ids, id)
+			table.insert(
+				entries,
+				{ kind = "block", id = id, name = Config.blocks[id].name, count = count }
+			)
 		end
 	end
-	table.sort(ids)
-	if selectedBlock and not table.find(ids, selectedBlock) then
-		selectedBlock = nil
+	for id, count in stats.items or {} do
+		if count > 0 and Config.items[id] then
+			table.insert(
+				entries,
+				{ kind = "item", id = id, name = Config.items[id].name, count = count }
+			)
+		end
 	end
-	for order, id in ids do
-		local block = Config.blocks[id]
-		local button = UIKit.button(blockBar, {
-			text = `{block.name}\nx{stats.blocks[id]}`,
-			textSize = 16,
-			color = if selectedBlock == id and not removing
-				then UIKit.theme.primary
-				else UIKit.theme.surface,
-			size = UDim2.fromOffset(120, 76),
-			anchor = Vector2.zero,
-			onClick = function()
-				selectedBlock = id
-				removing = false
-				renderBlocks()
-			end,
-		})
-		button.LayoutOrder = order
-		button.TextWrapped = true
-		local swatch = Instance.new("Frame")
-		swatch.Size = UDim2.new(1, -16, 0, 6)
-		swatch.Position = UDim2.new(0, 8, 1, -12)
-		swatch.BackgroundColor3 = rgb(block.color)
-		swatch.BorderSizePixel = 0
-		swatch.Parent = button
+	-- Blocks first, then furniture, each alphabetical.
+	table.sort(entries, function(a, b)
+		if a.kind ~= b.kind then
+			return a.kind == "block"
+		end
+		return a.name < b.name
+	end)
+	local pick = selected
+	if pick then
+		local still = false
+		for _, entry in entries do
+			still = still or (entry.kind == pick.kind and entry.id == pick.id)
+		end
+		if not still then
+			selected = nil
+		end
+	end
+	for order, entry in entries do
+		local color = if entry.kind == "block"
+			then rgb(Config.blocks[entry.id].color)
+			else rgb(Config.items[entry.id].parts[1].color)
+		paletteButton(order, entry.kind, entry.id, entry.name, entry.count, color)
 	end
 	local built = stats.built or 0
-	modeLabel.Text = (if removing then "Removing" else `Shape: {Config.shapes[shape()].name}`)
-		.. `   Blocks: {built}/{stats.maxBlocks}`
+	local mode = if removing
+		then "Removing"
+		elseif selected and selected.kind == "item" then "Furniture"
+		else `Shape: {Config.shapes[shape()].name}`
+	modeLabel.Text = `{mode}   Pieces: {built}/{stats.maxBlocks}`
 end
 
 local function renderShop()

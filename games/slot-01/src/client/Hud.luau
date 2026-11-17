@@ -10,6 +10,7 @@ local Hints = require(ReplicatedStorage.Shared.Hints)
 local UIKit = require(ReplicatedStorage.CommonClient.UIKit)
 local ClientState = require(script.Parent.ClientState)
 local BuildClient = require(script.Parent.BuildClient)
+local CraftClient = require(script.Parent.CraftClient)
 local ShopClient = require(script.Parent.ShopClient)
 
 local Hud = {}
@@ -146,6 +147,7 @@ function Hud.start()
 		{ text = "Sell", color = UIKit.theme.warning, action = ShopClient.sellAll },
 		{ text = "Garden", color = UIKit.theme.primary, action = ShopClient.goToGarden },
 		{ text = "Build", color = Color3.fromRGB(150, 90, 200), action = BuildClient.toggle },
+		{ text = "Craft", color = Color3.fromRGB(200, 120, 60), action = CraftClient.open },
 	}
 	-- A list layout stacks them: UIKit grows buttons to a touch minimum on
 	-- small screens, so fixed offsets would overlap.

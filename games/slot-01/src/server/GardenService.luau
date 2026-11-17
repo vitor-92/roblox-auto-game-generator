@@ -68,6 +68,8 @@ function GardenService.statsFor(player: Player): { [string]: any }?
 		mutated = data.mutated,
 		materials = data.materials,
 		blocks = data.blocks,
+		items = data.items,
+		discovered = data.discovered,
 		built = BuildRules.count(data.build),
 		maxBlocks = Config.build.maxBlocks,
 	}
@@ -156,6 +158,7 @@ function GardenService.addMaterial(player: Player, id: string, amount: number)
 		return
 	end
 	data.materials[id] = (data.materials[id] or 0) + amount
+	data.discovered[id] = true
 	Telemetry.event(player, "material_" .. id, amount)
 end
 
@@ -191,6 +194,9 @@ local function harvestOne(
 	end
 	local fruit, after = GardenRules.harvest(Config, tile, os.time(), random:NextNumber())
 	table.insert(data.fruits, fruit)
+	for _, mutation in fruit.m do
+		data.discovered["mut:" .. mutation] = true
+	end
 	data.tiles[tostring(index)] = after
 	data.harvested += 1
 	local material = Config.plants[tile.p].material
@@ -335,6 +341,17 @@ local function onLoaded(player: Player, data: { [string]: any })
 	for key, tile in data.tiles do
 		if not Config.plants[tile.p] then
 			data.tiles[key] = nil
+		end
+	end
+	-- Discoveries reveal recipes; backfill from what the player owns.
+	for id, count in data.materials do
+		if count > 0 then
+			data.discovered[id] = true
+		end
+	end
+	for _, fruit in data.fruits do
+		for _, mutation in fruit.m do
+			data.discovered["mut:" .. mutation] = true
 		end
 	end
 	GardenService.onboard(player, "joined")

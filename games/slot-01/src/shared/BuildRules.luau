@@ -5,7 +5,8 @@
 -- 0 (ground) up to levels-1. Positions are in the plot's local space,
 -- relative to the plot Base center (whose top face is at +0.5).
 
-export type Placed = { b: string, s: string, r: number }
+-- A block (b = blockId, s = shape) or a furniture item (i = itemId).
+export type Placed = { b: string?, s: string?, i: string?, r: number }
 
 local BuildRules = {}
 
@@ -120,6 +121,52 @@ function BuildRules.placeError(
 		return "Block limit reached"
 	end
 	return nil
+end
+
+-- Why a furniture item cannot be placed, or nil when it can. Items share
+-- the grid and the limit with blocks.
+function BuildRules.itemError(
+	config: any,
+	build: { [string]: Placed },
+	items: { [string]: number },
+	x: number,
+	y: number,
+	z: number,
+	itemId: string,
+	rotation: number
+): string?
+	if not config.items[itemId] then
+		return "Unknown item"
+	end
+	if not isInteger(rotation) or rotation < 0 or rotation > 3 then
+		return "Bad rotation"
+	end
+	if not BuildRules.inBounds(config, x, y, z) then
+		return "Build inside your house area"
+	end
+	if build[BuildRules.key(x, y, z)] then
+		return "Something is already there"
+	end
+	if (items[itemId] or 0) < 1 then
+		return `No {config.items[itemId].name} left`
+	end
+	if BuildRules.count(build) >= config.build.maxBlocks then
+		return "Block limit reached"
+	end
+	return nil
+end
+
+-- Local position of the floor center of a cell (items stand on it).
+function BuildRules.cellFloor(
+	config: any,
+	x: number,
+	y: number,
+	z: number
+): (number, number, number)
+	local cell = config.build.cell
+	local area = config.map.buildArea
+	local left = area.centerX - area.size / 2
+	return left + (x + 0.5) * cell, GROUND + y * cell, -area.size / 2 + (z + 0.5) * cell
 end
 
 return BuildRules
