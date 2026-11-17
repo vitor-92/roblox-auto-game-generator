@@ -19,7 +19,7 @@ Trazido do repositório `hortigang` em 2026-11-17 (ele não tinha nenhum commit)
 - [x] Fase 7, parte 1: versão 13 publicada ao vivo em 2026-11-17, com autorização do usuário (antes, todos os módulos do servidor carregaram sem erro num servidor real na nuvem). Modo padrão da tela inicial: Guerra de Comida
 - [x] Heróis novos do original (2026-11-17): os 4 robôs agrícolas do PR #46 (Enfardadeira, Irrigador, Colheitadeira, Semeadeira) com 12 skins, kits, IA de bot, projéteis, zona de chuva, efeitos e testes (305 testes da sim). A facção Bichos do original (#61 a #63) ficou de fora por decisão do usuário: nada de animais num jogo de briga. Pelo mesmo motivo a skin Carona do Gato virou Faxina Disco (`vacuum-disco`). Versão 14 no ar. Lista do resto que falta trazer em `docs/GAP.md`
 - [x] Visual novo (2026-11-17, versão 16 no ar): os 17 heróis, todas as skins e as unidades da Colheita refeitos no estilo "boneco de blocos" da arte dos anúncios (`assets/ads/final`), com regras em `docs/ART-STYLE.md` e peças comuns em `Models/parts.luau`; menos peças que antes (40 a 144 por modelo). Sem animais no jogo (decisão do usuário: briga contra animal é violência contra animal): Minhoca, Corvo e Lesma Rainha da Colheita viraram Mato Bravo, Espantalhinho e Espantalho Rei (ids internos iguais); a skin Ovelha Clonada virou Clone Dourado (`cloner-gold`); papagaio, corvo do espantalho e minhocas do chão saíram. Pacotes de Sementes Mágicas por Robux criados no universo (100, 500+50, 1000+200, 2000+600 por 80, 400, 800, 1600 Robux)
-- [ ] Fase 7, parte 2: abrir o universo ao público (decisão do usuário; antes: ícone, miniaturas, texto da página em `docs/STORE.md`, produtos de Sementes Mágicas, teste em celular)
+- [x] Fase 7, parte 2: universo aberto ao público pelo usuário em 2026-11-17, com anúncios no Roblox Ads aguardando aprovação
 - [ ] Porta de entrada revisada em 2026-11-17 (`portfolio/ideas/hortigang.md`), ainda só no conceito: Batata Quente em todos contra todos com 8 jogadores e rodadas de 90 s, entrada direta na arena sem menu nem tutorial antes, cabeça e acessórios do avatar do Roblox no herói, replay em câmera lenta da última explosão, modos 3 contra 3 liberados depois da terceira rodada. Construir só depois de o usuário decidir e de o jogo atual rodar no Studio
 - [ ] Monetização revisada em 2026-11-17 (`portfolio/ideas/hortigang.md`), ainda só no conceito: Passe da Horta com missões diárias e semanais, compras de fim de partida (dobrar recompensa), Adubo de Recompensa, Festa da Colheita, loja diária, cosméticos novos (emotes animados, rastros, efeitos de nocaute, poses), skins de temporada, numeradas e de rank, bônus de passe em grupo, presentes, assinatura Clube da Horta. Nada disso dá poder em combate. Construir só depois de o usuário decidir o destino do jogo
 
@@ -29,7 +29,7 @@ Nenhum.
 
 ## Métricas
 
-Sem dados; versão 13 no ar desde 2026-11-17, universo ainda privado. Conferir com `./scripts/metrics.ps1 05-hortigang`.
+- 2026-11-17 (dia do lançamento, só o usuário jogando): 1 jogador, 4 sessões, 10,6 min de média, 2 partidas de Guerra de Comida, 0 erros. Gravação das métricas em produção confirmada. Ler todo dia com `./scripts/metrics.ps1 05-hortigang`.
 
 ## Bugs
 

@@ -4,6 +4,6 @@
     {"slot": "02-daily-tower", "universeId": 10776782613, "placeId": 78916184303270, "status": "building", "game": "Daily Tower", "gameKey": "dailytower", "since": null},
     {"slot": "03-rocket-yard", "universeId": 10776782741, "placeId": 110990629033915, "status": "building", "game": "Rocket Yard", "gameKey": "rocketyard", "since": null},
     {"slot": "04-nonsenseauto", "universeId": 10776776463, "placeId": 113719741107278, "status": "building", "game": "Nonsenseauto", "gameKey": "nonsenseauto", "since": null},
-    {"slot": "05-hortigang", "universeId": 10776791858, "placeId": 80997526112918, "status": "building", "game": "HortiGang", "gameKey": "hortigang", "since": null}
+    {"slot": "05-hortigang", "universeId": 10776791858, "placeId": 80997526112918, "status": "live", "game": "HortiGang", "gameKey": "hortigang", "since": null}
   ]
 }

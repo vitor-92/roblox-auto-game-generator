@@ -74,5 +74,6 @@ Nenhum aberto.
 - 2026-11-17: HortiGang versão 13 publicada ao vivo (pedido do usuário), com Guerra de Comida como modo padrão. Conferido: os 7 modos e os 13 heróis do original já estavam todos no port; os únicos heróis fora são duas ideias "para depois" do design original (Abobrinha Ninja, Batata que vira torre). Universo segue privado.
 - 2026-11-17: HortiGang ganha os 4 robôs agrícolas do original (17 heróis), sem a facção de animais do original e sem a skin do gato (decisão do usuário: nada de violência contra animais). Versão 14 no ar. O que mais falta trazer do original está em `games/05-hortigang/docs/GAP.md`.
 - 2026-11-17: HortiGang com visual novo em todos os modelos (estilo da arte dos anúncios), sem nenhum animal no jogo, e com os 4 pacotes de Sementes Mágicas por Robux criados. Versão 16 no ar.
+- 2026-11-17: HortiGang aberto ao público pelo usuário, com anúncios aguardando aprovação; slot 05 passa a `live`. Métricas gravando em produção.
 - 2026-11-17: idioma dos jogos (decisão do usuário): inglês como base, com traduções para português e espanhol antes do lançamento.
 - Regra adotada: nada que o cliente controla (velocidade, posição) basta para pagar moedas; pagamentos sempre têm teto ou dependem de checagem no servidor.
