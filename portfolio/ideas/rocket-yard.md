@@ -6,7 +6,7 @@ slot: 03-rocket-yard
 genre: space program tycoon
 author: Claude
 date: 2026-11-17
-viability: C
+viability: B
 requirements:
   original: yes
   allAges: yes
@@ -17,12 +17,12 @@ requirements:
   serverAuthority: yes
   artFeasible: yes
 scores:
-  icon: 1
+  icon: 2
   shareable: 2
-  market: 1
-  firstMinutes: 2
+  market: 2
+  firstMinutes: 1
   comeBack: 3
-  friends: 2
+  friends: 3
   depth: 2
   repeatable: 3
   ceiling: 2
@@ -34,102 +34,108 @@ prediction:
 
 # Rocket Yard
 
-Plano detalhado em `games/03-rocket-yard/PLAN.md`, escrito antes destes critérios. Revisado duas vezes em 2026-11-17: primeiro em motivo para voltar e compras repetíveis, depois em jogar com amigos e teto de gasto; se a ideia for escolhida, o `PLAN.md` precisa ser atualizado com elas antes de construir.
+Só conceito; nada construído. O `games/03-rocket-yard/PLAN.md` descreve a primeira versão (tycoon com foguete individual) e precisa ser reescrito se esta ideia for escolhida.
 
 ## Gancho
 
-Monte um foguete, lance e veja ele subir para o servidor inteiro; a altitude vira dinheiro, e cada órbita alcançada abre expedições que trazem peças raras enquanto você está fora.
+O servidor inteiro constrói UM foguete e todo mundo embarca nele: 10 jogadores agarrados num foguete torto, feito de peças que cada um trouxe, subindo até explodir ou chegar à Lua.
+
+No ícone: um foguete absurdo, remendado com peças que não combinam, coberto de avatares agarrados do lado de fora, com um pedaço já pegando fogo e a Lua ao fundo. Nome de loja em inglês: "One Rocket".
 
 ## Ciclo principal
 
-1. Montar o foguete (motor, tanque, ponta, propulsores).
-2. Lançar; acertar a separação de estágios para ganhar altitude.
-3. Receber dinheiro e ciência; comprar peças e máquinas.
-4. Ao alcançar órbita ou mais, mandar uma sonda numa expedição com tempo real.
-5. Voltar quando a expedição termina: ciência, peças raras e plantas de peças que não se compram.
+Rodadas de cerca de 4 minutos, uma atrás da outra, no mesmo servidor de até 10 jogadores:
 
-## Mudanças propostas (2026-11-17)
+1. **Montagem (75 segundos).** Há uma plataforma no centro com um foguete vazio de 12 encaixes. Cada jogador corre até a própria bancada, pega uma peça da sua coleção (motor, tanque, propulsor lateral, asa, ponta) e encaixa onde quiser no foguete de todos. Um painel mostra o empuxo, o peso e o equilíbrio do foguete mudando a cada peça. Quem entra no meio de uma rodada pega a montagem seguinte; o tutorial são três dicas na tela durante a primeira montagem.
+2. **Embarque (15 segundos).** Todos sobem no foguete: quem trouxe peça tem um assento nela; os outros se agarram do lado de fora.
+3. **Voo (60 a 90 segundos).** A altitude é calculada no servidor a partir das peças. Nas separações de estágio, cada jogador com assento tem uma barra de tempo para acertar; quanto mais gente acerta junto, mais o foguete sobe. Foguete desequilibrado entorta, perde peças e pode explodir no ar, com os jogadores voando para todo lado.
+4. **Resultado.** O placar mostra a altitude do servidor, o recorde do dia e quanto cada peça contribuiu. Todos ganham ciência e moedas pela altitude; quem acertou as separações e quem trouxe as melhores peças ganha mais.
+5. Com a ciência, cada jogador compra e melhora as próprias peças (10 níveis por tipo) para trazer coisa melhor na próxima rodada.
 
-### Para o motivo para voltar
+Marcos de altitude do servidor (10 km, 100 km, órbita, Lua, Marte) liberam peças novas na loja de todos que estavam a bordo.
 
-1. **Expedições com tempo real.** Cada destino alcançado libera expedições de sonda (30 min, 2 h, 8 h) que correm com o jogador fora do jogo. Voltam com ciência, combustível especial e, com chance mostrada antes de partir, plantas de peças raras que não existem na loja. Começa com 1 espaço de sonda; mais espaços vêm de marcos e de passe. É o mesmo gancho do crescimento offline do Star Garden, que reaproveita o código de tempo (`os.time`, prontidão, coleta).
-2. **Janelas de lançamento globais.** A cada 2 horas, uma janela de 15 minutos para um destino (Lua, Marte...) igual em todos os servidores, calculada pelo relógio como o estoque do Star Garden. Lançamentos nessa janela rendem o dobro de ciência para aquele destino. Cria hora marcada e servidor cheio de lançamentos ao mesmo tempo.
-3. **Contratos diários.** Três contratos por dia, iguais para todos ("chegue a 80 km com só dois estágios", "5 separações perfeitas seguidas"), que pagam ciência e plantas de peças. Sequência de dias com bônus crescente (`DailyReward` já existe na base).
+## Motivo para voltar
 
-A fábrica continua como renda de base, com o teto de ausência de 4 horas.
-
-### Para compras repetíveis
-
-| Produto | Tipo | Preço (Robux) | Por que é repetível |
-|---|---|---|---|
-| Terminar expedição agora | Produto | 19 a 49 | Escalado ao tempo restante; aparece a cada expedição |
-| Espaço extra de sonda | Game pass | 199 | Duas sondas ao mesmo tempo |
-| Combustível premium | Produto | 39 | Próximos cinco lançamentos com 50% a mais de altitude (já no plano) |
-| Prolongar janela | Produto | 49 | Mais 10 minutos de janela para o servidor inteiro, com anúncio do comprador |
-| Pular contrato | Produto | 19 | Troca um contrato do dia pelo próximo da lista fixa (nada sorteado) |
-| Impulso do servidor | Produto | 129 | Já no plano |
-| Pacote de dinheiro | Produto | 49 / 149 / 399 | Escalado à renda atual (já no plano) |
-| Encher o megafoguete | Produto | 79 | Completa o que falta para o servidor inteiro, com anúncio do comprador |
-| Itens da Galeria Exclusiva | Produto | 25 a 299 | Acabamentos e plataformas com preço fixo |
-
-Sem itens aleatórios pagos: a chance de planta rara vem só da expedição jogada, mostrada antes de partir; o Robux só encurta o tempo. O placar de altitude continua separando lançamentos com combustível premium.
+- **Expedições de sonda:** quem já chegou a um destino a bordo pode mandar sondas para lá (30 min, 2 h, 8 h), que correm com o jogador fora do jogo e voltam com ciência e, com chance mostrada antes de partir, plantas de peças raras que não existem na loja.
+- **Janela de lançamento:** a cada 2 horas, na hora cheia, uma janela de 15 minutos para um destino, igual em todos os servidores, em que a ciência vale o dobro.
+- **Contrato do dia:** um desafio diário para o servidor inteiro ("cheguem a 80 km com só dois motores"), com sequência de dias.
+- **Recorde do dia:** a maior altitude de cada servidor entra num placar mundial que zera à meia-noite.
 
 ## Jogar com amigos
 
-Mudanças propostas em 2026-11-17 (segunda revisão), para o jogo ser melhor em grupo:
+O jogo não existe sozinho: o foguete é de todos e a altitude depende de quantos acertam a separação juntos. Um grupo de amigos que combina as peças (um traz os motores, outro os tanques) sobe mais que estranhos que encaixam qualquer coisa. O botão "chamar tripulação" fica no painel da plataforma durante a montagem, e quem entra pelo perfil de um amigo cai no foguete dele. Com menos de 3 jogadores, tripulantes robôs preenchem os encaixes vazios com peças básicas.
 
-1. **Lançamento em tripulação.** De 2 a 4 jogadores sobem na mesma plataforma e montam um foguete só: cada um contribui com a peça de um encaixe (motor de um, tanque de outro). Na subida, todos precisam acertar a separação de estágio ao mesmo tempo; a sincronia dá bônus de altitude. Todos recebem a recompensa inteira, mais 25% por tripulante. Um botão "Chamar tripulação" manda o convite do Roblox para os amigos.
-2. **Megafoguete do servidor.** Na praça central há um foguete gigante que o servidor inteiro abastece doando combustível e ciência. Quando enche, sai um lançamento que todos assistem juntos, com contagem regressiva, e todos os que doaram ganham recompensa e chance de planta rara.
-3. **Emprestar peça.** Visitando a base de um amigo, dá para emprestar uma peça por um lançamento. Quem empresta ganha parte da ciência.
-4. **Contratos de dupla.** Um dos três contratos diários só se completa em tripulação.
+## Momentos compartilháveis
 
-Os outros jogadores continuam vendo cada lançamento e o placar de recordes; as janelas globais concentram lançamentos no mesmo momento.
+Toda rodada termina num lançamento que todos assistem de dentro: o foguete que entorta e explode a 200 metros, o estranho que encaixou três asas do mesmo lado, a separação perfeita de dez pessoas que leva o servidor à Lua pela primeira vez. No fim, um replay de 8 segundos do melhor momento do voo passa para todos.
 
-## O que há para exibir (teto de gasto)
+## Monetização
 
-Mudanças propostas em 2026-11-17 (segunda revisão), para existir status visível e disputado:
+Nada aleatório é vendido por Robux. O placar mundial separa voos com combustível premium.
 
-1. **Acabamentos de foguete com raridade.** As expedições trazem pinturas, chamas coloridas e rastros em cinco raridades. O acabamento aparece no foguete, na plataforma e no céu durante o lançamento, com a etiqueta de raridade visível para o servidor.
-2. **Hangar de exibição.** Cada base tem um hangar aberto a visitantes, com os foguetes-troféu do jogador (um por destino alcançado) e os acabamentos raros expostos.
-3. **Placar semanal por destino** com o nome que o jogador deu ao foguete.
-4. **Galeria Exclusiva (Robux).** Pinturas, rastros e plataformas temáticas que só existem por compra direta, com preço fixo e nome visíveis (25 a 299 Robux), e itens de temporada que não voltam. Nada sorteado.
-5. **Trocas de acabamentos** entre jogadores, depois do lançamento, com proteção contra golpes.
+Compras repetíveis, ligadas à rodada:
 
-## Público
+| Produto | Preço (Robux) | Quando aparece |
+|---|---|---|
+| Combustível premium | 39 | Na montagem: +50% de altitude para o foguete de todos neste voo, com anúncio de quem pagou |
+| Consertar em voo | 15 | Quando o foguete começa a quebrar: segura a peça por mais um estágio, para todos |
+| Segunda peça | 19 | Na montagem: o jogador encaixa duas peças nesta rodada em vez de uma |
+| Terminar expedição agora | 19 a 49 | A cada expedição, escalado ao tempo restante |
+| Prolongar a janela | 49 | Mais 10 minutos de janela para o servidor inteiro |
+| Pacote de ciência | 49 / 149 / 399 | Escalado ao nível das peças do jogador |
 
-Tema espacial e engenharia agradam a 16+ e adultos; visual de foguete e explosões leves continua liberado para todas as idades.
+Passes: espaço extra de sonda (199), assento VIP com efeito no lançamento (249).
+
+Para exibir: acabamentos de peça em cinco raridades (pinturas, chamas coloridas, rastros), vindos das expedições; a peça com acabamento raro aparece no foguete de todos, com o nome do dono. Galeria Exclusiva com acabamentos de preço fixo (25 a 299 Robux) e itens de temporada. Placa no hangar de cada jogador com os destinos alcançados.
+
+## Mercado
+
+Jogos de construir um veículo e ver até onde ele vai são um gênero grande e antigo no Roblox (construir barco, avião, foguete), e em todos cada jogador constrói o seu, sozinho ou com um amigo. Este jogo tira a construção individual: há um foguete por servidor, montado por todos em 75 segundos e pilotado por todos, em rodadas curtas de festa. O que se leva para casa não é o veículo, são as peças.
 
 ## Arte e custo
 
-Foguetes, plataformas, hangar e sondas de formas simples; acabamentos são cor, material e partículas; cenário por camadas com céu e partículas. Expedições e contratos são telas e tabelas, sem modelos novos. Reaproveita da base: `PlayerData`, `DailyReward`, `Leaderboard`, `Monetization`, `UIKit`; do Star Garden, a lógica de tempo real, janela global e "terminar agora".
-
+Peças de formas simples (cilindros, cones, asas), partículas de fogo e fumaça, cenário por camadas de céu. A altitude sai de uma fórmula no servidor, sem depender da física do motor; a quebra do foguete é um efeito visual decidido pelo servidor. Saem do conceito anterior a fábrica, o foguete individual e as bases por jogador. Reaproveita da base: perfis, recompensa diária, placares, monetização, interface; do Star Garden, a lógica de tempo real (expedições), a janela global e os terrenos em volta de uma praça.
 
 ## Notas
 
-Critérios v2, nota às cegas de 2026-11-17: um agente novo recebeu só o conceito e as âncoras, sem notas nem histórico. Nota 69,3: aquisição 13,3 de 30 (passa o portão de 12 por pouco), retenção 34,3 de 45, receita 21,7 de 25. Faixa de revisar, a 0,7 do corte de protótipo.
+Critérios v2, segunda nota às cegas, de 2026-11-17, depois da terceira revisão (agente novo, só com o conceito e as âncoras). Nota 75,3: aquisição 20 de 30, retenção 33,7 de 45, receita 21,7 de 25. Os três portões passam. Faixa de protótipo, 5,3 acima do corte.
 
-| Critério | Proponente (antes da revisão) | Às cegas (vale) | Justificativa do avaliador |
+| Critério | 1ª nota às cegas | Agora | Justificativa do avaliador |
 |---|---|---|---|
-| Promessa no ícone | 2 | 1 | "Monte, lance, distância vira dinheiro" já é a promessa de jogos de construir e lançar; genérica do gênero |
-| Momentos compartilháveis | 2 | 2 | Megafoguete, separação sincronizada e planta rara rendem clipe de vez em quando |
-| Momento do mercado | 2 | 1 | Tycoon cheio e a onda de "construa e lance" já passou do pico; o diferencial é de sistema, não de clique |
-| Primeiros 3 minutos | 2 | 2 | Lançar cabe em 1 minuto, mas sozinho |
-| Motivo para voltar | 2 | 3 | Expedições offline, janela a cada 2 h e contratos com sequência; prova: Grow a Garden |
-| Jogar com amigos | 1 | 2 | Tripulação, empréstimo e megafoguete são opcionais; o ciclo base é solo |
-| Profundidade | 2 | 2 | Semanas de progressão; trocas só depois, sem metajogo |
-| Compras repetíveis | 3 | 3 | Terminar expedição a cada ciclo; prova: Grow a Garden |
-| Teto de gasto | 1 | 2 | Raridade exibida no foguete e no hangar, mas não disputada sem trocas |
+| Promessa no ícone | 1 | 2 | Foguete remendado, coberto de avatares e pegando fogo se distingue dos ícones de "construa seu foguete"; "um foguete por servidor" não se lê numa imagem, então não é 3 |
+| Momentos compartilháveis | 2 | 2 | Lançamento em grupo a cada 4 min, mas a quebra é efeito decidido por fórmula, não caos físico; sem prova de que gera clipes sozinho |
+| Momento do mercado | 1 | 2 | Gênero de construir veículo é grande e cheio; trocar a construção individual por um foguete coletivo em rodadas é diferença estrutural. Incerteza declarada |
+| Primeiros 3 minutos | 2 | 1 | Quem entra no meio da rodada espera até cerca de 2,5 min parado; o primeiro lançamento próprio só vem depois da montagem e do embarque |
+| Motivo para voltar | 3 | 3 | Sondas offline, janela a cada 2 h, contrato diário e placar que zera. Prova citada: Grow a Garden |
+| Jogar com amigos | 2 | 3 | O foguete é de todos, a altitude depende de acertos simultâneos e o convite fica na montagem. Prova citada: 99 Nights in the Forest |
+| Profundidade | 2 | 2 | Semanas; a habilidade por rodada é rasa (uma peça e uma barra de tempo) |
+| Compras repetíveis | 3 | 3 | Combustível e segunda peça na montagem, conserto em voo, terminar expedição. Prova citada: Grow a Garden |
+| Teto de gasto | 2 | 2 | Acabamentos raros visíveis no foguete de todos; sem disputa pela raridade |
 
-Nenhum critério difere em 2 pontos ou mais. A revisão subiu jogar com amigos e teto de gasto de 1 para 2, como pretendido. O avaliador cita Build a Plane como jogo que já usa a mesma promessa; não confirmamos isso em fonte.
+Os dois focos pedidos subiram: promessa no ícone e momento do mercado, de 1 para 2. Jogar com amigos também subiu, de 2 para 3. Em troca, primeiros 3 minutos caiu de 2 para 1: o formato de rodadas deixa parado quem entra no meio de uma.
 
-Ponto fraco real, segundo o avaliador: aquisição. O que diferencia o conceito (expedições, janelas, tripulação) não aparece no ícone nem no primeiro minuto. Para passar de 70, o ícone precisa prometer algo próprio (por exemplo, o lançamento em tripulação ou o megafoguete do servidor como imagem principal) e a tripulação precisa fazer parte do ciclo, não ser bônus. Viabilidade C.
+Ressalvas do avaliador:
+
+- A primeira sessão é o ponto mais fraco, justamente no segundo critério de maior peso.
+- O conceito depende de servidor cheio; com pouca gente vira um foguete de robôs, e um jogo novo começa assim.
+- A sabotagem de peças não tem solução definida.
+- O voo é uma fórmula mais uma barra de tempo: pode cansar rápido e render clipes menos engraçados do que o texto promete.
+
+As provas citadas não foram confirmadas em fonte por nós.
 
 ## Riscos
 
-- **Escopo:** subiu com expedições e contratos. Mitigação: M1 só com lançamento e peças; expedições no M2 (o que segura o jogador), contratos no M3.
-- **Voo repetitivo:** se lançar cansar, as expedições viram o jogo e o foguete vira só a porta de entrada. Medir lançamentos por sessão e abandono no voo.
-- **Concorrência com o Star Garden:** os dois jogos agora usam cronômetro offline como gancho. Bom para reaproveitar código, mas o portfólio fica menos diverso; se o Star Garden provar o gancho, o Rocket Yard herda a lição.
+- Com poucos jogadores no servidor, o foguete de todos vira um foguete de robôs; o jogo depende de servidor cheio.
+- Um jogador pode sabotar de propósito (encaixar tudo do mesmo lado). Pode ser engraçado ou irritante; precisa de voto para remover peça ou de limite por jogador.
+- Rodada após rodada do mesmo voo pode cansar; os marcos, os contratos e as peças novas precisam variar o voo.
+- Nada foi construído nem testado.
+
+## Resultado
 
 ## Decisão
 
 2026-11-17: segunda revisão do conceito (jogar com amigos e teto de gasto) e primeira nota às cegas: 69,3, faixa de revisar. Não construir ainda. Próximo passo, se o usuário quiser insistir na ideia: refazer o gancho para a aquisição (ícone e primeiro minuto em torno da tripulação ou do megafoguete) e pedir nova nota às cegas. Se aprovado um dia, atualizar `games/03-rocket-yard/PLAN.md` antes do M1.
+
+2026-11-17, terceira revisão (pedido do usuário, foco em promessa no ícone e momento do mercado): o centro do jogo muda de um tycoon com foguete individual para um foguete por servidor, montado e pilotado por todos em rodadas de 4 minutos ("One Rocket"); saem a fábrica, o foguete individual e as bases por jogador; ficam expedições, janela, contrato (agora do servidor) e acabamentos. Viabilidade de C para B. Nota de 69,3 para 75,3, faixa de protótipo; primeiros 3 minutos caiu para 1.
+
+Próximo passo: a ideia está pronta para o usuário decidir. Se seguir, o plano do jogo precisa resolver a entrada no meio da rodada antes de tudo (por exemplo, quem chega embarca do lado de fora do voo em curso, ou faz um lançamento de treino sozinho enquanto espera), definir a regra contra sabotagem e reescrever o `games/03-rocket-yard/PLAN.md`, que ainda descreve o tycoon antigo.

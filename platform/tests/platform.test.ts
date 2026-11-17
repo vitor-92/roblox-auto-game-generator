@@ -104,7 +104,6 @@ describe("ideas and criteria", () => {
     expect(ideas.get("meteor-rush")?.verdict).toBe("discard");
     expect(ideas.get("meteor-rush")?.failedGates).toContain("Aquisição");
     // Candidates move as their concepts are revised; only calibration games are pinned.
-    expect(ideas.get("rocket-yard")?.verdict).toBe("review");
     for (const idea of ideas.values()) {
       expect(idea.missingScores).toEqual([]);
       expect(idea.failedRequirements).toEqual([]);
