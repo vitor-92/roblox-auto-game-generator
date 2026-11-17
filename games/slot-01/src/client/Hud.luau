@@ -126,15 +126,28 @@ function Hud.start()
 		{ text = "Sell", color = UIKit.theme.warning, action = ShopClient.goToMarket },
 		{ text = "Garden", color = UIKit.theme.primary, action = ShopClient.goToGarden },
 	}
+	-- A list layout stacks them: UIKit grows buttons to a touch minimum on
+	-- small screens, so fixed offsets would overlap.
+	local column = Instance.new("Frame")
+	column.Name = "Shortcuts"
+	column.BackgroundTransparency = 1
+	column.Position = UDim2.fromOffset(16, 196)
+	column.Size = UDim2.fromOffset(150, 0)
+	column.AutomaticSize = Enum.AutomaticSize.Y
+	local stack = Instance.new("UIListLayout")
+	stack.Padding = UDim.new(0, 8)
+	stack.SortOrder = Enum.SortOrder.LayoutOrder
+	stack.Parent = column
+	column.Parent = gui
 	for position, shortcut in shortcuts do
-		UIKit.button(gui, {
+		local button = UIKit.button(column, {
 			text = shortcut.text,
 			color = shortcut.color,
-			position = UDim2.fromOffset(16, 196 + (position - 1) * 64),
 			anchor = Vector2.zero,
 			size = UDim2.fromOffset(150, 54),
 			onClick = shortcut.action,
 		})
+		button.LayoutOrder = position
 	end
 
 	local order = sortedPlants()

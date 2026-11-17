@@ -106,6 +106,8 @@ function PlotService.assign(player: Player): Model?
 	local label = ownerLabel(plot)
 	if label then
 		label.Text = `{player.DisplayName}'s Garden`
+		local billboard = label.Parent :: BillboardGui
+		billboard.Enabled = true
 	end
 	player:SetAttribute("Plot", plot:GetAttribute("Index"))
 	PlotService.onAssigned(player, plot)
@@ -121,7 +123,9 @@ local function release(player: Player)
 	plot:SetAttribute("Owner", 0)
 	local label = ownerLabel(plot)
 	if label then
-		label.Text = "Empty plot"
+		label.Text = ""
+		local billboard = label.Parent :: BillboardGui
+		billboard.Enabled = false
 	end
 	local tiles = plot:FindFirstChild("Tiles")
 	if tiles then

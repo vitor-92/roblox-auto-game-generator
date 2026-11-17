@@ -100,23 +100,37 @@ local function buildPlot(parent: Instance, index: number)
 	model:SetAttribute("Index", index)
 	model:SetAttribute("Owner", 0)
 
+	-- Invisible anchor for the plot's local space (spawn point, layout).
 	local base = part({
 		Name = "Base",
 		Size = Vector3.new(map.plotSize[1], 1, map.plotSize[2]),
 		CFrame = origin * CFrame.new(0, 0.5, 0),
-		Color = Color3.fromRGB(70, 140, 80),
-		Material = Enum.Material.Grass,
+		Transparency = 1,
+		CanCollide = false,
+		CanQuery = false,
+		CanTouch = false,
 	})
 	base.Parent = model
 	model.PrimaryPart = base
 
+	-- The visible ground is two slabs side by side, never stacked: stacked
+	-- surfaces this close flicker (z-fighting) from a distance.
+	local split = map.buildArea.centerX - map.buildArea.size / 2
+	local left, right = -map.plotSize[1] / 2, map.plotSize[1] / 2
+	local garden = part({
+		Name = "GardenGround",
+		Size = Vector3.new(split - left, 1, map.plotSize[2]),
+		CFrame = origin * CFrame.new((left + split) / 2, 0.5, 0),
+		Color = Color3.fromRGB(70, 140, 80),
+		Material = Enum.Material.Grass,
+	})
+	garden.Parent = model
 	local build = part({
 		Name = "BuildArea",
-		Size = Vector3.new(map.buildArea.size, 0.2, map.buildArea.size),
-		CFrame = origin * CFrame.new(map.buildArea.centerX, 1.1, 0),
+		Size = Vector3.new(right - split, 1, map.plotSize[2]),
+		CFrame = origin * CFrame.new((split + right) / 2, 0.5, 0),
 		Color = Color3.fromRGB(95, 160, 100),
 		Material = Enum.Material.Grass,
-		CanCollide = false,
 	})
 	build.Parent = model
 
@@ -127,7 +141,12 @@ local function buildPlot(parent: Instance, index: number)
 		Color = Color3.fromRGB(110, 80, 60),
 	})
 	post.Parent = model
-	sign(post, "Empty plot", Color3.new(1, 1, 1), 5).Name = "OwnerLabel"
+	-- Owner name; hidden while the plot is free so the plaza stays readable.
+	local ownerSign = sign(post, "", Color3.new(1, 1, 1), 5)
+	ownerSign.Name = "OwnerLabel"
+	local billboard = ownerSign.Parent :: BillboardGui
+	billboard.Enabled = false
+	billboard.MaxDistance = 150
 
 	local tiles = Instance.new("Folder")
 	tiles.Name = "Tiles"
