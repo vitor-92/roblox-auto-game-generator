@@ -12,6 +12,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local ServerStorage = game:GetService("ServerStorage")
 
 local Net = require(ServerStorage.Common.Net)
@@ -322,6 +323,15 @@ local function onLoaded(player: Player, data: { [string]: any })
 			data.seeds[id] = (data.seeds[id] or 0) + count
 		end
 		data.starterGiven = true
+	end
+	-- Studio playtests on a throwaway profile (no DataStore access) start
+	-- rich, so build mode and the workbench can be tried right away.
+	if RunService:IsStudio() and not PlayerData.isPersistent(player) then
+		data.coins += 5000
+		for id in Config.materials do
+			data.materials[id] = (data.materials[id] or 0) + 10
+		end
+		Net.fire(player, "Notify", "Studio test: +5000 coins and 10 of each material", "info")
 	end
 	-- Never stuck: no coins for the cheapest seed, no seeds, plants or fruit.
 	local seedCount = 0
