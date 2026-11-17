@@ -98,7 +98,10 @@ const NEW_IDEA_PROMPT = "/idea-new";
 
 // What to do with an idea: a prompt for the next step, or null.
 export function ideaPrompt(idea: Idea, criteria: ReturnType<typeof readCriteria>, freeSlots: string[]): string | null {
-  if (idea.status === "rejected" || idea.status === "prototype") return null;
+  if (idea.status === "rejected") return null;
+  // A game already in a slot needs no "start the prototype" prompt, but a weak
+  // score still deserves a review of its concept.
+  if (idea.status === "prototype" && idea.verdict === "prototype") return null;
   if (idea.verdict === "blocked") {
     const names = idea.failedRequirements.map((id) => criteria.requirements.find((r) => r.id === id)?.name ?? id);
     return `/idea-review ${idea.id} requisito falhando: ${names.join(", ")}`;

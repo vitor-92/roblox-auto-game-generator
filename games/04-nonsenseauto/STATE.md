@@ -1,6 +1,6 @@
 # Nonsenseauto — estado
 
-Marco atual: **pré-lançamento** (fases 0 a 2 feitas, monetização em código, lançamento pendente). Plano em `docs/PLANO.md`; notas de desenvolvimento em `CLAUDE.md` desta pasta.
+Status no portfólio: protótipo em construção (`building`), por decisão do usuário em 2026-11-17, até a revisão do conceito. Marco atual: **pré-lançamento** (fases 0 a 2 feitas, monetização em código, lançamento pendente). Plano em `docs/PLANO.md`; notas de desenvolvimento em `CLAUDE.md` desta pasta.
 
 Trazido do repositório `nonsenseauto` em 2026-11-17 (o histórico git ficou no repositório original). Este jogo não usa a base compartilhada (`shared/`): tem `Net`, `PlayerData` e monetização próprios, e as próprias configurações de lint e formatação.
 
