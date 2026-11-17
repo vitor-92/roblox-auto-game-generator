@@ -14,7 +14,8 @@ Trazido do repositório `nonsenseauto` em 2026-11-17 (o histórico git ficou no 
 - [ ] Fase 4: música, ícone e miniaturas (há versões em `assets/thumbnails`), questionário de maturidade, publicar
 - [ ] Tradução para espanhol (regra do portfólio: inglês, português e espanhol antes do lançamento); hoje só PT e EN em `src/shared/Locale.luau`
 - [x] Métricas do portfólio (2026-11-17): `src/server/Metrics.luau` grava em `nonsenseauto_metrics_v1` no mesmo formato da base compartilhada (usa o `Core` de `shared/src/Metrics`, montado em `ServerStorage.MetricsCore`): sessões, segundos de sessão, jogadores do dia, novos, retorno D1 e D7, pico de simultâneos, Robux e compras (produtos pelo `CurrencySpent` do recibo, passes pelo preço do catálogo, mais um contador por item), erros de script. Campos novos no save: `firstDay` e `metricsDay`. Quem já tinha save entra como "legado": conta como jogador do dia, mas não como novo nem em D1 e D7. Nada é gravado a partir do Studio. `gameKey` definido; `./scripts/metrics.ps1 04-nonsenseauto` lê o store (vazio até o código ser publicado)
-- [ ] Publicar o código com as métricas. Não usar `scripts/publish.ps1` sem conferir antes: o jogo era sincronizado por `rojo serve` para dentro do place, e um place construído pelo Rojo substitui o place inteiro, apagando o que só existe lá (por exemplo modelos em `ReplicatedStorage.Assets.Characters`)
+- [x] Código com as métricas no ar (2026-11-17, versão 23, publicada com autorização do usuário). Produção já tinha os commits de 16/11; a única mudança foi o código das métricas. Antes, a versão salva passou num teste em servidor real na nuvem (módulo `Metrics` carregado e `init` sem erro; `Monetization` carregado)
+- Como publicar este jogo: **não** usar `scripts/publish.ps1` direto. O place de produção tem itens fora do Rojo (céu e efeitos de luz em `Lighting`, `SpawnLocation`, textura do Baseplate, configurações do `TextChatService`, `AvatarSettings`) que um build só do Rojo apagaria; não há `Assets.Characters`. Caminho: baixar o place de produção pelo Open Cloud (`asset-delivery-api/v1/assetId/<placeId>`, escopo `legacy-asset:manage`), `rojo build games/04-nonsenseauto -o build/04-nonsenseauto.rbxl`, `lune run games/04-nonsenseauto/tools/merge-prod.luau <prod.rbxl> build/04-nonsenseauto.rbxl <saída.rbxl>` (lista os scripts que mudam), publicar a saída como `saved`, testar, e só então `published` com o ok do usuário
 - [ ] Conceito revisado em 2026-11-17 (`portfolio/ideas/nonsenseauto.md`), ainda só no papel: Máquina de Fusão que gera híbridos de duas criaturas diferentes (visual e nome misturados), Livro de Fusões, registro da primeira fusão do mundo, máquina de fusão em dupla no centro do mapa, sem o nível Colossal; na segunda revisão, Show de Aberrações com votação, produto de esfriar a máquina, Receitas do Dia e Grande Show. Nota às cegas 72,7 (protótipo). Construir só depois de o usuário decidir; começar por um protótipo da montagem dos híbridos, que é o maior risco
 - [ ] Fase 5: live-ops (atualização semanal, eventos ao vivo)
 
@@ -24,7 +25,7 @@ Nenhum.
 
 ## Métricas
 
-Sem dados ainda: as métricas começam a gravar quando o código de 2026-11-17 for publicado.
+Sem dados ainda: código das métricas no ar desde 2026-11-17 (versão 23). Conferir com `./scripts/metrics.ps1 04-nonsenseauto` depois das primeiras sessões.
 
 ## Bugs
 
