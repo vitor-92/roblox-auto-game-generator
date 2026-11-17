@@ -1,0 +1,107 @@
+{
+  "shot": {
+    "assetId": "118962668752466",
+    "kind": "sfx",
+    "volume": 0.332
+  },
+  "pop": {
+    "assetId": "104574420377190",
+    "kind": "sfx",
+    "volume": 0.208
+  },
+  "super": {
+    "assetId": "92836212543915",
+    "kind": "sfx",
+    "volume": 0.172
+  },
+  "hit": {
+    "assetId": "139472063489407",
+    "kind": "sfx",
+    "volume": 0.332
+  },
+  "hurt": {
+    "assetId": "86879088956236",
+    "kind": "sfx",
+    "volume": 0.233
+  },
+  "ko": {
+    "assetId": "103308579857487",
+    "kind": "sfx",
+    "volume": 0.329
+  },
+  "boom": {
+    "assetId": "98798595685736",
+    "kind": "sfx",
+    "volume": 0.619
+  },
+  "big-boom": {
+    "assetId": "75883113041225",
+    "kind": "sfx",
+    "volume": 1
+  },
+  "pickup": {
+    "assetId": "122926233056852",
+    "kind": "sfx",
+    "volume": 0.205
+  },
+  "deliver": {
+    "assetId": "130682291240272",
+    "kind": "sfx",
+    "volume": 0.233
+  },
+  "goal": {
+    "assetId": "127191552268806",
+    "kind": "sfx",
+    "volume": 0.181
+  },
+  "pass": {
+    "assetId": "134666934500560",
+    "kind": "sfx",
+    "volume": 0.219
+  },
+  "shield": {
+    "assetId": "121910284549506",
+    "kind": "sfx",
+    "volume": 0.128
+  },
+  "win": {
+    "assetId": "123911829246018",
+    "kind": "sfx",
+    "volume": 0.152
+  },
+  "lose": {
+    "assetId": "117868870043838",
+    "kind": "sfx",
+    "volume": 0.211
+  },
+  "overtime": {
+    "assetId": "129201739642729",
+    "kind": "sfx",
+    "volume": 0.131
+  },
+  "chaos": {
+    "assetId": "137993144420815",
+    "kind": "sfx",
+    "volume": 0.131
+  },
+  "bandinha": {
+    "assetId": "77445967200319",
+    "kind": "music",
+    "volume": 0.432
+  },
+  "milharal": {
+    "assetId": "112678901205473",
+    "kind": "music",
+    "volume": 0.288
+  },
+  "galinheiro": {
+    "assetId": "116727996950488",
+    "kind": "music",
+    "volume": 0.287
+  },
+  "colheita": {
+    "assetId": "102393986266628",
+    "kind": "music",
+    "volume": 0.352
+  }
+}

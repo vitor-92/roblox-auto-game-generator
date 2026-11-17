@@ -12,7 +12,7 @@ Trazido do repositório `hortigang` em 2026-11-17 (ele não tinha nenhum commit)
 - [x] Fase 4: cliente da partida (13 personagens, 39 skins, 7 mapas, HUD, controles de PC e toque)
 - [x] Fase 5: menus em português, inglês e espanhol
 - [ ] Fase 6: abrir o jogo no Roblox (PC e celular) e conferir visual e desempenho; nada foi visto renderizado ainda
-- [ ] Fase 6: subir os sons (`node tools/audio/upload.mjs`; precisa do escopo `asset:write` na chave e de `npm install` em `tools/audio`)
+- [x] Fase 6: sons no Roblox (2026-11-17): 17 efeitos e 4 músicas enviados como assets de áudio da conta 11999386957 (`tools/audio/assets.json`), ids em `src/client/SoundAssets.luau`; versão salva 12. Áudio novo passa pela moderação do Roblox antes de tocar; conferir no Studio
 - [ ] Fase 6: criar os 4 produtos de Sementes Mágicas no Creator Hub (100, 500, 1000 e 2000 Sementes por 80, 400, 800 e 1600 Robux)
 - [ ] Fase 6: ícone e miniaturas
 - [x] Métricas do portfólio (2026-11-17): `src/server/Metrics.luau` grava em `hortigang_metrics_v1` no formato da base compartilhada (usa o `Core` de `shared/src/Metrics`, montado em `ServerStorage.MetricsCore`): sessões, segundos de sessão, jogadores do dia, novos, retorno D1 e D7, pico de simultâneos, Robux e compras por pacote, erros de script, e o funil de partida (`match_<modo>`, `match_training`, `match_tutorial`, `match_end`, `match_win`, `ranked_<resultado>`), contado pelas mensagens que o servidor manda. Campos novos no `meta` do perfil: `firstDay` e `metricsDay`; perfis anteriores contam como legado (jogador do dia, mas não novo nem D1/D7). Nada é gravado a partir do Studio. Teste: `lune run tests/server/metrics`. `gameKey` = `hortigang`. Publicado como versão salva 11
@@ -35,4 +35,6 @@ Nenhum registrado.
 ## Não verificado no Studio
 
 - O jogo inteiro: só foi testado sem Roblox (Lune e harness do servidor e do cliente).
+- Sons: se tocam e com que volume (depende da moderação dos áudios).
+- Execução de Luau na nuvem funciona (2026-11-17), mas num teste só de leitura nenhum remote existia: parece que os scripts do place não rodam nessa sessão. Um teste de fumaça terá de exigir os módulos à mão.
 - Métricas: a gravação no DataStore só acontece num servidor real; o teste em Lune cobre a lógica com serviços falsos.
