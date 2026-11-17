@@ -32,7 +32,7 @@ AI-run portfolio of original Roblox games. Claude Code (in VSCode) is the orches
 
 - Universes are created by hand; never try to create one. Work only inside the slots in `portfolio/slots.json`.
 - Games must be original. Working inside a genre is fine; copying a specific existing game's name, characters, art or levels is not.
-- New project concepts follow `portfolio/CRITERIA.md` and are written as `portfolio/ideas/<id>.md`; game text is English first, Portuguese before launch.
+- New project concepts follow `portfolio/CRITERIA.md` and are written as `portfolio/ideas/<id>.md`; game text is written in English (base language), with Portuguese and Spanish translations before launch.
 - Build and lint must pass before any publish.
 - Publishing as `published` (live to players) and anything that spends Robux need the user's confirmation.
 - Prefix DataStore names with the game name and a version, because a recycled slot keeps the old universe data.

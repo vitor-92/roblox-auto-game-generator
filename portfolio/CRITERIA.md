@@ -18,7 +18,7 @@ Qualquer "não" elimina a ideia até ser resolvido.
 |---|---|---|
 | Original | Não copia nome, personagens, arte ou fases de um jogo existente? | Regra do projeto; gênero pode, cópia não |
 | Todas as idades | Funciona com classificação Mínima ou Leve? | ~70% do público é menor; sem isso o jogo nunca escala além do 16+ |
-| Inglês primeiro | Texto em inglês desde o protótipo, português antes do lançamento? | EUA e Canadá concentram gasto |
+| Inglês primeiro | Texto em inglês desde o protótipo, com português e espanhol antes do lançamento? | EUA e Canadá concentram gasto; português e espanhol abrem Brasil, América Latina e Espanha |
 | Celular primeiro | Jogável com toque, sem precisão de mouse? | Maioria joga no celular |
 | Primeiro minuto | Primeira recompensa em menos de 60 s? | Quem não entende em 1 minuto sai |
 | Sem aleatório pago | Nada aleatório vendido por Robux? | Regra de monetização; bloqueado em alguns países |

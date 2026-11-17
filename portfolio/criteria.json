@@ -9,7 +9,7 @@
   "requirements": [
     { "id": "original", "name": "Original", "question": "Não copia nome, personagens, arte ou fases de um jogo existente?" },
     { "id": "allAges", "name": "Todas as idades", "question": "Funciona com classificação Mínima ou Leve, para abrir ao público mais novo depois?" },
-    { "id": "englishFirst", "name": "Inglês primeiro", "question": "Texto em inglês desde o protótipo, português antes do lançamento?" },
+    { "id": "englishFirst", "name": "Inglês primeiro", "question": "Texto em inglês desde o protótipo, com português e espanhol antes do lançamento?" },
     { "id": "mobileFirst", "name": "Celular primeiro", "question": "Jogável com toque, sem precisão de mouse nem teclado?" },
     { "id": "firstMinute", "name": "Primeiro minuto", "question": "Primeira recompensa em menos de 60 segundos?" },
     { "id": "noPaidRandom", "name": "Sem aleatório pago", "question": "Nada aleatório vendido por Robux?" },

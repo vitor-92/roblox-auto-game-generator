@@ -20,6 +20,7 @@ Plataforma web de gestão (`platform/PLAN.md`): P1 (painel) e P2 (decisão e pro
 - [x] `DailyReward`: recompensa automática ao carregar o perfil, sequência de dias, recorde, sequência perdida restaurável só no dia do retorno (produto "salvar sequência"), aviso pelo remote `Notify`
 - [x] `Leaderboard`: OrderedDataStore por período (dia, semana com início na segunda UTC, sempre), só o melhor por jogador, top replicado ao cliente pelo remote `Board_<nome>`. Leitura e escrita reais não exercitadas
 - [x] Testes em Lune: `lune run tests/run` (novos specs entram na lista de `tests/run.luau`)
+- [ ] `Text` (em `shared/client`): textos do jogo por chave em inglês, português e espanhol, com variáveis ("+{n} ore"), escolhidos pelo idioma do jogador (`LocaleId`) e caindo para inglês. Necessário porque a LocalizationTable automática só traduz texto fixo e quase todo texto nosso tem números no meio. Pré-requisito do lançamento de qualquer jogo
 - [ ] `scripts/smoke.ps1 <slot>`: roda via Open Cloud Luau Execution um script que espera o servidor do jogo subir e checa instâncias, remotes e erros; entra na validação do ciclo. Bloqueado pela permissão acima
 
 ## Aguardando humano
@@ -47,4 +48,5 @@ Nenhum aberto.
 - 2026-11-16: slot-01 troca Meteor Rush por Star Garden (horta estelar, chuva de meteoros que muta plantas, casa com blocos, receitas, decoração exclusiva, pets interestelares). Motivo: mineração é gênero saturado, sem motivo de retorno nem interação social; os dois testes no Studio do usuário confirmaram que o ciclo era raso. Código de queda de meteoros, saves, telemetria e HUD reaproveitado; DataStore novo `stargarden_v1`.
 - 2026-11-16: primeiro bug da base compartilhada achado em teste real: `PlayerData.onLoaded` usava `BindableEvent`, que copia tabelas; ouvintes (`DailyReward`, sementes iniciais do Star Garden) alteravam uma cópia. Regra: nunca passar tabela mutável por `BindableEvent`; usar chamadas diretas.
 - 2026-11-17: base de conhecimento para projetos novos (pedido do usuário): `portfolio/MARKET.md` com dados do 3º trimestre de 2026 (138 mi de usuários diários, -9% no ano; pagantes -16%; 18+ em alta e gastando mais; EUA e Canadá concentram gasto), `portfolio/CRITERIA.md` com requisitos eliminatórios e nota ponderada, fichas em `portfolio/ideas/`. Calibração: Star Garden 80,7 (protótipo), Daily Tower 60 e Rocket Yard 59 (revisar), Meteor Rush 47,3 (descartado). Rocket Yard não começa antes de revisar o conceito.
+- 2026-11-17: idioma dos jogos (decisão do usuário): inglês como base, com traduções para português e espanhol antes do lançamento.
 - Regra adotada: nada que o cliente controla (velocidade, posição) basta para pagar moedas; pagamentos sempre têm teto ou dependem de checagem no servidor.

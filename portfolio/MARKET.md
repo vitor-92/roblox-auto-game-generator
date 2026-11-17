@@ -51,7 +51,7 @@ Fontes: resultados do 3º trimestre de 2026 (cobertura em gaming.net, wnhub, ggr
 
 1. **Disputa mais dura.** A plataforma parou de crescer no ano e os pagantes caíram 16%: cada jogo precisa de gancho visível no ícone e retenção desde o primeiro dia. Ideia "ok" não basta.
 2. **Feito para 16+ e para todas as idades.** O primeiro público de qualquer jogo novo é 16+ (Kids e Select), adultos gastam mais e o Roblox está empurrando esse público. Mas ~70% do público é menor, então o conteúdo precisa ser liberado para todas as idades (classificação Mínima ou Leve) para escalar depois. Tema e humor que funcionem para os dois.
-3. **Inglês primeiro, português em segundo.** EUA e Canadá concentram gasto; o Brasil é o mercado que conhecemos. Todo texto do jogo em inglês desde o protótipo; tradução para português entra antes do lançamento.
+3. **Inglês como base, com português e espanhol.** EUA e Canadá concentram gasto; o Brasil é o mercado que conhecemos; espanhol cobre América Latina e Espanha. Todo texto do jogo em inglês desde o protótipo; traduções para português e espanhol antes do lançamento (decisão do usuário em 2026-11-17).
 4. **Monetização em compras pequenas e repetíveis**, nunca item aleatório pago.
 5. **Conteúdo barato de atualizar** (tabelas de dados) para sustentar o ritmo semanal se o jogo vencer.
 
