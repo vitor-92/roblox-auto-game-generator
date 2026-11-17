@@ -4,6 +4,8 @@
 
 Star Garden (slot-01): plano fechado pelo usuário em 2026-11-16; M1 (horta e chuva) com código completo, aguardando teste no Studio. Próximo: M2 (salvar e construir). Daily Tower (slot-02) tem M1 a M3 em código e espera o teste no Studio para fechar M1 e seguir ao M4. Rocket Yard (slot-03) será reavaliado com o mesmo critério do Star Garden (gancho, retorno, social) antes de começar.
 
+Depois da parte atual do Star Garden (M1 testado e M2): plataforma web de gestão (`platform/PLAN.md`), marcos P1 e P2. Estratégia de negócio (meta de US$ 3.000/mês, fases, regras de decisão) em `portfolio/PLAN.md`, aprovada pelo usuário em 2026-11-16.
+
 ## Base compartilhada
 
 - [x] `Telemetry`

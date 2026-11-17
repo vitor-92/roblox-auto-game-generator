@@ -1,12 +1,51 @@
 # Plano do portfólio
 
-Três jogos originais, um por slot. Este arquivo cobre o que é comum aos três: como geram renda, a base de código compartilhada, as métricas e a ordem de execução. O plano de cada jogo está em `games/<slot>/PLAN.md`.
+Jogos originais, um por slot (três slots hoje, até dez). Este arquivo cobre o que é comum a todos: objetivo e estratégia, como geram renda, a base de código compartilhada, as métricas, as regras de decisão e a ordem de execução. O plano de cada jogo está em `games/<slot>/PLAN.md`.
 
 | Slot | Jogo | Gênero | Papel no portfólio |
 |---|---|---|---|
 | slot-01 | Star Garden | Horta, construção e coleção | Maior potencial de receita e retorno diário |
 | slot-02 | Daily Tower | Obby procedural diário | Menor escopo; prova o ciclo completo |
 | slot-03 | Rocket Yard | Tycoon com lançamentos | Maior profundidade de progressão |
+
+## Objetivo e estratégia
+
+Objetivo: **US$ 3.000 por mês** de renda via DevEx. Este repositório é uma fábrica de protótipos operada por IA: gera jogos rápido, mede, mata o que não retém e concentra o esforço no que retém. A plataforma web (`platform/PLAN.md`) é o painel de decisão dessa fábrica.
+
+### A conta
+
+- O DevEx paga 0,0038 dólar por Robux ganho (taxa oficial desde 5/9/2025). US$ 3.000 por mês são cerca de 790 mil Robux ganhos, uns 26 mil por dia.
+- O criador fica com 70% de cada venda, então os jogadores precisam gastar cerca de 1,13 milhão de Robux por mês.
+- Ordem de grandeza (relatos de devs e sites de análise, não dados do Roblox): um jogo com 500 a 1.000 jogadores simultâneos (CCU) médios e loja bem feita chega lá. Alternativa: dois jogos com 300 a 500 CCU cada.
+- A receita no Roblox é muito concentrada. Dez jogos pequenos não somam a meta; quase sempre um jogo paga a conta e os outros rendem trocados. Por isso o objetivo dos protótipos é **achar um vencedor**, não somar pequenos.
+
+### Fases
+
+**Fase 1: achar o jogo (meses 1 a 3)**
+
+- Um protótipo novo a cada 2 ou 3 semanas, em gêneros que retêm e monetizam: simulador de coleção, tycoon, horta ou criação com tempo real, incremental com troca entre jogadores.
+- Tendência (por exemplo, brainrot) é embalagem para o clique; quem segura o jogador é o ciclo do jogo.
+- Cada protótipo recebe um pouco de anúncio patrocinado para gerar dados (verba com teto e aprovação do usuário).
+- Critério para seguir: sessão média acima de 10 a 15 minutos e uma parte visível dos jogadores voltando no dia seguinte (tabela de critérios abaixo). O que não retém é encerrado sem dó, e o slot recebe o próximo conceito.
+
+**Fase 2: escalar o vencedor (meses 3 a 6)**
+
+- Atualização semanal: o algoritmo premia jogo vivo e o jogador volta por novidade.
+- Loja montada em compras pequenas e repetíveis (aceleradores, sorte, espaços, pular espera), que costumam render mais que game pass único.
+- Eventos de fim de semana, códigos de recompensa e um Discord para a comunidade.
+- Ícone e miniaturas testados várias vezes.
+
+**Fase 3: estabilizar (mês 6 em diante)**
+
+- Renda estável vem de calendário fixo de conteúdo, não de um pico.
+- Com o primeiro rendendo, lançar um segundo no mesmo molde, reaproveitando código.
+
+### Obstáculos
+
+- **Público infantil travado no começo.** Desde o lançamento do Roblox Kids e Select, jogo novo para menores de 16 aparece primeiro só para jogadores de 16+ verificados e amigos de confiança. Para abrir ao público mais novo, o jogo precisa de um número mínimo de jogadores altamente engajados (as fontes divergem entre 250 e 500 em 60 dias; conferir no Creator Hub) e de uma taxa de publicação de 1.000 Robux, reembolsável, ou dois meses seguidos de Plus/Premium. Existe revisão expressa por 100.000 Robux, também reembolsável sob condições. Consequência: **os protótipos são validados com o público 16+**, e a taxa só é paga nos que mostrarem retenção. Ver https://create.roblox.com/docs/production/publishing/kids-and-select.
+- **Arte.** Simuladores vivem de visual chamativo. Precisa de assets prontos, IA ou parceiro. A IA deste repositório faz código e formas simples; arte de qualidade é pendência humana.
+- **Probabilidade.** A maioria dos devs não chega a esse valor. O plano aumenta as chances, mas é uma sequência de apostas; 6 a 12 meses é um prazo honesto.
+- **Slots.** Três universos não sustentam um protótipo a cada 2 ou 3 semanas por muito tempo. Criar mais universos (até 10, à mão) conforme a fila de protótipos crescer; um slot de jogo encerrado é reciclado com um conceito novo e DataStore com prefixo novo.
 
 ## Como os jogos geram renda
 
@@ -62,8 +101,18 @@ Metas iniciais, a calibrar com dados reais:
 | Tempo médio de sessão | 6 min | 12 min |
 | Taxa de pagantes | 0,5% | 2% |
 | Conclusão do primeiro ciclo (funil) | 60% | 80% |
+| CCU médio (fase 2) | 100 | 500 a 1.000 |
 
 Ciclo de evolução por jogo: ler métricas, achar o maior gargalo do funil, formular uma hipótese, implementar atrás de `Flags`, medir, manter ou reverter. Jogo que ficar abaixo do mínimo depois de três rodadas de ajuste perde o slot para um conceito novo.
+
+Decisão por jogo, a cada leitura de dados (a plataforma aplica as mesmas regras):
+
+| Situação | Decisão |
+|---|---|
+| Menos de ~200 sessões no período | **Coletar dados**: mais anúncio patrocinado ou esperar; não decidir no escuro |
+| D1 e sessão acima da meta | **Escalar**: vira foco, atualização semanal, loja completa, taxa do público mais novo |
+| Entre mínimo e meta | **Iterar**: atacar o maior gargalo do funil, até três rodadas |
+| Abaixo do mínimo após três rodadas | **Encerrar**: status `dead`, slot recebe o próximo conceito da fila |
 
 ## Aquisição de jogadores
 
@@ -83,10 +132,11 @@ Sem tráfego inicial não há dado para evoluir nem receita.
 
 ## Ordem de execução
 
-1. **Base compartilhada**: `PlayerData`, `Monetization`, `Net`, `Flags`, `UIKit`.
-2. **Daily Tower** até o marco M3 (jogável, salvando, com loja), publicado em teste privado.
-3. **Star Garden** até M3 (substituiu o Meteor Rush em 2026-11-16).
-4. **Rocket Yard** até M3.
-5. Lançamento público um por vez, começando pelo que estiver mais sólido, e início do ciclo de evolução.
+1. **Base compartilhada**: `PlayerData`, `Monetization`, `Net`, `Flags`, `UIKit`. Feito.
+2. **Daily Tower** até o marco M3. Código feito; falta teste no Studio.
+3. **Star Garden** até o M1 jogável e testado, depois M2 (substituiu o Meteor Rush em 2026-11-16).
+4. **Plataforma web** (`platform/PLAN.md`), marcos P1 e P2: painel do portfólio e motor de decisão com sugestão de prompts. Pedido do usuário em 2026-11-16: começa depois da parte atual do Star Garden.
+5. Lançamento dos protótipos para o público 16+, com anúncio patrocinado de teto baixo, e início do ciclo de decisão (coletar, iterar, escalar, encerrar).
+6. Fila de protótipos: um conceito novo a cada 2 ou 3 semanas nos slots livres ou reciclados. Rocket Yard é reavaliado com o mesmo critério (gancho, retorno, social) antes de entrar na fila.
 
-Cada jogo segue os mesmos marcos: M1 ciclo principal jogável, M2 progressão e salvamento, M3 monetização e telemetria completas, M4 polimento e lançamento.
+Marcos de cada jogo: M1 ciclo principal jogável, M2 progressão e salvamento, M3 monetização e telemetria completas, M4 polimento e lançamento. Um protótipo da fase 1 pode ir ao ar no fim do M2 se o ciclo já segurar o jogador: o dado vale mais que o polimento.

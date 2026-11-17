@@ -13,6 +13,7 @@ AI-run portfolio of original Roblox games. Claude Code (in VSCode) is the orches
 - `.claude/skills/cycle/` — the `/cycle` skill: one autonomous work cycle (pick task, implement, validate, publish saved, record state).
 - `scripts/publish.ps1` — lint, build and publish one slot through Open Cloud.
 - `scripts/metrics.ps1 <slot> [-Days N]` — daily metrics JSON (players, sessions, retention, Robux, events, errors) read from the game's `<gameKey>_metrics_v1` DataStore.
+- `platform/` — web platform to manage the portfolio (dashboard, decision engine, prompt generator); plan in `platform/PLAN.md`, not built yet.
 - `build/` — generated place files, git-ignored.
 
 ## Commands
