@@ -6,7 +6,7 @@ slot: 05-hortigang
 genre: 3v3 arena brawler
 author: usuário (port do jogo próprio de web e Android, trazido em 2026-11-17)
 date: 2026-11-17
-viability: A
+viability: B
 requirements:
   original: yes
   allAges: yes
@@ -17,12 +17,12 @@ requirements:
   serverAuthority: yes
   artFeasible: yes
 scores:
-  icon: 1
+  icon: 2
   shareable: 2
   market: 1
-  firstMinutes: 2
+  firstMinutes: 3
   comeBack: 3
-  friends: 3
+  friends: 2
   depth: 2
   repeatable: 2
   ceiling: 2
@@ -38,17 +38,23 @@ Jogo já construído, port para o Roblox de um brawler próprio de web e Android
 
 ## Gancho
 
-Vegetais, ETs e robôs de fazenda brigam em arenas 3 contra 3, em partidas de 2 a 3 minutos, com armas absurdas e eventos de caos.
+Uma batata-bomba com o pavio aceso passa de jogador em jogador numa arena: acerte alguém para passar a batata, porque quem estiver com ela quando o pavio acabar explode. No ícone: um vegetal de olhos arregalados segurando a batata acesa, com os outros fugindo.
+
+Nome de loja em inglês: "Hot Potato Brawl" (HortiGang continua como nome do universo e da turma de personagens).
 
 ## Ciclo principal
 
-1. Escolher um dos 13 personagens (cenoura atiradora, brócolis tanque, alho curandeiro, cebola ninja, ETs, robôs), cada um com um ataque e um super.
-2. Entrar numa partida de um dos 7 modos, com mapa próprio (entre eles Batata Quente, Salada Mista em todos contra todos com 6 jogadores, e Colheita, um MOBA curto de 5 minutos). Câmera de cima, inclinada. Dois botões: ataque e super; no celular, joystick e mira automática.
-3. Partida de 2 a 3 minutos com eventos de caos aleatórios. Bots preenchem as vagas.
-4. No fim, destaque da partida, um caixote com tokens do personagem usado e a recompensa da partida: Sementes Mágicas e pontos do Passe da Horta. A tela mostra os valores e oferece dobrar os dois.
-5. Subir o nível do personagem (1 a 30) com os tokens, avançar no passe, jogar de novo.
+A porta de entrada do jogo é a **Batata Quente**, todos contra todos com 8 jogadores, em rodadas de 90 segundos:
 
-Tutorial jogável e modo treino contra bots. Os personagens padrão do Roblox ficam desligados: o jogador controla o herói do jogo.
+1. Ao entrar, o jogador cai direto numa arena com os outros jogadores do servidor, já com um personagem inicial. Não há menu nem tutorial antes: três dicas aparecem na tela durante a primeira rodada (mover, atirar, "acerte alguém para passar a batata"). Quem chega no meio de uma rodada assiste por no máximo 20 segundos e entra na seguinte.
+2. Uma batata-bomba aparece com um jogador sorteado, com o pavio visível para todos. Quem está com a batata fica mais rápido e precisa acertar um tiro em alguém para passá-la.
+3. Quando o pavio acaba, a batata explode: quem estava com ela vira purê e sai da rodada. Outra batata aparece, com pavio mais curto. O último de pé vence.
+4. No fim da rodada, todos veem o **replay em câmera lenta** da última explosão, o destaque da rodada e a recompensa: tokens do personagem, Sementes Mágicas e pontos do Passe da Horta, com a oferta de dobrar.
+5. A rodada seguinte começa em 15 segundos, no mesmo servidor, com as mesmas pessoas.
+
+O herói usa a **cabeça e os acessórios do avatar do Roblox** do jogador em cima do corpo do personagem (a cabeça do avatar num corpo de brócolis), então cada um se reconhece e reconhece os amigos na arena.
+
+O resto do jogo fica a um botão de distância e abre depois da terceira rodada: 13 personagens (cenoura atiradora, brócolis tanque, alho curandeiro, cebola ninja, ETs, robôs), cada um com um ataque e um super; mais 6 modos em 3 contra 3 com mapa próprio (entre eles Colheita, um MOBA curto de 5 minutos); ranqueada; treino contra bots. Câmera de cima, inclinada; dois botões (ataque e super); no celular, joystick e mira automática. Bots só completam a arena quando há menos de 4 pessoas no servidor.
 
 ## Motivo para voltar
 
@@ -60,13 +66,13 @@ Tutorial jogável e modo treino contra bots. Os personagens padrão do Roblox fi
 
 ## Jogar com amigos
 
-O jogo é em time: 3 contra 3 online. Salas privadas com código e convite de amigos do Roblox; troca de time na sala; emotes. Matchmaking por modo e nível.
+A Batata Quente junta até 8 pessoas do mesmo servidor, rodada após rodada, e quem entra pelo perfil de um amigo cai na arena dele. Os outros modos são em time, 3 contra 3, com salas privadas por código e convite de amigos do Roblox; emotes na partida.
 
 Jogar em grupo com um amigo dá +25% de pontos de passe para os dois, e +50% com o grupo de três completo. O botão de convidar fica na tela de fim de partida, ao lado de "jogar de novo". Dá para presentear um amigo com uma skin ou com o passe premium.
 
 ## Momentos compartilháveis
 
-Supers exagerados, eventos de caos, personagens que viram purê ou sucata ao perder, viradas no fim da partida. O visual é "meio quebrado de propósito": personagens tortos e física mole.
+A explosão da batata acontece várias vezes por rodada, sempre com todos olhando: a fuga desesperada nos últimos segundos do pavio, o passe no último instante e o amigo virando purê. O replay em câmera lenta no fim de cada rodada entrega o clipe pronto, com o nome e a cabeça do avatar de quem explodiu. Supers exagerados, eventos de caos e o visual "meio quebrado de propósito" (personagens tortos, física mole) completam.
 
 ## Monetização
 
@@ -101,7 +107,9 @@ O que há para exibir e disputar:
 
 ## Mercado
 
-Brawler de arena com câmera de cima e partidas curtas, no molde de brawlers de celular conhecidos; no Roblox, os jogos de combate em alta são de tiro em primeira pessoa e de luta com temas de anime. Tema próprio (horta, ETs e robôs).
+Jogos de rodada curta em que um objeto mortal passa entre os jogadores já tiveram público enorme no Roblox: o Blade Ball, em que uma bola persegue os jogadores e precisa ser rebatida, foi um dos maiores sucessos da plataforma. Jogos de "batata quente" pura existem, mas são simples (passar encostando), sem personagens com habilidades nem progressão. O espaço: batata quente com tiro, supers e personagens, num servidor de 8 pessoas.
+
+Os outros modos (brawler 3 contra 3 de câmera de cima) seguem o molde de brawlers de celular conhecidos, formato que não tem público grande demonstrado no Roblox; por isso deixaram de ser a porta de entrada.
 
 ## Arte e custo
 
@@ -109,29 +117,33 @@ Brawler de arena com câmera de cima e partidas curtas, no molde de brawlers de 
 
 ## Notas
 
-Critérios v2, segunda nota às cegas, de 2026-11-17, depois da revisão de receita (agente novo, só com o conceito e as âncoras). Nota 67,7: aquisição 13,3 de 30 (passa o portão de 12 por pouco), retenção 37,7 de 45, receita 16,7 de 25. Faixa de revisar, a 2,3 do corte de protótipo.
+Critérios v2, terceira nota às cegas, de 2026-11-17, depois da revisão de aquisição (agente novo, só com o conceito e as âncoras). Nota 71,7: aquisição 16,7 de 30, retenção 38,3 de 45, receita 16,7 de 25. Os três portões passam. Faixa de protótipo, 1,7 acima do corte.
 
-| Critério | Antes | Agora | Justificativa do avaliador |
-|---|---|---|---|
-| Promessa no ícone | 1 | 1 | "Personagens engraçados brigando" lê como mais um jogo de luta; vegetais, ETs e robôs juntos não formam uma imagem única |
-| Momentos compartilháveis | 2 | 2 | Supers, caos e viradas rendem clipe às vezes; o ciclo não gera clipe sozinho |
-| Momento do mercado | 1 | 1 | Combate em alta no Roblox é tiro em primeira pessoa e luta de anime; brawler de câmera de cima sem avatar não tem público grande demonstrado. Incerteza declarada |
-| Primeiros 3 minutos | 2 | 2 | Ação rápida, mas com tutorial antes e provável partida contra bots |
-| Motivo para voltar | 2 | 3 | Missões diárias e semanais, loja que muda à meia-noite, passe de 4 semanas e temporada ranqueada. Prova citada: RIVALS |
-| Jogar com amigos | 2 | 3 | Bônus de passe em grupo, convite na tela de fim de partida, salas privadas e presentes. Prova citada: RIVALS |
-| Profundidade | 2 | 2 | Semanas; sem troca, coleção pequena |
-| Compras repetíveis | 0 | 2 | Dobrar recompensa, adubo, Festa da Colheita e nível do passe são consumíveis ligados ao ciclo; não deu 3 por só acelerarem moeda cosmética e passe, sem jogo que prove que esse ponto converte |
-| Teto de gasto | 2 | 2 | Skins de temporada, de rank e numeradas são visíveis; sem troca não há disputa, e skin de formas simples não tem desejo comprovado como raridade |
+| Critério | 1ª nota | 2ª nota | Agora | Justificativa do avaliador |
+|---|---|---|---|---|
+| Promessa no ícone | 1 | 1 | 2 | Vegetal com a batata-bomba acesa e os outros fugindo: promessa clara e um pouco diferente; "batata quente" é ideia conhecida, não chega a 3 |
+| Momentos compartilháveis | 2 | 2 | 2 | A explosão se repete e o replay ajuda, mas é sempre o mesmo momento, de cima e com arte simples; sem prova de que vira clipe |
+| Momento do mercado | 1 | 1 | 1 | A onda do Blade Ball é de 2023 e deixou clones; o diferencial (tiro, supers, personagens de câmera de cima) não tem público demonstrado. Julgamento de memória |
+| Primeiros 3 minutos | 2 | 2 | 3 | Cai direto na arena com até 8 pessoas, sem menu nem tutorial. Prova citada: Blade Ball e RIVALS. Ressalva: quem explode cedo fica assistindo |
+| Motivo para voltar | 2 | 3 | 3 | Missões, loja diária, passe de 4 semanas e temporadas. Prova citada: RIVALS e Blade Ball |
+| Jogar com amigos | 2 | 3 | 2 | O modo de entrada é todos contra todos e funciona igual com estranhos; o convite é incentivo, não parte do ciclo |
+| Profundidade | 2 | 2 | 2 | Semanas; sem troca |
+| Compras repetíveis | 0 | 2 | 2 | Consumíveis ligados ao ciclo, mas só dobram moeda cosmética e passe |
+| Teto de gasto | 2 | 2 | 2 | Status visível; sem troca não há disputa, e skins de formas simples vistas de cima não têm desejo comprovado |
 
-Ressalvas do avaliador: as notas altas de retenção e receita se apoiam em sistemas ainda não construídos (passe, missões, loja diária, edições numeradas) e num jogo que nunca rodou no Roblox. As provas citadas (RIVALS com tarefas diárias, loja rotativa e temporadas) não foram confirmadas em fonte por nós.
+Ressalvas do avaliador:
 
-Ponto fraco que sobrou: aquisição. O formato vai contra o que o público de combate do Roblox clica hoje, e o ícone não tem uma promessa única. O segundo é a dependência de gente online: com pouco público as partidas viram jogo contra bots.
+- Quase tudo o que sustenta as notas altas ainda não existe: Batata Quente de 8 jogadores, entrada direta, cabeça do avatar, replay, passe, missões, loja diária e edições numeradas. O jogo nunca rodou no Roblox.
+- A receita depende de cosméticos feitos sem artista e de dobrar uma moeda que só compra esses cosméticos; se as skins não forem desejadas, compras repetíveis e teto de gasto caem juntos.
+- Aquisição continua o pilar mais fraco: o conceito chega anos depois da onda do Blade Ball.
+
+As provas citadas (Blade Ball e RIVALS com entrada direta, passe, tarefas diárias e loja rotativa) não foram confirmadas em fonte por nós. A margem acima do corte (1,7) é menor que um ponto de julgamento num critério; "momento do mercado" precisa ser refeito perto do lançamento.
 
 ## Riscos
 
 - Precisa de gente online para a partida ser boa; com pouco público, o jogador joga contra bots.
 - Passe, missões, loja diária e edições numeradas são sistemas novos a construir (o jogo original só vendia skins).
-- Não usa o avatar do Roblox nem o estilo de jogo que o público da plataforma espera de um jogo de combate.
+- A Batata Quente com 8 jogadores em todos contra todos, a entrada direta na arena, a cabeça do avatar no herói e o replay da explosão ainda precisam ser construídos (hoje a Batata Quente é 3 contra 3 e o jogo abre num menu).
 - Nunca rodou no Roblox: desempenho no celular é desconhecido.
 
 ## Resultado
@@ -142,4 +154,6 @@ Ponto fraco que sobrou: aquisição. O formato vai contra o que o público de co
 
 2026-11-17, primeira revisão (pedido do usuário, foco em receita): Passe da Horta com missões, assinatura Clube da Horta, compras a cada partida (dobrar recompensa, adubo, festa do servidor, nível do passe), mais tipos de cosmético, skins de temporada, numeradas e de rank, bônus de passe em grupo e presentes. Nada comprado dá poder em combate: buff pago só acelera Sementes e passe, nunca tokens de nível. Nota de 50,0 para 67,7; receita de 6,7 para 16,7 e os três portões passam. Faixa de revisar, a 2,3 do corte.
 
-Próximo passo, à escolha do usuário: (a) revisar a aquisição (`/idea-review hortigang aquisição`): uma imagem única para o ícone e um primeiro minuto que mostre o que o jogo tem de próprio; ou (b) como o jogo base já está construído, colocá-lo para rodar no Roblox e lançar para colher dados, construindo o passe em seguida. Os sistemas novos desta revisão ainda não existem no código de `games/05-hortigang`.
+2026-11-17, segunda revisão (pedido do usuário, foco em aquisição): a Batata Quente vira a porta de entrada, com 8 jogadores em todos contra todos e rodadas de 90 segundos; entrada direta na arena, sem menu nem tutorial antes; cabeça do avatar do Roblox no herói; replay em câmera lenta da última explosão; nome de loja "Hot Potato Brawl". Os modos 3 contra 3 abrem depois da terceira rodada. Viabilidade de A para B. Nota de 67,7 para 71,7: ícone de 1 para 2 e primeiros 3 minutos de 2 para 3; jogar com amigos caiu de 3 para 2, porque a entrada em todos contra todos funciona igual com estranhos. Faixa de protótipo, por 1,7.
+
+Próximo passo: a ideia está pronta para o usuário decidir. O risco maior não está no conceito: o jogo nunca rodou no Roblox e os sistemas das duas revisões não existem no código. Ordem sugerida, se o usuário seguir: (1) rodar o jogo atual no Studio e no celular; (2) construir a Batata Quente de 8 jogadores com entrada direta, a cabeça do avatar e o replay; (3) lançar para o público 16+ e medir; (4) só então o passe e as compras.
