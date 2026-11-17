@@ -11,7 +11,7 @@ Trazido do repositório `hortigang` em 2026-11-17 (ele não tinha nenhum commit)
 - [x] Fase 3: servidor (salas, bots, matchmaking, ranqueada, caixotes, perfis, loja, ranking, produtos)
 - [x] Fase 4: cliente da partida (13 personagens, 39 skins, 7 mapas, HUD, controles de PC e toque)
 - [x] Fase 5: menus em português, inglês e espanhol
-- [ ] Fase 6: abrir o jogo no Roblox (PC e celular) e conferir visual e desempenho; nada foi visto renderizado ainda
+- [x] Fase 6: jogo aberto no Roblox em PC e celular, visual e desempenho conferidos pelo usuário (2026-11-17)
 - [x] Fase 6: sons no Roblox (2026-11-17): 17 efeitos e 4 músicas enviados como assets de áudio da conta 11999386957 (`tools/audio/assets.json`), ids em `src/client/SoundAssets.luau`; versão salva 12. Áudio novo passa pela moderação do Roblox antes de tocar; conferir no Studio
 - [ ] Fase 6: criar os 4 produtos de Sementes Mágicas no Creator Hub (100, 500, 1000 e 2000 Sementes por 80, 400, 800 e 1600 Robux)
 - [ ] Fase 6: ícone e miniaturas
