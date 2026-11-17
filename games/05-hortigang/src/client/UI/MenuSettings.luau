@@ -123,8 +123,8 @@ function MenuSettings.open(ctx)
 	local head = Kit.new("Frame", { Name = "Head", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 44), LayoutOrder = 1, Parent = list })
 	ctx.label({ Text = "⚙️ " .. L("Configurações"), TextSize = 28, TextXAlignment = Enum.TextXAlignment.Left, Size = UDim2.new(1, -60, 1, 0), Parent = head })
 	ctx.button({
-		Text = "✕",
-		TextSize = 22,
+		Text = "X", -- the game font has no "✕" glyph
+		TextSize = 24,
 		light = true,
 		color = C.cream,
 		Size = UDim2.fromOffset(44, 40),

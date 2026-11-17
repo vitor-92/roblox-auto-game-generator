@@ -502,7 +502,8 @@ local function entry(props)
 		Visible = (props.sub or "") ~= "",
 		Parent = texts,
 	})
-	local badge, badgeLabel = pill({ Name = "Badge", Position = UDim2.new(1, 6, 0, -12), AnchorPoint = Vector2.new(1, 0), Parent = face })
+	-- Inside the card's top-right corner: hanging over the edge, the card above covered it.
+	local badge, badgeLabel = pill({ Name = "Badge", Position = UDim2.new(1, -10, 0, 8), AnchorPoint = Vector2.new(1, 0), Parent = face })
 	badge.Visible = false
 	local obj = { face = face, holder = holder, icon = icon, title = title, sub = sub }
 	function obj.set(fields)
