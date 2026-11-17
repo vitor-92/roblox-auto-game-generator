@@ -26,7 +26,7 @@ local REFRESH_SECONDS = 300
 local found = {} -- pack id -> { productId, robux } from the universe's product list
 local lastLookup = -math.huge
 
-local onCredited = function(_player, _profile, _seeds) end
+local onCredited = function(_player, _profile, _seeds, _robux) end
 
 function Products.onCredited(fn)
 	onCredited = fn
@@ -159,7 +159,7 @@ MarketplaceService.ProcessReceipt = function(receipt)
 	if not Profiles.save(player.UserId) then
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
-	onCredited(player, profile, seeds)
+	onCredited(player, profile, seeds, receipt.CurrencySpent)
 	return Enum.ProductPurchaseDecision.PurchaseGranted
 end
 

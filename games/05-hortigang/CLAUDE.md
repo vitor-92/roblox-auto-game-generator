@@ -11,6 +11,7 @@ O design do jogo continua sendo o `docs/game-design.md` do repositório original
 ```bash
 lune run tests/run [filtro]          # testes da sim (port dos testes Vitest)
 lune run tests/server/scenarios      # servidor inteiro headless (mocks do Roblox): todos os modos, treino, tutorial, privada, ranqueada, API
+lune run tests/server/metrics        # métricas do portfólio (coortes, funil de partida, compras) com serviços falsos
 lune run tests/client/game [modo] [s] # cliente headless (@lune/roblox): Game+HUD+Controls+modelos+cenário renderizando partidas de bots
 lune run tests/client/menu           # todas as telas do menu nas 3 línguas, clicando todos os botões
 lune run tests/client/models         # monta todos os heróis, skins e unidades
@@ -24,14 +25,14 @@ node scripts/cloud.mjs publish saved|published   # build + envia o place (Open C
 node scripts/cloud.mjs exec arquivo.luau         # roda Luau num servidor do place (precisa do escopo luau-execution na key)
 ```
 
-Antes de publicar: `lune run tests/run`, `lune run tests/server/scenarios`, `lune run tests/syntax`, `selene src` sem erros.
+Antes de publicar: `lune run tests/run`, `lune run tests/server/scenarios`, `lune run tests/server/metrics`, `lune run tests/syntax`, `selene src` sem erros. Não rode `stylua src`: o código importado não segue o formatador e o diff vira o jogo inteiro; formate só os arquivos novos.
 
 ## Arquitetura
 
 ```
 src/shared/Sim/     simulação pura e determinística (port 1:1 de packages/sim); módulos `return function(S) ... end`, ordem em order.luau
 src/shared/Net.luau remotes e codec de diffs dos heróis
-src/server/         Room (sala autoritativa), Lobby (matchmaking), Profiles (DataStore), Ranking (OrderedDataStore), Products (Robux), Api (menus)
+src/server/         Room (sala autoritativa), Lobby (matchmaking), Profiles (DataStore), Ranking (OrderedDataStore), Products (Robux), Api (menus), Metrics (métricas do portfólio em `hortigang_metrics_v1`; só o init exige)
 src/client/         App (sessão), Match (driver online + previsão), Game (render da partida), Controls (PC + toque), ShotPrediction, Sound
 src/client/Render/  Scene3 (mini Three.js sobre Parts), Coords (1 unidade da sim = 3 studs), cenário, projéteis, zonas, efeitos
 src/client/Models/  13 personagens, unidades, criaturas e skins (port dos modelos Three.js)

@@ -39,7 +39,7 @@ Jogos trazidos em 2026-11-17: Nonsenseauto (04) e HortiGang (05) já estão cons
 
 
 - Nonsenseauto (04): dizer se o jogo já está público e se os passes e produtos já foram criados; decidir entre lançar como está ou revisar o gancho antes.
-- HortiGang (05): decidir o destino (nota 50,0); se seguir, a chave de API da raiz precisa de acesso ao universo 10776791858, e o `.env` do repositório antigo não foi copiado.
+- HortiGang (05): decidir o destino (nota às cegas 71,7 depois das revisões). A chave da raiz já publica no universo dele (versão salva 11 em 2026-11-17).
 - Aprovar o servidor MCP do Studio (`.mcp.json` na raiz, trazido do nonsenseauto) quando o Claude Code perguntar; ele permite testar no Studio sem copiar o Output à mão.
 - Depois de conferir que está tudo aqui, apagar ou arquivar os repositórios antigos `hortigang` e `nonsenseauto` (não foram alterados).
 
@@ -69,5 +69,6 @@ Nenhum aberto.
 - 2026-11-17: Rocket Yard, terceira revisão (`/idea-review`, ícone e mercado): vira "One Rocket", um foguete por servidor montado e pilotado por todos em rodadas de 4 minutos; saem a fábrica e o foguete individual. Nota às cegas de 69,3 para 75,3, faixa de protótipo (a maior do portfólio); primeiros 3 minutos caiu para 1 por causa da espera de quem entra no meio da rodada. Só conceito; o PLAN.md do slot ainda descreve o tycoon antigo.
 - 2026-11-17: Rocket Yard escolhido pelo usuário para protótipo. `games/03-rocket-yard/PLAN.md` reescrito para "One Rocket" (um foguete por servidor em rodadas), com solução para entrada no meio da rodada e sabotagem; slot em `building`; M1 ainda não iniciado.
 - 2026-11-17: `/idea-new`, três ideias novas com nota às cegas: Storm Crew 71,0 (protótipo, viabilidade C), Last Bus 63,3 (revisar, viabilidade B), Trust Fall 60,0 (revisar, viabilidade A). As três tiveram profundidade 1 e dependem de servidor cheio. Sem slot livre; ficam na fila até o usuário decidir.
+- 2026-11-17: HortiGang ligado às métricas do portfólio (`hortigang_metrics_v1`, mesmo formato, mais o funil de partida por modo). `gameKey` definido; teste em Lune com serviços falsos; versão salva 11. Grava quando o jogo estiver num servidor real.
 - 2026-11-17: idioma dos jogos (decisão do usuário): inglês como base, com traduções para português e espanhol antes do lançamento.
 - Regra adotada: nada que o cliente controla (velocidade, posição) basta para pagar moedas; pagamentos sempre têm teto ou dependem de checagem no servidor.

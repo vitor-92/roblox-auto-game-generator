@@ -15,7 +15,7 @@ Trazido do repositório `hortigang` em 2026-11-17 (ele não tinha nenhum commit)
 - [ ] Fase 6: subir os sons (`node tools/audio/upload.mjs`; precisa do escopo `asset:write` na chave e de `npm install` em `tools/audio`)
 - [ ] Fase 6: criar os 4 produtos de Sementes Mágicas no Creator Hub (100, 500, 1000 e 2000 Sementes por 80, 400, 800 e 1600 Robux)
 - [ ] Fase 6: ícone e miniaturas
-- [ ] Métricas do portfólio: o jogo não grava em `<gameKey>_metrics_v1`. Ligar o módulo `Metrics` da base compartilhada (ou um equivalente) e definir `gameKey` em `portfolio/slots.json`
+- [x] Métricas do portfólio (2026-11-17): `src/server/Metrics.luau` grava em `hortigang_metrics_v1` no formato da base compartilhada (usa o `Core` de `shared/src/Metrics`, montado em `ServerStorage.MetricsCore`): sessões, segundos de sessão, jogadores do dia, novos, retorno D1 e D7, pico de simultâneos, Robux e compras por pacote, erros de script, e o funil de partida (`match_<modo>`, `match_training`, `match_tutorial`, `match_end`, `match_win`, `ranked_<resultado>`), contado pelas mensagens que o servidor manda. Campos novos no `meta` do perfil: `firstDay` e `metricsDay`; perfis anteriores contam como legado (jogador do dia, mas não novo nem D1/D7). Nada é gravado a partir do Studio. Teste: `lune run tests/server/metrics`. `gameKey` = `hortigang`. Publicado como versão salva 11
 - [ ] Fase 7: publicar e abrir o universo
 - [ ] Porta de entrada revisada em 2026-11-17 (`portfolio/ideas/hortigang.md`), ainda só no conceito: Batata Quente em todos contra todos com 8 jogadores e rodadas de 90 s, entrada direta na arena sem menu nem tutorial antes, cabeça e acessórios do avatar do Roblox no herói, replay em câmera lenta da última explosão, modos 3 contra 3 liberados depois da terceira rodada. Construir só depois de o usuário decidir e de o jogo atual rodar no Studio
 - [ ] Monetização revisada em 2026-11-17 (`portfolio/ideas/hortigang.md`), ainda só no conceito: Passe da Horta com missões diárias e semanais, compras de fim de partida (dobrar recompensa), Adubo de Recompensa, Festa da Colheita, loja diária, cosméticos novos (emotes animados, rastros, efeitos de nocaute, poses), skins de temporada, numeradas e de rank, bônus de passe em grupo, presentes, assinatura Clube da Horta. Nada disso dá poder em combate. Construir só depois de o usuário decidir o destino do jogo
@@ -35,4 +35,4 @@ Nenhum registrado.
 ## Não verificado no Studio
 
 - O jogo inteiro: só foi testado sem Roblox (Lune e harness do servidor e do cliente).
-- A chave de API deste repositório precisa de acesso ao universo 10776791858 para publicar a partir daqui.
+- Métricas: a gravação no DataStore só acontece num servidor real; o teste em Lune cobre a lógica com serviços falsos.

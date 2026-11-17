@@ -10,19 +10,23 @@ local Lobby = require(script.Lobby)
 local Profiles = require(script.Profiles)
 local Api = require(script.Api)
 local Products = require(script.Products)
+local Metrics = require(script.Metrics)
 require(script.Ranking)
 
 local Msg = Net.remote("Msg")
 
 local function send(player, message)
 	if player and player.Parent == Players then
+		pcall(Metrics.message, player, message) -- counting must never block a message
 		Msg:FireClient(player, message)
 	end
 end
 
+Metrics.init(Profiles)
 Lobby.init(send)
 
-Products.onCredited(function(player, profile, seeds)
+Products.onCredited(function(player, profile, seeds, robux)
+	pcall(Metrics.purchase, robux, seeds)
 	send(player, { t = "purchase", profile = profile, magicSeeds = seeds, seeds = seeds })
 end)
 

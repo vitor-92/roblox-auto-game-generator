@@ -28,6 +28,7 @@ end
 -- userId -> { data = { profile, meta }, dirty = bool, loaded = bool, waiters = {} }
 local cache = {}
 local changedHandlers = {}
+local loadedHandlers = {}
 
 local function retry(fn)
 	local delay = 1
@@ -57,6 +58,9 @@ local function sanitize(raw, userId)
 	meta.receipts = if type(meta.receipts) == "table" then meta.receipts else {}
 	meta.settings = if type(meta.settings) == "table" then meta.settings else {}
 	meta.tutorialDone = meta.tutorialDone == true
+	-- Portfolio metrics: first day played and last day counted (day numbers).
+	meta.firstDay = if type(meta.firstDay) == "number" then meta.firstDay else nil
+	meta.metricsDay = if type(meta.metricsDay) == "number" then meta.metricsDay else nil
 	return { profile = S.sanitizeProfile(raw.profile, tostring(userId)), meta = meta }
 end
 
@@ -73,12 +77,14 @@ function Profiles.load(player)
 	entry = { loaded = false, dirty = false }
 	cache[userId] = entry
 	local data
+	local isNew = true
 	if store then
 		local good, raw = retry(function()
 			return store:GetAsync(tostring(userId))
 		end)
 		data = if good then sanitize(raw, userId) else blank(userId)
 		entry.readOnly = not good -- never overwrite a profile we could not read
+		isNew = good and raw == nil
 	else
 		data = blank(userId)
 	end
@@ -86,7 +92,17 @@ function Profiles.load(player)
 	data.profile.name = player.DisplayName
 	entry.data = data
 	entry.loaded = true
+	local info = { isNew = isNew, readOnly = entry.readOnly == true }
+	for _, handler in loadedHandlers do
+		task.spawn(handler, player, data, info)
+	end
 	return data
+end
+
+-- Called once per load with (player, data, { isNew, readOnly }). Handlers may edit
+-- data.meta; they must call Profiles.markDirty for the change to be saved.
+function Profiles.onLoaded(fn)
+	table.insert(loadedHandlers, fn)
 end
 
 function Profiles.get(player)
