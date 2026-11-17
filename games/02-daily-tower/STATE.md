@@ -25,6 +25,7 @@ Marco atual: M1, M2 e M3 com código completo, aguardando validação no Studio 
 
 - [ ] Antes do lançamento: traduções para português e espanhol de todo texto do jogo, pelo módulo compartilhado de textos; inglês continua o idioma base (`portfolio/MARKET.md`)
 - [ ] Decisão do usuário (2026-11-17): pelos critérios v2 a nota é 54,0, um ponto abaixo da faixa de revisar (`portfolio/ideas/daily-tower.md`). Como o jogo já está construído, lançar como está para o público 16+ como teste barato de dados, sem investir no M4. Precisa antes: teste no Studio e produtos criados no Creator Hub
+- [ ] Conceito revisado em 2026-11-17 (`portfolio/ideas/daily-tower.md`), só no papel: corrida do servidor com itens e armadilhas, Modo Corda, pódio com replay, coroas. Nota às cegas 56,7 (revisar). Não construir sem decisão do usuário; a recomendação é lançar o jogo atual primeiro
 
 ## Experimentos
 
