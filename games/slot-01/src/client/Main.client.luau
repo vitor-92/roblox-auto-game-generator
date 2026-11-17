@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local UIKit = require(ReplicatedStorage.CommonClient.UIKit)
+local BuildClient = require(script.Parent.BuildClient)
 local ClientState = require(script.Parent.ClientState)
 local GardenClient = require(script.Parent.GardenClient)
 local Hud = require(script.Parent.Hud)
@@ -14,3 +15,4 @@ ClientState.start()
 Hud.start()
 ShopClient.start()
 GardenClient.start()
+BuildClient.start()

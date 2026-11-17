@@ -20,6 +20,8 @@ return {
 		harvested = 0,
 		mutated = 0,
 		materials = {}, -- [materialId] = count
+		blocks = {}, -- [blockId] = count, placeable in any shape
+		build = {}, -- ["x,y,z" cell] = { b = blockId, s = shape, r = 0..3 }
 		onboarding = 0, -- furthest onboarding funnel step logged (see onboardingSteps)
 	},
 
@@ -167,6 +169,61 @@ return {
 		star_iron = { name = "Star Iron", color = { 175, 180, 200 } },
 		star_crystal = { name = "Star Crystal", color = { 110, 220, 255 } },
 		void_shard = { name = "Void Shard", color = { 110, 40, 200 } },
+	},
+
+	-- House building. One block unit of a kind can be placed in any shape.
+	-- `price`/`pack`: sold in the Build Shop for coins; kinds without a
+	-- price come only from recipes. `material` is a Roblox Material name.
+	blocks = {
+		wood_plank = {
+			name = "Wood Plank",
+			color = { 170, 125, 80 },
+			material = "WoodPlanks",
+			price = 20,
+			pack = 10,
+		},
+		stone_brick = {
+			name = "Stone Brick",
+			color = { 150, 145, 140 },
+			material = "Brick",
+			price = 30,
+			pack = 10,
+		},
+		glass = {
+			name = "Glass",
+			color = { 200, 230, 255 },
+			material = "Glass",
+			transparency = 0.5,
+			price = 40,
+			pack = 10,
+		},
+		star_plank = { name = "Star Plank", color = { 120, 80, 160 }, material = "Wood" },
+		moon_cloth = { name = "Moon Cloth", color = { 240, 240, 255 }, material = "Fabric" },
+		rock_block = { name = "Space Rock", color = { 110, 105, 120 }, material = "Slate" },
+		iron_block = { name = "Star Iron", color = { 180, 185, 205 }, material = "DiamondPlate" },
+		crystal_block = {
+			name = "Star Crystal",
+			color = { 110, 220, 255 },
+			material = "Glass",
+			transparency = 0.2,
+		},
+		glow_block = { name = "Glow Block", color = { 120, 255, 160 }, material = "Neon" },
+		void_block = { name = "Void Block", color = { 60, 20, 110 }, material = "Neon" },
+	},
+
+	-- Shapes every block kind can take. size in studs; "wedge" is a ramp.
+	shapes = {
+		cube = { name = "Cube", size = { 4, 4, 4 } },
+		slab = { name = "Slab", size = { 4, 2, 4 } },
+		plate = { name = "Plate", size = { 4, 0.5, 4 } },
+		wedge = { name = "Ramp", size = { 4, 4, 4 }, wedge = true },
+	},
+	shapeOrder = { "cube", "slab", "plate", "wedge" },
+
+	build = {
+		cell = 4, -- studs per grid cell
+		levels = 12, -- cells high (48 studs)
+		maxBlocks = 400,
 	},
 
 	-- Meteor fragments: chance an impact leaves one, and which one by weight.

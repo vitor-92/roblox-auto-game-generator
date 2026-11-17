@@ -18,6 +18,7 @@ local Net = require(ServerStorage.Common.Net)
 local PlayerData = require(ServerStorage.Common.PlayerData)
 local Telemetry = require(ServerStorage.Common.Telemetry)
 local Config = require(ReplicatedStorage.Shared.Config)
+local BuildRules = require(ReplicatedStorage.Shared.BuildRules)
 local GardenRules = require(ReplicatedStorage.Shared.GardenRules)
 local PlotService = require(script.Parent.PlotService)
 
@@ -66,6 +67,9 @@ function GardenService.statsFor(player: Player): { [string]: any }?
 		harvested = data.harvested,
 		mutated = data.mutated,
 		materials = data.materials,
+		blocks = data.blocks,
+		built = BuildRules.count(data.build),
+		maxBlocks = Config.build.maxBlocks,
 	}
 end
 

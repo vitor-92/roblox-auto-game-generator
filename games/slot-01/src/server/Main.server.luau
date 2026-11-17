@@ -11,6 +11,7 @@ local PlayerData = require(Common.PlayerData)
 local Telemetry = require(Common.Telemetry)
 
 local Config = require(ReplicatedStorage.Shared.Config)
+local BuildService = require(script.Parent.BuildService)
 local GardenService = require(script.Parent.GardenService)
 local MapBuilder = require(script.Parent.MapBuilder)
 local PlotService = require(script.Parent.PlotService)
@@ -22,6 +23,9 @@ Metrics.start({ game = Config.gameKey })
 
 local map = MapBuilder.build()
 PlotService.start(map:WaitForChild("Plots") :: Folder)
+-- BuildService first: it sets the plot hooks GardenService's plot
+-- assignment calls, even for profiles that loaded already.
+BuildService.start()
 GardenService.start()
 ShopService.start()
 ShowerService.start()

@@ -12,8 +12,10 @@ local PlotService = {}
 local plotsFolder: Folder? = nil
 local owned: { [Player]: Model } = {}
 
--- Called after a plot is assigned (GardenService draws the tiles).
+-- Hooks: after a plot is assigned (BuildService draws the house) and
+-- after it is freed (BuildService clears it).
 PlotService.onAssigned = function(_player: Player, _plot: Model) end
+PlotService.onReleased = function(_plot: Model) end
 
 -- Plot indices from the middle of the rows outward, so the first players
 -- of a server get the plots closest to the shops.
@@ -121,6 +123,7 @@ local function release(player: Player)
 	end
 	owned[player] = nil
 	plot:SetAttribute("Owner", 0)
+	PlotService.onReleased(plot)
 	local label = ownerLabel(plot)
 	if label then
 		label.Text = ""

@@ -9,11 +9,17 @@ local ClientState = {}
 
 ClientState.stats = nil :: { [string]: any }?
 ClientState.selectedSeed = nil :: string?
+ClientState.mode = "garden" -- "garden" or "build"
 
 local changed = Instance.new("BindableEvent")
 ClientState.changed = changed.Event
 
 function ClientState.notify()
+	changed:Fire()
+end
+
+function ClientState.setMode(mode: string)
+	ClientState.mode = mode
 	changed:Fire()
 end
 

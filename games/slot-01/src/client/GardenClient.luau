@@ -269,6 +269,9 @@ local function tileAt(position: Vector2): BasePart?
 end
 
 local function onTap(position: Vector2)
+	if ClientState.mode ~= "garden" then
+		return -- build mode handles taps
+	end
 	local tile = tileAt(position)
 	if not tile or tile:GetAttribute("Locked") == true then
 		return

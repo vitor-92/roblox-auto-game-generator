@@ -9,6 +9,7 @@ local Config = require(ReplicatedStorage.Shared.Config)
 local Hints = require(ReplicatedStorage.Shared.Hints)
 local UIKit = require(ReplicatedStorage.CommonClient.UIKit)
 local ClientState = require(script.Parent.ClientState)
+local BuildClient = require(script.Parent.BuildClient)
 local ShopClient = require(script.Parent.ShopClient)
 
 local Hud = {}
@@ -144,6 +145,7 @@ function Hud.start()
 		{ text = "Seeds", color = UIKit.theme.success, action = ShopClient.openSeedShop },
 		{ text = "Sell", color = UIKit.theme.warning, action = ShopClient.sellAll },
 		{ text = "Garden", color = UIKit.theme.primary, action = ShopClient.goToGarden },
+		{ text = "Build", color = Color3.fromRGB(150, 90, 200), action = BuildClient.toggle },
 	}
 	-- A list layout stacks them: UIKit grows buttons to a touch minimum on
 	-- small screens, so fixed offsets would overlap.
@@ -229,8 +231,10 @@ function Hud.start()
 				then UIKit.theme.success
 				else UIKit.theme.surface
 		end
+		local building = ClientState.mode == "build"
+		bar.Visible = not building
 		local hint = Hints.pick(Config, stats :: any)
-		hintFrame.Visible = hint ~= nil
+		hintFrame.Visible = hint ~= nil and not building
 		hintLabel.Text = hint or ""
 		renderBar()
 	end
