@@ -1,8 +1,8 @@
 ---
 id: stampede-valley
-name: Stampede Valley
+name: Stack Stampede
 status: candidate
-genre: endless runner in a group + farm building
+genre: stacking endless runner in a group + farm building
 author: usuário (runner, tema de sítio, fazenda, loja só de skins e itens); detalhes do Claude
 date: 2026-11-18
 viability: B
@@ -16,7 +16,7 @@ requirements:
   serverAuthority: yes
   artFeasible: yes
 scores:
-  icon: 1
+  icon: 2
   shareable: 2
   market: 1
   firstMinutes: 2
@@ -31,52 +31,52 @@ prediction:
   ccu14d: 5-40 com anúncio de teto baixo
 ---
 
-# Stampede Valley
+# Stack Stampede
 
-Endless runner de animais por estradas de sítio, mata e beira de rio. O que se coleta correndo vira a sua fazenda: flores plantadas, animais criados e uma casa construída peça por peça. Jogo pensado para crianças: nenhum animal sofre violência, nem na corrida nem na fazenda.
+Endless runner de animais por estradas de sítio, mata e beira de rio. Tudo o que o bicho pega na corrida vai empilhando nas costas dele, numa torre que balança cada vez mais; o que chega inteiro ao celeiro vira a sua fazenda: flores plantadas, animais criados e uma casa construída peça por peça. Jogo pensado para crianças: nenhum animal sofre violência, nem na corrida nem na fazenda. (O id `stampede-valley` continua o mesmo.)
 
 ## Gancho
 
-Uma manada misturada de bichos de brinquedo (vaca, raposa, galinha, urso, porquinho) disparando lado a lado por uma estrada de terra, pulando cercas e espalhando milho dourado, com a fazenda deles no fundo. No ícone: quatro animais correndo de frente para a câmera, cada um com uma skin diferente, e um patinho perdido sendo carregado nas costas de um deles.
+Um porquinho disparando por uma estrada de terra com uma torre dez vezes mais alta que ele nas costas, bamba, feita de fardos de feno, tábuas, sacos de milho, três patinhos e uma ovelha cochilando no topo, com a porteira do celeiro aberta logo à frente. A pergunta do ícone: até onde dá para empilhar antes de tudo cair? Nome de loja em inglês: "Stack Stampede".
 
 ## Ciclo principal
 
 Uma corrida dura de 1 a 3 minutos:
 
-1. O jogador escolhe o animal (começa com porquinho, galinha e coelho) e entra numa estrada de 3 faixas que gera sem fim: sítio, milharal, mata, beira de rio, ponte de madeira. Deslizar no celular para trocar de faixa, pular e abaixar; teclado no PC.
-2. Coleta **Milho Dourado** (a moeda) e **materiais** espalhados no caminho: tábuas, pedras, feno e lã. Obstáculos são cercas, poças de lama, troncos, carrinhos de mão, fardos de feno e animais selvagens dormindo ou atravessando (pular por cima de um urso cochilando, desviar de uma família de veados). Nenhum obstáculo machuca: tropeçar faz o animal escorregar na lama ou cair num monte de feno, com estrelinhas na cabeça, e a corrida acaba.
-3. **Filhotes perdidos:** de vez em quando aparece um filhote no caminho (patinho, leitão, cabritinho, filhote de raposa). Passar por ele o coloca nas costas; terminar a corrida com ele leva o filhote para a fazenda. Mais de 30 espécies e variações de cor, achadas só correndo; nunca vendidas.
-4. A velocidade sobe aos poucos. Ao tropeçar: resumo da corrida (milho, materiais, distância, filhote) e o botão "correr de novo".
-5. Entre corridas, a fazenda fica a um botão: plantar flores com o milho, colocar os animais achados nos currais, construir a casa e os anexos (celeiro, galinheiro, cercas, poço) com os materiais.
+1. O jogador cai direto numa corrida, com o animal inicial (porquinho, galinha ou coelho) numa estrada de 3 faixas que gera sem fim: sítio, milharal, mata, beira de rio, ponte de madeira. Deslizar no celular para trocar de faixa, pular e abaixar; teclado no PC. Setas de toque na tela na primeira corrida.
+2. **A torre:** tudo o que ele pega empilha nas costas, à vista de todos: **Milho Dourado** (a moeda, em sacos), tábuas, pedras, feno e lã (materiais da fazenda). A cada 10 peças, a torre vale +10% no fim. Quanto mais alta, mais ela balança nas curvas e nos pulos.
+3. **Obstáculos:** cercas, poças de lama, troncos, galhos baixos, carrinhos de mão e animais selvagens dormindo ou atravessando (pular por cima de um urso cochilando, desviar de uma família de veados). Galho baixo ou pulo mal feito derruba as peças de cima; bater de frente numa cerca faz o bicho escorregar na lama, com estrelinhas na cabeça, e a torre inteira desaba. Nenhum bicho se machuca: os filhotes caem planando num monte de feno.
+4. **Porteira do Celeiro:** a cada 40 segundos, mais ou menos, a estrada passa por uma porteira em uma das faixas. Passar por ela guarda a torre inteira na fazenda (salva, com o bônus de altura) e a corrida segue mais rápida, com a torre zerada. Desviar dela mantém a torre crescendo para um bônus maior, com o risco de perder tudo na próxima queda.
+5. **Filhotes perdidos:** de vez em quando aparece um filhote no caminho (patinho, leitão, cabritinho, filhote de raposa). Ele sobe no topo da torre e só vai morar na fazenda se passar por uma porteira. Mais de 30 espécies e variações de cor, achadas só correndo; nunca vendidas.
+6. Ao cair: resumo (o que foi guardado, o que desabou, distância, filhote) e o botão "correr de novo".
 
-Na fazenda:
+Na fazenda, que fica a um botão entre corridas, cada entrega aparece: a torre descarrega no celeiro e a peça da casa ou do curral surge no lugar.
 
-- **Flores** crescem em tempo real e atraem visitantes selvagens: trevo chama veados, girassol chama passarinhos, lavanda chama abelhas. Visitante na fazenda dá um bônus de milho na próxima corrida.
-- **Animais** produzem com o tempo: galinha põe ovo, ovelha dá lã, vaca dá leite; ovo e leite viram milho, lã vira material.
-- **Casa** feita em blocos encaixados (paredes, telhado, janelas, móveis), construída com tábuas, pedras e feno, e decorada.
-
-Os primeiros 30 segundos: o jogador cai direto numa corrida, com setas de toque na tela; a fazenda só abre depois da primeira corrida, já com milho para plantar a primeira flor.
+- **Flores** plantadas com milho crescem em tempo real e atraem visitantes selvagens: trevo chama veados, girassol chama passarinhos, lavanda chama abelhas. Visitante na fazenda dá um bônus de milho na próxima corrida.
+- **Animais** achados vivem nos currais e produzem com o tempo: galinha põe ovo, ovelha dá lã, vaca dá leite; ovo e leite viram milho, lã vira material.
+- **Casa** em blocos encaixados (paredes, telhado, janelas, móveis), construída com tábuas, pedras e feno, e decorada.
 
 ## Motivo para voltar
 
 - Flores e produção dos animais rendem enquanto o jogador está fora; a colheita espera por ele.
-- **Corrida do Dia:** uma estrada fixa, igual para todos no dia (mesma semente), com ranking diário de distância; prêmio de materiais para os primeiros.
+- **Corrida do Dia:** uma estrada fixa, igual para todos no dia (mesma semente), com ranking diário da maior torre guardada numa porteira; prêmio de materiais para os primeiros.
 - **Loja da Fazenda** com 4 itens de decoração que trocam todo dia à meia-noite.
 - **Visitante raro da semana:** um animal selvagem especial (coruja-branca, raposa-do-ártico) que só aparece na fazenda de quem plantou a flor certa naquela semana.
 - Coleção de filhotes com espécies que só aparecem em certos cenários e horários (pirilampos e corujas na corrida noturna).
 
 ## Jogar com amigos
 
-- **Corrida em manada:** até 4 jogadores no mesmo servidor correm a mesma estrada, cada um nas suas 3 faixas, lado a lado. Quanto mais animais correndo juntos, maior o multiplicador de milho de todos (1x sozinho, 1,5x com dois, 2x com três, 2,5x com quatro).
-- **Levantar o amigo:** quem tropeça fica sentado no feno por 5 segundos; um amigo que passa pela faixa dele o levanta e a corrida continua. Correr sozinho não tem esse resgate grátis.
+- **Corrida em manada:** até 4 jogadores no mesmo servidor correm a mesma estrada, cada um nas suas 3 faixas, lado a lado. Correr junto com amigos do Roblox (ou com quem entrou pelo convite) multiplica o milho de todos: 1,5x com dois, 2x com três, 2,5x com quatro. Desconhecidos correm ao lado, mas não contam para o multiplicador.
+- **Salvar a torre do amigo:** quando a torre de alguém desaba, as peças se espalham pelas faixas vizinhas. O amigo que pegar essas peças as leva na própria torre e, ao passar na porteira, metade volta para o dono. Quem tropeça fica sentado no feno por 5 segundos; um amigo que passa pela faixa dele o levanta e a corrida continua.
 - **Visita à fazenda:** entrar na fazenda de um amigo, regar as flores dele (ele ganha produção, quem regou ganha milho) e deixar um carimbo de curtida. As fazendas mais curtidas da semana aparecem num quadro na praça.
 - O botão "chamar amigo" fica no resumo da corrida, ao lado de "correr de novo", mostrando o multiplicador que ele daria.
 
 ## Momentos compartilháveis
 
-- A manada de quatro animais diferentes pulando a mesma cerca ao mesmo tempo, ou caindo um atrás do outro na mesma poça de lama.
-- O resgate no último instante: o amigo passando e levantando quem caiu.
-- Achar um filhote raro (patinho dourado) e levar até o fim da corrida com o coração na mão.
+- A torre gigante desabando a um passo da porteira, com patinhos planando e sacos de milho quicando pela estrada.
+- Desviar da porteira com uma torre enorme para tentar o recorde, e o "consegui" ou "perdi tudo" logo depois.
+- Quatro animais com torres de alturas diferentes pulando a mesma cerca; o amigo catando as peças da torre de quem caiu.
+- Achar um filhote raro (patinho dourado) e levar no topo da torre até a porteira.
 - A fazenda pronta: casa, flores, animais e visitantes selvagens passeando, para mostrar e comparar.
 
 ## Monetização
@@ -87,7 +87,7 @@ Compras repetíveis, ligadas à corrida:
 
 | Produto | Tipo | Preço (Robux) | Quando aparece |
 |---|---|---|---|
-| Continuar a corrida | Produto | 15, depois 30 e 60 na mesma corrida | Ao tropeçar, com a distância e o milho que ainda dá para ganhar |
+| Salvar a torre e continuar | Produto | 15, depois 30 e 60 na mesma corrida | Ao tropeçar, com a altura da torre que seria perdida na tela; a torre volta inteira e a corrida segue |
 | Largada turbo | Produto | 25 | Antes da corrida: começa nos primeiros 500 metros a toda velocidade, sem obstáculos |
 | Ímã de milho (30 min) | Produto | 39 | Puxa milho e materiais das faixas vizinhas por 30 minutos |
 | Colheita instantânea | Produto | 19 | Termina na hora o crescimento das flores e a produção dos animais |
@@ -100,43 +100,49 @@ Compras únicas e de exibição:
 - **Skins de temporada** (Halloween, Natal, Páscoa) que saem da loja quando a temporada acaba.
 - Pacotes de Milho Dourado (80 / 400 / 1.000) para quem quer acelerar a construção.
 
-O que há para exibir: skins na corrida em manada, a fazenda nas visitas e no quadro das mais curtidas, filhotes raros (não vendidos, só achados).
+O que há para exibir: skins e a altura da torre na corrida em manada, a fazenda nas visitas e no quadro das mais curtidas, filhotes raros (não vendidos, só achados).
 
 ## Mercado
 
-Endless runners são um dos formatos mais populares de jogo de celular, e o público infantil conhece o formato de cor. No Roblox, runners de 3 faixas existem mas são pequenos e quase sempre solo, sem progressão fora da corrida. Construção de fazenda e criação de animais têm público grande na plataforma (jogos de horta e de pets estão entre os maiores de 2025), mas esse espaço está cheio. O espaço: runner em grupo, em que correr junto dá mais moeda e o amigo salva quem cai, com uma fazenda que guarda o que se coletou.
+O ciclo "sair correndo, pegar o máximo possível e voltar com o saque antes de perder tudo" tem demanda viva no Roblox: Escape Tsunami For Brainrots (correr até onde estão os brainrots e trazer de volta para a base antes da onda) chegou a cerca de 87 mil jogadores simultâneos no início de 2026 e ainda tinha dezenas de milhares depois, e gerou uma fila de cópias com o mesmo ciclo (fugir de vulcão, de polícia, de tsunami por blocos da sorte). Os números são do RoWatcher e variam entre fontes; não confirmados em fonte primária. Quase todas essas cópias usam o tema brainrot, que já mostra sinais de cansaço.
 
-Risco de público: pensado para crianças, mas o primeiro público de jogo novo no Roblox é 16+ (ver `portfolio/MARKET.md`); o tom fofo pode afastar adolescentes mais velhos. A corrida em manada com quedas engraçadas é a aposta para os dois públicos.
+Fora do Roblox, runners de empilhar (o personagem carrega uma pilha que cresce e cai) são um formato conhecido de jogo de celular casual. No Roblox, runners de 3 faixas existem, mas são pequenos e quase sempre solo, sem nada que guarde o que se coletou.
+
+O espaço: o mesmo arriscar ou guardar, numa corrida de 3 faixas, com a torre visível no ícone e na estrada, tema de sítio e animais que serve para todas as idades (sem brainrot nem ameaça), e uma fazenda que mostra o que se trouxe. Fazenda e criação de animais sozinhas são espaço cheio; aqui entram como destino da torre, não como gancho.
+
+Risco de público: pensado para crianças, mas o primeiro público de jogo novo no Roblox é 16+ (ver `portfolio/MARKET.md`). A torre absurda caindo e o arriscar ou guardar são a aposta para os dois públicos.
 
 ## Arte e custo
 
-Animais em estilo de brinquedo de blocos, como no HortiGang (formas simples, sem malha). Estrada gerada por pedaços (segmentos de 3 faixas) montados com peças básicas e texturas simples. A fazenda reaproveita do Star Garden o terreno, o crescimento em tempo real e a casa com blocos; a semente diária usa o `Rng` determinístico de `shared/client`; a validação de corrida (tempo mínimo, teto de coleta) reaproveita o que o Daily Tower já tem contra exploit. Servidor manda: a estrada sai de uma semente que o servidor conhece, então ele confere se o milho e os materiais declarados existiam naquele trecho e se o tempo bate com a distância.
+Animais em estilo de brinquedo de blocos, como no HortiGang (formas simples, sem malha). A torre é uma pilha de peças simples presas às costas do animal, com balanço animado no cliente; o servidor só guarda a lista de peças. Estrada gerada por pedaços (segmentos de 3 faixas) montados com peças básicas e texturas simples. A fazenda reaproveita do Star Garden o terreno, o crescimento em tempo real e a casa com blocos; a semente diária usa o `Rng` determinístico de `shared/client`; a validação de corrida (tempo mínimo, teto de coleta) reaproveita o que o Daily Tower já tem contra exploit. Servidor manda: a estrada sai de uma semente que o servidor conhece, então ele confere se as peças declaradas existiam naquele trecho, se o tempo bate com a distância e se a porteira foi mesmo atravessada.
 
-Sistema novo: o controle de runner com toque (deslizar), a corrida em manada sincronizada e o resgate entre amigos.
+Sistema novo: o controle de runner com toque (deslizar), a torre com queda parcial e total, as porteiras, a corrida em manada sincronizada e o resgate entre amigos.
 
 ## Notas
 
-Critérios v2, primeira nota às cegas, de 2026-11-18 (agente novo, só com o conceito e as âncoras). Nota 69,3: aquisição 13,3 de 30, retenção 34,3 de 45, receita 21,7 de 25. Os três portões passam; aquisição fica 1,3 acima do portão. Faixa de revisar, 0,7 abaixo do corte. O proponente não deu nota.
+Critérios v2, segunda nota às cegas, de 2026-11-18, depois da revisão de ícone e mercado (agente novo, só com o conceito e as âncoras). Nota 72,7: aquisição 16,7 de 30, retenção 34,3 de 45, receita 21,7 de 25. Os três portões passam. Faixa de protótipo, 2,7 acima do corte. Nenhum critério difere 2 pontos ou mais da nota anterior.
 
-| Critério | Nota às cegas | Justificativa do avaliador |
-|---|---|---|
-| Promessa no ícone | 1 | Quatro bichos correndo de frente é a imagem padrão de endless runner. A fazenda, que é o gancho, não aparece no ícone. O avaliador ficou entre 1 e 2 e escolheu o menor |
-| Momentos compartilháveis | 2 | Quedas em grupo na lama, resgate no último instante e filhote raro: momentos engraçados ou raros ocasionais. O ciclo não gera clipes sozinho |
-| Momento do mercado | 1 | Runners no Roblox são pequenos, o que não prova demanda; o lado fazenda está cheio. Diferencial real (runner em grupo), mas sem demanda comprovada. Julgamento de memória |
-| Primeiros 3 minutos | 2 | Cai direto na corrida e se diverte em menos de 1 minuto, mas sozinho; a manada não é garantida na primeira sessão |
-| Motivo para voltar | 3 | Crescimento offline, loja à meia-noite, Corrida do Dia e visitante semanal. Prova citada: Grow a Garden |
-| Jogar com amigos | 2 | Multiplicador, resgate e convite apontam para 3, mas sem prova de runner cooperativo no Roblox, e o bônus vale com qualquer jogador do servidor |
-| Profundidade | 2 | Mais de 30 filhotes, casa e skins dão semanas; sem troca nem metajogo |
-| Compras repetíveis | 3 | Continuar a corrida a cada queda, colheita instantânea, largada turbo e ímã. Prova citada: obbies vendendo "pular fase" e Grow a Garden vendendo reabastecimento |
-| Teto de gasto | 2 | Skins na manada e decoração vista nas visitas: status visível. Filhotes não são trocados nem disputados; skins são compra direta, não raridade |
+| Critério | 1ª nota | Agora | Justificativa do avaliador |
+|---|---|---|---|
+| Promessa no ícone | 1 | 2 | Porquinho com a torre bamba gigante e "até onde dá para empilhar?": promessa clara e um pouco diferente. Ainda lê como runner de celular, sem a curiosidade imediata de Steal a Brainrot |
+| Momentos compartilháveis | 2 | 2 | Torre caindo na porteira e "perdi tudo" são engraçados de vez em quando; sem roubo nem susto em grupo, a queda é uma perda pessoal parecida em toda corrida |
+| Momento do mercado | 1 | 1 | A demanda vem emprestada do Escape Tsunami For Brainrots, que tem outro ciclo (base, não runner de faixas); runners de 3 faixas são pequenos no Roblox e fazenda está cheia. Diferencial existe, demanda pelo formato não provada. Julgamento de memória |
+| Primeiros 3 minutos | 2 | 2 | Diversão em menos de 1 minuto, sozinho; não fica claro se a primeira corrida é em manada, e o deslizar no celular é risco |
+| Motivo para voltar | 3 | 3 | Crescimento offline, Corrida do Dia, loja à meia-noite e visitante semanal. Prova citada: Grow a Garden. A loja vende só decoração, o que enfraquece esse gancho |
+| Jogar com amigos | 2 | 2 | Multiplicador de amigos, resgate de peças e convite no resumo, mas cada um corre nas suas faixas, em paralelo; sem runner em grupo no Roblox que prove o nível 3 |
+| Profundidade | 2 | 2 | Semanas: mais de 30 filhotes, casa, flores, currais e skins; sem troca nem metajogo |
+| Compras repetíveis | 3 | 3 | "Salvar a torre e continuar" a cada queda, colheita instantânea, ímã, largada e boost do servidor. Prova citada: "pular fase" em obbies e aceleração e reabastecimento do Grow a Garden |
+| Teto de gasto | 2 | 2 | Skins, itens exclusivos e quadro de curtidas: status visível. Raridade não disputada: filhotes não são trocados e skins são compra direta |
 
 Ressalvas do avaliador:
 
-- Aquisição é o ponto fraco: ícone de runner genérico, mercado de runners no Roblox não provado e fazenda num espaço lotado.
-- O tom infantil vai contra o público 16+ que chega primeiro em jogo novo.
-- O diferencial central (manada com resgate) depende de sincronizar 4 jogadores num controle sensível a latência, sem jogo do Roblox que prove o padrão.
+- Aquisição continua frágil: a demanda citada vem de um jogo com outro ciclo, runner é formato fraco no Roblox e o tema infantil de sítio choca com o primeiro público 16+.
+- Jogar com amigos é, na prática, solo em paralelo com um multiplicador; o resgate depende de sincronizar 4 jogadores com latência, o mesmo risco técnico do controle de toque.
+- A força do conceito está nos ganchos de retorno e na monetização, não no clique.
 
-As provas citadas (Grow a Garden com crescimento offline e reabastecimento pago, obbies com "pular fase") são padrões conhecidos, mas não foram conferidos em fonte por nós.
+Os números do Escape Tsunami For Brainrots vêm do RoWatcher e não foram confirmados em fonte primária. As provas citadas (Grow a Garden, "pular fase" em obbies) são padrões conhecidos, não conferidos em fonte por nós. A margem acima do corte (2,7) é menor que um ponto de julgamento no ícone ou no mercado (3,3); "momento do mercado" precisa ser refeito perto do lançamento.
+
+Primeira nota às cegas (2026-11-18, conceito de runner em manada sem a torre): 69,3, com ícone 1 ("quatro bichos correndo de frente é a imagem padrão de runner; a fazenda não aparece").
 
 ## Riscos
 
@@ -151,3 +157,7 @@ As provas citadas (Grow a Garden com crescimento offline e reabastecimento pago,
 ## Decisão
 
 2026-11-18: ideia proposta a pedido do usuário (runner infantil de sítio com fazenda, loja só de skins e itens). Primeira nota às cegas: 69,3, faixa de revisar, 0,7 abaixo do corte. Os três portões passam, mas aquisição fica em 13,3 de 30, só 1,3 acima do portão. Próximo passo, se o usuário quiser seguir: `/idea-review stampede-valley` com foco em aquisição (ícone e mercado).
+
+2026-11-18, primeira revisão (pedido do usuário, foco em ícone e mercado): tudo o que o bicho pega empilha nas costas numa torre bamba e visível, que vale mais quanto mais alta; porteiras do celeiro a cada ~40 s guardam a torre na fazenda ou deixam o jogador arriscar por um bônus maior; quedas derrubam parte ou toda a torre; filhote só fica se passar na porteira. Nome de loja "Stack Stampede". Multiplicador da manada passa a contar só amigos; amigos podem catar as peças de quem caiu. Mercado reescrito com o ciclo "pegar e voltar antes de perder" do Escape Tsunami For Brainrots. Viabilidade continua B (torre e porteiras somam sistema novo). Nota de 69,3 para 72,7: ícone de 1 para 2; mercado continua 1. Faixa de protótipo, por 2,7.
+
+Próximo passo: pronta para o usuário escolher. Não há slot livre hoje. Se seguir, o primeiro teste é o controle de deslizar com a torre no celular, antes da fazenda e da manada.

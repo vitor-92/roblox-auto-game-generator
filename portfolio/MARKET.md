@@ -75,6 +75,15 @@ Fontes: create.roblox.com/docs/discovery e /docs/discovery-faq, lidos em 2026-11
 
 O que muda para nós: a nota de ideias prevê pico e retenção inicial, não longevidade; e a chance de qualquer ideia chegar a 500 CCU continua baixa mesmo com nota alta.
 
+## Ciclos em alta
+
+| Dado | Valor | Confiança |
+|---|---|---|
+| "Correr, pegar e voltar para a base antes de perder" | Escape Tsunami For Brainrots: pico de ~87 mil CCU no início de 2026, depois dezenas de milhares; muitas cópias com o mesmo ciclo (vulcão, polícia, blocos da sorte) | relatado (RoWatcher; números variam entre fontes) |
+| Tema brainrot | ~1,4 mi de CCU somados em 29 jogos no início de 2026; artigos já perguntam se a onda está acabando | relatado (blogs de terceiros) |
+
+Fontes: rowatcher.com (página do jogo e "Is the Brainrot Trend Dying?"), exitlag.com, lidos em 2026-11-18.
+
 ## Economia de um jogo
 
 | Dado | Valor | Confiança |

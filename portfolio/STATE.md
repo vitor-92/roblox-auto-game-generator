@@ -77,4 +77,5 @@ Nenhum aberto.
 - 2026-11-17: HortiGang aberto ao público pelo usuário, com anúncios aguardando aprovação; slot 05 passa a `live`. Métricas gravando em produção.
 - 2026-11-17: idioma dos jogos (decisão do usuário): inglês como base, com traduções para português e espanhol antes do lançamento.
 - 2026-11-18: ideia nova `stampede-valley` (pedido do usuário): endless runner infantil de animais em estradas de sítio, com corrida em manada de até 4 e fazenda construída com o que se coleta; loja só de skins e itens. Nota às cegas 69,3, faixa de revisar (0,7 abaixo do corte); aquisição 13,3 de 30 é o ponto fraco (ícone de runner genérico, mercado não provado).
+- 2026-11-18: `stampede-valley` revisada (foco em ícone e mercado): torre bamba nas costas do bicho e porteiras para guardar ou arriscar, nome de loja "Stack Stampede", multiplicador só com amigos. Nota às cegas de 69,3 para 72,7 (ícone 1 para 2; mercado continua 1), faixa de protótipo; aguarda escolha do usuário e slot livre.
 - Regra adotada: nada que o cliente controla (velocidade, posição) basta para pagar moedas; pagamentos sempre têm teto ou dependem de checagem no servidor.
