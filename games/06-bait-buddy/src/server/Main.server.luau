@@ -28,6 +28,7 @@ local Fishing = require(Shared.Fishing)
 local Net = require(Shared.Net)
 local Progress = require(Shared.Progress)
 local Session = require(Shared.Session)
+local Species = require(Shared.Species)
 local Shop = require(Shared.Shop)
 Session.init(Fishing, Bots)
 Decor.init(Progress)
@@ -145,11 +146,35 @@ local function peopleIn(session): { Player }
 	return people
 end
 
+-- The player's tank in the aquarium hall on the island.
+local function updateHallTank(player: Player, data)
+	local view = Aquarium.view(data)
+	local looks = {}
+	for _, entry in view.fish do
+		local species = Species.byId[entry.species]
+		if species then
+			local paint = entry.paint and Decor.byId[entry.paint]
+			local color = if paint then paint.colors[1] else species.color
+			local fin = if paint then paint.fin else species.fin
+			table.insert(looks, {
+				key = entry.species .. entry.variant .. (entry.paint or ""),
+				color = Color3.fromRGB(color[1], color[2], color[3]),
+				fin = Color3.fromRGB(fin[1], fin[2], fin[3]),
+				stretch = species.stretch,
+				giant = entry.variant == "giant",
+				shiny = entry.variant == "shiny",
+			})
+		end
+	end
+	Lobby.showTank(player, player.DisplayName, view.beauty, view.likes, looks)
+end
+
 local function sendProgress(player: Player)
 	local data = PlayerData.get(player)
 	if not data then
 		return
 	end
+	updateHallTank(player, data)
 	eventRemote:FireClient(player, "progress", {
 		open = Progress.openSpots(data),
 		album = data.album,
@@ -328,6 +353,15 @@ local function showAquarium(visitor: Player, owner: Player)
 	view.likedToday = Aquarium.likedToday(visitorData, owner.UserId, Aquarium.day(os.time()))
 	eventRemote:FireClient(visitor, "aquarium", view)
 end
+
+-- Tanks in the aquarium hall on the island open the same view.
+Lobby.buildHall(function(visitor: Player, owner: Player)
+	if owner ~= visitor then
+		Telemetry.event(visitor, "aquarium_visit")
+	end
+	Telemetry.event(visitor, "hall_visit")
+	showAquarium(visitor, owner)
+end)
 
 local function finite(value: any): boolean
 	return typeof(value) == "number" and value == value and math.abs(value) < 1e6
@@ -511,6 +545,7 @@ local function onPlayerAdded(player: Player)
 	lagOf[player] = 0
 	catchesThisSession[player] = 0
 	task.spawn(loadAvatar, player)
+	Lobby.assignTank(player)
 	-- Players start on the island; a respawn while fishing goes back to the spot.
 	player.CharacterAdded:Connect(function()
 		task.defer(function()
@@ -544,6 +579,7 @@ end)
 Players.PlayerRemoving:Connect(function(player)
 	leaveSession(player)
 	Lobby.park(player, nil) -- drops the bobber left on the water
+	Lobby.releaseTank(player)
 	byUserId[player.UserId] = nil
 	local avatar = avatarFolder:FindFirstChild(tostring(player.UserId))
 	if avatar then

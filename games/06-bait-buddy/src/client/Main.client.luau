@@ -13,6 +13,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local TweenService = game:GetService("TweenService")
+local CollectionService = game:GetService("CollectionService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Fishing = require(Shared:WaitForChild("Fishing"))
@@ -1845,8 +1846,16 @@ setMode(false)
 Workspace.DescendantAdded:Connect(function(item)
 	if item:IsA("ProximityPrompt") and item:GetAttribute("Kind") == "join" then
 		item.ActionText = T("prompt_join")
+	elseif item:IsA("ProximityPrompt") and item:GetAttribute("Kind") == "visit" then
+		item.ActionText = T("prompt_visit")
 	end
 end)
+
+for _, item in Workspace:GetDescendants() do
+	if item:IsA("ProximityPrompt") and item:GetAttribute("Kind") == "visit" then
+		item.ActionText = T("prompt_visit")
+	end
+end
 
 -- Prompts and signs on the dock in the player's language.
 task.spawn(function()
@@ -2300,7 +2309,24 @@ RunService.RenderStepped:Connect(function(dt)
 	dt = math.min(dt, 1 / 20)
 	clock += dt
 	sessionSeconds += dt
-	Scene.animate(clock, dt, cameraFocus.X)
+	if mySession ~= 0 then
+		Scene.animate(clock, dt, cameraFocus.X)
+	else
+		-- Fish in the tanks of the aquarium hall swim back and forth.
+		for _, model in CollectionService:GetTagged("TankFish") do
+			local home = model:GetAttribute("Home")
+			local phase = model:GetAttribute("Phase") or 0
+			if typeof(home) == "CFrame" and model:IsA("Model") then
+				local swing = math.sin(clock * 0.8 + phase)
+				local turn = if math.cos(clock * 0.8 + phase) >= 0 then 0 else math.pi
+				model:PivotTo(
+					home
+						* CFrame.new(swing * 1.9, math.sin(clock * 1.7 + phase) * 0.15, 0)
+						* CFrame.Angles(0, turn, 0)
+				)
+			end
+		end
+	end
 
 	local move = stickMove()
 	sendClock += dt

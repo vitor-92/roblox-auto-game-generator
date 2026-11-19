@@ -437,4 +437,5 @@ return {
 		es = "¡Camina por el muelle hasta un punto brillante y púlsalo para pescar!",
 	},
 	prompt_join = { en = "Join as buddy", pt = "Entrar na dupla", es = "Unirse a la pareja" },
+	prompt_visit = { en = "Visit tank", pt = "Visitar aquário", es = "Visitar acuario" },
 }

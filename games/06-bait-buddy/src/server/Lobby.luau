@@ -126,7 +126,7 @@ function Lobby.build(spotNames: { string }, onFish: (Player, number) -> ())
 
 	palm(c.X - 40, c.Z + 60)
 	palm(c.X + 42, c.Z + 55)
-	palm(c.X + 20, c.Z + 78)
+	palm(c.X - 52, c.Z + 82)
 
 	-- Spots: a glowing disc, a sign and a prompt.
 	for index, pad in Lobby.PADS do
@@ -182,6 +182,232 @@ function Lobby.build(spotNames: { string }, onFish: (Player, number) -> ())
 		prompt.Triggered:Connect(function(player)
 			onFish(player, index)
 		end)
+	end
+end
+
+-- The aquarium hall: a building on the island with one glass tank per
+-- player in the server, holding blocky copies of the fish on display. A
+-- tank's prompt opens the owner's tank on screen (visits and likes).
+-- Clients swim the fish (models tagged "TankFish", see Main).
+local TANKS = 8
+local HALL_Z = Lobby.CENTER.Z + 76
+local GROUND_Y = 3 -- grass top
+local tankOwners: { [number]: Player? } = {}
+local tankOf: { [Player]: number } = {}
+local tankParts: { [number]: { glass: BasePart, label: TextLabel, fish: Folder, prompt: ProximityPrompt } } =
+	{}
+local tankSignature: { [Player]: string } = {}
+local onVisit: ((Player, Player) -> ())? = nil
+
+local function tankCenter(index: number): Vector3
+	return Vector3.new(Lobby.CENTER.X - 26.25 + (index - 1) * 7.5, GROUND_Y + 5, HALL_Z + 6)
+end
+
+function Lobby.buildHall(visit: (visitor: Player, owner: Player) -> ())
+	onVisit = visit
+	local c = Lobby.CENTER
+	local wall = Color3.fromRGB(240, 235, 220)
+	local roof = Color3.fromRGB(40, 140, 200)
+	part(
+		Vector3.new(64, 1, 24),
+		CFrame.new(c.X, GROUND_Y + 1, HALL_Z),
+		Color3.fromRGB(200, 170, 120),
+		Enum.Material.WoodPlanks
+	)
+	part(
+		Vector3.new(64, 14, 1),
+		CFrame.new(c.X, GROUND_Y + 7, HALL_Z + 12),
+		wall,
+		Enum.Material.Brick
+	)
+	for _, x in { -32, 32 } do
+		part(
+			Vector3.new(1, 14, 24),
+			CFrame.new(c.X + x, GROUND_Y + 7, HALL_Z),
+			wall,
+			Enum.Material.Brick
+		)
+	end
+	part(Vector3.new(66, 1.4, 26), CFrame.new(c.X, GROUND_Y + 14.5, HALL_Z), roof)
+	-- Front beam with the name.
+	local beam = part(Vector3.new(64, 3, 1), CFrame.new(c.X, GROUND_Y + 12.5, HALL_Z - 12), roof)
+	local sign = Instance.new("SurfaceGui")
+	sign.Face = Enum.NormalId.Front
+	sign.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	sign.PixelsPerStud = 30
+	sign.Parent = beam
+	local title = Instance.new("TextLabel")
+	title.BackgroundTransparency = 1
+	title.Size = UDim2.fromScale(1, 1)
+	title.Font = Enum.Font.FredokaOne
+	title.TextScaled = true
+	title.TextColor3 = Color3.new(1, 1, 1)
+	title.TextStrokeTransparency = 0
+	title.Text = "🐠 AQUARIUMS 🐠"
+	title.Name = "Title"
+	title.Parent = sign
+
+	for index = 1, TANKS do
+		local center = tankCenter(index)
+		part(
+			Vector3.new(6.6, 3, 4.6),
+			CFrame.new(center - Vector3.new(0, 3.6, 0)),
+			Color3.fromRGB(110, 80, 55),
+			Enum.Material.Wood
+		)
+		local water = part(
+			Vector3.new(6.4, 4.2, 4.4),
+			CFrame.new(center),
+			Color3.fromRGB(60, 160, 220),
+			Enum.Material.Glass
+		)
+		water.Transparency = 0.55
+		water.CanCollide = false
+		part(
+			Vector3.new(6.6, 0.4, 4.6),
+			CFrame.new(center + Vector3.new(0, 2.3, 0)),
+			Color3.fromRGB(60, 60, 70)
+		)
+		part(
+			Vector3.new(6.2, 0.4, 4.2),
+			CFrame.new(center - Vector3.new(0, 1.9, 0)),
+			Color3.fromRGB(225, 205, 150),
+			Enum.Material.Sand
+		)
+		local plate = part(
+			Vector3.new(6.4, 1.4, 0.2),
+			CFrame.new(center + Vector3.new(0, -2.9, -2.4)),
+			Color3.fromRGB(40, 40, 50)
+		)
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = Enum.NormalId.Front
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 40
+		gui.Parent = plate
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency = 1
+		label.Size = UDim2.fromScale(1, 1)
+		label.Font = Enum.Font.FredokaOne
+		label.TextScaled = true
+		label.TextColor3 = Color3.new(1, 1, 1)
+		label.Text = ""
+		label.Parent = gui
+		local fish = Instance.new("Folder")
+		fish.Name = "Tank" .. index
+		fish.Parent = folder
+		local prompt = Instance.new("ProximityPrompt")
+		prompt:SetAttribute("Kind", "visit")
+		prompt.ActionText = "Visit"
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 9
+		prompt.RequiresLineOfSight = false
+		prompt.Enabled = false
+		prompt.Parent = water
+		prompt.Triggered:Connect(function(visitor)
+			local owner = tankOwners[index]
+			if owner and onVisit then
+				onVisit(visitor, owner)
+			end
+		end)
+		tankParts[index] = { glass = water, label = label, fish = fish, prompt = prompt }
+	end
+end
+
+local function clearTank(index: number)
+	local tank = tankParts[index]
+	if tank then
+		tank.fish:ClearAllChildren()
+		tank.label.Text = ""
+		tank.prompt.Enabled = false
+	end
+end
+
+function Lobby.assignTank(player: Player)
+	if tankOf[player] then
+		return
+	end
+	for index = 1, TANKS do
+		if not tankOwners[index] then
+			tankOwners[index] = player
+			tankOf[player] = index
+			return
+		end
+	end
+end
+
+function Lobby.releaseTank(player: Player)
+	local index = tankOf[player]
+	if index then
+		tankOwners[index] = nil
+		tankOf[player] = nil
+		tankSignature[player] = nil
+		clearTank(index)
+	end
+end
+
+local function fishModel(parent: Instance, home: CFrame, look, index: number)
+	local model = Instance.new("Model")
+	model.Name = "Fish"
+	local length = 1.5 * (look.stretch or 1) * (if look.giant then 1.3 else 1)
+	local body = Instance.new("Part")
+	body.Size = Vector3.new(length, 0.9, 0.5)
+	body.Color = look.color
+	body.Material = if look.shiny then Enum.Material.Neon else Enum.Material.Plastic
+	local tail = Instance.new("Part")
+	tail.Size = Vector3.new(0.45, 0.75, 0.14)
+	tail.Color = look.fin
+	tail.CFrame = CFrame.new(-length / 2 - 0.2, 0, 0)
+	local eye = Instance.new("Part")
+	eye.Size = Vector3.new(0.14, 0.14, 0.5)
+	eye.Color = Color3.fromRGB(15, 15, 15)
+	eye.CFrame = CFrame.new(length * 0.3, 0.12, 0)
+	for _, piece in { body, tail, eye } do
+		piece.Anchored = true
+		piece.CanCollide = false
+		piece.CanQuery = false
+		piece.CastShadow = false
+		piece.TopSurface = Enum.SurfaceType.Smooth
+		piece.BottomSurface = Enum.SurfaceType.Smooth
+		piece.Parent = model
+	end
+	model.PrimaryPart = body
+	model:PivotTo(home)
+	model:SetAttribute("Home", home)
+	model:SetAttribute("Phase", index * 1.9)
+	model:AddTag("TankFish")
+	model.Parent = parent
+end
+
+-- Shows a player's tank: their name, beauty and likes, and up to 6 fish.
+-- looks: { { color, fin, stretch, giant, shiny } } from Main.
+function Lobby.showTank(player: Player, name: string, beauty: number, likes: number, looks)
+	local index = tankOf[player]
+	local tank = index and tankParts[index]
+	if not tank then
+		return
+	end
+	local parts = { name, tostring(beauty), tostring(likes) }
+	for _, look in looks do
+		table.insert(parts, look.key)
+	end
+	local signature = table.concat(parts, "|")
+	if tankSignature[player] == signature then
+		return
+	end
+	tankSignature[player] = signature
+	tank.label.Text = string.format("%s  ⭐%d  ❤️%d", name, beauty, likes)
+	tank.prompt.ObjectText = name
+	tank.prompt.Enabled = true
+	tank.fish:ClearAllChildren()
+	local center = tank.glass.Position
+	for slot, look in looks do
+		if slot > 6 then
+			break
+		end
+		local row = (slot - 1) % 3
+		local home =
+			CFrame.new(center + Vector3.new(0, -1 + row * 1.1, -0.6 + (slot > 3 and 1.2 or 0)))
+		fishModel(tank.fish, home, look, slot)
 	end
 end
 
