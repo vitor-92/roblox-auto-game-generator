@@ -1,0 +1,243 @@
+-- Every text the player reads in Bait Buddy, in English (base), Portuguese
+-- and Spanish. Formatted by CommonClient.Text; tests/Text.spec checks that
+-- every entry has all three languages with the same {variables}.
+-- Species names stay in English in every language, like brand names.
+
+return {
+	-- Spots, gear, rarity, roles
+	spot_1 = { en = "Pier", pt = "Píer", es = "Muelle" },
+	spot_2 = { en = "Reef", pt = "Recife", es = "Arrecife" },
+	spot_3 = { en = "Abyss", pt = "Abismo", es = "Abismo" },
+	gear_2 = { en = "Reef Line", pt = "Linha do Recife", es = "Sedal del Arrecife" },
+	gear_3 = { en = "Abyss Suit", pt = "Roupa do Abismo", es = "Traje del Abismo" },
+	rarity_1 = { en = "Common", pt = "Comum", es = "Común" },
+	rarity_2 = { en = "Uncommon", pt = "Incomum", es = "Poco común" },
+	rarity_3 = { en = "Rare", pt = "Raro", es = "Raro" },
+	rarity_4 = { en = "Epic", pt = "Épico", es = "Épico" },
+	rarity_5 = { en = "Legendary", pt = "Lendário", es = "Legendario" },
+	role_bait = { en = "bait", pt = "isca", es = "carnada" },
+	role_rod = { en = "rod", pt = "vara", es = "caña" },
+	robot = { en = "robot", pt = "robô", es = "robot" },
+	fish = { en = "fish", pt = "peixe", es = "pez" },
+	tag_shiny = { en = "SHINY", pt = "BRILHANTE", es = "BRILLANTE" },
+	tag_giant = { en = "GIANT", pt = "GIGANTE", es = "GIGANTE" },
+
+	-- Buttons and bars
+	codex_button = { en = "CODEX", pt = "CÓDEX", es = "CÓDICE" },
+	bar_breath = { en = "BREATH", pt = "FÔLEGO", es = "ALIENTO" },
+	bar_tension = { en = "TENSION", pt = "TENSÃO", es = "TENSIÓN" },
+	bar_line = { en = "LINE", pt = "LINHA", es = "SEDAL" },
+	tension_shaking = {
+		en = "IT'S SHAKING - GET READY",
+		pt = "ELE ESTÁ SE SACUDINDO - PREPARE-SE",
+		es = "SE ESTÁ SACUDIENDO - PREPÁRATE",
+	},
+	tension_let_go = {
+		en = "TENSION - LET GO!",
+		pt = "TENSÃO - SOLTE!",
+		es = "TENSIÓN - ¡SUELTA!",
+	},
+	line_out = { en = "LINE OUT {m} m", pt = "LINHA SOLTA {m} m", es = "SEDAL FUERA {m} m" },
+	role_button_bait = {
+		en = "YOU: BAIT  (swap)\nrod: {partner}",
+		pt = "VOCÊ: ISCA  (trocar)\nvara: {partner}",
+		es = "TÚ: CARNADA  (cambiar)\ncaña: {partner}",
+	},
+	role_button_rod = {
+		en = "YOU: ROD  (swap)\nbait: {partner}",
+		pt = "VOCÊ: VARA  (trocar)\nisca: {partner}",
+		es = "TÚ: CAÑA  (cambiar)\ncarnada: {partner}",
+	},
+	leave_button = {
+		en = "LEAVE {name} (fish alone)",
+		pt = "SAIR DA DUPLA COM {name}",
+		es = "DEJAR A {name} (pescar solo)",
+	},
+	fake_lag = {
+		en = "FAKE LAG +{ms} ms (Studio)",
+		pt = "ATRASO FALSO +{ms} ms (Studio)",
+		es = "RETRASO FALSO +{ms} ms (Studio)",
+	},
+	spot_button = {
+		en = "SPOT: {spot}\n{hint}",
+		pt = "PONTO: {spot}\n{hint}",
+		es = "LUGAR: {spot}\n{hint}",
+	},
+	spot_go_to = {
+		en = "tap: go to {spot}",
+		pt = "toque: ir para {spot}",
+		es = "toca: ir a {spot}",
+	},
+	spot_locked = {
+		en = "{gear}: {have}/{need} {spot} species",
+		pt = "{gear}: {have}/{need} espécies do {spot}",
+		es = "{gear}: {have}/{need} especies de {spot}",
+	},
+	join_button = {
+		en = "JOIN {name} at the {spot} (be the {role})",
+		pt = "ENTRAR COM {name} no {spot} (ser a {role})",
+		es = "UNIRSE A {name} en {spot} (ser la {role})",
+	},
+	record = {
+		en = "{spot} record: {best}\nyour best: {mine}",
+		pt = "Recorde do {spot}: {best}\nseu melhor: {mine}",
+		es = "Récord de {spot}: {best}\ntu mejor: {mine}",
+	},
+	record_value = { en = "{kg} kg ({names})", pt = "{kg} kg ({names})", es = "{kg} kg ({names})" },
+	loading = { en = "loading...", pt = "carregando...", es = "cargando..." },
+	stats = {
+		en = "caught {caught}   codex {codex}/{total}\npearls {pearls}   ping {ping} ms",
+		pt = "pescados {caught}   códex {codex}/{total}\npérolas {pearls}   ping {ping} ms",
+		es = "pescados {caught}   códice {codex}/{total}\nperlas {pearls}   ping {ping} ms",
+	},
+	swallow_bait = {
+		en = "SWALLOWED! TAP TICKLE",
+		pt = "ENGOLIDA! TOQUE EM CÓCEGAS",
+		es = "¡TRAGADA! TOCA COSQUILLAS",
+	},
+	swallow_rod = {
+		en = "YOUR BUDDY WAS SWALLOWED",
+		pt = "SEU PARCEIRO FOI ENGOLIDO",
+		es = "TU COMPAÑERO FUE TRAGADO",
+	},
+	action_tickle = { en = "TICKLE!", pt = "CÓCEGAS!", es = "¡COSQUILLAS!" },
+	action_hold_on = {
+		en = "HOLD ON\n(stick against it)",
+		pt = "SEGURA\n(polegar contra ele)",
+		es = "AGUANTA\n(palanca en contra)",
+	},
+	action_grab_ready = { en = "GRAB!", pt = "AGARRA!", es = "¡AGARRA!" },
+	action_grab = { en = "GRAB", pt = "AGARRAR", es = "AGARRAR" },
+	action_reeling = { en = "REELING", pt = "RECOLHENDO", es = "RECOGIENDO" },
+	action_reel = { en = "REEL\n(hold)", pt = "RECOLHER\n(segure)", es = "RECOGER\n(mantén)" },
+	help_bait = {
+		en = "You are the BAIT. Swim with your left thumb (or WASD). In front of a fish, when it opens its mouth, tap GRAB.",
+		pt = "Você é a ISCA. Nade com o polegar esquerdo (ou WASD). Na frente de um peixe, quando ele abrir a boca, toque em AGARRAR.",
+		es = "Eres la CARNADA. Nada con el pulgar izquierdo (o WASD). Frente a un pez, cuando abra la boca, toca AGARRAR.",
+	},
+	help_sharks = {
+		en = " Sharks can't reach the surface.",
+		pt = " Tubarões não chegam à superfície.",
+		es = " Los tiburones no llegan a la superficie.",
+	},
+	help_rod = {
+		en = "You are the ROD. Hold REEL (or Space). When the fish shakes, it is about to pull: let go before the red.",
+		pt = "Você é a VARA. Segure RECOLHER (ou Espaço). Quando o peixe se sacode, ele vai puxar: solte antes do vermelho.",
+		es = "Eres la CAÑA. Mantén RECOGER (o Espacio). Cuando el pez se sacude, va a tirar: suelta antes del rojo.",
+	},
+
+	-- Codex
+	codex_cell = {
+		en = "{name} · {rarity}\n{marks} · best {kg} kg · x{count}",
+		pt = "{name} · {rarity}\n{marks} · recorde {kg} kg · x{count}",
+		es = "{name} · {rarity}\n{marks} · mejor {kg} kg · x{count}",
+	},
+	codex_unknown = {
+		en = "???\n{spot} · {size}",
+		pt = "???\n{spot} · {size}",
+		es = "???\n{spot} · {size}",
+	},
+	mark_normal = { en = "● normal", pt = "● normal", es = "● normal" },
+	mark_giant_yes = { en = "◆ giant", pt = "◆ gigante", es = "◆ gigante" },
+	mark_giant_no = { en = "◇ giant?", pt = "◇ gigante?", es = "◇ ¿gigante?" },
+	mark_shiny_yes = { en = "✦ shiny", pt = "✦ brilhante", es = "✦ brillante" },
+	mark_shiny_no = { en = "✧ shiny?", pt = "✧ brilhante?", es = "✧ ¿brillante?" },
+
+	-- Toasts
+	not_while_hooked = {
+		en = "Not while a fish is on the line",
+		pt = "Não com peixe na linha",
+		es = "No con un pez en el sedal",
+	},
+	deeper_spots = {
+		en = "Deeper spots: {hint}",
+		pt = "Pontos mais fundos: {hint}",
+		es = "Lugares más profundos: {hint}",
+	},
+	revenge_back = {
+		en = "THE ONE THAT GOT AWAY IS BACK! ({kg} kg)",
+		pt = "O PEIXE QUE ESCAPOU VOLTOU! ({kg} kg)",
+		es = "¡EL PEZ QUE SE ESCAPÓ VOLVIÓ! ({kg} kg)",
+	},
+	hooked = {
+		en = "HOOKED: {name}{tags}",
+		pt = "FISGADO: {name}{tags}",
+		es = "ENGANCHADO: {name}{tags}",
+	},
+	missed = {
+		en = "MISSED - the fish got scared",
+		pt = "ERROU - o peixe se assustou",
+		es = "FALLASTE - el pez se asustó",
+	},
+	escape_snap = { en = "LINE SNAPPED", pt = "A LINHA ARREBENTOU", es = "¡SE ROMPIÓ EL SEDAL!" },
+	escape_deep = {
+		en = "IT TOOK THE LINE TO THE DEEP",
+		pt = "ELE LEVOU A LINHA PARA O FUNDO",
+		es = "SE LLEVÓ EL SEDAL AL FONDO",
+	},
+	escape_swallowed = {
+		en = "IT SWAM OFF WITH THE BAIT... AND SPAT IT OUT",
+		pt = "ELE FUGIU COM A ISCA... E CUSPIU",
+		es = "SE FUE CON LA CARNADA... Y LA ESCUPIÓ",
+	},
+	escape_shark = {
+		en = "A SHARK STOLE IT!",
+		pt = "UM TUBARÃO ROUBOU!",
+		es = "¡UN TIBURÓN LO ROBÓ!",
+	},
+	escape_other = { en = "IT GOT AWAY", pt = "ESCAPOU", es = "SE ESCAPÓ" },
+	out_of_breath = { en = "OUT OF BREATH", pt = "SEM FÔLEGO", es = "SIN ALIENTO" },
+	chomp = {
+		en = "CHOMP! The shark spat you back to the surface",
+		pt = "NHAC! O tubarão te cuspiu de volta na superfície",
+		es = "¡ÑAM! El tiburón te escupió a la superficie",
+	},
+	spat_out = {
+		en = "SPAT OUT! Hold on, it is dizzy",
+		pt = "CUSPIU! Segura, ele está tonto",
+		es = "¡TE ESCUPIÓ! Aguanta, está mareado",
+	},
+	swallowed = {
+		en = "SWALLOWED! Tickle it!",
+		pt = "ENGOLIDA! Faça cócegas!",
+		es = "¡TRAGADA! ¡Hazle cosquillas!",
+	},
+	caught = {
+		en = "{name}{tags}, {kg} kg! ({rarity}) +{pearls} pearls",
+		pt = "{name}{tags}, {kg} kg! ({rarity}) +{pearls} pérolas",
+		es = "¡{name}{tags}, {kg} kg! ({rarity}) +{pearls} perlas",
+	},
+	revenge = { en = "REVENGE!", pt = "REVANCHE!", es = "¡REVANCHA!" },
+	new_species = { en = "NEW SPECIES", pt = "ESPÉCIE NOVA", es = "ESPECIE NUEVA" },
+	new_variant = {
+		en = "NEW {variant} IN THE CODEX",
+		pt = "{variant} NOVO NO CÓDEX",
+		es = "{variant} NUEVO EN EL CÓDICE",
+	},
+	server_record = {
+		en = "SERVER RECORD",
+		pt = "RECORDE DO SERVIDOR",
+		es = "RÉCORD DEL SERVIDOR",
+	},
+	your_best = { en = "YOUR BEST HERE", pt = "SEU MELHOR AQUI", es = "TU MEJOR AQUÍ" },
+	gear_earned = {
+		en = "{gear} EARNED! The {spot} is open - tap SPOT",
+		pt = "{gear} CONQUISTADA! {spot} aberto - toque em PONTO",
+		es = "¡{gear} GANADO! {spot} abierto - toca LUGAR",
+	},
+	partner_joined = {
+		en = "{name} is fishing with you!",
+		pt = "{name} está pescando com você!",
+		es = "¡{name} está pescando contigo!",
+	},
+	partner_left = {
+		en = "{name} left - the robot is back",
+		pt = "{name} saiu - o robô voltou",
+		es = "{name} se fue - volvió el robot",
+	},
+	marked = {
+		en = "{name} ({kg} kg) got away... it will be back.",
+		pt = "{name} ({kg} kg) escapou... ele vai voltar.",
+		es = "{name} ({kg} kg) se escapó... volverá.",
+	},
+}

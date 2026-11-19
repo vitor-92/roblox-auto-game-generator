@@ -24,7 +24,7 @@ Jogos trazidos em 2026-11-17: Nonsenseauto (04) e HortiGang (05) já estão cons
 - [x] `DailyReward`: recompensa automática ao carregar o perfil, sequência de dias, recorde, sequência perdida restaurável só no dia do retorno (produto "salvar sequência"), aviso pelo remote `Notify`
 - [x] `Leaderboard`: OrderedDataStore por período (dia, semana com início na segunda UTC, sempre), só o melhor por jogador, top replicado ao cliente pelo remote `Board_<nome>`. Leitura e escrita reais não exercitadas
 - [x] Testes em Lune: `lune run tests/run` (novos specs entram na lista de `tests/run.luau`)
-- [ ] `Text` (em `shared/client`): textos do jogo por chave em inglês, português e espanhol, com variáveis ("+{n} ore"), escolhidos pelo idioma do jogador (`LocaleId`) e caindo para inglês. Necessário porque a LocalizationTable automática só traduz texto fixo e quase todo texto nosso tem números no meio. Pré-requisito do lançamento de qualquer jogo
+- [x] `Text` (em `shared/client`, 2026-11-19): textos por chave em inglês, português e espanhol, com variáveis, escolhidos pelo `LocaleId` e caindo para inglês; `Text.missing` confere tabelas incompletas (`tests/Text.spec.luau`). Primeiro uso: Bait Buddy. Falta levar aos outros jogos da base compartilhada
 - [ ] `Metrics`/`Telemetry`: contar jogadores por língua (`LocaleId`) e por país, e mostrar na plataforma, para decidir as próximas traduções com dados (`portfolio/MARKET.md`)
 - [ ] `scripts/smoke.ps1 <slot>`: roda via Open Cloud Luau Execution um script que espera o servidor do jogo subir e checa instâncias, remotes e erros; entra na validação do ciclo. Bloqueado pela permissão acima
 

@@ -24,6 +24,7 @@ local SPECS = {
 	StarGardenBuild = require("./StarGardenBuild.spec"),
 	StarGardenCraft = require("./StarGardenCraft.spec"),
 	BaitBuddy = require("./BaitBuddy.spec"),
+	Text = require("./Text.spec"),
 }
 
 local passed, failed = 0, 0

@@ -18,6 +18,8 @@ local Fishing = require(Shared:WaitForChild("Fishing"))
 local Net = require(Shared:WaitForChild("Net"))
 local Progress = require(Shared:WaitForChild("Progress"))
 local Species = require(Shared:WaitForChild("Species"))
+local Strings = require(Shared:WaitForChild("Strings"))
+local Text = require(ReplicatedStorage:WaitForChild("CommonClient"):WaitForChild("Text"))
 local Remotes = ReplicatedStorage:WaitForChild("FishRemotes")
 local snapshotRemote = Remotes:WaitForChild("Snapshot") :: UnreliableRemoteEvent
 local eventRemote = Remotes:WaitForChild("Event") :: RemoteEvent
@@ -28,6 +30,15 @@ local player = Players.LocalPlayer
 local camera = Workspace.CurrentCamera
 local WORLD = Fishing.WORLD
 local STUDIO = RunService:IsStudio()
+local T = Text.new(Strings, Text.language(player.LocaleId))
+
+local function kg(value: number): string
+	return string.format("%.1f", value)
+end
+
+local function spotName(spot: number): string
+	return T("spot_" .. spot)
+end
 
 --------------------------------------------------------------------------------
 -- Network state
@@ -115,7 +126,7 @@ snapshotRemote.OnClientEvent:Connect(function(packet)
 	for _, fish in snap.fish do
 		if fish.revenge and not seenRevenge[fish.id] then
 			seenRevenge[fish.id] = true
-			showToast(string.format("THE ONE THAT GOT AWAY IS BACK! (%.1f kg)", fish.kg), 3)
+			showToast(T("revenge_back", { kg = kg(fish.kg) }), 3)
 		end
 	end
 	reconcile(snap)
@@ -484,7 +495,7 @@ lagButton.Visible = STUDIO
 local statsLabel = makeLabel(UDim2.new(1, -262, 0, 48), UDim2.fromOffset(250, 52), 15)
 local recordLabel = makeLabel(UDim2.new(1, -262, 0, 104), UDim2.fromOffset(250, 40), 12)
 local albumButton = makeButton(UDim2.new(1, -262, 0, 148), UDim2.fromOffset(250, 36), 15)
-albumButton.Text = "CODEX"
+albumButton.Text = T("codex_button")
 
 local joinButtons = {}
 for index = 1, 3 do
@@ -496,9 +507,9 @@ for index = 1, 3 do
 end
 
 local breathFrame, breathFill =
-	makeBar(UDim2.new(0.5, -150, 0, 52), UDim2.fromOffset(300, 22), "BREATH")
+	makeBar(UDim2.new(0.5, -150, 0, 52), UDim2.fromOffset(300, 22), T("bar_breath"))
 local tensionFrame, tensionFill, tensionLabel =
-	makeBar(UDim2.new(0.5, -150, 0, 52), UDim2.fromOffset(300, 26), "TENSION")
+	makeBar(UDim2.new(0.5, -150, 0, 52), UDim2.fromOffset(300, 26), T("bar_tension"))
 local redZone = Instance.new("Frame")
 redZone.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
 redZone.BackgroundTransparency = 0.2
@@ -508,7 +519,7 @@ redZone.Size = UDim2.fromScale(0.15, 1)
 redZone.ZIndex = 2
 redZone.Parent = tensionFrame
 local lineFrame, lineFill, lineLabel =
-	makeBar(UDim2.new(0.5, -150, 0, 82), UDim2.fromOffset(300, 18), "LINE")
+	makeBar(UDim2.new(0.5, -150, 0, 82), UDim2.fromOffset(300, 18), T("bar_line"))
 
 local swallowLabel = makeLabel(UDim2.new(0.5, -170, 0.32, 0), UDim2.fromOffset(340, 70), 24)
 swallowLabel.Visible = false
@@ -570,25 +581,24 @@ local function refreshAlbum()
 	for _, species in Species.list do
 		local cell = albumCells[species.id]
 		local entry = progress and progress.album[species.id]
-		local spotName = Progress.SPOT_NAMES[species.spot]
 		if entry then
-			local rarity = Progress.RARITY[Progress.rarity(species.id, "normal")]
 			cell.BackgroundColor3 = rgb(species.color)
 			cell.TextColor3 = grey(15)
-			cell.Text = string.format(
-				"%s · %s\n%s %s %s · best %.1f kg · x%d",
-				species.name,
-				rarity.name,
-				"● normal",
-				if entry.giant then "◆ giant" else "◇ giant?",
-				if entry.shiny then "✦ shiny" else "✧ shiny?",
-				entry.bestKg,
-				entry.count
-			)
+			cell.Text = T("codex_cell", {
+				name = species.name,
+				rarity = T("rarity_" .. Progress.rarity(species.id, "normal")),
+				marks = table.concat({
+					T("mark_normal"),
+					T(if entry.giant then "mark_giant_yes" else "mark_giant_no"),
+					T(if entry.shiny then "mark_shiny_yes" else "mark_shiny_no"),
+				}, " "),
+				kg = kg(entry.bestKg),
+				count = entry.count,
+			})
 		else
 			cell.BackgroundColor3 = grey(60)
 			cell.TextColor3 = grey(170)
-			cell.Text = string.format("???\n%s · %s", spotName, species.size)
+			cell.Text = T("codex_unknown", { spot = spotName(species.spot), size = species.size })
 		end
 	end
 end
@@ -780,7 +790,7 @@ end
 
 roleButton.Activated:Connect(function()
 	if latest and latest.phase == "hooked" then
-		showToast("Not while a fish is on the line", 1.2)
+		showToast(T("not_while_hooked"), 1.2)
 		return
 	end
 	inputRemote:FireServer("swap")
@@ -800,13 +810,12 @@ local function lockedHint(spot: number): string
 	for _, rule in Progress.UNLOCK do
 		if rule.spot == spot then
 			local have = if progress then Progress.speciesAt(progress, rule.from) else 0
-			return string.format(
-				"%s: %d/%d %s species",
-				rule.gear,
-				math.min(have, rule.need),
-				rule.need,
-				Progress.SPOT_NAMES[rule.from]
-			)
+			return T("spot_locked", {
+				gear = T("gear_" .. rule.spot),
+				have = math.min(have, rule.need),
+				need = rule.need,
+				spot = spotName(rule.from),
+			})
 		end
 	end
 	return ""
@@ -814,7 +823,7 @@ end
 
 spotButton.Activated:Connect(function()
 	if latest and latest.phase == "hooked" then
-		showToast("Not while a fish is on the line", 1.2)
+		showToast(T("not_while_hooked"), 1.2)
 		return
 	end
 	local here = currentSpot()
@@ -827,7 +836,7 @@ spotButton.Activated:Connect(function()
 			return
 		end
 	end
-	showToast("Deeper spots: " .. lockedHint(here % #Fishing.SPOTS + 1), 2.5)
+	showToast(T("deeper_spots", { hint = lockedHint(here % #Fishing.SPOTS + 1) }), 2.5)
 end)
 
 for _, button in joinButtons do
@@ -845,80 +854,82 @@ end
 
 local function speciesName(id: string?): string
 	local species = id and Species.byId[id]
-	return if species then species.name else "fish"
+	return if species then species.name else T("fish")
 end
 
-local ESCAPE_TEXT = {
-	snap = "LINE SNAPPED",
-	deep = "IT TOOK THE LINE TO THE DEEP",
-	swallowed = "IT SWAM OFF WITH THE BAIT... AND SPAT IT OUT",
-	shark = "A SHARK STOLE IT!",
+-- " · SHINY GIANT" after a fish name, or nothing.
+local function tags(shiny: boolean?, giant: boolean?): string
+	local list = {}
+	if shiny then
+		table.insert(list, T("tag_shiny"))
+	end
+	if giant then
+		table.insert(list, T("tag_giant"))
+	end
+	return if #list > 0 then " · " .. table.concat(list, " ") else ""
+end
+
+local ESCAPE_KEYS = {
+	snap = "escape_snap",
+	deep = "escape_deep",
+	swallowed = "escape_swallowed",
+	shark = "escape_shark",
 }
 
 local function handleEvents(events)
 	for _, event in events do
 		if event.type == "grab" then
 			showToast(
-				string.format(
-					"HOOKED: %s%s%s",
-					if event.shiny then "SHINY " else "",
-					if event.giant then "GIANT " else "",
-					speciesName(event.species)
+				T(
+					"hooked",
+					{ name = speciesName(event.species), tags = tags(event.shiny, event.giant) }
 				),
 				1.2
 			)
 		elseif event.type == "miss" then
-			showToast("MISSED - the fish got scared", 1)
+			showToast(T("missed"), 1)
 		elseif event.type == "escape" then
-			showToast(ESCAPE_TEXT[event.reason] or "IT GOT AWAY", 2)
+			showToast(T(ESCAPE_KEYS[event.reason] or "escape_other"), 2)
 		elseif event.type == "breath" then
-			showToast("OUT OF BREATH", 1.6)
+			showToast(T("out_of_breath"), 1.6)
 		elseif event.type == "eaten" then
-			showToast("CHOMP! The shark spat you back to the surface", 2)
+			showToast(T("chomp"), 2)
 		elseif event.type == "spit" then
-			showToast("SPAT OUT! Hold on, it is dizzy", 1.6)
+			showToast(T("spat_out"), 1.6)
 		elseif event.type == "swallow" then
-			showToast("SWALLOWED! Tickle it!", 1)
+			showToast(T("swallowed"), 1)
 		end
 	end
 end
 
 local function onCatch(info)
-	local rarity = Progress.RARITY[info.rarity or 1]
 	local parts = {
-		string.format(
-			"%s%s%s, %.1f kg! (%s) +%d pearls",
-			if info.shiny then "SHINY " else "",
-			if info.giant then "GIANT " else "",
-			speciesName(info.species),
-			info.kg,
-			rarity.name,
-			info.pearls or 0
-		),
+		T("caught", {
+			name = speciesName(info.species),
+			tags = tags(info.shiny, info.giant),
+			kg = kg(info.kg),
+			rarity = T("rarity_" .. (info.rarity or 1)),
+			pearls = info.pearls or 0,
+		}),
 	}
 	if info.revenge then
-		table.insert(parts, "REVENGE!")
+		table.insert(parts, T("revenge"))
 	end
 	if info.newSpecies then
-		table.insert(parts, "NEW SPECIES")
+		table.insert(parts, T("new_species"))
 	elseif info.newVariant then
-		table.insert(parts, "NEW " .. string.upper(info.newVariant) .. " IN THE CODEX")
+		table.insert(parts, T("new_variant", { variant = T("tag_" .. info.newVariant) }))
 	end
 	if info.serverRecord then
-		table.insert(parts, "SERVER RECORD")
+		table.insert(parts, T("server_record"))
 	elseif info.record then
-		table.insert(parts, "YOUR BEST HERE")
+		table.insert(parts, T("your_best"))
 	end
 	showToast(table.concat(parts, "  "), 3)
 	if info.opened then
 		task.delay(3, function()
-			local rule = Progress.UNLOCK[info.opened - 1]
 			showToast(
-				string.format(
-					"%s EARNED! The %s is open - tap SPOT",
-					if rule then rule.gear else "GEAR",
-					Progress.SPOT_NAMES[info.opened]
-				),
+				T("gear_earned", { gear = T("gear_" .. info.opened), spot = spotName(info.opened) }),
 				4
 			)
 		end)
@@ -950,9 +961,9 @@ local function applyLobby(list, best)
 	end
 	if partner ~= partnerName then
 		if partner ~= "" then
-			showToast(partner .. " is fishing with you!", 2)
+			showToast(T("partner_joined", { name = partner }), 2)
 		elseif partnerName ~= "" then
-			showToast(partnerName .. " left - the robot is back", 2)
+			showToast(T("partner_left", { name = partnerName }), 2)
 		end
 		partnerName = partner
 	end
@@ -972,14 +983,7 @@ eventRemote.OnClientEvent:Connect(function(kind, payload, extra)
 		onCatch(payload)
 	elseif kind == "marked" then
 		task.delay(2, function()
-			showToast(
-				string.format(
-					"%s (%.1f kg) got away... it will be back.",
-					speciesName(payload.species),
-					payload.kg
-				),
-				3
-			)
+			showToast(T("marked", { name = speciesName(payload.species), kg = kg(payload.kg) }), 3)
 		end)
 	end
 end)
@@ -1008,22 +1012,22 @@ end)
 --------------------------------------------------------------------------------
 
 local function updateHud()
-	local partner = if partnerName ~= "" then partnerName else "robot"
-	roleButton.Text = if myRole == "bait"
-		then "YOU: BAIT  (swap)\nrod: " .. partner
-		else "YOU: ROD  (swap)\nbait: " .. partner
+	local partner = if partnerName ~= "" then partnerName else T("robot")
+	roleButton.Text =
+		T(if myRole == "bait" then "role_button_bait" else "role_button_rod", { partner = partner })
 	leaveButton.Visible = partnerName ~= ""
-	leaveButton.Text = "LEAVE " .. partnerName .. " (fish alone)"
-	lagButton.Text = string.format("FAKE LAG +%d ms (Studio)", Net.LAG_STEPS[lagIndex])
+	leaveButton.Text = T("leave_button", { name = partnerName })
+	lagButton.Text = T("fake_lag", { ms = Net.LAG_STEPS[lagIndex] })
 
 	local spot = currentSpot()
 	local nextSpot = spot % #Fishing.SPOTS + 1
 	local nextOpen = progress and progress.open[nextSpot]
-	spotButton.Text = string.format(
-		"SPOT: %s\n%s",
-		Progress.SPOT_NAMES[spot],
-		if nextOpen then "tap: go to " .. Progress.SPOT_NAMES[nextSpot] else lockedHint(nextSpot)
-	)
+	spotButton.Text = T("spot_button", {
+		spot = spotName(spot),
+		hint = if nextOpen
+			then T("spot_go_to", { spot = spotName(nextSpot) })
+			else lockedHint(nextSpot),
+	})
 	applyLook(spot)
 
 	local slot = 0
@@ -1039,12 +1043,11 @@ local function updateHud()
 				slot += 1
 				local button = joinButtons[slot]
 				button.Visible = true
-				button.Text = string.format(
-					"JOIN %s at the %s (be the %s)",
-					host,
-					Progress.SPOT_NAMES[entry.spot] or "?",
-					free
-				)
+				button.Text = T("join_button", {
+					name = host,
+					spot = if Fishing.SPOTS[entry.spot] then spotName(entry.spot) else "?",
+					role = T("role_" .. free),
+				})
 				button:SetAttribute("SessionId", entry.id)
 			end
 		end
@@ -1055,26 +1058,24 @@ local function updateHud()
 
 	local best = serverBest[tostring(spot)]
 	local mine = progress and progress.best[tostring(spot)]
-	recordLabel.Text = string.format(
-		"%s record: %s\nyour best: %s",
-		Progress.SPOT_NAMES[spot],
-		if best then string.format("%.1f kg (%s)", best.kg, best.names) else "-",
-		if mine then string.format("%.1f kg", mine) else "-"
-	)
+	recordLabel.Text = T("record", {
+		spot = spotName(spot),
+		best = if best then T("record_value", { kg = kg(best.kg), names = best.names }) else "-",
+		mine = if mine then kg(mine) .. " kg" else "-",
+	})
 
 	if not latest then
-		statsLabel.Text = "loading..."
+		statsLabel.Text = T("loading")
 		breathFrame.Visible, tensionFrame.Visible, lineFrame.Visible = false, false, false
 		return
 	end
-	statsLabel.Text = string.format(
-		"caught %d   codex %d/%d\npearls %d   ping %d ms",
-		if progress then progress.caught else latest.caught,
-		if progress then Progress.codexCount(progress) else 0,
-		Progress.CODEX_TOTAL,
-		if progress then progress.pearls or 0 else 0,
-		math.floor(rtt * 1000)
-	)
+	statsLabel.Text = T("stats", {
+		caught = if progress then progress.caught else latest.caught,
+		codex = if progress then Progress.codexCount(progress) else 0,
+		total = Progress.CODEX_TOTAL,
+		pearls = if progress then progress.pearls or 0 else 0,
+		ping = math.floor(rtt * 1000),
+	})
 
 	local hooked = latest.phase == "hooked"
 	breathFrame.Visible = latest.phase == "free"
@@ -1086,19 +1087,21 @@ local function updateHud()
 		tensionFill.BackgroundColor3 = if latest.tension > 0.85
 			then Color3.fromRGB(250, 80, 60)
 			else Color3.fromRGB(120, 220, 120)
-		tensionLabel.Text = if latest.telling
-			then "IT'S SHAKING - GET READY"
-			elseif latest.tension > 0.85 then "TENSION - LET GO!"
-			else "TENSION"
+		tensionLabel.Text = T(
+			if latest.telling
+				then "tension_shaking"
+				elseif latest.tension > 0.85 then "tension_let_go"
+				else "bar_tension"
+		)
 		lineFill.Size = UDim2.fromScale(math.clamp(latest.line / WORLD.lineMax, 0, 1), 1)
-		lineLabel.Text = string.format("LINE OUT %d m", math.floor(latest.line))
+		lineLabel.Text = T("line_out", { m = math.floor(latest.line) })
 	end
 
 	swallowLabel.Visible = hooked and latest.swallowed
 	if swallowLabel.Visible then
 		swallowLabel.Text = string.format(
 			"%s  %d/%d   %.1fs",
-			if myRole == "bait" then "SWALLOWED! TAP TICKLE" else "YOUR BUDDY WAS SWALLOWED",
+			T(if myRole == "bait" then "swallow_bait" else "swallow_rod"),
 			math.min(latest.tickles, latest.need),
 			latest.need,
 			latest.swallowTimer
@@ -1108,21 +1111,19 @@ local function updateHud()
 	local canGrab = myRole == "bait" and latest.phase == "free" and grabTarget() ~= 0
 	if myRole == "bait" then
 		if hooked and latest.swallowed then
-			actionButton.Text = "TICKLE!"
+			actionButton.Text = T("action_tickle")
 		elseif hooked then
-			actionButton.Text = "HOLD ON\n(stick against it)"
+			actionButton.Text = T("action_hold_on")
 		else
-			actionButton.Text = if canGrab then "GRAB!" else "GRAB"
+			actionButton.Text = T(if canGrab then "action_grab_ready" else "action_grab")
 		end
 		actionButton.BackgroundTransparency = if canGrab then 0 else 0.3
-		help.Text = "You are the BAIT. Swim with your left thumb (or WASD). In front of a fish, when it opens its mouth, tap GRAB."
-			.. (if spot > 1 then " Sharks can't reach the surface." else "")
+		help.Text = T("help_bait") .. (if spot > 1 then T("help_sharks") else "")
 	else
 		local reeling = reelHeld or reelKeyHeld
-		actionButton.Text = if reeling then "REELING" else "REEL\n(hold)"
+		actionButton.Text = T(if reeling then "action_reeling" else "action_reel")
 		actionButton.BackgroundTransparency = if reeling then 0 else 0.3
-		help.Text =
-			"You are the ROD. Hold REEL (or Space). When the fish shakes, it is about to pull: let go before the red."
+		help.Text = T("help_rod")
 	end
 	help.Visible = sessionSeconds < helpUntil
 
