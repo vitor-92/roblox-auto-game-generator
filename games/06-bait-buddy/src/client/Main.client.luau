@@ -249,16 +249,16 @@ local SPOT_LOOK = {
 }
 
 local width = WORLD.right - WORLD.left + 60
-local depth = WORLD.surface - WORLD.bottom
+local waterDepth = WORLD.surface - WORLD.bottom
 makePart(
 	Vector3.new(width, 60, 1),
 	Color3.fromRGB(170, 220, 250),
 	CFrame.new(0, WORLD.surface + 30, -8)
 ) -- sky
 local water = makePart(
-	Vector3.new(width, depth, 1),
+	Vector3.new(width, waterDepth, 1),
 	rgb(SPOT_LOOK[1].water),
-	CFrame.new(0, WORLD.surface - depth / 2, -8)
+	CFrame.new(0, WORLD.surface - waterDepth / 2, -8)
 )
 water.Material = Enum.Material.Glass
 water.Transparency = 0.1
@@ -295,11 +295,288 @@ local function applyLook(spot: number)
 	floor.Color = rgb(look.floor)
 end
 
-type FishView = { body: Part, tail: Part, eye: Part, mouth: Part, hook: Part? }
+-- A fish is built from simple parts placed around its body each frame. Every
+-- piece keeps two offsets: facing right, and facing left with z mirrored, so
+-- the eye and the patterns stay on the camera side when the fish turns.
+type Piece = { part: Part, right: CFrame, left: CFrame }
+type FishView = {
+	body: Part,
+	color: Color3,
+	length: number,
+	height: number,
+	depth: number,
+	r: number,
+	pieces: { Piece },
+	tail: { Piece },
+	fin: Piece,
+	finBase: Piece,
+	mouth: Part,
+	mouthAt: Vector3,
+	hook: Piece?,
+	all: { Part },
+}
 local fishViews: { [number]: FishView } = {}
+
+type Look = {
+	color: Color3,
+	fin: Color3,
+	stretch: number,
+	pattern: string?,
+	extra: string?,
+	glow: boolean,
+}
+
+local WHITE = grey(255)
+local SPOTS_AT =
+	{ { 0.16, 0.2 }, { -0.08, 0.26 }, { -0.26, 0.06 }, { 0.04, -0.04 }, { -0.16, -0.22 } }
 
 local function speciesOf(fish, spot: number)
 	return Species.byId[Fishing.SPOTS[spot].id .. "_" .. fish.size.id .. fish.form]
+end
+
+local function lookOf(species): Look
+	if not species then
+		return { color = grey(180), fin = grey(120), stretch = 1, glow = false }
+	end
+	return {
+		color = rgb(species.color),
+		fin = rgb(species.fin),
+		stretch = species.stretch,
+		pattern = species.pattern,
+		extra = species.extra,
+		glow = species.spot == 3, -- the abyss is dark: its marks glow
+	}
+end
+
+local SHARK_LOOK: Look = {
+	color = Color3.fromRGB(95, 108, 125),
+	fin = Color3.fromRGB(78, 88, 104),
+	stretch = 2,
+	extra = "shark",
+	glow = false,
+}
+
+local function piece(part: Part, x: number, y: number, z: number, angle: number?): Piece
+	local turn = CFrame.Angles(0, 0, angle or 0)
+	return { part = part, right = CFrame.new(x, y, z) * turn, left = CFrame.new(x, y, -z) * turn }
+end
+
+-- Depth of the body surface facing the camera at (x, y) from its center.
+local function surface(view, x: number, y: number): number
+	local u, v = 2 * x / view.length, 2 * y / view.height
+	return view.depth / 2 * math.sqrt(math.max(0, 1 - u * u - v * v))
+end
+
+local function buildFish(r: number, look: Look): FishView
+	local length, height, depth = r * 2.6 * look.stretch, r * 1.6, r * 1.4
+	local view = {
+		color = look.color,
+		length = length,
+		height = height,
+		depth = depth,
+		r = r,
+		pieces = {},
+		tail = {},
+		all = {},
+	} :: any
+	local function add(part: Part, x: number, y: number, z: number, angle: number?): Piece
+		local entry = piece(part, x, y, z, angle)
+		table.insert(view.pieces, entry)
+		table.insert(view.all, part)
+		return entry
+	end
+	local function mark(part: Part): Part
+		if look.glow then
+			part.Material = Enum.Material.Neon
+		end
+		return part
+	end
+
+	view.body = makeEllipsoid(Vector3.new(length, height, depth), look.color)
+	table.insert(view.all, view.body)
+	-- Light belly, darker back.
+	add(
+		makeEllipsoid(
+			Vector3.new(length * 0.8, height * 0.5, depth * 0.9),
+			look.color:Lerp(WHITE, 0.5)
+		),
+		length * 0.04,
+		-height * 0.22,
+		depth * 0.07
+	)
+	add(
+		makeEllipsoid(
+			Vector3.new(length * 0.82, height * 0.42, depth * 0.92),
+			look.color:Lerp(grey(0), 0.18)
+		),
+		-length * 0.02,
+		height * 0.26,
+		depth * 0.05
+	)
+
+	-- Marks in the fin color.
+	local markColor = look.fin
+	if look.pattern == "stripes" then
+		for _, u in { -0.22, -0.02, 0.18 } do
+			local k = math.sqrt(1 - (2 * u) ^ 2)
+			add(
+				mark(
+					makeEllipsoid(
+						Vector3.new(r * 0.26, height * k * 0.96, depth * k * 1.07),
+						markColor
+					)
+				),
+				u * length,
+				0,
+				0
+			)
+		end
+	elseif look.pattern == "band" then
+		add(
+			mark(makeEllipsoid(Vector3.new(length * 0.84, height * 0.18, depth * 1.06), markColor)),
+			-length * 0.02,
+			0,
+			0
+		)
+	elseif look.pattern == "spots" then
+		for _, at in SPOTS_AT do
+			local x, y = at[1] * length, at[2] * height
+			add(
+				mark(
+					makeEllipsoid(
+						Vector3.new(r * 0.3, r * 0.3, r * 0.14),
+						markColor:Lerp(WHITE, 0.25)
+					)
+				),
+				x,
+				y,
+				surface(view, x, y)
+			)
+		end
+	end
+
+	-- Dorsal fin: a diamond half sunk into the back.
+	local dorsal = if look.extra == "shark" then r * 1.6 else r * 0.85
+	add(
+		makePart(Vector3.new(dorsal, dorsal, depth * 0.16), look.fin),
+		-length * 0.05,
+		height * 0.4,
+		0,
+		math.rad(45)
+	)
+	-- Tail: two lobes in a V, swinging from the tail base.
+	for _, angle in { -35, 35 } do
+		local lobe = makeEllipsoid(Vector3.new(r * 1.15, r * 0.42, depth * 0.14), look.fin)
+		table.insert(view.all, lobe)
+		table.insert(view.tail, piece(lobe, 0, 0, 0, math.rad(angle)))
+	end
+	for _, lobe in view.tail do
+		lobe.right *= CFrame.new(-r * 0.5, 0, 0)
+		lobe.left *= CFrame.new(-r * 0.5, 0, 0)
+	end
+	-- Side fin that paddles.
+	local fin = makeEllipsoid(Vector3.new(r * 0.75, r * 0.3, depth * 0.08), look.fin)
+	table.insert(view.all, fin)
+	view.finBase = piece(fin, length * 0.12, -height * 0.12, depth * 0.44)
+	view.fin = piece(fin, -r * 0.3, 0, 0)
+
+	-- Eye: white, pupil and a glint.
+	local eyeSize = r * (if look.extra == "bigeye" then 0.7 else 0.46)
+	local eyeX, eyeY = length * 0.3, height * 0.14
+	local eyeZ = surface(view, eyeX, eyeY) - eyeSize * 0.15
+	if look.extra ~= "shark" then
+		add(makeEllipsoid(Vector3.new(eyeSize, eyeSize, eyeSize * 0.6), WHITE), eyeX, eyeY, eyeZ)
+	end
+	add(
+		makeEllipsoid(Vector3.new(eyeSize * 0.55, eyeSize * 0.55, eyeSize * 0.4), grey(15)),
+		eyeX + eyeSize * 0.06,
+		eyeY,
+		eyeZ + eyeSize * 0.16
+	)
+	local glint = makeEllipsoid(Vector3.new(eyeSize * 0.18, eyeSize * 0.18, eyeSize * 0.1), WHITE)
+	glint.Material = Enum.Material.Neon
+	add(glint, eyeX + eyeSize * 0.12, eyeY + eyeSize * 0.12, eyeZ + eyeSize * 0.3)
+
+	-- Mouth opens with the bite.
+	view.mouth = makeEllipsoid(Vector3.new(r * 0.42, r * 0.1, r * 0.3), grey(25))
+	table.insert(view.all, view.mouth)
+	view.mouthAt =
+		Vector3.new(length * 0.41, -height * 0.1, surface(view, length * 0.41, -height * 0.1))
+
+	if look.extra == "teeth" or look.extra == "shark" then
+		for index = 0, 2 do
+			add(
+				makePart(Vector3.new(r * 0.09, r * 0.2, r * 0.08), WHITE),
+				length * 0.39 - index * r * 0.14,
+				-height * 0.06,
+				surface(view, length * 0.36, 0) * 0.9,
+				math.rad(45)
+			)
+		end
+	elseif look.extra == "whiskers" then
+		for _, angle in { -20, -45 } do
+			add(
+				makePart(Vector3.new(r * 0.9, r * 0.06, r * 0.06), look.fin),
+				length * 0.48,
+				-height * 0.2,
+				depth * 0.2,
+				math.rad(angle)
+			)
+		end
+	elseif look.extra == "bigmouth" then
+		view.mouth.Size = Vector3.new(r * 0.7, r * 0.1, r * 0.4)
+	elseif look.extra == "lure" then
+		add(
+			makePart(Vector3.new(r * 0.08, r * 1.1, r * 0.08), look.fin),
+			length * 0.36,
+			height * 0.62,
+			0,
+			math.rad(-35)
+		)
+		local bulb = makeEllipsoid(Vector3.new(r * 0.4, r * 0.4, r * 0.4), look.fin)
+		bulb.Material = Enum.Material.Neon
+		local light = Instance.new("PointLight")
+		light.Color = look.fin
+		light.Range = r * 6
+		light.Brightness = 2
+		light.Parent = bulb
+		add(bulb, length * 0.36 + r * 0.32, height * 0.62 + r * 0.45, 0)
+	elseif look.extra == "crown" then
+		for index = -1, 1 do
+			local point =
+				makePart(Vector3.new(r * 0.26, r * 0.26, r * 0.1), Color3.fromRGB(250, 210, 70))
+			point.Material = Enum.Material.Neon
+			add(point, length * 0.22 + index * r * 0.22, height * 0.48, 0, math.rad(45))
+		end
+	end
+	return view
+end
+
+local function placeFish(
+	view: FishView,
+	origin: CFrame,
+	facing: number,
+	wiggle: number,
+	flap: number,
+	open: number
+)
+	local right = facing > 0
+	view.body.CFrame = origin
+	for _, entry in view.pieces do
+		entry.part.CFrame = origin * (if right then entry.right else entry.left)
+	end
+	local tailBase = origin * CFrame.new(-view.length * 0.46, 0, 0) * CFrame.Angles(0, 0, wiggle)
+	for _, lobe in view.tail do
+		lobe.part.CFrame = tailBase * (if right then lobe.right else lobe.left)
+	end
+	view.fin.part.CFrame = origin
+		* (if right then view.finBase.right else view.finBase.left)
+		* CFrame.Angles(0, 0, flap)
+		* view.fin.right
+	local size = view.mouth.Size
+	view.mouth.Size = Vector3.new(size.X, view.r * (0.1 + 0.7 * open), size.Z)
+	local at = view.mouthAt
+	view.mouth.CFrame = origin * CFrame.new(at.X, at.Y, if right then at.Z else -at.Z)
 end
 
 local function viewFor(fish, spot: number): FishView
@@ -307,38 +584,31 @@ local function viewFor(fish, spot: number): FishView
 	if view then
 		return view
 	end
-	local species = speciesOf(fish, spot)
 	local r = fish.size.radius * (if fish.giant then 1.3 else 1)
-	local stretch = if species then species.stretch else 1
-	local color = if species then rgb(species.color) else grey(180)
-	local fin = if species then rgb(species.fin) else grey(120)
-	view = {
-		body = makeEllipsoid(Vector3.new(r * 2.6 * stretch, r * 1.6, r * 1.4), color),
-		tail = makePart(Vector3.new(r * 0.9, r * 0.9, r * 0.3), fin),
-		eye = makeEllipsoid(Vector3.new(r * 0.32, r * 0.32, r * 0.32), grey(15)),
-		mouth = makePart(Vector3.new(r * 0.5, r * 0.15, r * 0.3), grey(25)),
-	}
+	view = buildFish(r, lookOf(speciesOf(fish, spot)))
 	if fish.shiny then
-		view.body.Material = Enum.Material.Neon
-		view.tail.Material = Enum.Material.Neon
+		view.body.Reflectance = 0.3
+		local sparkles = Instance.new("Sparkles")
+		sparkles.SparkleColor = Color3.fromRGB(255, 240, 150)
+		sparkles.Parent = view.body
 	end
 	if fish.revenge then
 		-- The old hook still in its lip.
-		view.hook = makeEllipsoid(Vector3.new(0.8, 0.8, 0.8), Color3.fromRGB(255, 40, 40))
-		view.hook.Material = Enum.Material.Neon
+		local hook = makeEllipsoid(Vector3.new(0.8, 0.8, 0.8), Color3.fromRGB(255, 40, 40))
+		hook.Material = Enum.Material.Neon
+		table.insert(view.all, hook)
+		table.insert(
+			view.pieces,
+			piece(hook, view.length * 0.46, -view.height * 0.25, view.depth * 0.3)
+		)
 	end
-	view.body:SetAttribute("Color", view.body.Color)
 	fishViews[fish.id] = view
 	return view
 end
 
 local function destroyView(view: FishView)
-	view.body:Destroy()
-	view.tail:Destroy()
-	view.eye:Destroy()
-	view.mouth:Destroy()
-	if view.hook then
-		view.hook:Destroy()
+	for _, part in view.all do
+		part:Destroy()
 	end
 end
 
@@ -349,28 +619,16 @@ local function drawFish(fishList, spot: number, telling: boolean)
 	for _, fish in fishList do
 		alive[fish.id] = true
 		local view = viewFor(fish, spot)
-		local r = fish.size.radius * (if fish.giant then 1.3 else 1)
-		local stretch = view.body.Size.X / (r * 2.6)
 		local facing = if fish.vx >= 0 then 1 else -1
 		local shaking = fish.state == "hooked" and telling
-		local wiggle = math.sin(
-			clock * (if shaking then 40 elseif fish.state == "hooked" then 14 else 6) + fish.id
-		) * (if shaking then 0.5 else 0.25)
-		local base = CFrame.new(fish.x, fish.y, 0) * CFrame.Angles(0, 0, wiggle * 0.3)
+		local hooked = fish.state == "hooked"
+		local wiggle = math.sin(clock * (if shaking then 40 elseif hooked then 14 else 6) + fish.id)
+			* (if shaking then 0.5 else 0.3)
+		local flap = math.sin(clock * (if hooked then 16 else 7) + fish.id * 1.3) * 0.5
+		local base = CFrame.new(fish.x, fish.y, 0) * CFrame.Angles(0, 0, wiggle * 0.25)
 		local turn = if facing > 0 then CFrame.new() else CFrame.Angles(0, math.pi, 0)
-		local origin = base * turn
-		view.body.CFrame = origin
-		view.body.Color = if shaking then grey(255) else view.body:GetAttribute("Color") :: Color3
-		view.tail.CFrame = origin
-			* CFrame.new(-r * 1.55 * stretch, 0, 0)
-			* CFrame.Angles(0, 0, math.rad(45) + wiggle)
-		view.eye.CFrame = origin * CFrame.new(r * 0.75 * stretch, r * 0.3, r * 0.6)
-		local open = fish.mouth
-		view.mouth.Size = Vector3.new(r * 0.5, r * (0.15 + 0.9 * open), r * 0.3)
-		view.mouth.CFrame = origin * CFrame.new(r * 1.15 * stretch, -r * 0.15, r * 0.5)
-		if view.hook then
-			view.hook.CFrame = origin * CFrame.new(r * 1.2 * stretch, -r * 0.4, r * 0.7)
-		end
+		view.body.Color = if shaking then WHITE else view.color
+		placeFish(view, base * turn, facing, wiggle, flap, fish.mouth)
 	end
 	for id, view in fishViews do
 		if not alive[id] then
@@ -380,35 +638,36 @@ local function drawFish(fishList, spot: number, telling: boolean)
 	end
 end
 
-type SharkView = { body: Part, fin: Part, tail: Part }
-local sharkViews: { SharkView } = {}
+local sharkViews: { FishView } = {}
+
+local function setVisible(view: FishView, visible: boolean)
+	for _, part in view.all do
+		part.Transparency = if visible then 0 else 1
+	end
+end
 
 local function drawSharks(sharks)
 	for index, shark in sharks do
 		local view = sharkViews[index]
 		if not view then
-			view = {
-				body = makeEllipsoid(Vector3.new(14, 4.4, 4), Color3.fromRGB(90, 100, 115)),
-				fin = makePart(Vector3.new(2.2, 3, 0.5), Color3.fromRGB(80, 90, 105)),
-				tail = makePart(Vector3.new(3, 3, 0.4), Color3.fromRGB(80, 90, 105)),
-			}
+			view = buildFish(2.7, SHARK_LOOK)
 			sharkViews[index] = view
 		end
-		local transparency = if shark.visible then 0 else 1
-		view.body.Transparency, view.fin.Transparency, view.tail.Transparency =
-			transparency, transparency, transparency
-		local turn = if shark.vx >= 0 then CFrame.new() else CFrame.Angles(0, math.pi, 0)
-		local wiggle = math.sin(clock * 5) * 0.15
-		local origin = CFrame.new(shark.x, shark.y, -0.5) * turn
-		view.body.CFrame = origin
-		view.fin.CFrame = origin * CFrame.new(0, 2.6, 0) * CFrame.Angles(0, 0, math.rad(-25))
-		view.tail.CFrame = origin
-			* CFrame.new(-7.5, 0, 0)
-			* CFrame.Angles(0, 0, math.rad(45) + wiggle)
+		setVisible(view, shark.visible)
+		local facing = if shark.vx >= 0 then 1 else -1
+		local turn = if facing > 0 then CFrame.new() else CFrame.Angles(0, math.pi, 0)
+		local wiggle = math.sin(clock * 5) * 0.2
+		placeFish(
+			view,
+			CFrame.new(shark.x, shark.y, -0.5) * turn,
+			facing,
+			wiggle,
+			math.sin(clock * 3) * 0.3,
+			0.15
+		)
 	end
 	for index = #sharks + 1, #sharkViews do
-		local view = sharkViews[index]
-		view.body.Transparency, view.fin.Transparency, view.tail.Transparency = 1, 1, 1
+		setVisible(sharkViews[index], false)
 	end
 end
 
