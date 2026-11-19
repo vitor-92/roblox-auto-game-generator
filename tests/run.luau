@@ -23,6 +23,7 @@ local SPECS = {
 	StarGardenEconomy = require("./StarGardenEconomy.spec"),
 	StarGardenBuild = require("./StarGardenBuild.spec"),
 	StarGardenCraft = require("./StarGardenCraft.spec"),
+	BaitBuddy = require("./BaitBuddy.spec"),
 }
 
 local passed, failed = 0, 0

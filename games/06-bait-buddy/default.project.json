@@ -1,0 +1,29 @@
+{
+  "name": "06-bait-buddy",
+  "servePort": 34886,
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared" },
+      "CommonClient": { "$path": "../../shared/client" }
+    },
+    "ServerScriptService": {
+      "Server": { "$path": "src/server" }
+    },
+    "ServerStorage": {
+      "Common": { "$path": "../../shared/src" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": { "$path": "src/client" }
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "Brightness": 2,
+        "ClockTime": 14,
+        "GlobalShadows": false
+      }
+    }
+  }
+}

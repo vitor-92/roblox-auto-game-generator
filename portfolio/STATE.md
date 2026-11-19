@@ -2,6 +2,8 @@
 
 ## Foco atual
 
+Bait Buddy (06-bait-buddy): escolhido pelo usuário em 2026-11-19 depois dos dois testes de brinquedo; M1 jogável no código (dupla no servidor, 3 pontos de pesca, 24 espécies, álbum, revanche, recordes). Falta o universo novo para publicar.
+
 Star Garden (01-star-garden): plano fechado pelo usuário em 2026-11-16; M1 (horta e chuva) com código completo, aguardando teste no Studio. Próximo: M2 (salvar e construir). Daily Tower (02-daily-tower) tem M1 a M3 em código e espera o teste no Studio para fechar M1 e seguir ao M4. Rocket Yard (03-rocket-yard): conceito "One Rocket" escolhido para protótipo em 2026-11-17, plano reescrito, M1 não iniciado.
 
 Plataforma web de gestão (`platform/PLAN.md`): P1 (painel) e P2 (decisão e prompts) em código desde 2026-11-17; rodar com `npm run dev` em `platform/`. Próximo: P3 (ideias e finanças) quando houver jogos no ar. Estratégia de negócio (meta de US$ 3.000/mês, fases, regras de decisão) em `portfolio/PLAN.md`, aprovada pelo usuário em 2026-11-16.
@@ -28,7 +30,7 @@ Jogos trazidos em 2026-11-17: Nonsenseauto (04) e HortiGang (05) já estão cons
 
 ## Aguardando humano
 
-- Jogar o brinquedo de dupla do Bait Buddy (`build/toy-bait-buddy-duo.rbxl`; Studio > Test > Clients and Servers > 2 jogadores, ou com outra pessoa) por 20 minutos, testar com FAKE LAG +100 ms, e dizer se agarrar e segurar a vara parecem justos e se a isca diverte tanto quanto a vara.
+- Criar o universo do Bait Buddy (06-bait-buddy): no Studio, com `build/06-bait-buddy-b.rbxl` aberto, File > Publish to Roblox > nova experiência "Bait Buddy", privada. Depois eu registro em `portfolio/slots.json` e publico pela Open Cloud.
 - Jogar o teste de brinquedo do Stampede Valley por 20 minutos, de preferência no celular: abrir `build/toy-stampede-valley.rbxl` no Studio (ou `rojo serve toys/stampede-valley` num Baseplate vazio, porta 34891) e dar Play. Dizer se deu vontade de continuar, se o deslizar responde, e mandar o Output se houver erro.
 - Decidir o destino do Star Garden (25,3 na régua v3, portões de gênero e de ação) e do Rocket Yard (45,0, portão de servidor vazio): seguir, testar a ação em 2 dias ou parar.
 - Criar no Creator Hub do Daily Tower (02-daily-tower), em Monetização, e me passar os ids (sem pressa: só necessário antes do lançamento):
@@ -93,4 +95,5 @@ Nenhum aberto.
 - 2026-11-19: segundo teste de brinquedo: Bait Buddy em `toys/bait-buddy/` (pescaria vista de lado; o jogador é a isca ou a vara e um robô faz o outro papel). Equilíbrio ajustado com robôs no lune: pequenos e médios sempre saem, enormes em cerca de 10%. Compila e passa nos testes; nunca rodou no Roblox. A dupla de verdade, que é o gancho, ainda não foi testada.
 - 2026-11-19: teste de brinquedo do Bait Buddy aprovado pelo usuário (controle responde, a dificuldade de trazer o peixe diverte, sem erros). `/idea-review bait-buddy`: robô vira modo solo completo, peixe que escapou e rei do ponto, loja sem compra que pula habilidade, escopo cortado. Nota v3 de 52,0 para 65,3 (ação central 4 pelo teste), maior do portfólio. Próximo: brinquedo de dupla com duas pessoas e latência real, se o usuário escolher a ideia.
 - 2026-11-19: brinquedo de dupla do Bait Buddy em `toys/bait-buddy-duo/`: a pescaria roda no servidor, cada jogador começa com o robô e outro toma o lugar dele com um toque, botão de atraso falso. No simulador, o cabo de guerra quebra com qualquer atraso real (peixe grande de 95% para 14% com +100 ms); com a tolerância de arrebentar crescendo pelo ping de quem segura a vara (até 0,3 s), volta a 90%. Compila e roda no Studio sem erro; falta duas pessoas jogarem.
+- 2026-11-19: brinquedo de dupla do Bait Buddy aprovado pelo usuário com ressalva ("muito fácil"). Dificuldade passou a vir do ponto de pesca (Píer, Recife, Abismo: blefes, aviso curto, janela menor, menos fôlego, tubarão; medido com robôs no lune), aberto por álbum; equipamentos ganhos abrem lugares; venda só cosmética. Nova nota às cegas 65,8 (era 65,3; gênero 1 para 2, motivo para voltar 3 para 2). Usuário escolheu o jogo e pediu universo novo e publicação: protótipo `games/06-bait-buddy/` com M1 jogável (testado no Studio). Criar o universo precisa do usuário: o Studio MCP não aciona a janela de publicar e a Open Cloud não cria universos. A plataforma ganhou o prompt de protótipo para ideias escolhidas.
 - Regra adotada: nada que o cliente controla (velocidade, posição) basta para pagar moedas; pagamentos sempre têm teto ou dependem de checagem no servidor.

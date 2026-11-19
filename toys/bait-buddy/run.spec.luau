@@ -122,16 +122,18 @@ do
 	check(reason == "swallowed", "no tickles: the fish swims off with the bait")
 end
 
--- 5. A robot pair fishing for 30 minutes: both outcomes must happen, and the
--- big fish must be harder. Prints the numbers used to tune the toy.
-do
+-- 5. A robot pair fishing for 30 minutes per spot: both outcomes must happen,
+-- big fish must be harder, and each spot harder than the one before. Prints the
+-- numbers used to tune the toy.
+local landedShare = {}
+for spotIndex, spot in Fishing.SPOTS do
 	local rand = lcg(42)
-	local sim = Fishing.new(rand)
+	local sim = Fishing.new(rand, spotIndex)
 	local rod = Bots.newRod(rand)
 	local bait = Bots.newBait(rand)
 	local hooks, landed, lost = {}, {}, {}
 	local reasons = {}
-	local breathOuts, misses = 0, 0
+	local breathOuts, misses, eaten = 0, 0, 0
 	local seconds = 30 * 60
 	for _ = 1, seconds * 30 do
 		local input = Bots.bait(bait, sim, DT)
@@ -149,11 +151,13 @@ do
 				breathOuts += 1
 			elseif event.type == "miss" then
 				misses += 1
+			elseif event.type == "eaten" then
+				eaten += 1
 			end
 		end
 	end
 	local totalLanded, totalLost = 0, 0
-	print("robot pair, 30 minutes:")
+	print(string.format("robot pair, 30 minutes at the %s:", spot.name))
 	for _, size in Fishing.SIZES do
 		local l, x = landed[size.id] or 0, lost[size.id] or 0
 		totalLanded += l
@@ -171,22 +175,32 @@ do
 	end
 	print(
 		string.format(
-			"  lost by: snap %d, deep %d, swallowed %d; out of breath %d; empty grabs %d",
+			"  lost by: snap %d, deep %d, swallowed %d, shark %d; out of breath %d; bait eaten %d; empty grabs %d",
 			reasons.snap or 0,
 			reasons.deep or 0,
 			reasons.swallowed or 0,
+			reasons.shark or 0,
 			breathOuts,
+			eaten,
 			misses
 		)
 	)
 	print(string.format("  one fish every %.0f s", seconds / math.max(1, totalLanded)))
-	check(totalLanded > 20, "a robot pair lands fish regularly")
+	check(totalLanded > 20, "a robot pair lands fish regularly at the " .. spot.name)
 	check(totalLost > 5, "a robot pair also loses fish")
 	local function rate(id)
 		local l, x = landed[id] or 0, lost[id] or 0
 		return if l + x > 0 then l / (l + x) else 0
 	end
 	check(rate("S") > rate("XL"), "small fish are easier than huge ones")
+	landedShare[spotIndex] = totalLanded / math.max(1, totalLanded + totalLost)
+	if spot.sharks > 0 then
+		check(eaten + (reasons.shark or 0) > 0, "sharks at the " .. spot.name .. " take something")
+	end
 end
+check(
+	landedShare[1] > landedShare[2] and landedShare[2] > landedShare[3],
+	"each spot keeps fewer of its hooked fish than the one before"
+)
 
 print("bait-buddy toy: fishing rules ok")

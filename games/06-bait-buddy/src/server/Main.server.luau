@@ -1,0 +1,447 @@
+-- Bait Buddy server. Every pair's fishing runs here as numbers (Session +
+-- Fishing, grown from toys/bait-buddy-duo): clients send the stick, taps and
+-- the reel button, and draw the snapshots they receive.
+--
+-- Everyone starts alone with a robot partner; another player takes the
+-- robot's seat with one tap (JOIN). Catches fill both players' albums,
+-- collecting species opens deeper spots, and big fish that get away come
+-- back next session (the revenge). Records per spot: this server and a
+-- global weekly board.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Common = ServerStorage:WaitForChild("Common")
+local Leaderboard = require(Common.Leaderboard)
+local Metrics = require(Common.Metrics)
+local PlayerData = require(Common.PlayerData)
+local Telemetry = require(Common.Telemetry)
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Bots = require(Shared.Bots)
+local Fishing = require(Shared.Fishing)
+local Net = require(Shared.Net)
+local Progress = require(Shared.Progress)
+local Session = require(Shared.Session)
+Session.init(Fishing, Bots)
+
+Players.CharacterAutoLoads = false
+
+PlayerData.start({ store = "baitbuddy_v1", template = Progress.template() })
+Metrics.start({ game = "baitbuddy" })
+
+local remotes = Instance.new("Folder")
+remotes.Name = "FishRemotes"
+local snapshotRemote = Instance.new("UnreliableRemoteEvent")
+snapshotRemote.Name = "Snapshot"
+snapshotRemote.Parent = remotes
+local eventRemote = Instance.new("RemoteEvent")
+eventRemote.Name = "Event"
+eventRemote.Parent = remotes
+local inputRemote = Instance.new("RemoteEvent")
+inputRemote.Name = "Input"
+inputRemote.Parent = remotes
+local pingRemote = Instance.new("RemoteFunction")
+pingRemote.Name = "Ping"
+pingRemote.Parent = remotes
+remotes.Parent = ReplicatedStorage
+
+local random = Random.new()
+local function rand(): number
+	return random:NextNumber()
+end
+
+local SIZE_INDEX = {}
+for index, size in Fishing.SIZES do
+	SIZE_INDEX[size] = index
+end
+
+-- Weekly global boards of the biggest fish per spot (kg x 10).
+local boards = {}
+for index, spot in Fishing.SPOTS do
+	boards[index] =
+		Leaderboard.new({ name = `baitbuddy_king_{spot.id}_v1`, period = "week", size = 10 })
+end
+-- Keyed by spot index as a string: remotes drop sparse number keys.
+local serverBest: { [string]: { kg: number, names: string } } = {}
+
+local sessions: { [number]: any } = {}
+local nextSessionId = 0
+local sessionOf: { [Player]: any } = {}
+local lagOf: { [Player]: number } = {} -- fake round trip (Studio tests only), seconds
+local rttOf: { [Player]: number } = {}
+local byUserId: { [number]: Player } = {}
+local catchesThisSession: { [Player]: number } = {}
+
+local function later(player: Player, callback: () -> ())
+	local lag = lagOf[player] or 0
+	if lag > 0 then
+		task.delay(lag / 2, callback)
+	else
+		callback()
+	end
+end
+
+local function peopleIn(session): { Player }
+	local people = {}
+	for _, userId in session.seats do
+		local person = byUserId[userId]
+		if person then
+			table.insert(people, person)
+		end
+	end
+	return people
+end
+
+local function sendProgress(player: Player)
+	local data = PlayerData.get(player)
+	if not data then
+		return
+	end
+	eventRemote:FireClient(player, "progress", {
+		open = Progress.openSpots(data),
+		album = data.album,
+		caught = data.caught,
+		best = data.best,
+		escaped = data.escaped,
+	})
+end
+
+local function lobbyList()
+	local list = {}
+	for id, session in sessions do
+		local bait, rod = byUserId[session.seats.bait or 0], byUserId[session.seats.rod or 0]
+		table.insert(list, {
+			id = id,
+			spot = session.sim.spotIndex,
+			bait = session.seats.bait or 0,
+			rod = session.seats.rod or 0,
+			baitName = if bait then bait.DisplayName else "",
+			rodName = if rod then rod.DisplayName else "",
+		})
+	end
+	table.sort(list, function(a, b)
+		return a.id < b.id
+	end)
+	return list
+end
+
+local function broadcastLobby()
+	eventRemote:FireAllClients("lobby", lobbyList(), serverBest)
+end
+
+-- Puts a fish that got away back at this spot, if someone here has one.
+local function stockRevenge(session)
+	for _, person in peopleIn(session) do
+		local data = PlayerData.get(person)
+		local preset = data and Progress.revengeAt(data, session.sim.spotIndex)
+		if preset then
+			session:addRevenge(preset)
+			return
+		end
+	end
+end
+
+local function leaveSession(player: Player)
+	local session = sessionOf[player]
+	if not session then
+		return
+	end
+	session:stand(player.UserId)
+	sessionOf[player] = nil
+	if session:humans() == 0 then
+		sessions[session.id] = nil
+	end
+end
+
+local function fishAlone(player: Player)
+	leaveSession(player)
+	local data = PlayerData.get(player)
+	local spot = if data and Progress.isOpen(data, data.lastSpot or 1)
+		then data.lastSpot or 1
+		else 1
+	nextSessionId += 1
+	local session = Session.new(nextSessionId, rand, spot)
+	sessions[session.id] = session
+	session:sit(player.UserId, "bait")
+	sessionOf[player] = session
+	stockRevenge(session)
+	broadcastLobby()
+end
+
+local function joinBuddy(player: Player, id: number)
+	local target = sessions[id]
+	if not target or target == sessionOf[player] or not target:freeRole() then
+		return
+	end
+	leaveSession(player)
+	target:sit(player.UserId)
+	sessionOf[player] = target
+	Telemetry.event(player, "duo_join")
+	for _, person in peopleIn(target) do
+		if person ~= player then
+			Telemetry.event(person, "duo_joined_by")
+		end
+	end
+	broadcastLobby()
+end
+
+local function changeSpot(player: Player, spot: number)
+	local session = sessionOf[player]
+	local data = PlayerData.get(player)
+	if not session or not data or not Fishing.SPOTS[spot] or not Progress.isOpen(data, spot) then
+		return
+	end
+	if session:setSpot(spot) then
+		for _, person in peopleIn(session) do
+			local personData = PlayerData.get(person)
+			if personData and Progress.isOpen(personData, spot) then
+				personData.lastSpot = spot
+			end
+		end
+		stockRevenge(session)
+		Telemetry.event(player, "spot_" .. Fishing.SPOTS[spot].id)
+		broadcastLobby()
+	end
+end
+
+local function finite(value: any): boolean
+	return typeof(value) == "number" and value == value and math.abs(value) < 1e6
+end
+
+inputRemote.OnServerEvent:Connect(function(player: Player, kind: any, a: any, b: any, c: any)
+	if typeof(kind) ~= "string" then
+		return
+	end
+	if kind == "lag" then
+		if RunService:IsStudio() and finite(a) and table.find(Net.LAG_STEPS, a) then
+			lagOf[player] = a / 1000
+		end
+		return
+	elseif kind == "hello" then
+		-- The client's listeners are ready: send what it may have missed.
+		eventRemote:FireClient(player, "lobby", lobbyList(), serverBest)
+		sendProgress(player)
+		return
+	elseif kind == "rtt" then
+		if finite(a) then
+			rttOf[player] = math.clamp(a, 0, 5)
+		end
+		return
+	end
+	later(player, function()
+		local session = sessionOf[player]
+		if not session or not player.Parent then
+			return
+		end
+		local userId = player.UserId
+		if kind == "move" then
+			if finite(a) and finite(b) and finite(c) then
+				session:setMove(userId, a, b, c)
+			end
+		elseif kind == "grab" then
+			if finite(a) and finite(b) then
+				session:grab(userId, a, b)
+			end
+		elseif kind == "tickle" then
+			session:tickle(userId, 1)
+		elseif kind == "reel" then
+			if typeof(a) == "boolean" then
+				session:setReel(userId, a)
+			end
+		elseif kind == "swap" then
+			if session:swap() then
+				broadcastLobby()
+			end
+		elseif kind == "join" then
+			if finite(a) then
+				joinBuddy(player, a)
+			end
+		elseif kind == "leave" then
+			if session:humans() == 2 then
+				fishAlone(player)
+			end
+		elseif kind == "spot" then
+			if finite(a) then
+				changeSpot(player, a)
+			end
+		end
+	end)
+end)
+
+pingRemote.OnServerInvoke = function(player: Player)
+	local lag = lagOf[player] or 0
+	if lag > 0 then
+		task.wait(lag)
+	end
+	return true
+end
+
+local function onPlayerAdded(player: Player)
+	byUserId[player.UserId] = player
+	lagOf[player] = 0
+	catchesThisSession[player] = 0
+	fishAlone(player)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in Players:GetPlayers() do
+	onPlayerAdded(player)
+end
+
+PlayerData.onLoaded(function(player)
+	sendProgress(player)
+	local session = sessionOf[player]
+	local data = PlayerData.get(player)
+	if session and session:humans() == 1 and data then
+		local spot = data.lastSpot or 1
+		if spot ~= session.sim.spotIndex and Progress.isOpen(data, spot) then
+			session:setSpot(spot)
+		end
+		stockRevenge(session)
+		broadcastLobby()
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	leaveSession(player)
+	byUserId[player.UserId] = nil
+	sessionOf[player], lagOf[player], rttOf[player], catchesThisSession[player] = nil, nil, nil, nil
+	broadcastLobby()
+end)
+
+-- What the clients need to know about an event, without the sim's tables.
+local function describe(event)
+	local fish = event.fish
+	return {
+		type = event.type,
+		reason = event.reason,
+		size = if fish then fish.size.name else nil,
+		species = if fish then fish.species else nil,
+		kg = if fish then fish.kg else nil,
+		shiny = if fish then fish.shiny else nil,
+		revenge = if fish then fish.revenge else nil,
+		swallowed = event.swallowed,
+	}
+end
+
+local function onCaught(session, fish, people)
+	local spot = session.sim.spotIndex
+	local names = {}
+	for _, person in people do
+		table.insert(names, person.DisplayName)
+	end
+	local best = serverBest[tostring(spot)]
+	local serverRecord = not best or fish.kg > best.kg
+	if serverRecord then
+		serverBest[tostring(spot)] = { kg = fish.kg, names = table.concat(names, " & ") }
+	end
+	for _, person in people do
+		local data = PlayerData.get(person)
+		if data then
+			local result = Progress.catch(data, spot, fish)
+			catchesThisSession[person] = (catchesThisSession[person] or 0) + 1
+			Telemetry.event(person, "fish_caught", fish.kg)
+			Telemetry.event(person, "fish_caught_" .. fish.size.id)
+			if #people == 2 then
+				Telemetry.event(person, "fish_caught_duo")
+			end
+			if data.caught == 1 then
+				Telemetry.onboardingStep(person, 2, "first_catch")
+			elseif data.caught == 5 then
+				Telemetry.onboardingStep(person, 3, "five_catches")
+			end
+			if result.revenge then
+				Telemetry.event(person, "revenge_caught")
+			end
+			if result.opened then
+				Telemetry.event(person, "spot_opened_" .. Fishing.SPOTS[result.opened].id)
+			end
+			boards[spot]:submit(person, math.floor(fish.kg * 10 + 0.5))
+			eventRemote:FireClient(person, "catch", {
+				species = fish.species,
+				kg = fish.kg,
+				newSpecies = result.newSpecies,
+				opened = result.opened,
+				revenge = result.revenge,
+				record = result.record,
+				serverRecord = serverRecord,
+			})
+			sendProgress(person)
+		end
+	end
+	if serverRecord then
+		broadcastLobby()
+	end
+end
+
+local function onEscape(session, fish, people, reason: string)
+	for _, person in people do
+		Telemetry.event(person, "fish_lost_" .. reason)
+		local data = PlayerData.get(person)
+		if data and Progress.escape(data, session.sim.spotIndex, fish) then
+			eventRemote:FireClient(person, "marked", { species = fish.species, kg = fish.kg })
+			sendProgress(person)
+		end
+	end
+end
+
+local SEND_EVERY = 1 / Net.SEND_HZ
+local sendClock = 0
+
+RunService.Heartbeat:Connect(function(dt)
+	dt = math.min(dt, 1 / 20)
+	sendClock += dt
+	local send = sendClock >= SEND_EVERY
+	if send then
+		sendClock = math.min(sendClock - SEND_EVERY, SEND_EVERY)
+	end
+
+	for _, session in sessions do
+		local rodPlayer = byUserId[session.seats.rod or 0]
+		session.rodDelay = if rodPlayer then (rttOf[rodPlayer] or 0) + 0.5 / Net.SEND_HZ else 0
+		local events = session:step(dt)
+		local people = peopleIn(session)
+		if #events > 0 then
+			local out = {}
+			for _, event in events do
+				table.insert(out, describe(event))
+				if event.type == "caught" then
+					onCaught(session, event.fish, people)
+				elseif event.type == "escape" then
+					onEscape(session, event.fish, people, event.reason)
+				elseif event.type == "grab" then
+					local baiter = byUserId[session.seats.bait or 0]
+					local data = baiter and PlayerData.get(baiter)
+					if baiter and data and data.caught == 0 then
+						Telemetry.onboardingStep(baiter, 1, "first_hook")
+					end
+				end
+			end
+			for _, person in people do
+				later(person, function()
+					if person.Parent then
+						eventRemote:FireClient(person, "events", out)
+					end
+				end)
+			end
+		end
+		if send then
+			local packet = Net.encode(session.sim, {
+				session = session.id,
+				ackSeq = session.moveSeq,
+				rodReeling = session.rodReeling,
+				sizeIndex = SIZE_INDEX,
+			})
+			for _, person in people do
+				later(person, function()
+					if person.Parent then
+						snapshotRemote:FireClient(person, packet)
+					end
+				end)
+			end
+		end
+	end
+end)

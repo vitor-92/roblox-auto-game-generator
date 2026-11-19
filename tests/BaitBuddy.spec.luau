@@ -1,0 +1,154 @@
+local Bots = require("../games/06-bait-buddy/src/shared/Bots")
+local Fishing = require("../games/06-bait-buddy/src/shared/Fishing")
+local Net = require("../games/06-bait-buddy/src/shared/Net")
+local Progress = require("../games/06-bait-buddy/src/shared/Progress")
+local Session = require("../games/06-bait-buddy/src/shared/Session")
+local Species = require("../games/06-bait-buddy/src/shared/Species")
+Session.init(Fishing, Bots)
+
+local function lcg(seed: number): () -> number
+	local state = seed
+	return function()
+		state = (state * 1103515245 + 12345) % 2147483648
+		return state / 2147483648
+	end
+end
+
+local SIZE_INDEX = {}
+for index, size in Fishing.SIZES do
+	SIZE_INDEX[size] = index
+end
+
+local function fakeFish(species: string, sizeId: string, kg: number, extra)
+	local size
+	for _, candidate in Fishing.SIZES do
+		if candidate.id == sizeId then
+			size = candidate
+		end
+	end
+	local fish =
+		{ species = species, size = size, form = 1, kg = kg, shiny = false, revenge = false }
+	for key, value in extra or {} do
+		fish[key] = value
+	end
+	return fish
+end
+
+return function(test: (name: string, body: () -> ()) -> ())
+	test("24 species, 8 per spot, every fish spawns as a known species", function()
+		assert(#Species.list == 24, "24 species")
+		for spot = 1, 3 do
+			assert(#Species.ofSpot(spot) == 8, "8 species per spot")
+			local sim = Fishing.new(lcg(spot), spot)
+			for _ = 1, 50 do
+				local fish = sim:spawnFish(true)
+				assert(Species.byId[fish.species], "unknown species " .. fish.species)
+			end
+		end
+	end)
+
+	test("five pier species open the reef, five reef species open the abyss", function()
+		local data = Progress.template()
+		assert(Progress.isOpen(data, 1) and not Progress.isOpen(data, 2), "only the pier at start")
+		local opened
+		for index, id in { "pier_S1", "pier_S2", "pier_M1", "pier_M2" } do
+			local result = Progress.catch(data, 1, fakeFish(id, "S", index))
+			assert(result.opened == nil, "not yet")
+		end
+		local again = Progress.catch(data, 1, fakeFish("pier_S1", "S", 9))
+		assert(again.opened == nil and not again.newSpecies, "a repeat species does not count")
+		opened = Progress.catch(data, 1, fakeFish("pier_L1", "L", 20)).opened
+		assert(opened == 2 and Progress.isOpen(data, 2), "fifth species opens the reef")
+		assert(not Progress.isOpen(data, 3), "abyss still closed")
+		for _, id in { "reef_S1", "reef_M1", "reef_M2", "reef_L1", "reef_XL2" } do
+			opened = Progress.catch(data, 2, fakeFish(id, "M", 5)).opened
+		end
+		assert(opened == 3, "fifth reef species opens the abyss")
+		assert(
+			data.caught == 11 and data.album.pier_S1.count == 2 and data.album.pier_S1.bestKg == 9,
+			"album counts"
+		)
+	end)
+
+	test("a big fish that gets away comes back, and catching it clears it", function()
+		local data = Progress.template()
+		assert(
+			not Progress.escape(data, 1, fakeFish("pier_S1", "S", 2)),
+			"small fish are not marked"
+		)
+		assert(
+			Progress.escape(data, 1, fakeFish("pier_L2", "L", 24.5, { form = 2 })),
+			"big fish is marked"
+		)
+		local preset = Progress.revengeAt(data, 1)
+		assert(
+			preset and preset.size == "L" and preset.form == 2 and preset.kg == 24.5,
+			"preset kept"
+		)
+
+		local session = Session.new(1, lcg(4), 1)
+		session:sit(10, "bait")
+		session:addRevenge(preset)
+		session:addRevenge(preset)
+		local revenge = 0
+		local found
+		for _, fish in session.sim.fish do
+			if fish.revenge then
+				revenge += 1
+				found = fish
+			end
+		end
+		assert(
+			revenge == 1 and #session.sim.fish == Fishing.TUNING.fishCount,
+			"one revenge fish replaces one fish"
+		)
+		assert(
+			found.species == "pier_L2" and found.kg == 24.5,
+			"same fish as the one that got away"
+		)
+		local result = Progress.catch(data, 1, found)
+		assert(result.revenge and Progress.revengeAt(data, 1) == nil, "caught: revenge cleared")
+	end)
+
+	test("snapshots carry spot, sharks, forms and the revenge mark", function()
+		local sim = Fishing.new(lcg(5), 3)
+		sim:spawnFish(true, { size = "XL", form = 2, shiny = true, kg = 88 })
+		sim.telling = true
+		local snap =
+			Net.decode(Net.encode(sim, { session = 3, sizeIndex = SIZE_INDEX }), Fishing.SIZES)
+		assert(snap.spot == 3 and snap.telling, "spot and shake survive")
+		assert(#snap.sharks == #sim.sharks and #snap.sharks > 0, "sharks are sent")
+		assert(math.abs(snap.sharks[1].x - sim.sharks[1].x) < 0.01, "shark position survives")
+		local last = snap.fish[#snap.fish]
+		assert(
+			last.revenge and last.form == 2 and last.shiny and last.kg == 88,
+			"revenge fish survives"
+		)
+		for index, fish in sim.fish do
+			assert(snap.fish[index].form == fish.form, "forms survive")
+		end
+	end)
+
+	test("changing spot gives a fresh pond, never with a fish on the line", function()
+		local session = Session.new(1, lcg(6), 1)
+		assert(session:setSpot(2) and session.sim.spotIndex == 2, "moves to the reef")
+		assert(#session.sim.sharks == 1, "the reef has a shark")
+		session.sim.phase = "hooked"
+		assert(not session:setSpot(1), "not while hooked")
+	end)
+
+	test("a robot pair keeps landing fish at every spot", function()
+		for spot = 1, 3 do
+			local session = Session.new(1, lcg(40 + spot), spot)
+			local caught = 0
+			for _ = 1, 60 * 600 do
+				for _, event in session:step(1 / 60) do
+					if event.type == "caught" then
+						caught += 1
+					end
+				end
+			end
+			assert(caught >= 5, `spot {spot}: only {caught} fish in 10 minutes`)
+		end
+	end)
+end

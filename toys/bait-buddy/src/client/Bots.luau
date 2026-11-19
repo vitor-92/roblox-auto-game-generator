@@ -53,9 +53,27 @@ function Bots.bait(bot, sim, dt: number)
 		return input
 	end
 
+	-- A shark coming close: get out of its depth.
+	for _, shark in sim.sharks or {} do
+		local dx, dy = sim.bait.x - shark.x, sim.bait.y - shark.y
+		local coming = dx * shark.vx > 0
+		if
+			shark.wait <= 0
+			and math.abs(dx) < 16
+			and math.abs(dy) < 7
+			and (coming or math.abs(dx) < 7)
+		then
+			input.moveY = if dy >= 0 then 1 else -1
+			bot.grabDelay = -1
+			return input
+		end
+	end
+
 	if sim:grabbable() then
 		if bot.grabDelay < 0 then
-			bot.grabDelay = 0.2 + bot.rand() * 0.4
+			-- Quicker on spots where mouths stay open for less time.
+			local quick = if sim.spot then sim.spot.lunge / 0.55 else 1
+			bot.grabDelay = (0.2 + bot.rand() * 0.4) * quick
 		end
 		bot.grabDelay -= dt
 		if bot.grabDelay <= 0 then

@@ -7,6 +7,10 @@
 -- fish's pull: too much tension snaps the line, too little lets the fish take
 -- the line to the deep. Big fish may swallow the bait, which must tickle its
 -- way out in 5 seconds.
+--
+-- Spots set the difficulty: the pier is the gentle one; the reef and the
+-- abyss have bigger fish, shorter warnings before a dash, fake dashes, less
+-- breath, a shorter grab window and sharks that hunt the bait.
 
 local Fishing = {}
 Fishing.__index = Fishing
@@ -54,7 +58,6 @@ Fishing.SIZES = {
 		tickles = 0,
 		depth = { -6, -28 },
 		speed = 7,
-		weight = 40,
 	},
 	{
 		id = "M",
@@ -66,7 +69,6 @@ Fishing.SIZES = {
 		tickles = 0,
 		depth = { -14, -44 },
 		speed = 6,
-		weight = 32,
 	},
 	{
 		id = "L",
@@ -78,7 +80,6 @@ Fishing.SIZES = {
 		tickles = 14,
 		depth = { -28, -58 },
 		speed = 5,
-		weight = 20,
 	},
 	{
 		id = "XL",
@@ -90,12 +91,63 @@ Fishing.SIZES = {
 		tickles = 20,
 		depth = { -42, -64 },
 		speed = 4,
-		weight = 8,
 	},
 }
 
+-- weights: how often each size spawns. tell: seconds the hooked fish shakes
+-- before a dash (0: no warning). feint: chance a shake is not followed by a
+-- dash. lunge: seconds a fish keeps its mouth open. reach: grab reach beyond
+-- the fish's radius. riseRate: how fast tension climbs while reeling.
+Fishing.SPOTS = {
+	{
+		id = "pier",
+		name = "Pier",
+		weights = { S = 40, M = 32, L = 20, XL = 8 },
+		pullMul = 1,
+		riseRate = 2.6,
+		tell = 0,
+		feint = 0,
+		lunge = 0.55,
+		reach = 2.5,
+		breath = 30,
+		sharks = 0,
+		sharkSpeed = 0,
+	},
+	{
+		id = "reef",
+		name = "Reef",
+		weights = { S = 18, M = 34, L = 32, XL = 16 },
+		pullMul = 1.1,
+		riseRate = 3.4,
+		tell = 0.35,
+		feint = 0.25,
+		lunge = 0.42,
+		reach = 2,
+		breath = 24,
+		sharks = 1,
+		sharkSpeed = 8,
+	},
+	{
+		id = "abyss",
+		name = "Abyss",
+		weights = { S = 4, M = 22, L = 42, XL = 32 },
+		pullMul = 1.2,
+		riseRate = 4.2,
+		tell = 0.22,
+		feint = 0.4,
+		lunge = 0.32,
+		reach = 1.6,
+		breath = 20,
+		sharks = 1,
+		sharkSpeed = 10,
+	},
+}
+
+Fishing.SHARK = { radius = 4, chase = 2.2, ceiling = -8, sight = 25, away = { 4, 10 } }
+
 local WORLD = Fishing.WORLD
 local TUNING = Fishing.TUNING
+local SHARK = Fishing.SHARK
 
 local function clamp(value: number, low: number, high: number): number
 	return math.max(low, math.min(high, value))
@@ -106,9 +158,13 @@ local function length(x: number, y: number): number
 end
 
 -- `rand` returns a number in [0, 1); injected so tests are deterministic.
-function Fishing.new(rand: () -> number)
+-- spotIndex picks a spot from Fishing.SPOTS (default: the pier).
+function Fishing.new(rand: () -> number, spotIndex: number?)
 	local self = setmetatable({}, Fishing)
 	self.rand = rand
+	self.spotIndex = spotIndex or 1
+	self.spot = Fishing.SPOTS[self.spotIndex]
+	self.sharks = {}
 	self.fish = {}
 	self.nextId = 0
 	self.time = 0
@@ -120,6 +176,15 @@ function Fishing.new(rand: () -> number)
 	for _ = 1, TUNING.fishCount do
 		self:spawnFish(true)
 	end
+	for _ = 1, self.spot.sharks do
+		local direction = if self.rand() < 0.5 then -1 else 1
+		table.insert(self.sharks, {
+			x = self:between(WORLD.left, WORLD.right),
+			y = self:between(-45, -20),
+			vx = direction * self.spot.sharkSpeed,
+			wait = 0, -- seconds off screen before the next pass
+		})
+	end
 	return self
 end
 
@@ -129,13 +194,14 @@ end
 
 function Fishing:spawnFish(anywhere: boolean)
 	local total = 0
+	local weights = self.spot.weights
 	for _, size in Fishing.SIZES do
-		total += size.weight
+		total += weights[size.id]
 	end
 	local roll = self.rand() * total
 	local size = Fishing.SIZES[#Fishing.SIZES]
 	for _, candidate in Fishing.SIZES do
-		roll -= candidate.weight
+		roll -= weights[candidate.id]
 		if roll < 0 then
 			size = candidate
 			break
@@ -179,6 +245,7 @@ function Fishing:resetBait()
 	self.heading = 0
 	self.headingTarget = 0
 	self.dashing = false
+	self.telling = false
 	self.dashTimer = 0
 	self.swallowed = false
 	self.swallowDone = false
@@ -200,7 +267,7 @@ function Fishing:grabbable()
 	end
 	local best, bestDistance = nil, math.huge
 	for _, fish in self.fish do
-		local distance = Fishing.reachDistance(fish, self.bait)
+		local distance = Fishing.reachDistance(fish, self.bait, self.spot.reach)
 		if distance and distance < bestDistance then
 			best, bestDistance = fish, distance
 		end
@@ -210,10 +277,12 @@ end
 
 -- Distance from the bait to a fish that can be grabbed now, or nil. Takes
 -- plain tables ({ x, y, state, size }) so a client can run it on what it sees.
-function Fishing.reachDistance(fish, bait): number?
+-- lungeReach: the spot's reach (default the pier's 2.5).
+function Fishing.reachDistance(fish, bait, lungeReach: number?): number?
+	local extra = lungeReach or 2.5
 	local reach = if fish.state == "lunge"
-		then fish.size.radius + 2.5
-		elseif fish.state == "curious" then fish.size.radius + 1.5
+		then fish.size.radius + extra
+		elseif fish.state == "curious" then fish.size.radius + extra - 1
 		else -1
 	local distance = length(fish.x - bait.x, fish.y - bait.y)
 	return if distance < reach then distance else nil
@@ -285,6 +354,7 @@ function Fishing:hook(fish, events)
 	self.tension = 0.2
 	self.overTension = 0
 	self.dashing = false
+	self.telling = false
 	self.dashStrength = 1
 	self.dashTimer = 0.5
 	self.swallowed = false
@@ -328,7 +398,7 @@ function Fishing:stepFish(dt: number)
 				fish.state = "swim"
 			elseif distance < size.radius + 5 then
 				fish.state = "lunge"
-				fish.timer = 0.55
+				fish.timer = self.spot.lunge
 			end
 		elseif fish.state == "lunge" then
 			fish.mouth = 1
@@ -367,7 +437,7 @@ function Fishing:stepFree(dt: number, input, events)
 	Fishing.moveBait(bait, input.moveX or 0, input.moveY or 0, dt)
 
 	if bait.y < WORLD.surface - 2 then
-		self.breath -= dt / TUNING.breathSeconds
+		self.breath -= dt / self.spot.breath
 	else
 		self.breath = math.min(1, self.breath + dt / TUNING.breathRefillSeconds)
 	end
@@ -397,20 +467,91 @@ function Fishing:stepFree(dt: number, input, events)
 	end
 end
 
+function Fishing:startDash(input, size)
+	self.dashing = true
+	self.dashTimer = self:between(1, 1.8)
+	self.headingTarget = self:between(math.rad(-170), math.rad(-10))
+	self.dashStrength = self:between(TUNING.dashPull[1], TUNING.dashPull[2])
+	if input.reel then
+		self.tension += TUNING.dashJerk * size.pull * self.spot.pullMul
+	end
+end
+
+-- Sharks cross the screen, wait off screen, and cross back at a new depth.
+-- Close by, they drift toward the bait (or the hooked fish). They stay below
+-- SHARK.ceiling, so the surface is always safe.
+function Fishing:stepSharks(dt: number, events)
+	for _, shark in self.sharks do
+		if shark.wait > 0 then
+			shark.wait -= dt
+			if shark.wait <= 0 then
+				shark.y = self:between(-50, -15)
+			end
+			continue
+		end
+		shark.x += shark.vx * dt
+		if shark.x < WORLD.left - 8 or shark.x > WORLD.right + 8 then
+			shark.x = clamp(shark.x, WORLD.left - 8, WORLD.right + 8)
+			shark.vx = -shark.vx
+			shark.wait = self:between(SHARK.away[1], SHARK.away[2])
+			continue
+		end
+		local prey = if self.phase == "hooked"
+			then self.hooked
+			elseif self.phase == "free" then self.bait
+			else nil
+		if prey and math.abs(prey.x - shark.x) > SHARK.sight then
+			prey = nil
+		end
+		local wantY = if prey then prey.y else shark.y
+		local chase = SHARK.chase * dt
+		shark.y =
+			clamp(shark.y + clamp(wantY - shark.y, -chase, chase), WORLD.bottom + 4, SHARK.ceiling)
+		if prey then
+			local reach = SHARK.radius
+				+ (if self.phase == "hooked" then self.hooked.size.radius * 0.4 else 1.2)
+			if length(prey.x - shark.x, prey.y - shark.y) < reach then
+				if self.phase == "free" then
+					table.insert(events, { type = "eaten" })
+					self:startReset()
+				else
+					local fish = self.hooked
+					self.stats.escaped += 1
+					table.insert(events, { type = "escape", reason = "shark", fish = fish })
+					table.remove(self.fish, table.find(self.fish, fish))
+					self:spawnFish(false)
+					self:startReset()
+				end
+				return
+			end
+		end
+	end
+end
+
 function Fishing:stepHooked(dt: number, input, events)
 	local fish = self.hooked
 	local size = fish.size
+	local spot = self.spot
 
+	-- Rest, (shake,) dash, rest... A shake warns of a dash; on harder spots
+	-- the warning is short and some shakes are fakes.
 	self.dashTimer -= dt
 	if self.dashTimer <= 0 then
-		self.dashing = not self.dashing
-		self.dashTimer = if self.dashing then self:between(1, 1.8) else self:between(0.8, 1.5)
 		if self.dashing then
-			self.headingTarget = self:between(math.rad(-170), math.rad(-10))
-			self.dashStrength = self:between(TUNING.dashPull[1], TUNING.dashPull[2])
-			if input.reel then
-				self.tension += TUNING.dashJerk * size.pull
+			self.dashing = false
+			self.dashTimer = self:between(0.8, 1.5)
+		elseif self.telling then
+			self.telling = false
+			if self.rand() < spot.feint then
+				self.dashTimer = self:between(0.6, 1.2)
+			else
+				self:startDash(input, size)
 			end
+		elseif spot.tell > 0 then
+			self.telling = true
+			self.dashTimer = spot.tell
+		else
+			self:startDash(input, size)
 		end
 	end
 
@@ -422,13 +563,14 @@ function Fishing:stepHooked(dt: number, input, events)
 	end
 	self.stun = math.max(0, self.stun - dt)
 	local pull = size.pull
+		* spot.pullMul
 		* (if self.dashing then self.dashStrength else TUNING.restPull)
 		* (1 - TUNING.resistShare * resist)
 		* (if self.stun > 0 then 0.3 else 1)
 	self.pull = pull
 
 	local target = if input.reel then pull * 1.15 + 0.1 else pull * 0.25
-	local rate = if target > self.tension then 2.6 else 3
+	local rate = if target > self.tension then spot.riseRate else 3
 	self.tension += clamp(target - self.tension, -rate * dt, rate * dt)
 	if self.tension >= 1 then
 		self.tension = 1
@@ -501,6 +643,9 @@ function Fishing:step(dt: number, input)
 		if self.resetTimer <= 0 then
 			self:resetBait()
 		end
+	end
+	if #self.sharks > 0 then
+		self:stepSharks(dt, events)
 	end
 	self:stepFish(dt)
 	return events

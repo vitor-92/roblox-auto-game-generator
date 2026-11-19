@@ -102,6 +102,10 @@ export function ideaPrompt(idea: Idea, criteria: ReturnType<typeof readCriteria>
   // A game already in a slot needs no "start the prototype" prompt, but a weak
   // score still deserves a review of its concept.
   if (idea.status === "prototype" && idea.verdict === "prototype") return null;
+  if (idea.status === "chosen") {
+    // Chosen by the user after its toy test: build the first playable milestone.
+    return `Construa o protótipo de ${idea.name} (portfolio/ideas/${idea.file}, escolhida): use um slot empty ou dead de portfolio/slots.json ou crie um universo novo (regra no CLAUDE.md); monte games/<nn>-${idea.id}/ a partir de toys/${idea.id}/, com PLAN.md, STATE.md, testes e o M1 jogável; registre o slot e publique como versão salva.`;
+  }
   if (idea.verdict === "blocked") {
     const names = idea.failedRequirements.map((id) => criteria.requirements.find((r) => r.id === id)?.name ?? id);
     return `/idea-review ${idea.id} requisito falhando: ${names.join(", ")}`;
