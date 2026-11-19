@@ -40,33 +40,47 @@ function parseValue(raw: string): unknown {
   return value;
 }
 
+function clamped(criteria: Criteria, scores: Record<string, number>, id: string): number {
+  return Math.min(Math.max(Number(scores[id] ?? 0), 0), criteria.maxScore ?? 3);
+}
+
 export function scoreIdea(criteria: Criteria, scores: Record<string, number>): number {
+  const top = criteria.maxScore ?? 3;
   let total = 0;
-  for (const criterion of criteria.criteria) {
-    const value = Math.min(Math.max(Number(scores[criterion.id] ?? 0), 0), 3);
-    total += (criterion.weight * value) / 3;
-  }
+  for (const criterion of criteria.criteria) total += (criterion.weight * clamped(criteria, scores, criterion.id)) / top;
   return Math.round(total * 10) / 10;
 }
 
-// Points per pillar; a pillar passes with at least `gate` of its points.
+// Criteria scored below their own minimum (v3 gates), by name.
+export function failedCriteria(criteria: Criteria, scores: Record<string, number>): string[] {
+  return criteria.criteria
+    .filter((criterion) => criterion.min !== undefined && clamped(criteria, scores, criterion.id) < criterion.min)
+    .map((criterion) => criterion.name);
+}
+
+// Points per pillar; a pillar passes with at least `gate` of its points and
+// with none of its criteria below their own minimum.
 export function pillarScores(criteria: Criteria, scores: Record<string, number>): PillarScore[] {
+  const top = criteria.maxScore ?? 3;
   return criteria.pillars.map((pillar) => {
     let points = 0;
     let max = 0;
+    let belowMinimum = false;
     for (const criterion of criteria.criteria) {
       if (criterion.pillar !== pillar.id) continue;
-      const value = Math.min(Math.max(Number(scores[criterion.id] ?? 0), 0), 3);
-      points += (criterion.weight * value) / 3;
+      const value = clamped(criteria, scores, criterion.id);
+      points += (criterion.weight * value) / top;
       max += criterion.weight;
+      if (criterion.min !== undefined && value < criterion.min) belowMinimum = true;
     }
     points = Math.round(points * 10) / 10;
-    return { id: pillar.id, name: pillar.name, points, max, passed: points >= max * criteria.gate - 1e-9 };
+    return { id: pillar.id, name: pillar.name, points, max, passed: !belowMinimum && points >= max * criteria.gate - 1e-9 };
   });
 }
 
-// A failed requirement blocks; below the review line is a discard; the
-// prototype band needs every pillar gate; everything else is a review.
+// A failed requirement blocks; below the review line is a discard; the top
+// band needs every gate; everything else is a review. Since v3 the top band
+// ("prototype") means the idea earns a toy test, not a full prototype.
 export function judgeIdea(
   criteria: Criteria,
   score: number,
@@ -87,7 +101,11 @@ export function parseIdea(criteria: Criteria, file: string, markdown: string): I
   const missingScores = criteria.criteria.filter((criterion) => scores[criterion.id] === undefined).map((c) => c.id);
   const score = scoreIdea(criteria, scores);
   const pillars = pillarScores(criteria, scores);
-  const failedGates = pillars.filter((pillar) => !pillar.passed).map((pillar) => pillar.name);
+  const below = failedCriteria(criteria, scores);
+  const failedGates = [
+    ...pillars.filter((pillar) => !pillar.passed && criteria.gate > 0).map((pillar) => pillar.name),
+    ...below,
+  ].filter((name, index, all) => all.indexOf(name) === index);
   const prediction: Record<string, string> = {};
   for (const [key, value] of Object.entries((data.prediction ?? {}) as Record<string, unknown>))
     prediction[key] = String(value);

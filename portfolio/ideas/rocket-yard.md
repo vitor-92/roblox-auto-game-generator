@@ -11,12 +11,23 @@ requirements:
   original: yes
   allAges: yes
   audience16: yes
+  noFreeChat: yes
   languages: yes
   mobileFirst: yes
   noPaidRandom: yes
   serverAuthority: yes
   artFeasible: yes
 scores:
+  icon: 2
+  genre: 2
+  action: 2
+  emptyServer: 1
+  comeBack: 2
+  social: 2
+  depthCost: 2
+  spend: 2
+  execution: 1
+scoresV2:
   icon: 2
   shareable: 2
   market: 2
@@ -98,6 +109,24 @@ Peças de formas simples (cilindros, cones, asas), partículas de fogo e fumaça
 
 ## Notas
 
+### Critérios v3 (2026-11-19)
+
+Nota 45,0 na régua v3 (era 75,3 na v2, que saiu de uso). Portão falhando: Servidor vazio. Faixa: revisar. 1 avaliador às cegas. Justificativas, as duas frases obrigatórias e as suposições de cada avaliador: `portfolio/scores/2026-11-19/` (`rocket-yard.1.md`).
+
+| Critério | Nota | Notas dos avaliadores |
+|---|---|---|
+| Ícone e título | 2 | 2 |
+| Gênero e momento (portão ≥ 1) | 2 | 2 |
+| Ação central (portão ≥ 2) | 2 | 2 |
+| Servidor vazio (portão ≥ 2) | 1 | 1 |
+| Motivo para voltar | 2 | 2 |
+| Social | 2 | 2 |
+| Profundidade por custo | 2 | 2 |
+| Desejo de gasto | 2 | 2 |
+| Risco de execução (portão ≥ 1) | 1 | 1 |
+
+As notas da régua v2 seguem abaixo como histórico; não valem mais para decidir.
+
 Critérios v2, segunda nota às cegas, de 2026-11-17, depois da terceira revisão (agente novo, só com o conceito e as âncoras). Nota 75,3: aquisição 20 de 30, retenção 33,7 de 45, receita 21,7 de 25. Os três portões passam. Faixa de protótipo, 5,3 acima do corte.
 
 | Critério | 1ª nota às cegas | Agora | Justificativa do avaliador |
@@ -141,3 +170,5 @@ As provas citadas não foram confirmadas em fonte por nós.
 Próximo passo: a ideia está pronta para o usuário decidir. Se seguir, o plano do jogo precisa resolver a entrada no meio da rodada antes de tudo (por exemplo, quem chega embarca do lado de fora do voo em curso, ou faz um lançamento de treino sozinho enquanto espera), definir a regra contra sabotagem e reescrever o `games/03-rocket-yard/PLAN.md`, que ainda descreve o tycoon antigo.
 
 2026-11-17: escolhida pelo usuário para protótipo no 03-rocket-yard. `PLAN.md` reescrito para este conceito, com a regra de entrada no meio da rodada (carona no voo em curso) e a regra contra sabotagem (voto de remoção, teto de perda de 30%, kit básico). M1: a rodada; M2: progressão, retorno e lançamento para 16+.
+
+2026-11-19: critérios v3 (auditoria da v2 em `portfolio/audits/2026-11-19-scoring-audit.md`). Nova nota às cegas: 45,0, faixa: revisar; portão: Servidor vazio. A nota agora escolhe quem ganha teste de brinquedo, não protótipo.

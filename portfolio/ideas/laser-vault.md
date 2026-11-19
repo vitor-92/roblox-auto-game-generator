@@ -10,12 +10,23 @@ requirements:
   original: yes
   allAges: yes
   audience16: yes
+  noFreeChat: yes
   languages: yes
   mobileFirst: yes
   noPaidRandom: yes
   serverAuthority: yes
   artFeasible: yes
 scores:
+  icon: 2
+  genre: 1
+  action: 2
+  emptyServer: 2
+  comeBack: 2
+  social: 2
+  depthCost: 3
+  spend: 2
+  execution: 1
+scoresV2:
   icon: 2
   shareable: 2
   market: 1
@@ -101,6 +112,24 @@ Servidor manda: toque em laser, posse, roubo e recuperação decididos no servid
 
 ## Notas
 
+### Critérios v3 (2026-11-19)
+
+Nota 47,0 na régua v3 (era 72,7 na v2, que saiu de uso). Portões passam. Faixa: revisar. 3 avaliadores às cegas, mediana por critério, mais o avaliador adversário (vale a menor em ação, servidor vazio e execução). Justificativas, as duas frases obrigatórias e as suposições de cada avaliador: `portfolio/scores/2026-11-19/` (`laser-vault.1.md`, `laser-vault.2.md`, `laser-vault.3.md`, `laser-vault.adv.md`).
+
+| Critério | Nota | Notas dos avaliadores |
+|---|---|---|
+| Ícone e título | 2 | 2 / 2 / 2 |
+| Gênero e momento (portão ≥ 1) | 1 | 1 / 1 / 1 |
+| Ação central (portão ≥ 2) | 2 | 3 / 3 / 3 (adversário: 2) |
+| Servidor vazio (portão ≥ 2) | 2 | 2 / 2 / 2 (adversário: 2) |
+| Motivo para voltar | 2 | 2 / 2 / 2 |
+| Social | 2 | 2 / 2 / 2 |
+| Profundidade por custo | 3 | 3 / 3 / 2 |
+| Desejo de gasto | 2 | 2 / 2 / 2 |
+| Risco de execução (portão ≥ 1) | 1 | 1 / 1 / 1 (adversário: 1) |
+
+As notas da régua v2 seguem abaixo como histórico; não valem mais para decidir.
+
 Critérios v2, primeira nota às cegas, de 2026-11-18 (agente novo, só com o conceito e as âncoras). Nota 72,7: aquisição 16,7 de 30, retenção 34,3 de 45, receita 21,7 de 25. Os três portões passam. Faixa de protótipo, 2,7 acima do corte. O proponente não deu nota.
 
 | Critério | Nota às cegas | Justificativa do avaliador |
@@ -135,3 +164,5 @@ As provas citadas (Grow a Garden, "pular fase" em obbies) são padrões conhecid
 ## Decisão
 
 2026-11-18: proposta pelo `/idea-new` (tema livre). Primeira nota às cegas: 72,7, faixa de protótipo.
+
+2026-11-19: critérios v3 (auditoria da v2 em `portfolio/audits/2026-11-19-scoring-audit.md`). Nova nota às cegas: 47,0, faixa: revisar. A nota agora escolhe quem ganha teste de brinquedo, não protótipo.

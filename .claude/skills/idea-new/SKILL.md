@@ -20,11 +20,15 @@ O objetivo é de negócio: achar um jogo que chegue a 500 a 1.000 jogadores simu
 
 Para cada ideia, pense primeiro na aquisição, que é onde nossas ideias costumam falhar:
 
-- **Ícone:** descreva em uma frase a imagem que geraria curiosidade. Se a frase serve para dez jogos que já existem, a ideia ainda não está pronta.
-- **Mercado:** nomeie os jogos parecidos hoje e diga por que há espaço. Gênero cheio pede um diferencial que apareça no ícone, não só nos sistemas.
-- **Amigos:** o convite precisa fazer parte do ciclo, não ser um bônus.
+- **Ação central primeiro:** o que as mãos do jogador fazem a cada 30 segundos, com habilidade ou escolha, variação e consequência visível. Se a resposta é "clicar e esperar" ou "andar e coletar", a ideia não está pronta.
+- **Servidor vazio:** o ciclo precisa funcionar com um jogador (ou dois, ou um com bots descritos). Jogo novo nasce sem ninguém online.
+- **Gênero:** escolha pela tabela "Gêneros" do `portfolio/MARKET.md` e diga a linha. Evite os gêneros marcados "evitar".
+- **Escopo de dias:** o protótipo deve caber em 2 a 4 semanas com sistemas em que o Roblox é bom. Física com vários jogadores no servidor, corpos móveis e muito conteúdo à mão são risco.
+- **Ícone:** uma frase de até 6 palavras, com verbo e um objeto inesperado.
 
-Depois o resto: ciclo de 1 a 5 minutos, motivo para voltar, o que vira vídeo, compras repetíveis, o que há para exibir.
+Depois o resto: o que o jogador quer amanhã e por quê, como os outros jogadores mudam o resultado dele, que desejo o ciclo cria que uma compra atende.
+
+Não recheie a ficha: loja que renova, evento de hora em hora, renda offline e compra na falha não pontuam sozinhos e só entram se o jogo precisar deles (ver "Regras contra texto pronto" em `portfolio/CRITERIA.md`).
 
 Regras:
 
@@ -42,7 +46,7 @@ Se uma ideia falha num requisito eliminatório e você não consegue resolver no
 
 ## 4. Nota às cegas
 
-Siga `portfolio/BLIND_SCORING.md` para cada ficha. Lance os avaliadores em paralelo, um por ideia. Aplique as notas deles.
+Siga `portfolio/BLIND_SCORING.md` para cada ficha: primeira passada com um avaliador por ideia, em paralelo; mais dois para as que ficarem com 48 ou mais, e vale a mediana. Aplique as notas deles.
 
 ## 5. Fechar
 
@@ -57,4 +61,4 @@ Siga `portfolio/BLIND_SCORING.md` para cada ficha. Lance os avaliadores em paral
 
 ## Relatório final
 
-Uma tabela com ideia, nota, faixa, viabilidade e o ponto fraco apontado pelo avaliador; qual você recomenda e por quê; e o que cada ideia fora da faixa de protótipo precisaria mudar.
+Uma tabela com ideia, nota, faixa, viabilidade e o ponto fraco apontado pelo avaliador; quais (no máximo três) merecem o teste de brinquedo e por quê; e o que cada ideia fora da faixa precisaria mudar. A nota escolhe o que testar, não o que construir.

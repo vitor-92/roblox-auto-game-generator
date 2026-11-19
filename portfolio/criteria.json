@@ -1,16 +1,20 @@
 {
-  "_comment": "Scoring for new project ideas (v2, 2026-11-17). Explained in portfolio/CRITERIA.md; keep both in sync. Each criterion is scored 0-3 in the idea's file; the weighted score is 0-100. Each pillar must reach `gate` of its points or the idea cannot pass 'review'.",
-  "version": 2,
+  "_comment": "Scoring for new project ideas (v3, 2026-11-19). Explained in portfolio/CRITERIA.md; keep both in sync. Each criterion is scored 0-4 in the idea's file (3 is the most a concept can get on paper; 4 needs evidence); the weighted score is 0-100. A criterion with `min` is a gate: below it the idea cannot pass 'review'. The 'prototype' threshold now means 'earns a 2-3 day toy test', not a full prototype.",
+  "version": 3,
+  "maxScore": 4,
+  "paperMax": 3,
   "scale": {
     "0": "ausente ou contra",
     "1": "fraco",
     "2": "bom",
-    "3": "excelente, com prova (jogo parecido que funciona hoje ou teste nosso)"
+    "3": "o máximo que um conceito alcança no papel",
+    "4": "com evidência: teste nosso, ou jogo comparável nomeado com dado da tabela de gêneros"
   },
   "requirements": [
-    { "id": "original", "name": "Original", "question": "Não copia nome, personagens, arte ou fases de um jogo existente?" },
+    { "id": "original", "name": "Original", "question": "Não copia nome, personagens, arte ou fases de um jogo existente, nem a combinação que é a marca de um jogo?" },
     { "id": "allAges", "name": "Todas as idades", "question": "Funciona com classificação Mínima ou Leve, para abrir ao público mais novo depois?" },
-    { "id": "audience16", "name": "Não afasta 16+", "question": "Tema e tom não afastam adolescentes mais velhos e adultos, o primeiro público de todo jogo novo?" },
+    { "id": "audience16", "name": "Segura 16 a 25", "question": "O primeiro minuto e o tema seguram um jogador de 16 a 25 anos que já gasta na plataforma, o público que decide a saída do período de teste?" },
+    { "id": "noFreeChat", "name": "Funciona sem chat livre", "question": "O ciclo funciona sem conversa por texto nem criação livre de conteúdo, restritas por idade?" },
     { "id": "languages", "name": "Inglês, português e espanhol", "question": "Texto em inglês desde o protótipo, com português e espanhol antes do lançamento?" },
     { "id": "mobileFirst", "name": "Celular primeiro", "question": "Jogável com toque, sem precisão de mouse nem teclado?" },
     { "id": "noPaidRandom", "name": "Sem aleatório pago", "question": "Nada aleatório vendido por Robux?" },
@@ -19,126 +23,140 @@
   ],
   "pillars": [
     { "id": "acquisition", "name": "Aquisição" },
-    { "id": "retention", "name": "Retenção" },
-    { "id": "revenue", "name": "Receita" }
+    { "id": "game", "name": "Jogo e retenção" },
+    { "id": "revenue", "name": "Receita" },
+    { "id": "execution", "name": "Execução" }
   ],
-  "gate": 0.4,
+  "gate": 0,
   "criteria": [
     {
       "id": "icon",
       "pillar": "acquisition",
-      "name": "Promessa no ícone",
-      "weight": 10,
+      "name": "Ícone e título",
+      "weight": 8,
       "question": "O ícone e o título prometem algo que dá vontade de clicar? (prevê a taxa de clique)",
       "anchors": [
-        "não dá para mostrar numa imagem",
-        "promessa genérica do gênero (mais um simulador)",
-        "promessa clara e um pouco diferente (Fisch)",
-        "promessa que gera curiosidade na hora (Steal a Brainrot, Dress to Impress)"
+        "não cabe numa imagem",
+        "promessa do gênero (mais um simulador)",
+        "promessa clara e diferente",
+        "promessa em até 6 palavras, com verbo e um objeto inesperado, legível em miniatura",
+        "teste nosso de miniatura com taxa de clique acima da média do gênero"
       ]
     },
     {
-      "id": "shareable",
+      "id": "genre",
       "pillar": "acquisition",
-      "name": "Momentos compartilháveis",
-      "weight": 10,
-      "question": "O jogo gera momentos que viram vídeo curto ou conversa entre amigos?",
-      "anchors": [
-        "nada digno de vídeo",
-        "conquista pessoal sem graça para quem assiste",
-        "momentos raros ou engraçados ocasionais",
-        "o ciclo gera clipes sozinho: roubo, drop raro, susto em grupo (Dead Rails, 99 Nights in the Forest)"
-      ]
-    },
-    {
-      "id": "market",
-      "pillar": "acquisition",
-      "name": "Momento do mercado",
-      "weight": 10,
-      "question": "Há demanda viva pelo gênero e espaço livre, ou ele está cheio de clones? Refazer perto do lançamento.",
-      "anchors": [
-        "gênero cheio de clones e sem novidade",
-        "gênero cheio, com diferencial pequeno",
-        "demanda viva, com espaço ou diferencial claro",
-        "onda começando e poucos concorrentes (Grow a Garden em março de 2025)"
-      ]
-    },
-    {
-      "id": "firstMinutes",
-      "pillar": "retention",
-      "name": "Primeiros 3 minutos",
+      "name": "Gênero e momento",
       "weight": 12,
-      "question": "Em quanto tempo o jogador se diverte? (prevê o abandono na primeira sessão)",
+      "min": 1,
+      "question": "Pela tabela de gêneros do MARKET.md, nunca de memória: o gênero aceita entrantes novos hoje? Sem dado para o gênero: nota 1 e a marca 'sem dado'.",
       "anchors": [
-        "precisa de tutorial longo",
-        "recompensa só depois de 3 minutos",
-        "diversão em menos de 1 minuto, sozinho",
-        "diversão em menos de 1 minuto e junto com outros (Brookhaven, RIVALS)"
+        "líder caiu mais de 80% e clones recentes fracassaram",
+        "cheio, com entrantes só de rede de estúdios; ou sem dado",
+        "estável, com entrante novo no top 100 nos últimos 3 meses",
+        "participação subindo e entrante novo de equipe pequena",
+        "o mesmo, com um jogo comparável de equipe pequena nomeado na tabela"
+      ]
+    },
+    {
+      "id": "action",
+      "pillar": "game",
+      "name": "Ação central",
+      "weight": 15,
+      "min": 2,
+      "question": "O que o jogador faz a cada 30 segundos é divertido de repetir? (prevê abandono e tempo de jogo)",
+      "anchors": [
+        "clicar e esperar",
+        "andar até algo e coletar",
+        "habilidade ou escolha, com resultado previsível",
+        "habilidade, variação e consequência visível a cada tentativa",
+        "passou no nosso teste de brinquedo"
+      ]
+    },
+    {
+      "id": "emptyServer",
+      "pillar": "game",
+      "name": "Servidor vazio",
+      "weight": 10,
+      "min": 2,
+      "question": "Quantas pessoas o ciclo precisa para funcionar? Jogo novo nasce com servidor vazio.",
+      "anchors": [
+        "4 ou mais pessoas",
+        "3 pessoas",
+        "2 pessoas, ou 1 com bots descritos",
+        "1 pessoa, com ciclo completo em menos de 60 segundos",
+        "medido: primeira sessão solo com abandono baixo num jogo nosso"
       ]
     },
     {
       "id": "comeBack",
-      "pillar": "retention",
+      "pillar": "game",
       "name": "Motivo para voltar",
-      "weight": 13,
-      "question": "O que traz o jogador de volta amanhã? (prevê dias de jogo por usuário)",
-      "anchors": [
-        "nada muda entre sessões",
-        "só progresso salvo",
-        "um gancho: diário, offline ou evento",
-        "vários ganchos com hora marcada (crescimento offline, estoque que renova e eventos)"
-      ]
-    },
-    {
-      "id": "friends",
-      "pillar": "retention",
-      "name": "Jogar com amigos",
       "weight": 10,
-      "question": "O jogo é melhor em grupo e dá motivo para convidar? (prevê dias de jogo em grupo)",
+      "question": "O que o jogador quer amanhã, e por quê? Relógio, estoque que renova, renda offline e evento com hora marcada não pontuam sozinhos. (prevê dias de jogo)",
       "anchors": [
-        "solo, os outros não importam",
-        "outros visíveis, sem interação",
-        "interação opcional: visita, troca, placar",
-        "melhor em grupo, o convite faz parte do ciclo (99 Nights in the Forest, Dress to Impress)"
+        "nada",
+        "progresso salvo, ou relógios e diários presos a moeda que só compra cosmético",
+        "uma meta que o próprio jogador escolheu e que pede outra sessão",
+        "essa meta, mais algo que muda por ação de outros jogadores ou por rodízio que custe menos de 1 dia de trabalho por semana",
+        "medido: D1 acima do mínimo num jogo nosso com o mesmo ciclo"
       ]
     },
     {
-      "id": "depth",
-      "pillar": "retention",
-      "name": "Profundidade",
+      "id": "social",
+      "pillar": "game",
+      "name": "Social",
       "weight": 10,
-      "question": "Quanto conteúdo e progressão existem? (prevê tempo de jogo por usuário)",
+      "question": "Os outros jogadores mudam o meu resultado? (prevê dias de jogo em grupo)",
       "anchors": [
-        "acaba em uma sessão",
-        "de 1 a 3 horas de conteúdo",
-        "semanas de progressão",
-        "meses: coleção, troca e metajogo (Fisch, RIVALS)"
+        "solo",
+        "outros visíveis",
+        "outros mudam o meu resultado, sem exigir amigo",
+        "melhor com amigos e funciona com estranhos e sozinho",
+        "medido: sessões em grupo acima da média num jogo nosso"
       ]
     },
     {
-      "id": "repeatable",
+      "id": "depthCost",
+      "pillar": "game",
+      "name": "Profundidade por custo",
+      "weight": 10,
+      "question": "De onde vem o conteúdo, e quanto custa para nós cada hora de jogo? (prevê tempo de jogo sem equipe)",
+      "anchors": [
+        "fases feitas à mão, consumidas uma vez",
+        "cada item pede um modelo novo",
+        "conteúdo por tabela, com variações",
+        "conteúdo vem dos jogadores, de combinação ou de habilidade",
+        "medido: tempo de jogo por usuário acima do mínimo sem conteúdo novo por 2 semanas"
+      ]
+    },
+    {
+      "id": "spend",
       "pillar": "revenue",
-      "name": "Compras repetíveis",
+      "name": "Desejo de gasto",
       "weight": 15,
-      "question": "Há compras pequenas que o mesmo jogador repete? (prevê dias com gasto)",
+      "question": "Que desejo o ciclo cria que uma compra atende? Produto listado sem esse desejo vale no máximo 1. (prevê dias com gasto e Robux por usuário)",
       "anchors": [
-        "só cosmético único",
-        "passes únicos",
-        "consumíveis ligados ao ciclo",
-        "um ponto de compra a cada ciclo: pular espera, renovar estoque"
+        "nada desejado",
+        "lista de produtos sobre moeda que só compra cosmético",
+        "um desejo real com compra repetível, ou status visível aos outros",
+        "os dois, sem a compra pular a habilidade que é o jogo",
+        "medido: taxa de pagantes acima do mínimo num jogo nosso"
       ]
     },
     {
-      "id": "ceiling",
-      "pillar": "revenue",
-      "name": "Teto de gasto",
+      "id": "execution",
+      "pillar": "execution",
+      "name": "Risco de execução",
       "weight": 10,
-      "question": "Há status, coleção ou exibição que justifiquem gastar muito? (prevê Robux por usuário)",
+      "min": 1,
+      "question": "Dá para uma pessoa com IA construir em 2 a 4 semanas, com sistemas em que o Roblox é bom?",
       "anchors": [
-        "nada para exibir",
-        "vantagem pequena",
-        "coleção ou status visível aos outros",
-        "raridade exibida e disputada (pets mutados, skins)"
+        "sistema em que o Roblox é ruim (física com vários jogadores, corpo móvel, muito conteúdo à mão) e mais de 4 semanas",
+        "um dos dois",
+        "sistemas conhecidos, 2 a 4 semanas",
+        "até 2 semanas reaproveitando a base",
+        "já construído"
       ]
     }
   ],
@@ -147,5 +165,5 @@
     "B": "médio: 2 a 4 semanas reaproveitando a base",
     "C": "caro: mais de 4 semanas, muito sistema novo ou arte pesada"
   },
-  "thresholds": { "prototype": 70, "review": 55 }
+  "thresholds": { "prototype": 50, "review": 40 }
 }

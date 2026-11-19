@@ -1,6 +1,8 @@
 // Writes the blind copy of an idea for the independent scorer.
-// Usage (in platform/): npm run blind -- <idea-id>
+// Usage (in platform/): npm run blind -- <idea-id> [--bare]
 // Output: build/blind/<idea-id>.md (git-ignored); prints the path.
+// --bare also drops the return hooks and the monetization, for the
+// adversarial scorer; it writes build/blind/<idea-id>.bare.md.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -15,6 +17,7 @@ if (!id || !existsSync(source)) {
 }
 const folder = join(ROOT, "build", "blind");
 mkdirSync(folder, { recursive: true });
-const target = join(folder, `${id}.md`);
-writeFileSync(target, blindCopy(readFileSync(source, "utf8")));
+const bare = process.argv.includes("--bare");
+const target = join(folder, bare ? `${id}.bare.md` : `${id}.md`);
+writeFileSync(target, blindCopy(readFileSync(source, "utf8"), { bare }));
 console.log(target);

@@ -10,12 +10,23 @@ requirements:
   original: yes
   allAges: yes
   audience16: yes
+  noFreeChat: yes
   languages: yes
   mobileFirst: yes
   noPaidRandom: yes
   serverAuthority: yes
   artFeasible: yes
 scores:
+  icon: 2
+  genre: 2
+  action: 3
+  emptyServer: 2
+  comeBack: 1
+  social: 2
+  depthCost: 3
+  spend: 2
+  execution: 0
+scoresV2:
   icon: 2
   shareable: 2
   market: 2
@@ -98,6 +109,24 @@ Servidor manda: lançamento validado no servidor (força e ângulo dentro do lim
 
 ## Notas
 
+### Critérios v3 (2026-11-19)
+
+Nota 48,8 na régua v3 (era 66,0 na v2, que saiu de uso). Portão falhando: Risco de execução. Faixa: revisar. 3 avaliadores às cegas, mediana por critério. Justificativas, as duas frases obrigatórias e as suposições de cada avaliador: `portfolio/scores/2026-11-19/` (`fling-fort.1.md`, `fling-fort.2.md`, `fling-fort.3.md`).
+
+| Critério | Nota | Notas dos avaliadores |
+|---|---|---|
+| Ícone e título | 2 | 3 / 2 / 2 |
+| Gênero e momento (portão ≥ 1) | 2 | 2 / 2 / 2 |
+| Ação central (portão ≥ 2) | 3 | 3 / 3 / 3 |
+| Servidor vazio (portão ≥ 2) | 2 | 2 / 2 / 2 |
+| Motivo para voltar | 1 | 1 / 1 / 2 |
+| Social | 2 | 2 / 2 / 2 |
+| Profundidade por custo | 3 | 3 / 3 / 3 |
+| Desejo de gasto | 2 | 2 / 2 / 2 |
+| Risco de execução (portão ≥ 1) | 0 | 0 / 0 / 0 |
+
+As notas da régua v2 seguem abaixo como histórico; não valem mais para decidir.
+
 Critérios v2, primeira nota às cegas, de 2026-11-18 (agente novo, só com o conceito e as âncoras). Nota 66,0: aquisição 20,0 de 30, retenção 29,3 de 45, receita 16,7 de 25. Os três portões passam. Faixa de revisar, 4,0 abaixo do corte. O proponente não deu nota.
 
 | Critério | Nota às cegas | Justificativa do avaliador |
@@ -132,3 +161,5 @@ RIVALS como prova de times de amigos em partidas curtas não foi conferido em fo
 ## Decisão
 
 2026-11-18: proposta pelo `/idea-new` a pedido do usuário (gênero de estilingue com física, no estilo de Angry Birds sem copiar nome, personagens, arte nem fases). Primeira nota às cegas: 66,0, faixa de revisar.
+
+2026-11-19: critérios v3 (auditoria da v2 em `portfolio/audits/2026-11-19-scoring-audit.md`). Nova nota às cegas: 48,8, faixa: revisar; portão: Risco de execução. A nota agora escolhe quem ganha teste de brinquedo, não protótipo.

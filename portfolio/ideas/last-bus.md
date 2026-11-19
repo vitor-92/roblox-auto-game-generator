@@ -10,12 +10,23 @@ requirements:
   original: yes
   allAges: yes
   audience16: yes
+  noFreeChat: yes
   languages: yes
   mobileFirst: yes
   noPaidRandom: yes
   serverAuthority: yes
   artFeasible: yes
 scores:
+  icon: 2
+  genre: 2
+  action: 2
+  emptyServer: 1
+  comeBack: 2
+  social: 2
+  depthCost: 2
+  spend: 2
+  execution: 1
+scoresV2:
   icon: 2
   shareable: 2
   market: 1
@@ -91,6 +102,24 @@ Sobrevivência cooperativa com susto leve foi a categoria que mais cresceu no Ro
 
 ## Notas
 
+### Critérios v3 (2026-11-19)
+
+Nota 45,0 na régua v3 (era 63,3 na v2, que saiu de uso). Portão falhando: Servidor vazio. Faixa: revisar. 1 avaliador às cegas. Justificativas, as duas frases obrigatórias e as suposições de cada avaliador: `portfolio/scores/2026-11-19/` (`last-bus.1.md`).
+
+| Critério | Nota | Notas dos avaliadores |
+|---|---|---|
+| Ícone e título | 2 | 2 |
+| Gênero e momento (portão ≥ 1) | 2 | 2 |
+| Ação central (portão ≥ 2) | 2 | 2 |
+| Servidor vazio (portão ≥ 2) | 1 | 1 |
+| Motivo para voltar | 2 | 2 |
+| Social | 2 | 2 |
+| Profundidade por custo | 2 | 2 |
+| Desejo de gasto | 2 | 2 |
+| Risco de execução (portão ≥ 1) | 1 | 1 |
+
+As notas da régua v2 seguem abaixo como histórico; não valem mais para decidir.
+
 Critérios v2, primeira nota às cegas, de 2026-11-17 (agente novo, só com o conceito e as âncoras). Nota 63,3: aquisição 16,7 de 30, retenção 30,0 de 45, receita 16,7 de 25. Os três portões passam. Faixa: revisar.
 
 | Critério | Nota às cegas | Justificativa do avaliador |
@@ -127,3 +156,5 @@ A prova citada (99 Nights in the Forest) e a comparação com o Dead Rails não 
 2026-11-17: proposta pelo Claude via `/idea-new`.
 
 2026-11-17: primeira nota às cegas, 63,3, faixa de revisar. Decisão sobre a ideia é do usuário.
+
+2026-11-19: critérios v3 (auditoria da v2 em `portfolio/audits/2026-11-19-scoring-audit.md`). Nova nota às cegas: 45,0, faixa: revisar; portão: Servidor vazio. A nota agora escolhe quem ganha teste de brinquedo, não protótipo.

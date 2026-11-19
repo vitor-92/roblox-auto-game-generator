@@ -11,12 +11,23 @@ requirements:
   original: yes
   allAges: yes
   audience16: yes
+  noFreeChat: yes
   languages: yes
   mobileFirst: yes
   noPaidRandom: yes
   serverAuthority: yes
   artFeasible: yes
 scores:
+  icon: 2
+  genre: 1
+  action: 1
+  emptyServer: 2
+  comeBack: 2
+  social: 3
+  depthCost: 3
+  spend: 2
+  execution: 2
+scoresV2:
   icon: 2
   shareable: 2
   market: 1
@@ -104,6 +115,24 @@ Criar algo e ser votado pelo servidor é o laço do Dress to Impress, um dos mai
 
 ## Notas
 
+### Critérios v3 (2026-11-19)
+
+Nota 48,3 na régua v3 (era 72,7 na v2, que saiu de uso). Portão falhando: Ação central. Faixa: revisar. 3 avaliadores às cegas, mediana por critério. Justificativas, as duas frases obrigatórias e as suposições de cada avaliador: `portfolio/scores/2026-11-19/` (`nonsenseauto.1.md`, `nonsenseauto.2.md`, `nonsenseauto.3.md`).
+
+| Critério | Nota | Notas dos avaliadores |
+|---|---|---|
+| Ícone e título | 2 | 2 / 2 / 2 |
+| Gênero e momento (portão ≥ 1) | 1 | 1 / 1 / 1 |
+| Ação central (portão ≥ 2) | 1 | 1 / 1 / 1 |
+| Servidor vazio (portão ≥ 2) | 2 | 2 / 2 / 2 |
+| Motivo para voltar | 2 | 2 / 2 / 2 |
+| Social | 3 | 3 / 3 / 3 |
+| Profundidade por custo | 3 | 3 / 3 / 3 |
+| Desejo de gasto | 2 | 2 / 2 / 2 |
+| Risco de execução (portão ≥ 1) | 2 | 2 / 2 / 2 |
+
+As notas da régua v2 seguem abaixo como histórico; não valem mais para decidir.
+
 Critérios v2, terceira nota às cegas, de 2026-11-17, depois da segunda revisão (agente novo, só com o conceito e as âncoras). Nota 72,7: aquisição 16,7 de 30, retenção 34,3 de 45, receita 21,7 de 25. Os três portões passam. Faixa de protótipo, 2,7 acima do corte.
 
 | Critério | 1ª nota | 2ª nota | Agora | Justificativa do avaliador |
@@ -148,3 +177,5 @@ As provas citadas (Grow a Garden, Steal a Brainrot) não foram confirmadas em fo
 2026-11-17, segunda revisão (pedido do usuário, foco em momento do mercado e compras repetíveis): Show de Aberrações a cada 5 minutos, com tema e voto do servidor; produto "esfriar a máquina agora" a cada fusão, no lugar do passe "Fusão Sem Espera"; Receitas do Dia com pistas; Grande Show a cada 2 horas; Fichas de Show para cosméticos de palco. Nota de 63,3 para 72,7, faixa de protótipo: compras repetíveis de 2 para 3 e motivo para voltar de 2 para 3; momento do mercado ficou em 1.
 
 Próximo passo: a ideia está pronta para o usuário decidir. Dois ajustes baratos apontados pelo avaliador, a tratar no plano do jogo se ele seguir: a primeira fusão do jogador não deve esfriar a máquina (ou esfriar por 1 minuto nas três primeiras), e a máquina de dupla precisa de um limite para não substituir a compra de esfriar. O maior risco é de construção, não de conceito: provar cedo que os híbridos por código saem legíveis e engraçados, com um protótipo só da montagem, antes do resto.
+
+2026-11-19: critérios v3 (auditoria da v2 em `portfolio/audits/2026-11-19-scoring-audit.md`). Nova nota às cegas: 48,3, faixa: revisar; portão: Ação central. A nota agora escolhe quem ganha teste de brinquedo, não protótipo.

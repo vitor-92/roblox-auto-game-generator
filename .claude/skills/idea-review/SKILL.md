@@ -12,7 +12,7 @@ Melhora o conceito de uma ficha e mede o efeito com uma nota independente. `$ARG
 1. Leia `portfolio/CRITERIA.md` (critérios, âncoras, portões, calibração), `portfolio/MARKET.md` e a ficha `portfolio/ideas/<id>.md` inteira, com as justificativas do avaliador e as revisões anteriores.
 2. Ache o que mais pesa para subir de faixa, nesta ordem:
    - requisito eliminatório falhando;
-   - pilar abaixo do portão de 40%;
+   - critério abaixo do seu portão (gênero, ação central, servidor vazio, execução);
    - critérios com a maior perda de pontos (peso × distância até 3), a menos que o usuário tenha dado um foco.
 3. Para cada ponto fraco, leia na tabela de âncoras o que o nível seguinte exige. A mudança precisa alcançar esse nível no conceito escrito, não na intenção.
 
@@ -33,9 +33,9 @@ Siga `portfolio/BLIND_SCORING.md`. Na tabela de "Notas", a coluna do proponente 
 
 ## 4. Decidir o próximo passo
 
-- **70 ou mais com os três portões:** pronta para o usuário escolher. Não mude o status.
+- **50 ou mais com os portões:** candidata ao teste de brinquedo. Não mude o status.
 - **Subiu, mas ainda em revisar:** registre o que falta. Uma segunda rodada na mesma sessão só se o usuário pedir.
-- **Não subiu, ou é a terceira revisão sem chegar a 70:** recomende descartar (`status: rejected`, com o motivo) e diga o que vale guardar como tema. Insistir numa ideia que não sobe custa mais que propor outra com `/idea-new`. Descartar é decisão do usuário, a menos que ele já tenha pedido.
+- **Não subiu, ou é a terceira revisão sem chegar a 50:** recomende descartar (`status: rejected`, com o motivo) e diga o que vale guardar como tema. Insistir numa ideia que não sobe custa mais que propor outra com `/idea-new`. Descartar é decisão do usuário, a menos que ele já tenha pedido.
 
 ## 5. Fechar
 

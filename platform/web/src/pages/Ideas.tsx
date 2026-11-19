@@ -46,8 +46,8 @@ function ScoreRing({ score, criteria }: { score: number; criteria: Criteria }) {
 
 function ScoreDots({ value }: { value: number }) {
   return (
-    <span className="flex gap-1" aria-label={`${value} de 3`}>
-      {[1, 2, 3].map((step) => (
+    <span className="flex gap-1" aria-label={`${value} de 4`}>
+      {[1, 2, 3, 4].map((step) => (
         <span
           key={step}
           className={clsx(
@@ -191,12 +191,12 @@ function IdeaCard({
                 {pillar.points.toLocaleString("pt-BR")}/{pillar.max}
               </span>
             </div>
-            <div className="relative mt-1.5 h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800" title={`Portão: ${Math.round(criteria.gate * 100)}% dos pontos`}>
+            <div className="relative mt-1.5 h-1.5 rounded-full bg-zinc-100 dark:bg-zinc-800" title={criteria.gate > 0 ? `Portão: ${Math.round(criteria.gate * 100)}% dos pontos` : "Portões por critério"}>
               <div
                 className={clsx("h-full rounded-full", pillar.passed ? "bg-indigo-500" : "bg-rose-500")}
                 style={{ width: `${(pillar.points / pillar.max) * 100}%` }}
               />
-              <div className="absolute -top-0.5 h-2.5 w-0.5 bg-zinc-400" style={{ left: `${criteria.gate * 100}%` }} />
+              {criteria.gate > 0 && <div className="absolute -top-0.5 h-2.5 w-0.5 bg-zinc-400" style={{ left: `${criteria.gate * 100}%` }} />}
             </div>
             <div className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
               {criteria.criteria
@@ -222,7 +222,7 @@ function IdeaCard({
       {idea.failedGates.length > 0 && (
         <div className="mx-5 my-3 flex items-start gap-2 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-500/10 dark:text-rose-300">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          Pilar abaixo do portão: {idea.failedGates.join(", ")}. Sem isso a ideia não passa de “revisar”.
+          Abaixo do portão: {idea.failedGates.join(", ")}. Sem isso a ideia não passa de “revisar”.
         </div>
       )}
 
@@ -305,7 +305,7 @@ export function Ideas() {
     <div className="space-y-6">
       <PageHeader
         title="Ideias"
-        description={`Nota de 0 a 100 em três pilares: aquisição, retenção e receita. Protótipo com ${data.criteria.thresholds.prototype} ou mais e os três pilares acima do portão; revisão a partir de ${data.criteria.thresholds.review}.`}
+        description={`Nota de 0 a 100 em nove critérios. Com ${data.criteria.thresholds.prototype} ou mais e os portões, a ideia ganha um teste de brinquedo de 2 a 3 dias; revisão a partir de ${data.criteria.thresholds.review}. A nota escolhe o que testar, não o que construir.`}
       />
 
       <Card>

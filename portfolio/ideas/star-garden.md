@@ -11,12 +11,23 @@ requirements:
   original: yes
   allAges: yes
   audience16: yes
+  noFreeChat: yes
   languages: yes
   mobileFirst: yes
   noPaidRandom: yes
   serverAuthority: yes
   artFeasible: yes
 scores:
+  icon: 2
+  genre: 0
+  action: 0
+  emptyServer: 2
+  comeBack: 1
+  social: 0
+  depthCost: 2
+  spend: 1
+  execution: 2
+scoresV2:
   icon: 2
   shareable: 2
   market: 1
@@ -43,6 +54,24 @@ Meteoros caem na sua horta e transformam as plantas em versões douradas, congel
 
 ## Notas
 
+### Critérios v3 (2026-11-19)
+
+Nota 25,3 na régua v3 (era 72,7 na v2, que saiu de uso). Portão falhando: Gênero e momento, Ação central. Faixa: descartar. 1 avaliador às cegas. Justificativas, as duas frases obrigatórias e as suposições de cada avaliador: `portfolio/scores/2026-11-19/` (`star-garden.1.md`).
+
+| Critério | Nota | Notas dos avaliadores |
+|---|---|---|
+| Ícone e título | 2 | 2 |
+| Gênero e momento (portão ≥ 1) | 0 | 0 |
+| Ação central (portão ≥ 2) | 0 | 0 |
+| Servidor vazio (portão ≥ 2) | 2 | 2 |
+| Motivo para voltar | 1 | 1 |
+| Social | 0 | 0 |
+| Profundidade por custo | 2 | 2 |
+| Desejo de gasto | 1 | 1 |
+| Risco de execução (portão ≥ 1) | 2 | 2 |
+
+As notas da régua v2 seguem abaixo como histórico; não valem mais para decidir.
+
 Critérios v2 (2026-11-17). Nota 72,7: aquisição 16,7 de 30, retenção 37,3 de 45, receita 21,7 de 25. Na v1 a nota era 80,7.
 
 - Promessa no ícone 2: meteoro caindo na horta e mudando a planta é claro e um pouco diferente.
@@ -60,3 +89,5 @@ Ponto fraco: jogar com amigos. Antes do lançamento, dar um motivo para jogar ju
 ## Decisão
 
 2026-11-16: escolhida pelo usuário para substituir o Meteor Rush no 01-star-garden.
+
+2026-11-19: critérios v3 (auditoria da v2 em `portfolio/audits/2026-11-19-scoring-audit.md`). Nova nota às cegas: 25,3, faixa: descartar; portão: Gênero e momento, Ação central. A nota agora escolhe quem ganha teste de brinquedo, não protótipo.

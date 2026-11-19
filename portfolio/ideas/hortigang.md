@@ -11,12 +11,23 @@ requirements:
   original: yes
   allAges: yes
   audience16: yes
+  noFreeChat: yes
   languages: yes
   mobileFirst: yes
   noPaidRandom: yes
   serverAuthority: yes
   artFeasible: yes
 scores:
+  icon: 2
+  genre: 2
+  action: 3
+  emptyServer: 2
+  comeBack: 2
+  social: 3
+  depthCost: 2
+  spend: 2
+  execution: 1
+scoresV2:
   icon: 2
   shareable: 2
   market: 1
@@ -117,6 +128,24 @@ Os outros modos (brawler 3 contra 3 de câmera de cima) seguem o molde de brawle
 
 ## Notas
 
+### Critérios v3 (2026-11-19)
+
+Nota 53,8 na régua v3 (era 71,7 na v2, que saiu de uso). Portões passam. Faixa: teste de brinquedo. 3 avaliadores às cegas, mediana por critério. Justificativas, as duas frases obrigatórias e as suposições de cada avaliador: `portfolio/scores/2026-11-19/` (`hortigang.1.md`, `hortigang.2.md`, `hortigang.3.md`).
+
+| Critério | Nota | Notas dos avaliadores |
+|---|---|---|
+| Ícone e título | 2 | 2 / 2 / 2 |
+| Gênero e momento (portão ≥ 1) | 2 | 2 / 2 / 2 |
+| Ação central (portão ≥ 2) | 3 | 3 / 3 / 3 |
+| Servidor vazio (portão ≥ 2) | 2 | 2 / 2 / 2 |
+| Motivo para voltar | 2 | 2 / 2 / 2 |
+| Social | 3 | 3 / 3 / 3 |
+| Profundidade por custo | 2 | 2 / 2 / 3 |
+| Desejo de gasto | 2 | 2 / 2 / 2 |
+| Risco de execução (portão ≥ 1) | 1 | 1 / 2 / 1 |
+
+As notas da régua v2 seguem abaixo como histórico; não valem mais para decidir.
+
 Critérios v2, terceira nota às cegas, de 2026-11-17, depois da revisão de aquisição (agente novo, só com o conceito e as âncoras). Nota 71,7: aquisição 16,7 de 30, retenção 38,3 de 45, receita 16,7 de 25. Os três portões passam. Faixa de protótipo, 1,7 acima do corte.
 
 | Critério | 1ª nota | 2ª nota | Agora | Justificativa do avaliador |
@@ -157,3 +186,5 @@ As provas citadas (Blade Ball e RIVALS com entrada direta, passe, tarefas diári
 2026-11-17, segunda revisão (pedido do usuário, foco em aquisição): a Batata Quente vira a porta de entrada, com 8 jogadores em todos contra todos e rodadas de 90 segundos; entrada direta na arena, sem menu nem tutorial antes; cabeça do avatar do Roblox no herói; replay em câmera lenta da última explosão; nome de loja "Hot Potato Brawl". Os modos 3 contra 3 abrem depois da terceira rodada. Viabilidade de A para B. Nota de 67,7 para 71,7: ícone de 1 para 2 e primeiros 3 minutos de 2 para 3; jogar com amigos caiu de 3 para 2, porque a entrada em todos contra todos funciona igual com estranhos. Faixa de protótipo, por 1,7.
 
 Próximo passo: a ideia está pronta para o usuário decidir. O risco maior não está no conceito: o jogo nunca rodou no Roblox e os sistemas das duas revisões não existem no código. Ordem sugerida, se o usuário seguir: (1) rodar o jogo atual no Studio e no celular; (2) construir a Batata Quente de 8 jogadores com entrada direta, a cabeça do avatar e o replay; (3) lançar para o público 16+ e medir; (4) só então o passe e as compras.
+
+2026-11-19: critérios v3 (auditoria da v2 em `portfolio/audits/2026-11-19-scoring-audit.md`). Nova nota às cegas: 53,8, faixa: teste de brinquedo. A nota agora escolhe quem ganha teste de brinquedo, não protótipo.

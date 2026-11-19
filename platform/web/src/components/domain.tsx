@@ -53,7 +53,7 @@ export function StatusBadge({ status }: { status: SlotStatus }) {
 }
 
 const IDEA_VERDICTS: Record<IdeaVerdict, { label: string; tone: Tone; icon: LucideIcon }> = {
-  prototype: { label: "Pronta para protótipo", tone: "green", icon: Sparkles },
+  prototype: { label: "Pronta para teste de brinquedo", tone: "green", icon: Sparkles },
   review: { label: "Revisar", tone: "violet", icon: RotateCcw },
   discard: { label: "Descartar", tone: "red", icon: XCircle },
   blocked: { label: "Requisito falhando", tone: "red", icon: AlertTriangle },

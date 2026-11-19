@@ -10,12 +10,23 @@ requirements:
   original: yes
   allAges: yes
   audience16: yes
+  noFreeChat: yes
   languages: yes
   mobileFirst: yes
   noPaidRandom: yes
   serverAuthority: yes
   artFeasible: yes
 scores:
+  icon: 2
+  genre: 1
+  action: 3
+  emptyServer: 3
+  comeBack: 2
+  social: 2
+  depthCost: 2
+  spend: 2
+  execution: 1
+scoresV2:
   icon: 2
   shareable: 2
   market: 1
@@ -120,6 +131,24 @@ Sistema novo: o controle de runner com toque (deslizar), a torre com queda parci
 
 ## Notas
 
+### Critérios v3 (2026-11-19)
+
+Nota 50,8 na régua v3 (era 72,7 na v2, que saiu de uso). Portões passam. Faixa: teste de brinquedo. 3 avaliadores às cegas, mediana por critério, mais o avaliador adversário (vale a menor em ação, servidor vazio e execução). Justificativas, as duas frases obrigatórias e as suposições de cada avaliador: `portfolio/scores/2026-11-19/` (`stampede-valley.1.md`, `stampede-valley.2.md`, `stampede-valley.3.md`, `stampede-valley.adv.md`).
+
+| Critério | Nota | Notas dos avaliadores |
+|---|---|---|
+| Ícone e título | 2 | 2 / 2 / 2 |
+| Gênero e momento (portão ≥ 1) | 1 | 2 / 1 / 1 |
+| Ação central (portão ≥ 2) | 3 | 3 / 3 / 3 (adversário: 3) |
+| Servidor vazio (portão ≥ 2) | 3 | 3 / 3 / 3 (adversário: 3) |
+| Motivo para voltar | 2 | 2 / 2 / 2 |
+| Social | 2 | 2 / 2 / 2 |
+| Profundidade por custo | 2 | 2 / 2 / 2 |
+| Desejo de gasto | 2 | 2 / 2 / 2 |
+| Risco de execução (portão ≥ 1) | 1 | 1 / 1 / 1 (adversário: 1) |
+
+As notas da régua v2 seguem abaixo como histórico; não valem mais para decidir.
+
 Critérios v2, segunda nota às cegas, de 2026-11-18, depois da revisão de ícone e mercado (agente novo, só com o conceito e as âncoras). Nota 72,7: aquisição 16,7 de 30, retenção 34,3 de 45, receita 21,7 de 25. Os três portões passam. Faixa de protótipo, 2,7 acima do corte. Nenhum critério difere 2 pontos ou mais da nota anterior.
 
 | Critério | 1ª nota | Agora | Justificativa do avaliador |
@@ -161,3 +190,5 @@ Primeira nota às cegas (2026-11-18, conceito de runner em manada sem a torre): 
 2026-11-18, primeira revisão (pedido do usuário, foco em ícone e mercado): tudo o que o bicho pega empilha nas costas numa torre bamba e visível, que vale mais quanto mais alta; porteiras do celeiro a cada ~40 s guardam a torre na fazenda ou deixam o jogador arriscar por um bônus maior; quedas derrubam parte ou toda a torre; filhote só fica se passar na porteira. Nome de loja "Stack Stampede". Multiplicador da manada passa a contar só amigos; amigos podem catar as peças de quem caiu. Mercado reescrito com o ciclo "pegar e voltar antes de perder" do Escape Tsunami For Brainrots. Viabilidade continua B (torre e porteiras somam sistema novo). Nota de 69,3 para 72,7: ícone de 1 para 2; mercado continua 1. Faixa de protótipo, por 2,7.
 
 Próximo passo: pronta para o usuário escolher. Sem slot livre hoje, mas isso não trava mais a ideia: escolhida, o Claude cria o universo 06 pelo Studio (regra de 2026-11-18 no `CLAUDE.md`), a menos que o usuário prefira reciclar um slot. Se seguir, o primeiro teste é o controle de deslizar com a torre no celular, antes da fazenda e da manada.
+
+2026-11-19: critérios v3 (auditoria da v2 em `portfolio/audits/2026-11-19-scoring-audit.md`). Nova nota às cegas: 50,8, faixa: teste de brinquedo. A nota agora escolhe quem ganha teste de brinquedo, não protótipo.

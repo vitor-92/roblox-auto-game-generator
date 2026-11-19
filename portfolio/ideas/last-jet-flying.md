@@ -10,12 +10,23 @@ requirements:
   original: yes
   allAges: yes
   audience16: yes
+  noFreeChat: yes
   languages: yes
   mobileFirst: yes
   noPaidRandom: yes
   serverAuthority: yes
   artFeasible: yes
 scores:
+  icon: 2
+  genre: 2
+  action: 3
+  emptyServer: 1
+  comeBack: 1
+  social: 2
+  depthCost: 2
+  spend: 2
+  execution: 1
+scoresV2:
   icon: 2
   shareable: 2
   market: 1
@@ -96,6 +107,24 @@ Servidor manda: posições verificadas no servidor, colisões e eliminações de
 
 ## Notas
 
+### Critérios v3 (2026-11-19)
+
+Nota 46,3 na régua v3 (era 60,0 na v2, que saiu de uso). Portão falhando: Servidor vazio. Faixa: revisar. 1 avaliador às cegas. Justificativas, as duas frases obrigatórias e as suposições de cada avaliador: `portfolio/scores/2026-11-19/` (`last-jet-flying.1.md`).
+
+| Critério | Nota | Notas dos avaliadores |
+|---|---|---|
+| Ícone e título | 2 | 2 |
+| Gênero e momento (portão ≥ 1) | 2 | 2 |
+| Ação central (portão ≥ 2) | 3 | 3 |
+| Servidor vazio (portão ≥ 2) | 1 | 1 |
+| Motivo para voltar | 1 | 1 |
+| Social | 2 | 2 |
+| Profundidade por custo | 2 | 2 |
+| Desejo de gasto | 2 | 2 |
+| Risco de execução (portão ≥ 1) | 1 | 1 |
+
+As notas da régua v2 seguem abaixo como histórico; não valem mais para decidir.
+
 Critérios v2, primeira nota às cegas, de 2026-11-18 (agente novo, só com o conceito e as âncoras). Nota 60,0: aquisição 16,7 de 30, retenção 26,7 de 45, receita 16,7 de 25. Os três portões passam. Faixa de revisar, 10,0 abaixo do corte. O proponente não deu nota.
 
 | Critério | Nota às cegas | Justificativa do avaliador |
@@ -129,3 +158,5 @@ Blade Ball citado de memória; não conferido em fonte por nós.
 ## Decisão
 
 2026-11-18: proposta pelo `/idea-new` a pedido do usuário (gênero de jetpack de um botão, no estilo de Jetpack Joyride sem copiar nome, personagem, arte nem fases). Primeira nota às cegas: 60,0, faixa de revisar.
+
+2026-11-19: critérios v3 (auditoria da v2 em `portfolio/audits/2026-11-19-scoring-audit.md`). Nova nota às cegas: 46,3, faixa: revisar; portão: Servidor vazio. A nota agora escolhe quem ganha teste de brinquedo, não protótipo.

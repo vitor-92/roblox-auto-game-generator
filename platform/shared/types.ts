@@ -98,8 +98,11 @@ export interface Criteria {
   scale: Record<string, string>;
   requirements: { id: string; name: string; question: string }[];
   pillars: { id: string; name: string }[];
-  gate: number; // share of a pillar's points needed to pass
-  criteria: { id: string; pillar: string; name: string; weight: number; question: string; anchors: string[] }[];
+  gate: number; // share of a pillar's points needed to pass (0 since v3: gates are per criterion)
+  maxScore?: number; // top of the scale (3 up to v2, 4 since v3)
+  paperMax?: number; // most a concept can get without evidence
+  // `min`: a criterion scored below it is a failed gate
+  criteria: { id: string; pillar: string; name: string; weight: number; min?: number; question: string; anchors: string[] }[];
   viability: Record<string, string>;
   thresholds: { prototype: number; review: number };
 }
@@ -130,7 +133,7 @@ export interface Idea {
   missingScores: string[];
   score: number;
   pillars: PillarScore[];
-  failedGates: string[]; // pillar names below the gate
+  failedGates: string[]; // names of pillars below the gate and of criteria below their minimum
   viability: string | null; // A, B or C; ordering only, not part of the score
   prediction: Record<string, string>;
   verdict: IdeaVerdict;

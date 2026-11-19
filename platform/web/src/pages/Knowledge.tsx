@@ -57,7 +57,7 @@ export function Knowledge() {
               <CardHeader
                 icon={Scale}
                 title="Pesos da nota"
-                description={`Soma 100. Cada critério vale 0 a 3. Cada pilar precisa de ${Math.round(data.criteria.gate * 100)}% dos seus pontos.`}
+                description={`Soma 100. Cada critério vale de 0 a ${data.criteria.maxScore ?? 3}; no papel o máximo é ${data.criteria.paperMax ?? 3}. Portões: ${data.criteria.criteria.filter((c) => c.min !== undefined).map((c) => `${c.name} ≥ ${c.min}`).join(", ")}.`}
               />
               <CardBody className="space-y-5">
                 {data.criteria.pillars.map((pillar) => {

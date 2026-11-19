@@ -107,15 +107,15 @@ export function ideaPrompt(idea: Idea, criteria: ReturnType<typeof readCriteria>
     return `/idea-review ${idea.id} requisito falhando: ${names.join(", ")}`;
   }
   if (idea.verdict === "prototype") {
-    const slot = idea.slot ?? freeSlots[0];
-    return slot
-      ? `Comece o protótipo de ${idea.name} no ${slot}: escreva games/${slot}/PLAN.md detalhado a partir de portfolio/ideas/${idea.file}, com M1 e M2 enxutos para o público 16+, atualize portfolio/slots.json e marque a ideia como prototype. Não publique ao vivo.`
-      : `${idea.name} tem nota de protótipo, mas não há slot livre. Compare com os jogos atuais e recomende qual slot reciclar, ou se devo criar um universo novo.`;
+    // Since criteria v3 the top band earns a toy test, not a prototype.
+    return `Faça o teste de brinquedo de ${idea.name} (portfolio/CRITERIA.md, "Teste de brinquedo"): só a ação de 30 segundos de portfolio/ideas/${idea.file}, em formas cinzas, em toys/${idea.id}/, pronta para eu jogar 20 minutos no celular. Sem loja, sem progressão, sem slot novo. Registre o resultado na ficha.`;
   }
   if (idea.failedGates.length > 0) return `/idea-review ${idea.id} ${idea.failedGates.join(" e ").toLowerCase()}`;
-  // Focus on the criteria losing the most points (weight x distance to 3).
+  // Focus on the criteria losing the most points (weight x distance to the
+  // most a concept can score on paper).
+  const top = criteria.paperMax ?? criteria.maxScore ?? 3;
   const weakest = [...criteria.criteria]
-    .sort((a, b) => b.weight * (3 - (idea.scores[b.id] ?? 0)) - a.weight * (3 - (idea.scores[a.id] ?? 0)))
+    .sort((a, b) => b.weight * (top - (idea.scores[b.id] ?? 0)) - a.weight * (top - (idea.scores[a.id] ?? 0)))
     .slice(0, 2)
     .map((criterion) => criterion.name.toLowerCase());
   return `/idea-review ${idea.id} ${weakest.join(" e ")}`;

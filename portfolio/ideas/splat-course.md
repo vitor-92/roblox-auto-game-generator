@@ -10,12 +10,23 @@ requirements:
   original: yes
   allAges: yes
   audience16: yes
+  noFreeChat: yes
   languages: yes
   mobileFirst: yes
   noPaidRandom: yes
   serverAuthority: yes
   artFeasible: yes
 scores:
+  icon: 2
+  genre: 2
+  action: 3
+  emptyServer: 2
+  comeBack: 2
+  social: 2
+  depthCost: 1
+  spend: 1
+  execution: 1
+scoresV2:
   icon: 2
   shareable: 2
   market: 1
@@ -95,6 +106,24 @@ Servidor manda: lançamento validado no servidor; posição final e acertos conf
 
 ## Notas
 
+### Critérios v3 (2026-11-19)
+
+Nota 45,0 na régua v3 (era 64,0 na v2, que saiu de uso). Portões passam. Faixa: revisar. 1 avaliador às cegas. Justificativas, as duas frases obrigatórias e as suposições de cada avaliador: `portfolio/scores/2026-11-19/` (`splat-course.1.md`).
+
+| Critério | Nota | Notas dos avaliadores |
+|---|---|---|
+| Ícone e título | 2 | 2 |
+| Gênero e momento (portão ≥ 1) | 2 | 2 |
+| Ação central (portão ≥ 2) | 3 | 3 |
+| Servidor vazio (portão ≥ 2) | 2 | 2 |
+| Motivo para voltar | 2 | 2 |
+| Social | 2 | 2 |
+| Profundidade por custo | 1 | 1 |
+| Desejo de gasto | 1 | 1 |
+| Risco de execução (portão ≥ 1) | 1 | 1 |
+
+As notas da régua v2 seguem abaixo como histórico; não valem mais para decidir.
+
 Critérios v2, primeira nota às cegas, de 2026-11-18 (agente novo, só com o conceito e as âncoras). Nota 64,0: aquisição 16,7 de 30, retenção 30,7 de 45, receita 16,7 de 25. Os três portões passam. Faixa de revisar, 6,0 abaixo do corte. O proponente não deu nota.
 
 | Critério | Nota às cegas | Justificativa do avaliador |
@@ -128,3 +157,5 @@ Super Golf!, Fling Things and People e RIVALS foram citados pelo avaliador de me
 ## Decisão
 
 2026-11-18: proposta pelo `/idea-new` a pedido do usuário (gênero de estilingue com física, no estilo de Angry Birds sem copiar nome, personagens, arte nem fases). Primeira nota às cegas: 64,0, faixa de revisar.
+
+2026-11-19: critérios v3 (auditoria da v2 em `portfolio/audits/2026-11-19-scoring-audit.md`). Nova nota às cegas: 45,0, faixa: revisar. A nota agora escolhe quem ganha teste de brinquedo, não protótipo.

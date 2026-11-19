@@ -1,7 +1,7 @@
 ---
 id: daily-tower
 name: Daily Tower
-status: prototype
+status: rejected
 slot: 02-daily-tower
 genre: daily procedural obby
 author: Claude
@@ -11,12 +11,23 @@ requirements:
   original: yes
   allAges: yes
   audience16: yes
+  noFreeChat: yes
   languages: yes
   mobileFirst: yes
   noPaidRandom: yes
   serverAuthority: yes
   artFeasible: yes
 scores:
+  icon: 1
+  genre: 1
+  action: 3
+  emptyServer: 2
+  comeBack: 2
+  social: 3
+  depthCost: 2
+  spend: 2
+  execution: 1
+scoresV2:
   icon: 1
   shareable: 2
   market: 1
@@ -83,6 +94,24 @@ A torre é gerada por código a partir de 30 tipos de segmento já construídos 
 
 ## Notas
 
+### Critérios v3 (2026-11-19)
+
+Nota 48,8 na régua v3 (era 56,7 na v2, que saiu de uso). Portões passam. Faixa: revisar. 3 avaliadores às cegas, mediana por critério. Justificativas, as duas frases obrigatórias e as suposições de cada avaliador: `portfolio/scores/2026-11-19/` (`daily-tower.1.md`, `daily-tower.2.md`, `daily-tower.3.md`).
+
+| Critério | Nota | Notas dos avaliadores |
+|---|---|---|
+| Ícone e título | 1 | 1 / 1 / 1 |
+| Gênero e momento (portão ≥ 1) | 1 | 1 / 1 / 1 |
+| Ação central (portão ≥ 2) | 3 | 3 / 3 / 3 |
+| Servidor vazio (portão ≥ 2) | 2 | 2 / 2 / 2 |
+| Motivo para voltar | 2 | 2 / 1 / 2 |
+| Social | 3 | 3 / 3 / 3 |
+| Profundidade por custo | 2 | 2 / 2 / 2 |
+| Desejo de gasto | 2 | 2 / 2 / 2 |
+| Risco de execução (portão ≥ 1) | 1 | 1 / 1 / 1 |
+
+As notas da régua v2 seguem abaixo como histórico; não valem mais para decidir.
+
 Critérios v2, primeira nota às cegas, de 2026-11-17, depois da revisão (agente novo, só com o conceito e as âncoras). Nota 56,7: aquisição 13,3 de 30 (passa o portão de 12 por pouco), retenção 26,7 de 45, receita 16,7 de 25. Faixa de revisar.
 
 A coluna "Proponente" é a nota que o Claude deu ao conceito antigo (torre diária contra o relógio), sem avaliação às cegas; não é uma comparação limpa, porque mudaram o conceito e o avaliador ao mesmo tempo.
@@ -123,3 +152,7 @@ Ressalva do avaliador: tudo o que diferencia o conceito (largada conjunta, itens
 2026-11-17, primeira revisão (`/idea-review`, foco em momentos compartilháveis e momento do mercado): a torre vira corrida do servidor com largada a cada 4 minutos, 6 itens e alavancas de armadilha, Modo Corda em dupla, pódio com placar de derrubadas e replay, Coroa do Dia; o Contra o relógio fica como único modo com ranking. Viabilidade de A para B. Primeira nota às cegas: 56,7, faixa de revisar (o proponente tinha dado 54,0 ao conceito antigo).
 
 Próximo passo: faltam 13,3 pontos para 70, e os pontos fracos são estruturais do gênero (mercado 1, profundidade 1, ícone 1). Recomendação do Claude: não investir em mais revisões nem em construir estes sistemas agora. Manter a decisão anterior, de lançar o jogo como já está construído para colher dados baratos, e gastar o esforço de conceito em ideias novas (`/idea-new`). A revisão fica registrada caso os dados do lançamento mostrem que vale insistir. Descartar ou seguir é decisão do usuário.
+
+2026-11-17: descartada pelo usuário na plataforma. Motivo: há ideias melhores p continuar
+
+2026-11-19: critérios v3 (auditoria da v2 em `portfolio/audits/2026-11-19-scoring-audit.md`). Nova nota às cegas: 48,8, faixa: revisar. A nota agora escolhe quem ganha teste de brinquedo, não protótipo.

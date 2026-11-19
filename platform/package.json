@@ -7,6 +7,7 @@
     "server": "tsx server/index.ts",
     "snapshot": "tsx server/snapshot-cli.ts",
     "blind": "tsx server/blind-cli.ts",
+    "scores": "tsx server/scores-cli.ts",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run"
   },

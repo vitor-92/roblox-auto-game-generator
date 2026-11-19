@@ -5,6 +5,7 @@ import { blindCopy } from "../server/blind.js";
 import { decide, pickFocus, type Rules } from "../server/decision.js";
 import {
   frontMatter,
+  failedCriteria,
   judgeIdea,
   parseIdea,
   pillarScores,
@@ -101,21 +102,23 @@ describe("ideas and criteria", () => {
     const pillarIds = criteria.pillars.map((pillar) => pillar.id);
     for (const criterion of criteria.criteria) {
       expect(pillarIds).toContain(criterion.pillar);
-      expect(criterion.anchors).toHaveLength(4);
+      expect(criterion.anchors).toHaveLength((criteria.maxScore ?? 3) + 1);
     }
   });
 
   it("scores the real idea files the way CRITERIA.md calibrates them", () => {
     const ideas = new Map(readIdeas().map((idea) => [idea.id, idea]));
-    expect(ideas.get("star-garden")?.verdict).toBe("prototype");
-    expect(ideas.get("star-garden")?.score).toBe(72.7);
-    // Meteor Rush must stay rejected, and for the real reason: nobody would click.
-    expect(ideas.get("meteor-rush")?.verdict).toBe("discard");
-    expect(ideas.get("meteor-rush")?.failedGates).toContain("Aquisição");
+    // Meteor Rush must stay out of the top band, and for the real reason:
+    // its core action is not a game (criteria v3).
+    expect(ideas.get("meteor-rush")?.verdict).not.toBe("prototype");
+    expect(ideas.get("meteor-rush")?.failedGates).toContain("Ação central");
     // Candidates move as their concepts are revised; only calibration games are pinned.
+    const criteria = readCriteria();
     for (const idea of ideas.values()) {
       expect(idea.missingScores).toEqual([]);
       expect(idea.failedRequirements).toEqual([]);
+      // On paper nothing scores above paperMax; a 4 needs evidence recorded by hand.
+      for (const value of Object.values(idea.scores)) expect(value).toBeLessThanOrEqual(criteria.maxScore ?? 3);
     }
   });
 
@@ -124,7 +127,8 @@ describe("ideas and criteria", () => {
     const idea = parseIdea(criteria, "x.md", "---\nid: x\nrequirements:\n  original: no\nscores:\n  comeBack: 3\n---\n");
     expect(idea.verdict).toBe("blocked");
     expect(idea.failedRequirements).toContain("original");
-    expect(scoreIdea(criteria, Object.fromEntries(criteria.criteria.map((c) => [c.id, 3])))).toBe(100);
+    expect(scoreIdea(criteria, Object.fromEntries(criteria.criteria.map((c) => [c.id, criteria.maxScore ?? 3])))).toBe(100);
+    expect(scoreIdea(criteria, Object.fromEntries(criteria.criteria.map((c) => [c.id, criteria.paperMax ?? 3])))).toBe(75);
   });
 });
 
@@ -196,28 +200,77 @@ describe("blind copy for the independent scorer", () => {
   });
 });
 
-describe("pillar gates (calibration cases from CRITERIA.md)", () => {
+describe("criterion gates (calibration cases from CRITERIA.md, v3)", () => {
   const criteria = readCriteria();
-  const order = ["icon", "shareable", "market", "firstMinutes", "comeBack", "friends", "depth", "repeatable", "ceiling"];
+  const order = ["icon", "genre", "action", "emptyServer", "comeBack", "social", "depthCost", "spend", "execution"];
   const judge = (values: number[]) => {
     const scores = Object.fromEntries(order.map((id, index) => [id, values[index]]));
-    const failed = pillarScores(criteria, scores)
-      .filter((pillar) => !pillar.passed)
-      .map((pillar) => pillar.id);
+    const failed = failedCriteria(criteria, scores);
     const score = scoreIdea(criteria, scores);
     return { score, failed, verdict: judgeIdea(criteria, score, [], failed) };
   };
 
-  it("approves a hit like Grow a Garden", () => {
-    expect(judge([2, 3, 3, 3, 3, 2, 2, 3, 3])).toMatchObject({ score: 90, verdict: "prototype" });
+  it("sends a game with a strong core action to the toy test", () => {
+    expect(judge([2, 2, 3, 3, 2, 2, 2, 2, 2])).toMatchObject({ score: 56.3, failed: [], verdict: "prototype" });
   });
 
-  it("stops a late clone at the acquisition gate despite strong retention and revenue", () => {
-    expect(judge([1, 1, 0, 3, 3, 2, 2, 3, 2])).toMatchObject({ score: 66.7, failed: ["acquisition"], verdict: "review" });
+  it("stops a late garden clone at the genre and action gates whatever its hooks", () => {
+    expect(judge([1, 0, 0, 3, 3, 2, 2, 3, 3])).toMatchObject({ failed: ["Gênero e momento", "Ação central"], verdict: "review" });
   });
 
-  it("flags a crowd hit with weak revenue (Dead Rails) instead of approving it", () => {
-    expect(judge([3, 3, 3, 3, 1, 3, 2, 1, 1])).toMatchObject({ failed: ["revenue"], verdict: "review" });
+  it("stops a game that needs a full server", () => {
+    expect(judge([3, 2, 3, 0, 2, 3, 3, 2, 2])).toMatchObject({ failed: ["Servidor vazio"], verdict: "review" });
+  });
+
+  it("stops a game one person cannot build", () => {
+    expect(judge([3, 2, 3, 3, 2, 3, 2, 2, 0])).toMatchObject({ failed: ["Risco de execução"], verdict: "review" });
+  });
+
+  it("marks the pillar of a failed criterion as not passed", () => {
+    const scores = Object.fromEntries(order.map((id, index) => [id, [2, 2, 1, 3, 2, 2, 2, 2, 2][index]]));
+    const failedPillars = pillarScores(criteria, scores)
+      .filter((pillar) => !pillar.passed)
+      .map((pillar) => pillar.id);
+    expect(failedPillars).toEqual(["game"]);
+  });
+});
+
+describe("blind copy details", () => {
+  const source = [
+    "---",
+    "id: x",
+    "---",
+    "# Game",
+    "",
+    "## Motivo para voltar",
+    "",
+    "Loja que renova.",
+    "",
+    "## Monetização",
+    "",
+    "| Produto | Tipo | Preço (Robux) | Quando aparece |",
+    "|---|---|---|---|",
+    "| Reviver | Produto | 15, depois 30 e 60 | Ao cair |",
+    "",
+    "Skins por 75 a 250 Robux.",
+    "",
+    "## Riscos",
+    "",
+    "Física.",
+  ].join("\n");
+
+  it("drops prices from the monetization section", () => {
+    const copy = blindCopy(source);
+    expect(copy).toContain("- Reviver: Ao cair");
+    expect(copy).not.toMatch(/\b(15|30|60|75|250)\b/);
+    expect(copy).not.toContain("Preço");
+  });
+
+  it("hides return hooks and monetization from the adversarial scorer", () => {
+    const copy = blindCopy(source, { bare: true });
+    expect(copy).not.toContain("Loja que renova");
+    expect(copy).not.toContain("Reviver");
+    expect(copy).toContain("Física.");
   });
 });
 

@@ -10,12 +10,23 @@ requirements:
   original: yes
   allAges: yes
   audience16: yes
+  noFreeChat: yes
   languages: yes
   mobileFirst: yes
   noPaidRandom: yes
   serverAuthority: yes
   artFeasible: yes
 scores:
+  icon: 2
+  genre: 1
+  action: 1
+  emptyServer: 3
+  comeBack: 2
+  social: 3
+  depthCost: 1
+  spend: 2
+  execution: 1
+scoresV2:
   icon: 2
   shareable: 2
   market: 2
@@ -101,6 +112,24 @@ Servidor manda: ofertas, posse e trocas decididas no servidor; troca entre jogad
 
 ## Notas
 
+### Critérios v3 (2026-11-19)
+
+Nota 43,3 na régua v3 (era 67,7 na v2, que saiu de uso). Portão falhando: Ação central. Faixa: revisar. 1 avaliador às cegas. Justificativas, as duas frases obrigatórias e as suposições de cada avaliador: `portfolio/scores/2026-11-19/` (`paperclip-palace.1.md`).
+
+| Critério | Nota | Notas dos avaliadores |
+|---|---|---|
+| Ícone e título | 2 | 2 |
+| Gênero e momento (portão ≥ 1) | 1 | 1 |
+| Ação central (portão ≥ 2) | 1 | 1 |
+| Servidor vazio (portão ≥ 2) | 3 | 3 |
+| Motivo para voltar | 2 | 2 |
+| Social | 3 | 3 |
+| Profundidade por custo | 1 | 1 |
+| Desejo de gasto | 2 | 2 |
+| Risco de execução (portão ≥ 1) | 1 | 1 |
+
+As notas da régua v2 seguem abaixo como histórico; não valem mais para decidir.
+
 Critérios v2, primeira nota às cegas, de 2026-11-18 (agente novo, só com o conceito e as âncoras). Nota 67,7: aquisição 20,0 de 30, retenção 34,3 de 45, receita 13,3 de 25. Os três portões passam. Faixa de revisar, 2,3 abaixo do corte. O proponente não deu nota.
 
 | Critério | Nota às cegas | Justificativa do avaliador |
@@ -135,3 +164,5 @@ Adopt Me, Murder Mystery 2 e Grow a Garden como prova de demanda por troca são 
 ## Decisão
 
 2026-11-18: proposta pelo `/idea-new` (tema livre, com o ícone como ponto de partida). Primeira nota às cegas: 67,7, faixa de revisar.
+
+2026-11-19: critérios v3 (auditoria da v2 em `portfolio/audits/2026-11-19-scoring-audit.md`). Nova nota às cegas: 43,3, faixa: revisar; portão: Ação central. A nota agora escolhe quem ganha teste de brinquedo, não protótipo.

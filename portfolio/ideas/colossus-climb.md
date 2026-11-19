@@ -10,12 +10,23 @@ requirements:
   original: yes
   allAges: yes
   audience16: yes
+  noFreeChat: yes
   languages: yes
   mobileFirst: yes
   noPaidRandom: yes
   serverAuthority: yes
   artFeasible: yes
 scores:
+  icon: 2
+  genre: 1
+  action: 3
+  emptyServer: 2
+  comeBack: 2
+  social: 3
+  depthCost: 1
+  spend: 2
+  execution: 0
+scoresV2:
   icon: 2
   shareable: 2
   market: 2
@@ -101,6 +112,24 @@ Servidor manda: posição do colosso, quedas, parafusos e recompensa decididos n
 
 ## Notas
 
+### Critérios v3 (2026-11-19)
+
+Nota 45,8 na régua v3 (era 70,0 na v2, que saiu de uso). Portão falhando: Risco de execução. Faixa: revisar. 3 avaliadores às cegas, mediana por critério. Justificativas, as duas frases obrigatórias e as suposições de cada avaliador: `portfolio/scores/2026-11-19/` (`colossus-climb.1.md`, `colossus-climb.2.md`, `colossus-climb.3.md`).
+
+| Critério | Nota | Notas dos avaliadores |
+|---|---|---|
+| Ícone e título | 2 | 2 / 2 / 2 |
+| Gênero e momento (portão ≥ 1) | 1 | 2 / 1 / 1 |
+| Ação central (portão ≥ 2) | 3 | 3 / 3 / 3 |
+| Servidor vazio (portão ≥ 2) | 2 | 2 / 2 / 2 |
+| Motivo para voltar | 2 | 2 / 2 / 2 |
+| Social | 3 | 3 / 3 / 3 |
+| Profundidade por custo | 1 | 1 / 1 / 1 |
+| Desejo de gasto | 2 | 2 / 2 / 2 |
+| Risco de execução (portão ≥ 1) | 0 | 0 / 0 / 0 |
+
+As notas da régua v2 seguem abaixo como histórico; não valem mais para decidir.
+
 Critérios v2, primeira nota às cegas, de 2026-11-18 (agente novo, só com o conceito e as âncoras). Nota 70,0: aquisição 20,0 de 30, retenção 33,3 de 45, receita 16,7 de 25. Os três portões passam. Faixa de protótipo, exatamente no corte. O proponente não deu nota.
 
 | Critério | Nota às cegas | Justificativa do avaliador |
@@ -135,3 +164,5 @@ Ressalvas do avaliador:
 ## Decisão
 
 2026-11-18: proposta pelo `/idea-new` (tema livre). Primeira nota às cegas: 70,0, faixa de protótipo.
+
+2026-11-19: critérios v3 (auditoria da v2 em `portfolio/audits/2026-11-19-scoring-audit.md`). Nova nota às cegas: 45,8, faixa: revisar; portão: Risco de execução. A nota agora escolhe quem ganha teste de brinquedo, não protótipo.
