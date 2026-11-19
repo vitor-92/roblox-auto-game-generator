@@ -1,0 +1,39 @@
+﻿{
+    "questionnaireId":  "11eea9da-440e-71f9-e711-332173766612",
+    "sections":  [
+                     {
+                         "section":  "Which of the below would best describe your app? Please note that when answering questions about your app, advertising content should not be considered.\n",
+                         "questions":  [
+                                           {
+                                               "id":  "5fb74487-3593-db35-6068-573f0fbf34fb",
+                                               "text":  "Which of the below would best describe your app? Please note that when answering questions about your app, advertising content should not be considered.\n",
+                                               "type":  "RadioButtonQuestion",
+                                               "parent":  "",
+                                               "options":  [
+                                                               {
+                                                                   "id":  "11361461-f123-c9e8-8d25-59bf508a5b6e",
+                                                                   "text":  "Game\n",
+                                                                   "followUps":  [
+
+                                                                                 ]
+                                                               },
+                                                               {
+                                                                   "id":  "cee6d2e0-8b28-6bc3-a803-cad77d80037d",
+                                                                   "text":  "Social or Communication\n",
+                                                                   "followUps":  [
+
+                                                                                 ]
+                                                               },
+                                                               {
+                                                                   "id":  "ee2239df-dee1-895e-7b6a-d7e0a66e2e46",
+                                                                   "text":  "All Other App Types\n",
+                                                                   "followUps":  [
+
+                                                                                 ]
+                                                               }
+                                                           ]
+                                           }
+                                       ]
+                     }
+                 ]
+}
