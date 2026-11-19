@@ -411,4 +411,21 @@ return {
 		pt = "Nenhum peixe escapou aqui",
 		es = "Ningún pez escapó aquí",
 	},
+	-- Simulator HUD
+	swap_button = { en = "SWAP", pt = "TROCAR", es = "CAMBIAR" },
+	role_info_bait = {
+		en = "YOU: BAIT · rod: {partner}",
+		pt = "VOCÊ: ISCA · vara: {partner}",
+		es = "TÚ: CARNADA · caña: {partner}",
+	},
+	role_info_rod = {
+		en = "YOU: ROD · bait: {partner}",
+		pt = "VOCÊ: VARA · isca: {partner}",
+		es = "TÚ: CAÑA · carnada: {partner}",
+	},
+	stats_short = {
+		en = "🐟 {caught}   📖 {codex}/{total}   📶 {ping}",
+		pt = "🐟 {caught}   📖 {codex}/{total}   📶 {ping}",
+		es = "🐟 {caught}   📖 {codex}/{total}   📶 {ping}",
+	},
 }

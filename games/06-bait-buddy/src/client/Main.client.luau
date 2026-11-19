@@ -653,18 +653,29 @@ local function style(object: Instance)
 		if object.BackgroundTransparency < 0.9 then
 			local outline = Instance.new("UIStroke")
 			outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-			outline.Color = grey(20)
-			outline.Transparency = 0.45
-			outline.Thickness = 2
+			outline.Color = grey(15)
+			outline.Thickness = 3
 			outline.Parent = object
 			local gloss = Instance.new("UIGradient")
-			gloss.Color = ColorSequence.new(grey(255), grey(205))
+			gloss.Color = ColorSequence.new(grey(255), grey(190))
 			gloss.Rotation = 90
 			gloss.Parent = object
 		end
+		if object.Text ~= "" or object.TextColor3 == grey(255) then
+			object.TextColor3 = grey(255)
+			local textOutline = Instance.new("UIStroke")
+			textOutline.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+			textOutline.Color = grey(10)
+			textOutline.Thickness = 2
+			textOutline.Parent = object
+		end
 	elseif object:IsA("TextLabel") then
 		if object.TextColor3 == grey(255) then
-			object.TextStrokeTransparency = 0.55
+			local textOutline = Instance.new("UIStroke")
+			textOutline.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+			textOutline.Color = grey(10)
+			textOutline.Thickness = 2
+			textOutline.Parent = object
 		end
 	elseif object:IsA("Frame") or object:IsA("ScrollingFrame") then
 		if object.Parent == gui and object.BackgroundTransparency < 0.5 then
@@ -699,7 +710,7 @@ local function makeButton(position: UDim2, size: UDim2, textSize: number): TextB
 	local button = Instance.new("TextButton")
 	button.BackgroundColor3 = Color3.fromRGB(255, 210, 70)
 	button.BorderSizePixel = 0
-	button.TextColor3 = grey(25)
+	button.TextColor3 = grey(255)
 	button.Font = Enum.Font.FredokaOne
 	button.TextSize = textSize
 	button.TextWrapped = true
@@ -742,19 +753,96 @@ local function makeBar(position: UDim2, size: UDim2, title: string)
 	return frame, fill, label
 end
 
-local roleButton = makeButton(UDim2.fromOffset(12, 48), UDim2.fromOffset(210, 52), 15)
-local spotButton = makeButton(UDim2.fromOffset(12, 106), UDim2.fromOffset(210, 52), 14)
-spotButton.BackgroundColor3 = Color3.fromRGB(120, 200, 250)
-local leaveButton = makeButton(UDim2.fromOffset(12, 164), UDim2.fromOffset(210, 40), 14)
-leaveButton.BackgroundColor3 = grey(235)
-local lagButton = makeButton(UDim2.fromOffset(12, 210), UDim2.fromOffset(210, 32), 12)
-lagButton.BackgroundColor3 = grey(200)
+-- Simulator layout: a column of big icon buttons on the left, pearls at the
+-- top, catches and records at the top right, the action button bottom right.
+local ICON_SIZE = 78
+
+-- The icon column: a list under the top labels, scaled down on short
+-- screens (a phone held sideways is about 390 points tall).
+local COLUMN_TOP = 156
+local iconColumn = Instance.new("Frame")
+iconColumn.BackgroundTransparency = 1
+iconColumn.Position = UDim2.fromOffset(12, COLUMN_TOP)
+iconColumn.Size = UDim2.fromOffset(ICON_SIZE, 5 * (ICON_SIZE + 10))
+iconColumn.Parent = gui
+local columnLayout = Instance.new("UIListLayout")
+columnLayout.Padding = UDim.new(0, 10)
+columnLayout.SortOrder = Enum.SortOrder.LayoutOrder
+columnLayout.Parent = iconColumn
+local columnScale = Instance.new("UIScale")
+columnScale.Parent = iconColumn
+local function fitColumn()
+	local available = camera.ViewportSize.Y - COLUMN_TOP - 12
+	columnScale.Scale = math.clamp(available / (4 * (ICON_SIZE + 10) + 46), 0.5, 1)
+end
+camera:GetPropertyChangedSignal("ViewportSize"):Connect(fitColumn)
+fitColumn()
+
+-- A square button with an emoji icon and a caption underneath.
+local function makeIconButton(order: number, icon: string, color: Color3): (TextButton, TextLabel)
+	local button = makeButton(UDim2.new(), UDim2.fromOffset(ICON_SIZE, ICON_SIZE), 34)
+	button.LayoutOrder = order
+	button.Parent = iconColumn
+	button.BackgroundColor3 = color
+	button.Text = icon
+	button.TextYAlignment = Enum.TextYAlignment.Top
+	local padding = Instance.new("UIPadding")
+	padding.PaddingTop = UDim.new(0, 6)
+	padding.Parent = button
+	local caption = Instance.new("TextLabel")
+	caption.BackgroundTransparency = 1
+	caption.TextColor3 = grey(255)
+	caption.Font = Enum.Font.FredokaOne
+	caption.TextSize = 13
+	caption.AnchorPoint = Vector2.new(0.5, 1)
+	caption.Position = UDim2.new(0.5, 0, 1, -4)
+	caption.Size = UDim2.new(1, -4, 0, 16)
+	caption.Parent = button
+	return button, caption
+end
+
+local roleButton, roleCaption = makeIconButton(1, "🔄", Color3.fromRGB(170, 100, 240))
+roleCaption.Text = T("swap_button")
+local spotButton, spotCaption = makeIconButton(2, "🗺️", Color3.fromRGB(70, 200, 110))
+local albumButton, albumCaption = makeIconButton(3, "📖", Color3.fromRGB(255, 170, 40))
+albumCaption.Text = T("codex_button")
+local aquariumButton, aquariumCaption = makeIconButton(4, "🐠", Color3.fromRGB(40, 170, 240))
+aquariumCaption.Text = T("aquariums_button")
+local leaveButton = makeButton(UDim2.new(), UDim2.fromOffset(ICON_SIZE * 2 + 10, 36), 13)
+leaveButton.LayoutOrder = 5
+leaveButton.Parent = iconColumn
+leaveButton.BackgroundColor3 = Color3.fromRGB(235, 70, 70)
+
+-- Who you are on the line, and what opens the next spot.
+local roleLabel = makeLabel(UDim2.fromOffset(12, 56), UDim2.fromOffset(230, 30), 15)
+local hintLabel = makeLabel(UDim2.fromOffset(12, 90), UDim2.fromOffset(230, 26), 12)
+local lagButton = makeButton(UDim2.fromOffset(12, 120), UDim2.fromOffset(230, 28), 12)
+lagButton.BackgroundColor3 = grey(150)
 lagButton.Visible = STUDIO
 
-local statsLabel = makeLabel(UDim2.new(1, -262, 0, 48), UDim2.fromOffset(250, 52), 15)
-local recordLabel = makeLabel(UDim2.new(1, -262, 0, 104), UDim2.fromOffset(250, 40), 12)
-local albumButton = makeButton(UDim2.new(1, -262, 0, 148), UDim2.fromOffset(122, 36), 14)
-albumButton.Text = T("codex_button")
+-- Pearls at the top center.
+local pearlPill = makeLabel(UDim2.new(0.5, -80, 0, 6), UDim2.fromOffset(160, 40), 24)
+pearlPill.BackgroundColor3 = Color3.fromRGB(30, 30, 60)
+pearlPill.TextXAlignment = Enum.TextXAlignment.Right
+local pearlPadding = Instance.new("UIPadding")
+pearlPadding.PaddingRight = UDim.new(0, 14)
+pearlPadding.Parent = pearlPill
+local pearlIcon = Instance.new("Frame")
+pearlIcon.BackgroundColor3 = grey(255)
+pearlIcon.BorderSizePixel = 0
+pearlIcon.AnchorPoint = Vector2.new(0, 0.5)
+pearlIcon.Position = UDim2.new(0, 8, 0.5, 0)
+pearlIcon.Size = UDim2.fromOffset(30, 30)
+pearlIcon.Parent = pearlPill
+corner(pearlIcon)
+pearlIcon:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0.5, 0)
+local pearlShine = Instance.new("UIGradient")
+pearlShine.Color = ColorSequence.new(grey(255), Color3.fromRGB(240, 200, 230))
+pearlShine.Rotation = 45
+pearlShine.Parent = pearlIcon
+
+local statsLabel = makeLabel(UDim2.new(1, -262, 0, 56), UDim2.fromOffset(250, 36), 18)
+local recordLabel = makeLabel(UDim2.new(1, -262, 0, 96), UDim2.fromOffset(250, 40), 12)
 -- Offered for a few seconds after a big fish gets away (Shop.revengeNow).
 local revengeButton = makeButton(UDim2.new(0.5, -130, 0, 90), UDim2.fromOffset(260, 44), 15)
 revengeButton.BackgroundColor3 = Color3.fromRGB(255, 120, 90)
@@ -766,15 +854,11 @@ revengeButton.Activated:Connect(function()
 	inputRemote:FireServer("shop", "revengeNow", "escape")
 end)
 
-local aquariumButton = makeButton(UDim2.new(1, -134, 0, 148), UDim2.fromOffset(122, 36), 12)
-aquariumButton.Text = T("aquariums_button")
-aquariumButton.BackgroundColor3 = Color3.fromRGB(120, 220, 250)
-
 local joinButtons = {}
 for index = 1, 3 do
 	local button =
-		makeButton(UDim2.new(1, -262, 0, 190 + (index - 1) * 46), UDim2.fromOffset(250, 40), 14)
-	button.BackgroundColor3 = Color3.fromRGB(150, 240, 150)
+		makeButton(UDim2.new(1, -262, 0, 142 + (index - 1) * 46), UDim2.fromOffset(250, 40), 14)
+	button.BackgroundColor3 = Color3.fromRGB(60, 200, 90)
 	button.Visible = false
 	table.insert(joinButtons, button)
 end
@@ -801,16 +885,18 @@ toast.Visible = false
 local help = makeLabel(UDim2.new(0.5, -230, 1, -160), UDim2.fromOffset(460, 60), 15)
 
 local actionButton = Instance.new("TextButton")
-actionButton.BackgroundColor3 = grey(20)
+actionButton.BackgroundColor3 = Color3.fromRGB(60, 200, 90)
 actionButton.BackgroundTransparency = 0.3
 actionButton.BorderSizePixel = 0
 actionButton.TextColor3 = grey(255)
 actionButton.Font = Enum.Font.FredokaOne
 actionButton.TextSize = 26
-actionButton.Position = UDim2.new(1, -176, 1, -136)
-actionButton.Size = UDim2.fromOffset(160, 120)
+actionButton.TextWrapped = true
+actionButton.Position = UDim2.new(1, -172, 1, -172)
+actionButton.Size = UDim2.fromOffset(150, 150)
 actionButton.Parent = gui
 corner(actionButton)
+actionButton:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0.5, 0)
 
 -- Album panel: every species, caught or not.
 local albumPanel = Instance.new("ScrollingFrame")
@@ -872,7 +958,7 @@ local function refreshAlbum()
 		local entry = progress and progress.album[species.id]
 		if entry then
 			cell.BackgroundColor3 = rgb(species.color)
-			cell.TextColor3 = grey(15)
+			cell.TextColor3 = grey(255)
 			cell.Text = T("codex_cell", {
 				name = species.name,
 				rarity = T("rarity_" .. Progress.rarity(species.id, "normal")),
@@ -899,7 +985,7 @@ local visitPanel = Instance.new("Frame")
 visitPanel.BackgroundColor3 = grey(25)
 visitPanel.BackgroundTransparency = 0.1
 visitPanel.BorderSizePixel = 0
-visitPanel.Position = UDim2.new(1, -262, 0, 190)
+visitPanel.Position = UDim2.new(0, ICON_SIZE + 24, 0.5, -60)
 visitPanel.Size = UDim2.fromOffset(250, 0)
 visitPanel.AutomaticSize = Enum.AutomaticSize.Y
 visitPanel.Visible = false
@@ -962,7 +1048,7 @@ closeButton.BackgroundColor3 = grey(240)
 closeButton.BorderSizePixel = 0
 closeButton.Font = Enum.Font.FredokaOne
 closeButton.TextSize = 14
-closeButton.TextColor3 = grey(25)
+closeButton.TextColor3 = grey(255)
 closeButton.AnchorPoint = Vector2.new(1, 0)
 closeButton.Position = UDim2.new(1, -8, 0, 8)
 closeButton.Size = UDim2.fromOffset(94, 36)
@@ -975,7 +1061,7 @@ decorButton.BackgroundColor3 = Color3.fromRGB(150, 240, 150)
 decorButton.BorderSizePixel = 0
 decorButton.Font = Enum.Font.FredokaOne
 decorButton.TextSize = 14
-decorButton.TextColor3 = grey(25)
+decorButton.TextColor3 = grey(255)
 decorButton.AnchorPoint = Vector2.new(1, 0)
 decorButton.Position = UDim2.new(1, -110, 0, 8)
 decorButton.Size = UDim2.fromOffset(200, 36)
@@ -1066,11 +1152,7 @@ local function refreshDecor()
 		local row = decorRows[item.id]
 		local name = T("decor_" .. item.id)
 		row.BackgroundColor3 = rgb(item.color)
-		row.TextColor3 = if item.id == "bg_night"
-				or item.id == "paint_galaxy"
-				or item.id == "bg_aurora"
-			then grey(255)
-			else grey(20)
+		row.TextColor3 = grey(255)
 		if not owned[item.id] then
 			local product = Shop.PRODUCTS[Shop.productFor(item.id) or ""]
 			row.Text = if item.exclusive
@@ -1462,7 +1544,7 @@ local function openVisitList()
 		button.BorderSizePixel = 0
 		button.Font = Enum.Font.FredokaOne
 		button.TextSize = 14
-		button.TextColor3 = grey(25)
+		button.TextColor3 = grey(255)
 		button.Size = UDim2.new(1, 0, 0, 36)
 		button.Text = if other == player then T("my_aquarium") else other.DisplayName
 		button.ZIndex = 13
@@ -1968,8 +2050,8 @@ end)
 
 local function updateHud()
 	local partner = if partnerName ~= "" then partnerName else T("robot")
-	roleButton.Text =
-		T(if myRole == "bait" then "role_button_bait" else "role_button_rod", { partner = partner })
+	roleLabel.Text =
+		T(if myRole == "bait" then "role_info_bait" else "role_info_rod", { partner = partner })
 	leaveButton.Visible = partnerName ~= ""
 	leaveButton.Text = T("leave_button", { name = partnerName })
 	lagButton.Text = T("fake_lag", { ms = Net.LAG_STEPS[lagIndex] })
@@ -1977,12 +2059,10 @@ local function updateHud()
 	local spot = currentSpot()
 	local nextSpot = spot % #Fishing.SPOTS + 1
 	local nextOpen = progress and progress.open[nextSpot]
-	spotButton.Text = T("spot_button", {
-		spot = spotName(spot),
-		hint = if nextOpen
-			then T("spot_go_to", { spot = spotName(nextSpot) })
-			else lockedHint(nextSpot),
-	})
+	spotCaption.Text = spotName(spot)
+	hintLabel.Text = if nextOpen
+		then T("spot_go_to", { spot = spotName(nextSpot) })
+		else lockedHint(nextSpot)
 	applyLook(spot)
 
 	local slot = 0
@@ -2024,13 +2104,13 @@ local function updateHud()
 		breathFrame.Visible, tensionFrame.Visible, lineFrame.Visible = false, false, false
 		return
 	end
-	statsLabel.Text = T("stats", {
+	statsLabel.Text = T("stats_short", {
 		caught = if progress then progress.caught else latest.caught,
 		codex = if progress then Progress.codexCount(progress) else 0,
 		total = Progress.CODEX_TOTAL,
-		pearls = if progress then progress.pearls or 0 else 0,
 		ping = math.floor(rtt * 1000),
 	})
+	pearlPill.Text = tostring(if progress then progress.pearls or 0 else 0)
 
 	local hooked = latest.phase == "hooked"
 	breathFrame.Visible = latest.phase == "free"
