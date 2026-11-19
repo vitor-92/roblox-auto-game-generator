@@ -278,6 +278,23 @@ inputRemote.OnServerEvent:Connect(function(player: Player, kind: any, a: any, b:
 			sendProgress(player)
 		end
 		return
+	elseif kind == "paint" then
+		local data = PlayerData.get(player)
+		if
+			data
+			and typeof(a) == "string"
+			and #a < 32
+			and typeof(b) == "string"
+			and Decor.byId[b]
+		then
+			local result = Decor.paint(data, a, b)
+			if result == "painted" then
+				Telemetry.event(player, "fish_paint_" .. b)
+			end
+			eventRemote:FireClient(player, "decorResult", { id = b, result = result })
+			sendProgress(player)
+		end
+		return
 	elseif kind == "visit" then
 		local owner = if userIdArg(a) then byUserId[a] else nil
 		if owner then

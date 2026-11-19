@@ -749,6 +749,7 @@ decorHeader.LayoutOrder = 0
 decorHeader.ZIndex = 31
 decorHeader.Parent = decorPanel
 local decorRows: { [string]: TextButton } = {}
+local paintMode: string? = nil -- paint picked, waiting for a tap on a fish
 for order, item in Decor.ITEMS do
 	local row = Instance.new("TextButton")
 	row.LayoutOrder = order
@@ -766,7 +767,11 @@ for order, item in Decor.ITEMS do
 			and progress.decor
 			and progress.decor.owned
 			and progress.decor.owned[item.id]
-		if owned then
+		if owned and item.kind == "paint" then
+			paintMode = item.id
+			decorPanel.Visible = false
+			showToast(T("paint_pick", { name = T("decor_" .. item.id) }), 3)
+		elseif owned then
 			inputRemote:FireServer("decor", item.id)
 		elseif item.exclusive then
 			showToast(
@@ -791,12 +796,17 @@ local function refreshDecor()
 		local row = decorRows[item.id]
 		local name = T("decor_" .. item.id)
 		row.BackgroundColor3 = rgb(item.color)
-		row.TextColor3 = if item.id == "bg_night" then grey(255) else grey(20)
+		row.TextColor3 = if item.id == "bg_night" or item.id == "paint_galaxy"
+			then grey(255)
+			else grey(20)
 		if not owned[item.id] then
 			row.Text = if item.exclusive
 				then T("decor_exclusive", { name = name, spot = spotName(item.exclusive) })
 				else T("decor_price", { name = name, price = item.price })
 			row.BackgroundTransparency = 0.45
+		elseif item.kind == "paint" then
+			row.Text = T("decor_paint_use", { name = name })
+			row.BackgroundTransparency = 0
 		elseif item.kind == "background" then
 			row.Text = T(
 				if decor.background == item.id then "decor_bg_used" else "decor_bg_use",
@@ -824,7 +834,7 @@ tankEmpty.ZIndex = 22
 tankEmpty.Parent = tankPanel
 
 type TankFish = {
-	body: Frame,
+	body: GuiObject,
 	tail: Frame,
 	label: TextLabel,
 	width: number,
@@ -901,8 +911,12 @@ local function showTank(view)
 		if species then
 			local fishWidth = (FISH_WIDTH[species.size] or 50)
 				* (if entry.variant == "giant" then 1.3 else 1)
-			local body = Instance.new("Frame")
-			body.BackgroundColor3 = rgb(species.color)
+			local paint = entry.paint and Decor.byId[entry.paint]
+			-- A button so the owner can tap a fish to paint it.
+			local body = Instance.new("TextButton")
+			body.Text = ""
+			body.AutoButtonColor = false
+			body.BackgroundColor3 = if paint then grey(255) else rgb(species.color)
 			body.BorderSizePixel = 0
 			body.Size = UDim2.fromOffset(fishWidth * species.stretch, fishWidth * 0.55)
 			body.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -911,6 +925,26 @@ local function showTank(view)
 			local round = Instance.new("UICorner")
 			round.CornerRadius = UDim.new(0.5, 0)
 			round.Parent = body
+			if paint then
+				local keypoints = {}
+				for step, color in paint.colors do
+					table.insert(
+						keypoints,
+						ColorSequenceKeypoint.new((step - 1) / (#paint.colors - 1), rgb(color))
+					)
+				end
+				local gradient = Instance.new("UIGradient")
+				gradient.Color = ColorSequence.new(keypoints)
+				gradient.Rotation = 30
+				gradient.Parent = body
+			end
+			local speciesId = entry.species
+			body.Activated:Connect(function()
+				if paintMode and tankOwner == player.UserId then
+					inputRemote:FireServer("paint", speciesId, paintMode)
+					paintMode = nil
+				end
+			end)
 			if entry.variant == "shiny" then
 				local glow = Instance.new("UIStroke")
 				glow.Color = Color3.fromRGB(255, 230, 120)
@@ -918,7 +952,7 @@ local function showTank(view)
 				glow.Parent = body
 			end
 			local tail = Instance.new("Frame")
-			tail.BackgroundColor3 = rgb(species.fin)
+			tail.BackgroundColor3 = rgb(if paint then paint.fin else species.fin)
 			tail.BorderSizePixel = 0
 			tail.Size = UDim2.fromOffset(fishWidth * 0.32, fishWidth * 0.4)
 			tail.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -1016,6 +1050,7 @@ end)
 closeButton.Activated:Connect(function()
 	tankPanel.Visible = false
 	decorPanel.Visible = false
+	paintMode = nil
 	clearTank()
 end)
 
@@ -1410,9 +1445,14 @@ eventRemote.OnClientEvent:Connect(function(kind, payload, extra)
 		end
 	elseif kind == "decorResult" then
 		local key = ({
-			bought = "decor_bought",
+			bought = if string.sub(payload.id, 1, 6) == "paint_"
+				then "paint_bought"
+				else "decor_bought",
 			poor = "decor_poor",
 			full = "decor_full",
+			painted = "paint_done",
+			cleared = "paint_cleared",
+			not_shown = "paint_not_shown",
 		})[payload.result]
 		if key then
 			showToast(T(key, { name = T("decor_" .. payload.id) }), 2)

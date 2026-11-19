@@ -346,4 +346,38 @@ return {
 		pt = "Lanterna do Abismo",
 		es = "Linterna del Abismo",
 	},
+	-- Fish paints
+	decor_paint_neon = { en = "Neon paint", pt = "Tinta neon", es = "Pintura neón" },
+	decor_paint_gold = { en = "Gold paint", pt = "Tinta dourada", es = "Pintura dorada" },
+	decor_paint_galaxy = { en = "Galaxy paint", pt = "Tinta galáxia", es = "Pintura galaxia" },
+	decor_paint_use = {
+		en = "{name} · tap, then tap a fish",
+		pt = "{name} · toque e depois toque num peixe",
+		es = "{name} · toca y luego toca un pez",
+	},
+	paint_bought = {
+		en = "Bought: {name}! Tap it, then tap a fish",
+		pt = "Comprado: {name}! Toque nela e depois num peixe",
+		es = "¡Comprado: {name}! Tócala y luego toca un pez",
+	},
+	paint_pick = {
+		en = "Tap a fish to paint it ({name})",
+		pt = "Toque num peixe para pintar ({name})",
+		es = "Toca un pez para pintarlo ({name})",
+	},
+	paint_done = {
+		en = "Painted with {name}!",
+		pt = "Pintado com {name}!",
+		es = "¡Pintado con {name}!",
+	},
+	paint_cleared = {
+		en = "{name} removed",
+		pt = "{name} removida",
+		es = "{name} quitada",
+	},
+	paint_not_shown = {
+		en = "Only fish in your tank can be painted",
+		pt = "Só dá para pintar peixes do seu aquário",
+		es = "Solo se pueden pintar peces de tu acuario",
+	},
 }

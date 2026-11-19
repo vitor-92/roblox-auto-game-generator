@@ -345,4 +345,37 @@ return function(test: (name: string, body: () -> ()) -> ())
 		local old = { album = {}, best = {}, escaped = {}, caught = 0, pearls = 40 }
 		assert(Decor.buy(old, "kelp") == "bought", "old profiles work")
 	end)
+
+	test("paints: bought once, put on fish on display, add beauty", function()
+		local data = Progress.template()
+		local pier = Species.ofSpot(1)
+		Progress.catch(data, 1, fakeFish(pier[1].id, pier[1].size, 1))
+		Progress.catch(data, 1, fakeFish(pier[2].id, pier[2].size, 2))
+		Aquarium.afterCatch(data, pier[1].id)
+		local first, second = pier[1].id, pier[2].id
+		assert(Decor.paint(data, first, "paint_gold") == "not_owned", "buy first")
+		data.pearls = 500
+		assert(Decor.buy(data, "paint_gold") == "bought" and data.pearls == 350, "pays the price")
+		assert(#data.decor.shown == 0, "a paint is not an ornament")
+		assert(Decor.use(data, "paint_gold") == "pick_fish", "use asks for a fish")
+		assert(Decor.paint(data, second, "paint_gold") == "not_shown", "only fish on display")
+		assert(Decor.paint(data, first, "kelp") == "unknown", "kelp is not a paint")
+		assert(Decor.paint(data, first, "paint_gold") == "painted", "painted")
+		Aquarium.init(Progress, Decor)
+		local plain = Aquarium.beauty(data) - 1
+		assert(Aquarium.view(data).fish[1].paint == "paint_gold", "visitors see the paint")
+		assert(
+			Decor.grant(data, "paint_galaxy") and not Decor.grant(data, "paint_galaxy"),
+			"shop grants once"
+		)
+		assert(Decor.paint(data, first, "paint_galaxy") == "painted", "repaint")
+		assert(Aquarium.beauty(data) == plain + 2, "galaxy adds 2")
+		Aquarium.toggle(data, first)
+		assert(Aquarium.beauty(data) == 0, "off display counts nothing")
+		Aquarium.toggle(data, first)
+		assert(Decor.paintOf(data, first) == "paint_galaxy", "paint kept when shown again")
+		assert(Decor.paint(data, first, "paint_galaxy") == "cleared", "same paint takes it off")
+		assert(Aquarium.beauty(data) == plain, "back to plain")
+		Aquarium.init(Progress)
+	end)
 end

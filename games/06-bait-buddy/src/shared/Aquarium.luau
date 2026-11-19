@@ -130,6 +130,7 @@ function Aquarium.view(data)
 			variant = slot.variant,
 			kg = if entry then entry.bestKg else 0,
 			rarity = Progress.rarity(slot.species, slot.variant),
+			paint = if Decor then Decor.paintOf(data, slot.species) else nil,
 		})
 	end
 	return {
