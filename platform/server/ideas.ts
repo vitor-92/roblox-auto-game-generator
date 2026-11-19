@@ -3,7 +3,7 @@
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Criteria, Idea, IdeaVerdict, PillarScore } from "../shared/types.js";
+import type { Criteria, Idea, IdeaVerdict, PillarScore, ToyStatus } from "../shared/types.js";
 import { ROOT } from "./repo.js";
 
 // Minimal front matter: "key: value" lines, and one level of nested maps
@@ -93,6 +93,17 @@ export function judgeIdea(
   return "review";
 }
 
+// Toy test state from the "Teste de brinquedo" section: a result line that
+// says it passed or not, else whether a toy under toys/ is described.
+export function toyStatus(body: string): ToyStatus {
+  const section = /##\s+Teste de brinquedo\s*\r?\n([\s\S]*?)(?=\r?\n##\s|$)/.exec(body)?.[1] ?? "";
+  const results = section.match(/Resultado[^\n]*/gi) ?? [];
+  const last = results[results.length - 1] ?? "";
+  if (/n[ãa]o passou|reprovad/i.test(last)) return "failed";
+  if (/passou/i.test(last)) return "passed";
+  return /toys\//.test(section) ? "built" : "none";
+}
+
 export function parseIdea(criteria: Criteria, file: string, markdown: string): Idea {
   const { data, body } = frontMatter(markdown);
   const requirements = (data.requirements ?? {}) as Record<string, boolean>;
@@ -129,6 +140,7 @@ export function parseIdea(criteria: Criteria, file: string, markdown: string): I
     viability: data.viability ? String(data.viability) : null,
     prediction,
     verdict: judgeIdea(criteria, score, failed, failedGates),
+    toy: toyStatus(body),
     body,
   };
 }

@@ -96,24 +96,12 @@ export async function gameDetail(slotId: string, days: number): Promise<GameDeta
 // fresh agent, updating the idea file and recording the decision.
 const NEW_IDEA_PROMPT = "/idea-new";
 
-// What to do with an idea: a prompt for the next step, or null.
-export function ideaPrompt(idea: Idea, criteria: ReturnType<typeof readCriteria>, freeSlots: string[]): string | null {
-  if (idea.status === "rejected") return null;
-  // A game already in a slot needs no "start the prototype" prompt, but a weak
-  // score still deserves a review of its concept.
-  if (idea.status === "prototype" && idea.verdict === "prototype") return null;
-  if (idea.status === "chosen") {
-    // Chosen by the user after its toy test: build the first playable milestone.
-    return `Construa o protótipo de ${idea.name} (portfolio/ideas/${idea.file}, escolhida): use um slot empty ou dead de portfolio/slots.json ou crie um universo novo (regra no CLAUDE.md); monte games/<nn>-${idea.id}/ a partir de toys/${idea.id}/, com PLAN.md, STATE.md, testes e o M1 jogável; registre o slot e publique como versão salva.`;
-  }
-  if (idea.verdict === "blocked") {
-    const names = idea.failedRequirements.map((id) => criteria.requirements.find((r) => r.id === id)?.name ?? id);
-    return `/idea-review ${idea.id} requisito falhando: ${names.join(", ")}`;
-  }
-  if (idea.verdict === "prototype") {
-    // Since criteria v3 the top band earns a toy test, not a prototype.
-    return `Faça o teste de brinquedo de ${idea.name} (portfolio/CRITERIA.md, "Teste de brinquedo"): só a ação de 30 segundos de portfolio/ideas/${idea.file}, em formas cinzas, em toys/${idea.id}/, pronta para eu jogar 20 minutos no celular. Sem loja, sem progressão, sem slot novo. Registre o resultado na ficha.`;
-  }
+function prototypePrompt(idea: Idea, chosenNow: boolean): string {
+  const choose = chosenNow ? `Escolhi ${idea.name} para protótipo: mude o status para chosen em portfolio/ideas/${idea.file} e registre a decisão. Depois construa` : `Construa`;
+  return `${choose} o protótipo de ${idea.name} (portfolio/ideas/${idea.file}, escolhida): use um slot empty ou dead de portfolio/slots.json ou crie um universo novo (regra no CLAUDE.md); monte games/<nn>-${idea.id}/ a partir de toys/${idea.id}/, com PLAN.md, STATE.md, testes e o M1 jogável; registre o slot e publique como versão salva.`;
+}
+
+function reviewPrompt(idea: Idea, criteria: ReturnType<typeof readCriteria>): string {
   if (idea.failedGates.length > 0) return `/idea-review ${idea.id} ${idea.failedGates.join(" e ").toLowerCase()}`;
   // Focus on the criteria losing the most points (weight x distance to the
   // most a concept can score on paper).
@@ -125,14 +113,44 @@ export function ideaPrompt(idea: Idea, criteria: ReturnType<typeof readCriteria>
   return `/idea-review ${idea.id} ${weakest.join(" e ")}`;
 }
 
-export function ideasOverview(): IdeasOverview & { prompts: Record<string, string | null> } {
+// The next steps for an idea, in order. The panel shows the first one the
+// user has not marked done, so marking a step done reveals the next; once
+// Claude has done the work, the idea file changes and the list starts later.
+export function ideaSteps(idea: Idea, criteria: ReturnType<typeof readCriteria>, _freeSlots: string[]): string[] {
+  if (idea.status === "rejected") return [];
+  // A game already in a slot is followed from its game page.
+  if (idea.status === "prototype") return [];
+  if (idea.status === "chosen") return [prototypePrompt(idea, false)];
+  if (idea.verdict === "blocked") {
+    const names = idea.failedRequirements.map((id) => criteria.requirements.find((r) => r.id === id)?.name ?? id);
+    return [`/idea-review ${idea.id} requisito falhando: ${names.join(", ")}`];
+  }
+  if (idea.verdict === "prototype" || idea.toy !== "none") {
+    // Since criteria v3 the top band earns a toy test, and the test decides.
+    const toy = `Faça o teste de brinquedo de ${idea.name} (portfolio/CRITERIA.md, "Teste de brinquedo"): só a ação de 30 segundos de portfolio/ideas/${idea.file}, em formas cinzas, em toys/${idea.id}/, pronta para eu jogar 20 minutos no celular. Sem loja, sem progressão, sem slot novo. Registre o resultado na ficha.`;
+    const result = `Joguei o brinquedo de ${idea.name} (toys/${idea.id}/). Como foi: [escreva aqui quanto tempo jogou, se quis continuar, se os controles responderam, o que travou ou deu erro]. Registre o resultado na seção "Teste de brinquedo" de portfolio/ideas/${idea.file} pela regra de portfolio/CRITERIA.md (passou: ação central vai a 4) e rode /idea-review ${idea.id} com o que o teste mostrou.`;
+    const failed = `O brinquedo de ${idea.name} não passou (portfolio/ideas/${idea.file}). Diga se vale mudar a ação central e testar de novo, ou recomende descartar, com o motivo e o que vale guardar como tema.`;
+    if (idea.toy === "failed") return [failed];
+    if (idea.toy === "passed") return [prototypePrompt(idea, true)];
+    if (idea.toy === "built") return [result, prototypePrompt(idea, true)];
+    return [toy, result, prototypePrompt(idea, true)];
+  }
+  return [reviewPrompt(idea, criteria)];
+}
+
+// The first step, or null (kept for callers that want one prompt).
+export function ideaPrompt(idea: Idea, criteria: ReturnType<typeof readCriteria>, freeSlots: string[]): string | null {
+  return ideaSteps(idea, criteria, freeSlots)[0] ?? null;
+}
+
+export function ideasOverview(): IdeasOverview & { prompts: Record<string, string[]> } {
   const criteria = readCriteria();
   const ideas = readIdeas();
   const freeSlots = readSlots()
     .filter((slot) => slot.status === "empty" || slot.status === "dead")
     .map((slot) => slot.slot);
-  const prompts: Record<string, string | null> = {};
-  for (const idea of ideas) prompts[idea.id] = ideaPrompt(idea, criteria, freeSlots);
+  const prompts: Record<string, string[]> = {};
+  for (const idea of ideas) prompts[idea.id] = ideaSteps(idea, criteria, freeSlots);
   return { criteria, ideas, freeSlots, newIdeaPrompt: NEW_IDEA_PROMPT, prompts };
 }
 

@@ -10,7 +10,7 @@ async function get<T>(path: string): Promise<T> {
 export const api = {
   portfolio: () => get<PortfolioOverview>("/api/portfolio"),
   game: (slot: string, days: number) => get<GameDetail>(`/api/games/${slot}?days=${days}`),
-  ideas: () => get<IdeasOverview & { prompts: Record<string, string | null> }>("/api/ideas"),
+  ideas: () => get<IdeasOverview & { prompts: Record<string, string[]> }>("/api/ideas"),
   knowledge: () => get<Knowledge>("/api/knowledge"),
   setIdeaStatus: async (id: string, status: "rejected" | "candidate", reason: string) => {
     const response = await fetch(`/api/ideas/${id}/status`, {

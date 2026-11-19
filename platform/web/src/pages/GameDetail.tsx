@@ -142,7 +142,7 @@ export function GameDetail({ slot }: { slot: string }) {
               description={`${recommendation.title}. ${recommendation.reason}`}
             />
             <CardBody>
-              <PromptBox prompt={recommendation.prompt} id={game.slot.slot} />
+              <PromptBox steps={recommendation.steps} id={game.slot.slot} />
             </CardBody>
           </Card>
 

@@ -120,7 +120,7 @@ export function Overview({ data }: { data: PortfolioOverview }) {
             </p>
           </div>
           <CardBody>
-            <PromptBox prompt={focus.recommendation.prompt} id={`focus-${focus.slot.slot}`} />
+            <PromptBox steps={focus.recommendation.steps} id={`focus-${focus.slot.slot}`} />
           </CardBody>
         </Card>
       )}

@@ -68,7 +68,8 @@ export interface Recommendation {
   verdict: Verdict;
   title: string;
   reason: string;
-  prompt: string;
+  prompt: string; // the first of steps
+  steps: string[]; // prompts in order; the panel shows the first one not marked done
   priority: number; // higher = more urgent for the portfolio focus
 }
 
@@ -118,6 +119,9 @@ export interface PillarScore {
 // "blocked": a hard requirement failed; otherwise by score thresholds.
 export type IdeaVerdict = "prototype" | "review" | "discard" | "blocked";
 
+// Where the idea's toy test stands, read from its "Teste de brinquedo" section.
+export type ToyStatus = "none" | "built" | "passed" | "failed";
+
 export interface Idea {
   file: string;
   id: string;
@@ -137,6 +141,7 @@ export interface Idea {
   viability: string | null; // A, B or C; ordering only, not part of the score
   prediction: Record<string, string>;
   verdict: IdeaVerdict;
+  toy: ToyStatus;
   body: string;
 }
 

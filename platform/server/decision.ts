@@ -36,12 +36,27 @@ export function urgentBugs(state: GameState | null): string[] {
   return (state?.bugs ?? []).filter((bug) => !/^baixo\b/i.test(bug));
 }
 
+type Draft = Omit<Recommendation, "steps"> & { steps?: string[] };
+
+// What to do next, plus the prompts after it: the panel shows the first step
+// the user has not marked done.
 export function decide(
   slot: Slot,
   state: GameState | null,
   summary: MetricsSummary | null,
   rules: Rules,
 ): Recommendation {
+  const draft = decideDraft(slot, state, summary, rules);
+  const steps = draft.steps ?? [draft.prompt];
+  return { ...draft, prompt: steps[0], steps };
+}
+
+function decideDraft(
+  slot: Slot,
+  state: GameState | null,
+  summary: MetricsSummary | null,
+  rules: Rules,
+): Draft {
   const name = slot.game ?? slot.slot;
   const id = slot.slot;
 
@@ -77,7 +92,10 @@ export function decide(
       };
     }
     const task = nextTask(state);
+    // One step per open task, in the order of STATE.md.
+    const open = (state?.tasks ?? []).filter((entry) => !entry.done).slice(0, 5);
     return {
+      steps: open.length > 0 ? open.map((entry) => `/cycle ${id} ${shortTask(entry.text)}`) : undefined,
       verdict: "build",
       title: slot.status === "planned" ? "Começar a construir" : "Continuar construindo",
       reason: task ? `Próxima tarefa: ${shortTask(task)}` : "Sem tarefas abertas no STATE.md; definir o próximo marco.",

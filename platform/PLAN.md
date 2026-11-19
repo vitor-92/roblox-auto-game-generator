@@ -63,7 +63,7 @@ Para cada recomendação, um prompt pronto para copiar e colar no Claude Code, p
 - "Encerre o 03-rocket-yard: marque como dead no slots.json, registre a decisão e prepare o slot para o conceito X";
 - "Comece o protótipo X no 04-novo-jogo seguindo o plano de uma página".
 
-Os prompts usam os nomes reais de arquivos, métricas e skills do repositório. Um botão marca o prompt como executado, e a plataforma passa a esperar o efeito nos dados.
+Os prompts usam os nomes reais de arquivos, métricas e skills do repositório. Cada ideia e cada jogo trazem uma sequência de passos (ideia: teste de brinquedo, resultado do teste, protótipo; jogo: um `/cycle` por tarefa aberta do STATE.md). O painel mostra o primeiro passo não marcado; "Marcar feito" mostra o seguinte na hora e "Voltar" desfaz. Quando o Claude termina, a ficha ou o STATE.md mudam e a sequência recomeça do estado novo.
 
 ### 5. Funil de ideias (próximos protótipos)
 

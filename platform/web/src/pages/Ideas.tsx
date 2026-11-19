@@ -7,7 +7,7 @@ import { Markdown } from "../components/Markdown";
 import { IdeaVerdictBadge, PromptBox } from "../components/domain";
 import { Badge, Button, Card, CardBody, CardHeader, EmptyState, PageHeader, Skeleton, Tabs } from "../ui";
 
-type Data = IdeasOverview & { prompts: Record<string, string | null> };
+type Data = IdeasOverview & { prompts: Record<string, string[]> };
 type Filter = "candidates" | "prototype" | "rejected";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -145,12 +145,12 @@ function StatusActions({ idea, onChanged }: { idea: Idea; onChanged: () => void 
 function IdeaCard({
   idea,
   criteria,
-  prompt,
+  steps,
   onChanged,
 }: {
   idea: Idea;
   criteria: Criteria;
-  prompt: string | null;
+  steps: string[];
   onChanged: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -235,9 +235,9 @@ function IdeaCard({
         </div>
       )}
 
-      {prompt && (
+      {steps.length > 0 && (
         <div className="border-t border-zinc-100 px-5 py-4 dark:border-zinc-800">
-          <PromptBox prompt={prompt} id={`idea-${idea.id}`} compact />
+          <PromptBox steps={steps} id={`idea-${idea.id}`} compact />
         </div>
       )}
 
@@ -320,7 +320,7 @@ export function Ideas() {
           action={<Badge tone="blue" icon={Sparkles}>{data.ideas.length} ideias avaliadas</Badge>}
         />
         <CardBody>
-          <PromptBox prompt={data.newIdeaPrompt} id="new-idea" />
+          <PromptBox steps={[data.newIdeaPrompt]} id="new-idea" />
         </CardBody>
       </Card>
 
@@ -343,7 +343,7 @@ export function Ideas() {
       ) : (
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
           {shown.map((idea) => (
-            <IdeaCard key={idea.id} idea={idea} criteria={data.criteria} prompt={data.prompts[idea.id]} onChanged={load} />
+            <IdeaCard key={idea.id} idea={idea} criteria={data.criteria} steps={data.prompts[idea.id] ?? []} onChanged={load} />
           ))}
         </div>
       )}

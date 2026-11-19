@@ -87,16 +87,29 @@ function writeDone(done: Record<string, string>) {
   }
 }
 
-export function PromptBox({ prompt, id, compact = false }: { prompt: string; id: string; compact?: boolean }) {
-  const key = `${id}::${prompt}`;
+// Shows the first step not marked done. Marking it done reveals the next
+// step at once; "Voltar" unmarks the last one. When Claude has done the work
+// the server sends a new list from the repository's state.
+export function PromptBox({ steps, id, compact = false }: { steps: string[]; id: string; compact?: boolean }) {
+  const [marks, setMarks] = useState<Record<string, string>>({});
   const [copied, setCopied] = useState(false);
-  const [doneAt, setDoneAt] = useState<string | null>(null);
+  const stepsKey = steps.join("\n");
 
-  useEffect(() => setDoneAt(readDone()[key] ?? null), [key]);
+  useEffect(() => setMarks(readDone()), [id, stepsKey]);
+
+  const keyOf = (prompt: string) => `${id}::${prompt}`;
+  const index = steps.findIndex((prompt) => !marks[keyOf(prompt)]);
+  const allDone = index === -1;
+  const current = allDone ? steps[steps.length - 1] : steps[index];
+  const lastDone = allDone ? steps.length - 1 : index - 1;
+  const next = !allDone && index + 1 < steps.length ? steps[index + 1] : null;
+  const doneAt = allDone && current ? marks[keyOf(current)] : null;
+
+  if (!current) return null;
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(prompt);
+      await navigator.clipboard.writeText(current);
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
     } catch {
@@ -104,47 +117,75 @@ export function PromptBox({ prompt, id, compact = false }: { prompt: string; id:
     }
   };
 
-  const toggleDone = () => {
+  const markDone = () => {
     const done = readDone();
-    if (done[key]) {
-      delete done[key];
-      setDoneAt(null);
-    } else {
-      done[key] = new Date().toISOString();
-      setDoneAt(done[key]);
-    }
+    done[keyOf(current)] = new Date().toISOString();
     writeDone(done);
+    setMarks(done);
+    setCopied(false);
+  };
+
+  const undo = () => {
+    if (lastDone < 0) return;
+    const done = readDone();
+    delete done[keyOf(steps[lastDone])];
+    writeDone(done);
+    setMarks(done);
   };
 
   return (
     <div
       className={clsx(
         "overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-950",
-        doneAt && "opacity-60",
+        allDone && "opacity-60",
       )}
     >
       <div className="flex items-center justify-between gap-2 border-b border-zinc-200 px-3 py-1.5 dark:border-zinc-800">
         <span className="flex items-center gap-1.5 text-xs font-medium text-zinc-500 dark:text-zinc-400">
           <TerminalSquare className="h-3.5 w-3.5" />
           Prompt para o Claude Code
+          {steps.length > 1 && (
+            <span className="text-zinc-400 dark:text-zinc-500">
+              · passo {allDone ? steps.length : index + 1} de {steps.length}
+            </span>
+          )}
         </span>
         <div className="flex items-center gap-1">
-          <Button size="sm" variant="ghost" icon={doneAt ? CheckCircle2 : Check} onClick={toggleDone}>
-            {doneAt ? `Feito ${new Date(doneAt).toLocaleDateString("pt-BR")}` : "Marcar feito"}
-          </Button>
+          {lastDone >= 0 && (
+            <Button size="sm" variant="ghost" onClick={undo}>
+              {allDone && doneAt ? `Feito ${new Date(doneAt).toLocaleDateString("pt-BR")} · desfazer` : "Voltar"}
+            </Button>
+          )}
+          {!allDone && (
+            <Button size="sm" variant="ghost" icon={Check} onClick={markDone}>
+              Marcar feito
+            </Button>
+          )}
           <Button size="sm" variant={copied ? "secondary" : "primary"} icon={copied ? Check : Copy} onClick={copy}>
             {copied ? "Copiado" : "Copiar"}
           </Button>
         </div>
       </div>
+      {allDone && (
+        <p className="flex items-center gap-1.5 border-b border-zinc-200 px-3 py-2 text-xs text-zinc-600 dark:border-zinc-800 dark:text-zinc-300">
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+          Todos os passos feitos. Quando o Claude terminar, clique em Atualizar: o próximo passo vem do estado novo do
+          repositório.
+        </p>
+      )}
       <pre
         className={clsx(
           "whitespace-pre-wrap break-words px-3 py-2.5 font-mono text-[12.5px] leading-relaxed text-zinc-800 dark:text-zinc-200",
           compact && "max-h-24 overflow-y-auto",
         )}
       >
-        {prompt}
+        {current}
       </pre>
+      {next && (
+        <p className="truncate border-t border-zinc-200 px-3 py-1.5 text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+          Depois: {next}
+        </p>
+      )}
     </div>
   );
 }
