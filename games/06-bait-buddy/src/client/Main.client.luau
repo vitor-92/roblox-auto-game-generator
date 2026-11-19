@@ -19,6 +19,7 @@ local Net = require(Shared:WaitForChild("Net"))
 local Progress = require(Shared:WaitForChild("Progress"))
 local Species = require(Shared:WaitForChild("Species"))
 local Aquarium = require(Shared:WaitForChild("Aquarium"))
+local Decor = require(Shared:WaitForChild("Decor"))
 local Strings = require(Shared:WaitForChild("Strings"))
 local Text = require(ReplicatedStorage:WaitForChild("CommonClient"):WaitForChild("Text"))
 local Remotes = ReplicatedStorage:WaitForChild("FishRemotes")
@@ -701,6 +702,117 @@ closeButton.Text = T("close")
 closeButton.ZIndex = 24
 closeButton.Parent = tankPanel
 corner(closeButton)
+local decorButton = Instance.new("TextButton")
+decorButton.BackgroundColor3 = Color3.fromRGB(150, 240, 150)
+decorButton.BorderSizePixel = 0
+decorButton.Font = Enum.Font.GothamBold
+decorButton.TextSize = 14
+decorButton.TextColor3 = grey(25)
+decorButton.AnchorPoint = Vector2.new(1, 0)
+decorButton.Position = UDim2.new(1, -110, 0, 8)
+decorButton.Size = UDim2.fromOffset(200, 36)
+decorButton.Text = T("decor_button")
+decorButton.ZIndex = 24
+decorButton.Parent = tankPanel
+corner(decorButton)
+
+-- The decoration catalog, opened from your own tank.
+local decorPanel = Instance.new("ScrollingFrame")
+decorPanel.BackgroundColor3 = grey(25)
+decorPanel.BackgroundTransparency = 0.05
+decorPanel.BorderSizePixel = 0
+decorPanel.AnchorPoint = Vector2.new(1, 0)
+decorPanel.Position = UDim2.new(1, -8, 0, 52)
+decorPanel.Size = UDim2.new(0, 300, 1, -60)
+decorPanel.ScrollBarThickness = 6
+decorPanel.AutomaticCanvasSize = Enum.AutomaticSize.Y
+decorPanel.CanvasSize = UDim2.new()
+decorPanel.Visible = false
+decorPanel.ZIndex = 30
+decorPanel.Parent = tankPanel
+corner(decorPanel)
+local decorLayout = Instance.new("UIListLayout")
+decorLayout.Padding = UDim.new(0, 5)
+decorLayout.SortOrder = Enum.SortOrder.LayoutOrder
+decorLayout.Parent = decorPanel
+local decorPadding = Instance.new("UIPadding")
+decorPadding.PaddingTop, decorPadding.PaddingBottom, decorPadding.PaddingLeft, decorPadding.PaddingRight =
+	UDim.new(0, 6), UDim.new(0, 6), UDim.new(0, 6), UDim.new(0, 6)
+decorPadding.Parent = decorPanel
+local decorHeader = Instance.new("TextLabel")
+decorHeader.BackgroundTransparency = 1
+decorHeader.Font = Enum.Font.GothamBold
+decorHeader.TextSize = 15
+decorHeader.TextColor3 = grey(255)
+decorHeader.Size = UDim2.new(1, 0, 0, 26)
+decorHeader.LayoutOrder = 0
+decorHeader.ZIndex = 31
+decorHeader.Parent = decorPanel
+local decorRows: { [string]: TextButton } = {}
+for order, item in Decor.ITEMS do
+	local row = Instance.new("TextButton")
+	row.LayoutOrder = order
+	row.BorderSizePixel = 0
+	row.Font = Enum.Font.GothamBold
+	row.TextSize = 13
+	row.TextWrapped = true
+	row.Size = UDim2.new(1, 0, 0, 40)
+	row.ZIndex = 31
+	row.Parent = decorPanel
+	corner(row)
+	decorRows[item.id] = row
+	row.Activated:Connect(function()
+		local owned = progress
+			and progress.decor
+			and progress.decor.owned
+			and progress.decor.owned[item.id]
+		if owned then
+			inputRemote:FireServer("decor", item.id)
+		elseif item.exclusive then
+			showToast(
+				T(
+					"decor_exclusive",
+					{ name = T("decor_" .. item.id), spot = spotName(item.exclusive) }
+				),
+				2.5
+			)
+		else
+			inputRemote:FireServer("buy", item.id)
+		end
+	end)
+end
+
+local function refreshDecor()
+	local decor = (progress and progress.decor) or {}
+	local owned = decor.owned or {}
+	local shown = decor.shown or {}
+	decorHeader.Text = T("decor_title", { pearls = if progress then progress.pearls or 0 else 0 })
+	for _, item in Decor.ITEMS do
+		local row = decorRows[item.id]
+		local name = T("decor_" .. item.id)
+		row.BackgroundColor3 = rgb(item.color)
+		row.TextColor3 = if item.id == "bg_night" then grey(255) else grey(20)
+		if not owned[item.id] then
+			row.Text = if item.exclusive
+				then T("decor_exclusive", { name = name, spot = spotName(item.exclusive) })
+				else T("decor_price", { name = name, price = item.price })
+			row.BackgroundTransparency = 0.45
+		elseif item.kind == "background" then
+			row.Text = T(
+				if decor.background == item.id then "decor_bg_used" else "decor_bg_use",
+				{ name = name }
+			)
+			row.BackgroundTransparency = 0
+		else
+			row.Text = T(
+				if table.find(shown, item.id) then "decor_shown" else "decor_hidden",
+				{ name = name }
+			)
+			row.BackgroundTransparency = 0
+		end
+	end
+end
+
 local tankEmpty = Instance.new("TextLabel")
 tankEmpty.BackgroundTransparency = 1
 tankEmpty.Font = Enum.Font.GothamBold
@@ -721,6 +833,8 @@ type TankFish = {
 	phase: number,
 }
 local tankFish: { TankFish } = {}
+local tankOrnaments: { Frame } = {}
+local TANK_WATER = Color3.fromRGB(40, 120, 170)
 local tankOwner = 0
 
 local FISH_WIDTH = { S = 46, M = 62, L = 82, XL = 110 }
@@ -732,6 +846,40 @@ local function clearTank()
 		fish.label:Destroy()
 	end
 	table.clear(tankFish)
+	for _, ornament in tankOrnaments do
+		ornament:Destroy()
+	end
+	table.clear(tankOrnaments)
+end
+
+-- Background tint and ornaments standing on the sand.
+local function drawDecor(decor)
+	local background = decor and decor.background and Decor.byId[decor.background]
+	tankPanel.BackgroundColor3 = if background then rgb(background.color) else TANK_WATER
+	for index, id in (decor and decor.shown) or {} do
+		local item = Decor.byId[id]
+		if item and item.size then
+			local ornament = Instance.new("Frame")
+			ornament.BackgroundColor3 = rgb(item.color)
+			ornament.BorderSizePixel = 0
+			ornament.AnchorPoint = Vector2.new(0.5, 1)
+			ornament.Position = UDim2.fromScale((index - 0.5) / Decor.MAX_SHOWN, 0.92)
+			ornament.Size = UDim2.fromOffset(item.size[1], item.size[2])
+			ornament.ZIndex = 21
+			ornament.Parent = tankPanel
+			local round = Instance.new("UICorner")
+			round.CornerRadius =
+				UDim.new(0, if item.id == "chest" or item.id == "castle" then 4 else 14)
+			round.Parent = ornament
+			if item.exclusive then
+				local glow = Instance.new("UIStroke")
+				glow.Color = grey(255)
+				glow.Thickness = 2
+				glow.Parent = ornament
+			end
+			table.insert(tankOrnaments, ornament)
+		end
+	end
 end
 
 local function showTank(view)
@@ -740,6 +888,9 @@ local function showTank(view)
 	tankTitle.Text =
 		T("aquarium_title", { name = view.name, beauty = view.beauty, likes = view.likes })
 	likeButton.Visible = view.owner ~= player.UserId
+	decorButton.Visible = view.owner == player.UserId
+	decorPanel.Visible = decorPanel.Visible and view.owner == player.UserId
+	drawDecor(view.decor)
 	likeButton.Text = if view.likedToday
 		then T("liked_already")
 		else T("like_button", { pearls = Aquarium.LIKE_PEARLS })
@@ -855,8 +1006,16 @@ aquariumButton.Activated:Connect(function()
 	end
 end)
 
+decorButton.Activated:Connect(function()
+	decorPanel.Visible = not decorPanel.Visible
+	if decorPanel.Visible then
+		refreshDecor()
+	end
+end)
+
 closeButton.Activated:Connect(function()
 	tankPanel.Visible = false
+	decorPanel.Visible = false
 	clearTank()
 end)
 
@@ -1235,6 +1394,9 @@ eventRemote.OnClientEvent:Connect(function(kind, payload, extra)
 		if albumPanel.Visible then
 			refreshAlbum()
 		end
+		if decorPanel.Visible then
+			refreshDecor()
+		end
 	elseif kind == "catch" then
 		onCatch(payload)
 	elseif kind == "aquarium" then
@@ -1246,6 +1408,28 @@ eventRemote.OnClientEvent:Connect(function(kind, payload, extra)
 		if key then
 			showToast(T(key), 2)
 		end
+	elseif kind == "decorResult" then
+		local key = ({
+			bought = "decor_bought",
+			poor = "decor_poor",
+			full = "decor_full",
+		})[payload.result]
+		if key then
+			showToast(T(key, { name = T("decor_" .. payload.id) }), 2)
+		end
+		if tankPanel.Visible and tankOwner == player.UserId then
+			inputRemote:FireServer("visit", player.UserId) -- redraw the tank
+		end
+	elseif kind == "exclusive" then
+		task.delay(3.5, function()
+			showToast(
+				T(
+					"exclusive_earned",
+					{ spot = spotName(payload.spot), name = T("decor_" .. payload.id) }
+				),
+				4
+			)
+		end)
 	elseif kind == "liked" then
 		showToast(T("liked_you", { name = payload.name, pearls = payload.pearls }), 3)
 	elseif kind == "marked" then

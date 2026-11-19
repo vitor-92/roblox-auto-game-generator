@@ -21,13 +21,15 @@ local Telemetry = require(Common.Telemetry)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Aquarium = require(Shared.Aquarium)
+local Decor = require(Shared.Decor)
 local Bots = require(Shared.Bots)
 local Fishing = require(Shared.Fishing)
 local Net = require(Shared.Net)
 local Progress = require(Shared.Progress)
 local Session = require(Shared.Session)
 Session.init(Fishing, Bots)
-Aquarium.init(Progress)
+Decor.init(Progress)
+Aquarium.init(Progress, Decor)
 
 Players.CharacterAutoLoads = false
 
@@ -108,6 +110,7 @@ local function sendProgress(player: Player)
 		caught = data.caught,
 		pearls = data.pearls or 0,
 		tank = data.tank or {},
+		decor = data.decor,
 		likes = data.likes or 0,
 		best = data.best,
 		escaped = data.escaped,
@@ -260,6 +263,18 @@ inputRemote.OnServerEvent:Connect(function(player: Player, kind: any, a: any, b:
 				Telemetry.event(player, "aquarium_display")
 			end
 			eventRemote:FireClient(player, "display", result)
+			sendProgress(player)
+		end
+		return
+	elseif kind == "buy" or kind == "decor" then
+		local data = PlayerData.get(player)
+		if data and typeof(a) == "string" and Decor.byId[a] then
+			local price = Decor.byId[a].price or 0
+			local result = if kind == "buy" then Decor.buy(data, a) else Decor.use(data, a)
+			if result == "bought" then
+				Telemetry.event(player, "decor_buy", price)
+			end
+			eventRemote:FireClient(player, "decorResult", { id = a, result = result })
 			sendProgress(player)
 		end
 		return
@@ -432,6 +447,14 @@ local function onCaught(session, fish, people)
 			end
 			if result.newSpecies or result.newVariant then
 				Aquarium.afterCatch(data, fish.species)
+			end
+			for _, id in Decor.grantExclusives(data) do
+				Telemetry.event(person, "decor_exclusive_" .. id)
+				eventRemote:FireClient(
+					person,
+					"exclusive",
+					{ id = id, spot = Decor.byId[id].exclusive }
+				)
 			end
 			if result.opened then
 				Telemetry.event(person, "spot_opened_" .. Fishing.SPOTS[result.opened].id)

@@ -9,10 +9,11 @@ local Aquarium = {}
 Aquarium.MAX = 12
 Aquarium.LIKE_PEARLS = 5 -- pearls the owner gets per like
 
-local Progress
+local Progress, Decor
 
-function Aquarium.init(progress)
-	Progress = progress
+-- decor is optional: without it the tank has no decorations (tests).
+function Aquarium.init(progress, decor)
+	Progress, Decor = progress, decor
 end
 
 -- Fields older profiles may lack.
@@ -89,6 +90,9 @@ function Aquarium.beauty(data): number
 	for _, slot in data.tank do
 		total += Progress.rarity(slot.species, slot.variant)
 	end
+	if Decor then
+		total += Decor.beauty(data)
+	end
 	return total
 end
 
@@ -128,7 +132,12 @@ function Aquarium.view(data)
 			rarity = Progress.rarity(slot.species, slot.variant),
 		})
 	end
-	return { fish = fish, beauty = Aquarium.beauty(data), likes = data.likes }
+	return {
+		fish = fish,
+		beauty = Aquarium.beauty(data),
+		likes = data.likes,
+		decor = if Decor then Decor.view(data) else nil,
+	}
 end
 
 return Aquarium

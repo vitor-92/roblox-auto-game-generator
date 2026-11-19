@@ -41,6 +41,7 @@ function Progress.template()
 		tank = {}, -- aquarium: { { species, variant } }, see Aquarium
 		likes = 0,
 		likesGiven = {},
+		decor = { owned = {}, shown = {} }, -- see Decor
 		escaped = {}, -- [spot index as string] = { size, form, shiny, kg }
 		best = {}, -- [spot index as string] = kg
 		lastSpot = 1,

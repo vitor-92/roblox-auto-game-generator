@@ -5,7 +5,9 @@ local Progress = require("../games/06-bait-buddy/src/shared/Progress")
 local Session = require("../games/06-bait-buddy/src/shared/Session")
 local Species = require("../games/06-bait-buddy/src/shared/Species")
 local Aquarium = require("../games/06-bait-buddy/src/shared/Aquarium")
+local Decor = require("../games/06-bait-buddy/src/shared/Decor")
 Session.init(Fishing, Bots)
+Decor.init(Progress)
 Aquarium.init(Progress)
 
 local function lcg(seed: number): () -> number
@@ -292,5 +294,55 @@ return function(test: (name: string, body: () -> ()) -> ())
 			Aquarium.like(visitor, 2, old, 3, 101) and old.pearls == Aquarium.LIKE_PEARLS,
 			"old profiles work"
 		)
+	end)
+	test("decor: bought with pearls, six ornaments shown, one background", function()
+		local data = Progress.template()
+		assert(Decor.buy(data, "kelp") == "poor", "no pearls yet")
+		data.pearls = 1000
+		assert(Decor.buy(data, "kelp") == "bought" and data.pearls == 975, "pays the price")
+		assert(Decor.buy(data, "kelp") == "owned", "buys once")
+		assert(Decor.buy(data, "pier_anchor") == "exclusive", "exclusives are not sold")
+		assert(Decor.buy(data, "nope") == "unknown", "unknown item")
+		for _, id in { "seagrass", "coral_pink", "coral_fan", "chest", "castle" } do
+			assert(Decor.buy(data, id) == "bought", id)
+		end
+		assert(#data.decor.shown == Decor.MAX_SHOWN, "six on display")
+		assert(
+			Decor.buy(data, "bg_sunset") == "bought" and data.decor.background == "bg_sunset",
+			"background used"
+		)
+		assert(
+			Decor.use(data, "bg_sunset") == "cleared" and data.decor.background == nil,
+			"background cleared"
+		)
+		assert(Decor.use(data, "kelp") == "hidden" and #data.decor.shown == 5, "hide one")
+		assert(Decor.use(data, "kelp") == "shown", "show it again")
+		assert(Decor.use(data, "bg_night") == "not_owned", "only owned items")
+
+		Aquarium.init(Progress, Decor)
+		local beauty = Aquarium.beauty(data)
+		assert(beauty == 1 + 1 + 2 + 3 + 4 + 6, "beauty from ornaments, got " .. beauty)
+		assert(#Aquarium.view(data).decor.shown == 6, "visitors see the decor")
+		Aquarium.init(Progress)
+	end)
+
+	test("decor: a complete spot codex grants its exclusive once", function()
+		local data = Progress.template()
+		for index, species in Species.ofSpot(1) do
+			Progress.catch(data, 1, fakeFish(species.id, species.size, index))
+			local granted = Decor.grantExclusives(data)
+			if index < 8 then
+				assert(#granted == 0, "not before all 8")
+			else
+				assert(granted[1] == "pier_anchor", "all 8 grant the anchor")
+			end
+		end
+		assert(
+			Decor.owns(data, "pier_anchor") and table.find(data.decor.shown, "pier_anchor"),
+			"shown"
+		)
+		assert(#Decor.grantExclusives(data) == 0, "granted once")
+		local old = { album = {}, best = {}, escaped = {}, caught = 0, pearls = 40 }
+		assert(Decor.buy(old, "kelp") == "bought", "old profiles work")
 	end)
 end
