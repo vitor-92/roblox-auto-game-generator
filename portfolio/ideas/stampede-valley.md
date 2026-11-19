@@ -150,7 +150,7 @@ Primeira nota às cegas (2026-11-18, conceito de runner em manada sem a torre): 
 - Corrida em manada exige sincronizar até 4 jogadores na mesma estrada; com lag, o resgate pode parecer injusto.
 - Tom infantil contra o primeiro público 16+.
 - Fazenda reaproveitada do Star Garden pode deixar os dois jogos parecidos demais no portfólio.
-- Não há slot livre hoje: todos os cinco estão ocupados.
+- Os cinco slots estão ocupados e nenhum está `dead`: se escolhida, ela ganha um universo novo (06), criado pelo Claude no Studio, ou recicla um slot que o usuário encerrar.
 
 ## Resultado
 
@@ -160,4 +160,4 @@ Primeira nota às cegas (2026-11-18, conceito de runner em manada sem a torre): 
 
 2026-11-18, primeira revisão (pedido do usuário, foco em ícone e mercado): tudo o que o bicho pega empilha nas costas numa torre bamba e visível, que vale mais quanto mais alta; porteiras do celeiro a cada ~40 s guardam a torre na fazenda ou deixam o jogador arriscar por um bônus maior; quedas derrubam parte ou toda a torre; filhote só fica se passar na porteira. Nome de loja "Stack Stampede". Multiplicador da manada passa a contar só amigos; amigos podem catar as peças de quem caiu. Mercado reescrito com o ciclo "pegar e voltar antes de perder" do Escape Tsunami For Brainrots. Viabilidade continua B (torre e porteiras somam sistema novo). Nota de 69,3 para 72,7: ícone de 1 para 2; mercado continua 1. Faixa de protótipo, por 2,7.
 
-Próximo passo: pronta para o usuário escolher. Não há slot livre hoje. Se seguir, o primeiro teste é o controle de deslizar com a torre no celular, antes da fazenda e da manada.
+Próximo passo: pronta para o usuário escolher. Sem slot livre hoje, mas isso não trava mais a ideia: escolhida, o Claude cria o universo 06 pelo Studio (regra de 2026-11-18 no `CLAUDE.md`), a menos que o usuário prefira reciclar um slot. Se seguir, o primeiro teste é o controle de deslizar com a torre no celular, antes da fazenda e da manada.

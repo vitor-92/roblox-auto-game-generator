@@ -70,7 +70,7 @@ Os prompts usam os nomes reais de arquivos, métricas e skills do repositório. 
 - Fila de conceitos com plano de uma página: gancho, ciclo, motivo de voltar, social, monetização.
 - Pontuação de cada conceito: gênero que retém e monetiza, tendência atual como embalagem, reaproveitamento de código, custo de arte, risco.
 - A plataforma sugere temas a partir do que funcionou no portfólio (gêneros e mecânicas com melhor D1) e de tendências registradas pelo usuário.
-- Escolher um conceito gera o prompt para escrever o `PLAN.md` dele num slot livre.
+- Escolher um conceito gera o prompt para escrever o `PLAN.md` dele num slot livre, reciclado ou criado (regra de universos novos no `CLAUDE.md`).
 
 ### 6. Pendências humanas e finanças
 

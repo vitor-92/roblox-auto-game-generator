@@ -14,7 +14,7 @@ O objetivo é de negócio: achar um jogo que chegue a 500 a 1.000 jogadores simu
 1. `portfolio/CRITERIA.md`: requisitos eliminatórios, os nove critérios, as âncoras, a tabela de calibração e as lições do portfólio.
 2. `portfolio/MARKET.md`: público, sinais de recomendação do Roblox, concentração dos sucessos. Se `updated:` tiver mais de 30 dias, pesquise na web o que está em alta agora (jogos que mais cresceram no último mês, gêneros cheios) e atualize o arquivo, com fonte, data e confiança, antes de continuar.
 3. Todas as fichas em `portfolio/ideas/` (menos `TEMPLATE.md`): para não repetir ideia já avaliada e para aprender com as notas e os motivos de descarte.
-4. `portfolio/slots.json`: slots livres (`empty` ou `dead`).
+4. `portfolio/slots.json`: slots livres (`empty` ou `dead`). Falta de slot não barra uma ideia: escolhida, ela recicla um slot `dead` ou ganha um universo novo (regra no `CLAUDE.md`).
 
 ## 2. Propor
 

@@ -33,7 +33,7 @@ prediction:
 
 # Idea Name
 
-Copie este arquivo para `portfolio/ideas/<id>.md`. Status: `candidate` (avaliando), `chosen` (escolhida, esperando slot), `prototype` (em um slot), `rejected` (descartada, com motivo em "Decisão"). Critérios, âncoras de nota e processo em `portfolio/CRITERIA.md`. Quem propõe a ideia não dá a nota final: um agente novo pontua às cegas com as âncoras. Viabilidade: A (barato), B (médio), C (caro); não entra na nota.
+Copie este arquivo para `portfolio/ideas/<id>.md`. Status: `candidate` (avaliando), `chosen` (escolhida; o Claude recicla um slot `dead` ou, sem nenhum, cria um universo novo pelo Studio, regra no `CLAUDE.md`), `prototype` (em um slot), `rejected` (descartada, com motivo em "Decisão"). Critérios, âncoras de nota e processo em `portfolio/CRITERIA.md`. Quem propõe a ideia não dá a nota final: um agente novo pontua às cegas com as âncoras. Viabilidade: A (barato), B (médio), C (caro); não entra na nota.
 
 ## Gancho
 
