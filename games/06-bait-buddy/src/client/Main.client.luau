@@ -638,9 +638,45 @@ gui.Parent = player:WaitForChild("PlayerGui")
 
 local function corner(parent: GuiObject)
 	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, 10)
+	c.CornerRadius = UDim.new(0, 12)
 	c.Parent = parent
 end
+
+-- Finish for every button, label and panel added to the HUD: a dark
+-- outline, a soft top-light on buttons and an outline on white text. Tank
+-- fish opt out with the NoStyle attribute.
+local function style(object: Instance)
+	if not object:IsA("GuiObject") or object:GetAttribute("NoStyle") then
+		return
+	end
+	if object:IsA("TextButton") then
+		if object.BackgroundTransparency < 0.9 then
+			local outline = Instance.new("UIStroke")
+			outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+			outline.Color = grey(20)
+			outline.Transparency = 0.45
+			outline.Thickness = 2
+			outline.Parent = object
+			local gloss = Instance.new("UIGradient")
+			gloss.Color = ColorSequence.new(grey(255), grey(205))
+			gloss.Rotation = 90
+			gloss.Parent = object
+		end
+	elseif object:IsA("TextLabel") then
+		if object.TextColor3 == grey(255) then
+			object.TextStrokeTransparency = 0.55
+		end
+	elseif object:IsA("Frame") or object:IsA("ScrollingFrame") then
+		if object.Parent == gui and object.BackgroundTransparency < 0.5 then
+			local outline = Instance.new("UIStroke")
+			outline.Color = grey(255)
+			outline.Transparency = 0.7
+			outline.Thickness = 2
+			outline.Parent = object
+		end
+	end
+end
+gui.DescendantAdded:Connect(style)
 
 local function makeLabel(position: UDim2, size: UDim2, textSize: number): TextLabel
 	local label = Instance.new("TextLabel")
@@ -648,7 +684,7 @@ local function makeLabel(position: UDim2, size: UDim2, textSize: number): TextLa
 	label.BackgroundTransparency = 0.35
 	label.BorderSizePixel = 0
 	label.TextColor3 = grey(255)
-	label.Font = Enum.Font.GothamBold
+	label.Font = Enum.Font.FredokaOne
 	label.TextSize = textSize
 	label.TextWrapped = true
 	label.Position = position
@@ -664,7 +700,7 @@ local function makeButton(position: UDim2, size: UDim2, textSize: number): TextB
 	button.BackgroundColor3 = Color3.fromRGB(255, 210, 70)
 	button.BorderSizePixel = 0
 	button.TextColor3 = grey(25)
-	button.Font = Enum.Font.GothamBold
+	button.Font = Enum.Font.FredokaOne
 	button.TextSize = textSize
 	button.TextWrapped = true
 	button.Position = position
@@ -682,16 +718,22 @@ local function makeBar(position: UDim2, size: UDim2, title: string)
 	frame.Position = position
 	frame.Size = size
 	frame.Parent = gui
+	corner(frame)
 	local fill = Instance.new("Frame")
 	fill.BackgroundColor3 = Color3.fromRGB(120, 220, 120)
 	fill.BorderSizePixel = 0
 	fill.Size = UDim2.fromScale(0, 1)
 	fill.Parent = frame
+	corner(fill)
+	local gloss = Instance.new("UIGradient")
+	gloss.Color = ColorSequence.new(grey(255), grey(190))
+	gloss.Rotation = 90
+	gloss.Parent = fill
 	local label = Instance.new("TextLabel")
 	label.BackgroundTransparency = 1
 	label.TextColor3 = grey(255)
 	label.TextStrokeTransparency = 0.4
-	label.Font = Enum.Font.GothamBold
+	label.Font = Enum.Font.FredokaOne
 	label.TextSize = 14
 	label.Text = title
 	label.Size = UDim2.fromScale(1, 1)
@@ -763,7 +805,7 @@ actionButton.BackgroundColor3 = grey(20)
 actionButton.BackgroundTransparency = 0.3
 actionButton.BorderSizePixel = 0
 actionButton.TextColor3 = grey(255)
-actionButton.Font = Enum.Font.GothamBold
+actionButton.Font = Enum.Font.FredokaOne
 actionButton.TextSize = 26
 actionButton.Position = UDim2.new(1, -176, 1, -136)
 actionButton.Size = UDim2.fromOffset(160, 120)
@@ -800,7 +842,7 @@ for order, species in Species.list do
 	cell.AutoButtonColor = false
 	cell.LayoutOrder = order
 	cell.BorderSizePixel = 0
-	cell.Font = Enum.Font.GothamBold
+	cell.Font = Enum.Font.FredokaOne
 	cell.TextSize = 13
 	cell.TextWrapped = true
 	cell.ZIndex = 11
@@ -893,7 +935,7 @@ tankSand.ZIndex = 21
 tankSand.Parent = tankPanel
 local tankTitle = Instance.new("TextLabel")
 tankTitle.BackgroundTransparency = 1
-tankTitle.Font = Enum.Font.GothamBold
+tankTitle.Font = Enum.Font.FredokaOne
 tankTitle.TextSize = 18
 tankTitle.TextColor3 = grey(255)
 tankTitle.TextStrokeTransparency = 0.5
@@ -905,7 +947,7 @@ tankTitle.Parent = tankPanel
 local likeButton = Instance.new("TextButton")
 likeButton.BackgroundColor3 = Color3.fromRGB(250, 120, 150)
 likeButton.BorderSizePixel = 0
-likeButton.Font = Enum.Font.GothamBold
+likeButton.Font = Enum.Font.FredokaOne
 likeButton.TextSize = 14
 likeButton.TextColor3 = grey(255)
 likeButton.TextWrapped = true
@@ -918,7 +960,7 @@ corner(likeButton)
 local closeButton = Instance.new("TextButton")
 closeButton.BackgroundColor3 = grey(240)
 closeButton.BorderSizePixel = 0
-closeButton.Font = Enum.Font.GothamBold
+closeButton.Font = Enum.Font.FredokaOne
 closeButton.TextSize = 14
 closeButton.TextColor3 = grey(25)
 closeButton.AnchorPoint = Vector2.new(1, 0)
@@ -931,7 +973,7 @@ corner(closeButton)
 local decorButton = Instance.new("TextButton")
 decorButton.BackgroundColor3 = Color3.fromRGB(150, 240, 150)
 decorButton.BorderSizePixel = 0
-decorButton.Font = Enum.Font.GothamBold
+decorButton.Font = Enum.Font.FredokaOne
 decorButton.TextSize = 14
 decorButton.TextColor3 = grey(25)
 decorButton.AnchorPoint = Vector2.new(1, 0)
@@ -967,7 +1009,7 @@ decorPadding.PaddingTop, decorPadding.PaddingBottom, decorPadding.PaddingLeft, d
 decorPadding.Parent = decorPanel
 local decorHeader = Instance.new("TextLabel")
 decorHeader.BackgroundTransparency = 1
-decorHeader.Font = Enum.Font.GothamBold
+decorHeader.Font = Enum.Font.FredokaOne
 decorHeader.TextSize = 15
 decorHeader.TextColor3 = grey(255)
 decorHeader.Size = UDim2.new(1, 0, 0, 26)
@@ -980,7 +1022,7 @@ for order, item in Decor.ITEMS do
 	local row = Instance.new("TextButton")
 	row.LayoutOrder = order
 	row.BorderSizePixel = 0
-	row.Font = Enum.Font.GothamBold
+	row.Font = Enum.Font.FredokaOne
 	row.TextSize = 13
 	row.TextWrapped = true
 	row.Size = UDim2.new(1, 0, 0, 40)
@@ -1057,7 +1099,7 @@ end
 
 local tankEmpty = Instance.new("TextLabel")
 tankEmpty.BackgroundTransparency = 1
-tankEmpty.Font = Enum.Font.GothamBold
+tankEmpty.Font = Enum.Font.FredokaOne
 tankEmpty.TextSize = 18
 tankEmpty.TextColor3 = grey(255)
 tankEmpty.Size = UDim2.fromScale(1, 1)
@@ -1065,14 +1107,18 @@ tankEmpty.Text = T("aquarium_empty")
 tankEmpty.ZIndex = 22
 tankEmpty.Parent = tankPanel
 
+-- A fish in the tank: a transparent button (tap to paint) holding flat
+-- shapes laid out facing right; turning mirrors their x positions.
+type TankPart = { frame: GuiObject, x: number, y: number, rotation: number }
 type TankFish = {
-	body: GuiObject,
-	tail: Frame,
+	root: TextButton,
+	parts: { TankPart },
 	label: TextLabel,
 	width: number,
 	y: number,
 	speed: number,
 	phase: number,
+	facing: number,
 }
 local tankFish: { TankFish } = {}
 local tankOrnaments: { Frame } = {}
@@ -1081,10 +1127,42 @@ local tankOwner = 0
 
 local FISH_WIDTH = { S = 46, M = 62, L = 82, XL = 110 }
 
+local function round(frame: GuiObject, radius: UDim?)
+	local c = Instance.new("UICorner")
+	c.CornerRadius = radius or UDim.new(0.5, 0)
+	c.Parent = frame
+end
+
+local function shade(frame: GuiObject, bottom: number)
+	local gradient = Instance.new("UIGradient")
+	gradient.Color = ColorSequence.new(grey(255), grey(bottom))
+	gradient.Rotation = 90
+	gradient.Parent = frame
+end
+
+-- Bubbles rising in the tank.
+local tankBubbles: { Frame } = {}
+for index = 1, 9 do
+	local bubble = Instance.new("Frame")
+	bubble.BackgroundColor3 = grey(255)
+	bubble.BackgroundTransparency = 0.55
+	bubble.BorderSizePixel = 0
+	bubble.AnchorPoint = Vector2.new(0.5, 0.5)
+	local size = 6 + (index % 3) * 4
+	bubble.Size = UDim2.fromOffset(size, size)
+	bubble.ZIndex = 22
+	bubble.Parent = tankPanel
+	round(bubble)
+	local ring = Instance.new("UIStroke")
+	ring.Color = grey(255)
+	ring.Transparency = 0.3
+	ring.Parent = bubble
+	table.insert(tankBubbles, bubble)
+end
+
 local function clearTank()
 	for _, fish in tankFish do
-		fish.body:Destroy()
-		fish.tail:Destroy()
+		fish.root:Destroy()
 		fish.label:Destroy()
 	end
 	table.clear(tankFish)
@@ -1105,6 +1183,8 @@ local function drawDecor(decor)
 	if oldGradient then
 		oldGradient:Destroy()
 	end
+	local gradient = Instance.new("UIGradient")
+	gradient.Rotation = 90
 	if background and background.colors then
 		local keypoints = {}
 		for step, color in background.colors do
@@ -1113,11 +1193,12 @@ local function drawDecor(decor)
 				ColorSequenceKeypoint.new((step - 1) / (#background.colors - 1), rgb(color))
 			)
 		end
-		local gradient = Instance.new("UIGradient")
 		gradient.Color = ColorSequence.new(keypoints)
-		gradient.Rotation = 90
-		gradient.Parent = tankPanel
+	else
+		-- Light from above: the water darkens toward the sand.
+		gradient.Color = ColorSequence.new(grey(255), grey(150))
 	end
+	gradient.Parent = tankPanel
 	for index, id in (decor and decor.shown) or {} do
 		local item = Decor.byId[id]
 		if item and item.size then
@@ -1129,19 +1210,196 @@ local function drawDecor(decor)
 			ornament.Size = UDim2.fromOffset(item.size[1], item.size[2])
 			ornament.ZIndex = 21
 			ornament.Parent = tankPanel
-			local round = Instance.new("UICorner")
-			round.CornerRadius =
-				UDim.new(0, if item.id == "chest" or item.id == "castle" then 4 else 14)
-			round.Parent = ornament
-			if item.exclusive then
-				local glow = Instance.new("UIStroke")
-				glow.Color = grey(255)
-				glow.Thickness = 2
-				glow.Parent = ornament
-			end
+			round(
+				ornament,
+				UDim.new(
+					0,
+					if item.id == "chest"
+							or item.id == "castle"
+							or item.id == "royal_castle"
+							or item.id == "shipwreck"
+						then 6
+						else 14
+				)
+			)
+			shade(ornament, 170)
+			local outline = Instance.new("UIStroke")
+			outline.Color = if item.exclusive
+				then grey(255)
+				else rgb(item.color):Lerp(grey(0), 0.45)
+			outline.Thickness = 2
+			outline.Parent = ornament
 			table.insert(tankOrnaments, ornament)
 		end
 	end
+end
+
+local function orientFish(fish: TankFish, facing: number)
+	fish.facing = facing
+	for _, shapePart in fish.parts do
+		local x = if facing > 0 then shapePart.x else 1 - shapePart.x
+		shapePart.frame.Position = UDim2.fromScale(x, shapePart.y)
+		shapePart.frame.Rotation = shapePart.rotation * facing
+	end
+end
+
+local SPOT_MARKS = { { 0.5, 0.38 }, { 0.62, 0.3 }, { 0.72, 0.56 }, { 0.47, 0.62 } }
+
+local function buildTankFish(entry, index: number): TankFish?
+	local species = Species.byId[entry.species]
+	if not species then
+		return nil
+	end
+	local fishWidth = (FISH_WIDTH[species.size] or 50)
+		* (if entry.variant == "giant" then 1.3 else 1)
+	local bodyW, bodyH = fishWidth * species.stretch, fishWidth * 0.55
+	local paint = entry.paint and Decor.byId[entry.paint]
+	local color, fin = rgb(species.color), rgb(if paint then paint.fin else species.fin)
+
+	local root = Instance.new("TextButton")
+	root:SetAttribute("NoStyle", true)
+	root.Text = ""
+	root.AutoButtonColor = false
+	root.BackgroundTransparency = 1
+	root.AnchorPoint = Vector2.new(0.5, 0.5)
+	root.Size = UDim2.fromOffset(bodyW * 1.45, bodyH * 1.45)
+	root.ZIndex = 23
+	root.Parent = tankPanel
+
+	local parts: { TankPart } = {}
+	local function shape(
+		parent: GuiObject,
+		fill: Color3,
+		x: number,
+		y: number,
+		size: UDim2,
+		z: number,
+		rotation: number?,
+		radius: UDim?
+	): Frame
+		local frame = Instance.new("Frame")
+		frame.BackgroundColor3 = fill
+		frame.BorderSizePixel = 0
+		frame.AnchorPoint = Vector2.new(0.5, 0.5)
+		frame.Size = size
+		frame.ZIndex = 23 + z -- the HUD sorts ZIndex globally
+		frame.Parent = parent
+		round(frame, radius)
+		table.insert(parts, { frame = frame, x = x, y = y, rotation = rotation or 0 })
+		return frame
+	end
+
+	for _, side in { -1, 1 } do
+		shape(root, fin, 0.17, 0.5 + side * 0.13, UDim2.fromScale(0.3, 0.2), 1, side * 35)
+	end
+	shape(root, fin, 0.55, 0.24, UDim2.fromOffset(bodyH * 0.5, bodyH * 0.5), 1, 45, UDim.new(0, 4))
+	local body =
+		shape(root, if paint then grey(255) else color, 0.6, 0.5, UDim2.fromScale(0.69, 0.69), 2)
+	if paint then
+		local keypoints = {}
+		for step, value in paint.colors do
+			table.insert(
+				keypoints,
+				ColorSequenceKeypoint.new((step - 1) / (#paint.colors - 1), rgb(value))
+			)
+		end
+		local gradient = Instance.new("UIGradient")
+		gradient.Color = ColorSequence.new(keypoints)
+		gradient.Rotation = 30
+		gradient.Parent = body
+	else
+		shade(body, 185)
+	end
+	local outline = Instance.new("UIStroke")
+	outline.Color = if entry.variant == "shiny"
+		then Color3.fromRGB(255, 230, 120)
+		else color:Lerp(grey(0), 0.5)
+	outline.Thickness = if entry.variant == "shiny" then 3 else 1.5
+	outline.Parent = body
+	shape(root, color:Lerp(grey(255), 0.5), 0.63, 0.66, UDim2.fromScale(0.48, 0.28), 3)
+
+	local markColor = fin
+	if species.pattern == "stripes" then
+		for _, x in { 0.47, 0.58, 0.69 } do
+			shape(root, markColor, x, 0.5, UDim2.fromScale(0.045, 0.52), 3)
+		end
+	elseif species.pattern == "band" then
+		shape(root, markColor, 0.58, 0.5, UDim2.fromScale(0.55, 0.09), 3)
+	elseif species.pattern == "spots" then
+		for _, at in SPOT_MARKS do
+			shape(
+				root,
+				markColor:Lerp(grey(255), 0.25),
+				at[1],
+				at[2],
+				UDim2.fromOffset(bodyH * 0.16, bodyH * 0.16),
+				3
+			)
+		end
+	end
+	shape(root, fin, 0.62, 0.63, UDim2.fromScale(0.16, 0.1), 4, 25)
+
+	local eyeSize = bodyH * (if species.extra == "bigeye" then 0.42 else 0.3)
+	local eye = shape(root, grey(255), 0.82, 0.42, UDim2.fromOffset(eyeSize, eyeSize), 5)
+	shape(eye, grey(20), 0.62, 0.5, UDim2.fromScale(0.55, 0.55), 6)
+	shape(eye, grey(255), 0.7, 0.35, UDim2.fromScale(0.2, 0.2), 7)
+	shape(
+		root,
+		grey(30),
+		0.94,
+		0.57,
+		UDim2.fromScale(0.06, if species.extra == "bigmouth" then 0.08 else 0.04),
+		5
+	)
+	if species.extra == "lure" then
+		shape(root, fin, 0.92, 0.08, UDim2.fromOffset(bodyH * 0.22, bodyH * 0.22), 5)
+	elseif species.extra == "crown" then
+		for _, x in { 0.68, 0.76, 0.84 } do
+			shape(
+				root,
+				Color3.fromRGB(250, 210, 70),
+				x,
+				0.2,
+				UDim2.fromOffset(bodyH * 0.14, bodyH * 0.14),
+				1,
+				45,
+				UDim.new(0, 2)
+			)
+		end
+	end
+
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextSize = 12
+	label.TextColor3 = rgb(Progress.RARITY[entry.rarity].color)
+	label.TextStrokeTransparency = 0.2
+	label.Text = string.format("%s · %s kg", species.name, kg(entry.kg))
+	label.Size = UDim2.fromOffset(160, 14)
+	label.AnchorPoint = Vector2.new(0.5, 0)
+	label.ZIndex = 31
+	label.Parent = tankPanel
+
+	local speciesId = entry.species
+	root.Activated:Connect(function()
+		if paintMode and tankOwner == player.UserId then
+			inputRemote:FireServer("paint", speciesId, paintMode)
+			paintMode = nil
+		end
+	end)
+
+	local fish: TankFish = {
+		root = root,
+		parts = parts,
+		label = label,
+		width = bodyW,
+		y = 0.2 + 0.62 * ((index - 1) % 6) / 5,
+		speed = 0.25 + (index % 5) * 0.06,
+		phase = index * 1.7,
+		facing = 1,
+	}
+	orientFish(fish, 1)
+	return fish
 end
 
 local function showTank(view)
@@ -1159,78 +1417,9 @@ local function showTank(view)
 	likeButton.AutoButtonColor = not view.likedToday
 	tankEmpty.Visible = #view.fish == 0
 	for index, entry in view.fish do
-		local species = Species.byId[entry.species]
-		if species then
-			local fishWidth = (FISH_WIDTH[species.size] or 50)
-				* (if entry.variant == "giant" then 1.3 else 1)
-			local paint = entry.paint and Decor.byId[entry.paint]
-			-- A button so the owner can tap a fish to paint it.
-			local body = Instance.new("TextButton")
-			body.Text = ""
-			body.AutoButtonColor = false
-			body.BackgroundColor3 = if paint then grey(255) else rgb(species.color)
-			body.BorderSizePixel = 0
-			body.Size = UDim2.fromOffset(fishWidth * species.stretch, fishWidth * 0.55)
-			body.AnchorPoint = Vector2.new(0.5, 0.5)
-			body.ZIndex = 23
-			body.Parent = tankPanel
-			local round = Instance.new("UICorner")
-			round.CornerRadius = UDim.new(0.5, 0)
-			round.Parent = body
-			if paint then
-				local keypoints = {}
-				for step, color in paint.colors do
-					table.insert(
-						keypoints,
-						ColorSequenceKeypoint.new((step - 1) / (#paint.colors - 1), rgb(color))
-					)
-				end
-				local gradient = Instance.new("UIGradient")
-				gradient.Color = ColorSequence.new(keypoints)
-				gradient.Rotation = 30
-				gradient.Parent = body
-			end
-			local speciesId = entry.species
-			body.Activated:Connect(function()
-				if paintMode and tankOwner == player.UserId then
-					inputRemote:FireServer("paint", speciesId, paintMode)
-					paintMode = nil
-				end
-			end)
-			if entry.variant == "shiny" then
-				local glow = Instance.new("UIStroke")
-				glow.Color = Color3.fromRGB(255, 230, 120)
-				glow.Thickness = 3
-				glow.Parent = body
-			end
-			local tail = Instance.new("Frame")
-			tail.BackgroundColor3 = rgb(if paint then paint.fin else species.fin)
-			tail.BorderSizePixel = 0
-			tail.Size = UDim2.fromOffset(fishWidth * 0.32, fishWidth * 0.4)
-			tail.AnchorPoint = Vector2.new(0.5, 0.5)
-			tail.Rotation = 45
-			tail.ZIndex = 22
-			tail.Parent = tankPanel
-			local label = Instance.new("TextLabel")
-			label.BackgroundTransparency = 1
-			label.Font = Enum.Font.GothamBold
-			label.TextSize = 11
-			label.TextColor3 = rgb(Progress.RARITY[entry.rarity].color)
-			label.TextStrokeTransparency = 0.3
-			label.Text = string.format("%s · %s kg", species.name, kg(entry.kg))
-			label.Size = UDim2.fromOffset(160, 14)
-			label.AnchorPoint = Vector2.new(0.5, 0)
-			label.ZIndex = 24
-			label.Parent = tankPanel
-			table.insert(tankFish, {
-				body = body,
-				tail = tail,
-				label = label,
-				width = fishWidth * species.stretch,
-				y = 0.2 + 0.62 * ((index - 1) % 6) / 5,
-				speed = 0.25 + (index % 5) * 0.06,
-				phase = index * 1.7,
-			})
+		local fish = buildTankFish(entry, index)
+		if fish then
+			table.insert(tankFish, fish)
 		end
 	end
 	tankPanel.Visible = true
@@ -1242,10 +1431,19 @@ local function swimTank(time: number)
 	for _, fish in tankFish do
 		local x = 0.5 + 0.38 * math.sin(time * fish.speed + fish.phase)
 		local facing = if math.cos(time * fish.speed + fish.phase) >= 0 then 1 else -1
+		if facing ~= fish.facing then
+			orientFish(fish, facing)
+		end
 		local y = fish.y + 0.02 * math.sin(time * 1.3 + fish.phase)
-		fish.body.Position = UDim2.fromScale(x, y)
-		fish.tail.Position = UDim2.new(x, -facing * fish.width * 0.55, y, 0)
-		fish.label.Position = UDim2.new(x, 0, y, fish.width * 0.32)
+		fish.root.Position = UDim2.fromScale(x, y)
+		fish.label.Position = UDim2.new(x, 0, y, fish.width * 0.4)
+	end
+	for index, bubble in tankBubbles do
+		local rise = (time * (0.05 + (index % 3) * 0.02) + index * 0.13) % 1
+		bubble.Position = UDim2.fromScale(
+			(index * 0.107) % 1 + 0.01 * math.sin(time * 2 + index),
+			0.9 - rise * 0.85
+		)
 	end
 end
 
@@ -1262,7 +1460,7 @@ local function openVisitList()
 			then Color3.fromRGB(255, 210, 70)
 			else grey(235)
 		button.BorderSizePixel = 0
-		button.Font = Enum.Font.GothamBold
+		button.Font = Enum.Font.FredokaOne
 		button.TextSize = 14
 		button.TextColor3 = grey(25)
 		button.Size = UDim2.new(1, 0, 0, 36)
