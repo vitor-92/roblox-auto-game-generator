@@ -241,58 +241,13 @@ local function grey(value: number): Color3
 	return Color3.fromRGB(value, value, value)
 end
 
--- Water and floor colors per spot: pier, reef, abyss.
-local SPOT_LOOK = {
-	{ water = { 70, 150, 200 }, floor = { 210, 190, 140 } },
-	{ water = { 40, 170, 190 }, floor = { 240, 140, 150 } },
-	{ water = { 20, 40, 80 }, floor = { 40, 40, 60 } },
-}
-
-local width = WORLD.right - WORLD.left + 60
-local waterDepth = WORLD.surface - WORLD.bottom
-makePart(
-	Vector3.new(width, 60, 1),
-	Color3.fromRGB(170, 220, 250),
-	CFrame.new(0, WORLD.surface + 30, -8)
-) -- sky
-local water = makePart(
-	Vector3.new(width, waterDepth, 1),
-	rgb(SPOT_LOOK[1].water),
-	CFrame.new(0, WORLD.surface - waterDepth / 2, -8)
-)
-water.Material = Enum.Material.Glass
-water.Transparency = 0.1
-makePart(Vector3.new(width, 0.4, 2), grey(250), CFrame.new(0, WORLD.surface, -6)) -- surface line
-local floor =
-	makePart(Vector3.new(width, 6, 4), rgb(SPOT_LOOK[1].floor), CFrame.new(0, WORLD.bottom - 3, -4))
-floor.Material = Enum.Material.Sand
-local deck = makePart(Vector3.new(20, 1.5, 6), Color3.fromRGB(150, 105, 70), CFrame.new(-9, 2, -2))
-deck.Material = Enum.Material.WoodPlanks
-for _, x in { -17, -9, -1 } do
-	makePart(Vector3.new(1, 8, 1), Color3.fromRGB(110, 80, 55), CFrame.new(x, -2, -3)) -- pier posts
-end
-local fisher =
-	makePart(Vector3.new(2.4, 4, 2), Color3.fromRGB(230, 120, 60), CFrame.new(-4, 4.8, 0))
-local fisherHead = makeEllipsoid(Vector3.new(2, 2, 2), Color3.fromRGB(250, 205, 160))
-fisherHead.CFrame = CFrame.new(-4, 7.8, 0)
-local rodStart = Vector3.new(-3, 5, 0)
-local rodTip = Vector3.new(WORLD.anchorX, WORLD.anchorY, 0)
-makePart(
-	Vector3.new(0.35, 0.35, (rodTip - rodStart).Magnitude),
-	Color3.fromRGB(60, 40, 30),
-	CFrame.lookAt((rodStart + rodTip) / 2, rodTip, Vector3.zAxis)
-)
-
-local line = makePart(Vector3.new(0.12, 0.12, 1), grey(250))
-local baitBody = makeEllipsoid(Vector3.new(2.2, 2.6, 2.2), Color3.fromRGB(250, 205, 160))
-local baitRing = makePart(Vector3.new(0.8, 3.4, 3.4), Color3.fromRGB(240, 70, 60))
-baitRing.Shape = Enum.PartType.Cylinder
-local baitSnorkel = makePart(Vector3.new(0.4, 1.8, 0.4), Color3.fromRGB(250, 210, 40))
+-- Sky, water, sea floor, props, fisher, line and bait live in Scene.
+local Scene = require(script.Parent:WaitForChild("Scene"))
+Scene.init(WORLD)
+Scene.setSpot(1)
 
 local function applyLook(spot: number)
-	local look = SPOT_LOOK[spot] or SPOT_LOOK[1]
-	water.Color = rgb(look.water)
-	floor.Color = rgb(look.floor)
+	Scene.setSpot(spot)
 end
 
 -- A fish is built from simple parts placed around its body each frame. Every
@@ -1932,25 +1887,8 @@ local function updateHud()
 end
 
 local function drawBait(bait, swallowed: boolean, rodReeling: boolean)
-	local transparency = if swallowed then 1 else 0
-	baitBody.Transparency = transparency
-	baitRing.Transparency = transparency
-	baitSnorkel.Transparency = transparency
-	local origin = CFrame.new(bait.x, bait.y, 1)
-	baitBody.CFrame = origin
-	baitRing.CFrame = origin * CFrame.new(0, -0.2, 0) * CFrame.Angles(0, 0, math.rad(90))
-	baitSnorkel.CFrame = origin * CFrame.new(0.9, 1.4, 0)
-
-	local tip = Vector3.new(WORLD.anchorX, WORLD.anchorY, 0)
-	local hook = Vector3.new(bait.x, bait.y + 1.2, 0.5)
-	local distance = (hook - tip).Magnitude
-	line.Size = Vector3.new(0.12, 0.12, math.max(distance, 0.1))
-	line.CFrame = CFrame.lookAt((tip + hook) / 2, hook, Vector3.zAxis)
-
 	local reeling = if myRole == "rod" then (reelHeld or reelKeyHeld) else rodReeling
-	local lean = if reeling then math.rad(-12) else 0
-	fisher.CFrame = CFrame.new(-4, 4.8, 0) * CFrame.Angles(0, 0, lean)
-	fisherHead.CFrame = fisher.CFrame * CFrame.new(0, 3, 0)
+	Scene.drawBait(bait, swallowed, reeling, clock)
 end
 
 local cameraFocus = Vector3.new(0, -20, 0)
@@ -1978,6 +1916,7 @@ RunService.RenderStepped:Connect(function(dt)
 	dt = math.min(dt, 1 / 20)
 	clock += dt
 	sessionSeconds += dt
+	Scene.animate(clock, dt, cameraFocus.X)
 
 	local move = stickMove()
 	sendClock += dt
