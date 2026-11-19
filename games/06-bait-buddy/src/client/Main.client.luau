@@ -215,7 +215,7 @@ local function makePart(size: Vector3, color: Color3, cframe: CFrame?): Part
 	part.CanQuery = false
 	part.CanTouch = false
 	part.CastShadow = false
-	part.Material = Enum.Material.SmoothPlastic
+	part.Material = Enum.Material.Plastic
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
 	part.Size = size
@@ -317,9 +317,9 @@ local function piece(part: Part, x: number, y: number, z: number, angle: number?
 end
 
 -- Depth of the body surface facing the camera at (x, y) from its center.
-local function surface(view, x: number, y: number): number
-	local u, v = 2 * x / view.length, 2 * y / view.height
-	return view.depth / 2 * math.sqrt(math.max(0, 1 - u * u - v * v))
+-- Fish are blocks now (classic Roblox look), so the side facing the camera is flat.
+local function surface(view, _x: number, _y: number): number
+	return view.depth / 2
 end
 
 local function buildFish(r: number, look: Look): FishView
@@ -347,20 +347,17 @@ local function buildFish(r: number, look: Look): FishView
 		return part
 	end
 
-	view.body = makeEllipsoid(Vector3.new(length, height, depth), look.color)
+	view.body = makePart(Vector3.new(length, height, depth), look.color)
 	table.insert(view.all, view.body)
 	-- Light belly, darker back.
 	add(
-		makeEllipsoid(
-			Vector3.new(length * 0.8, height * 0.5, depth * 0.9),
-			look.color:Lerp(WHITE, 0.5)
-		),
+		makePart(Vector3.new(length * 0.8, height * 0.5, depth * 0.9), look.color:Lerp(WHITE, 0.5)),
 		length * 0.04,
 		-height * 0.22,
 		depth * 0.07
 	)
 	add(
-		makeEllipsoid(
+		makePart(
 			Vector3.new(length * 0.82, height * 0.42, depth * 0.92),
 			look.color:Lerp(grey(0), 0.18)
 		),
@@ -373,14 +370,8 @@ local function buildFish(r: number, look: Look): FishView
 	local markColor = look.fin
 	if look.pattern == "stripes" then
 		for _, u in { -0.22, -0.02, 0.18 } do
-			local k = math.sqrt(1 - (2 * u) ^ 2)
 			add(
-				mark(
-					makeEllipsoid(
-						Vector3.new(r * 0.26, height * k * 0.96, depth * k * 1.07),
-						markColor
-					)
-				),
+				mark(makePart(Vector3.new(r * 0.26, height * 0.96, depth * 1.07), markColor)),
 				u * length,
 				0,
 				0
@@ -388,7 +379,7 @@ local function buildFish(r: number, look: Look): FishView
 		end
 	elseif look.pattern == "band" then
 		add(
-			mark(makeEllipsoid(Vector3.new(length * 0.84, height * 0.18, depth * 1.06), markColor)),
+			mark(makePart(Vector3.new(length * 0.84, height * 0.18, depth * 1.06), markColor)),
 			-length * 0.02,
 			0,
 			0
@@ -397,12 +388,7 @@ local function buildFish(r: number, look: Look): FishView
 		for _, at in SPOTS_AT do
 			local x, y = at[1] * length, at[2] * height
 			add(
-				mark(
-					makeEllipsoid(
-						Vector3.new(r * 0.3, r * 0.3, r * 0.14),
-						markColor:Lerp(WHITE, 0.25)
-					)
-				),
+				mark(makePart(Vector3.new(r * 0.3, r * 0.3, r * 0.14), markColor:Lerp(WHITE, 0.25))),
 				x,
 				y,
 				surface(view, x, y)
@@ -421,7 +407,7 @@ local function buildFish(r: number, look: Look): FishView
 	)
 	-- Tail: two lobes in a V, swinging from the tail base.
 	for _, angle in { -35, 35 } do
-		local lobe = makeEllipsoid(Vector3.new(r * 1.15, r * 0.42, depth * 0.14), look.fin)
+		local lobe = makePart(Vector3.new(r * 1.15, r * 0.42, depth * 0.14), look.fin)
 		table.insert(view.all, lobe)
 		table.insert(view.tail, piece(lobe, 0, 0, 0, math.rad(angle)))
 	end
@@ -430,7 +416,7 @@ local function buildFish(r: number, look: Look): FishView
 		lobe.left *= CFrame.new(-r * 0.5, 0, 0)
 	end
 	-- Side fin that paddles.
-	local fin = makeEllipsoid(Vector3.new(r * 0.75, r * 0.3, depth * 0.08), look.fin)
+	local fin = makePart(Vector3.new(r * 0.75, r * 0.3, depth * 0.08), look.fin)
 	table.insert(view.all, fin)
 	view.finBase = piece(fin, length * 0.12, -height * 0.12, depth * 0.44)
 	view.fin = piece(fin, -r * 0.3, 0, 0)
@@ -440,20 +426,20 @@ local function buildFish(r: number, look: Look): FishView
 	local eyeX, eyeY = length * 0.3, height * 0.14
 	local eyeZ = surface(view, eyeX, eyeY) - eyeSize * 0.15
 	if look.extra ~= "shark" then
-		add(makeEllipsoid(Vector3.new(eyeSize, eyeSize, eyeSize * 0.6), WHITE), eyeX, eyeY, eyeZ)
+		add(makePart(Vector3.new(eyeSize, eyeSize, eyeSize * 0.6), WHITE), eyeX, eyeY, eyeZ)
 	end
 	add(
-		makeEllipsoid(Vector3.new(eyeSize * 0.55, eyeSize * 0.55, eyeSize * 0.4), grey(15)),
+		makePart(Vector3.new(eyeSize * 0.55, eyeSize * 0.55, eyeSize * 0.4), grey(15)),
 		eyeX + eyeSize * 0.06,
 		eyeY,
 		eyeZ + eyeSize * 0.16
 	)
-	local glint = makeEllipsoid(Vector3.new(eyeSize * 0.18, eyeSize * 0.18, eyeSize * 0.1), WHITE)
+	local glint = makePart(Vector3.new(eyeSize * 0.18, eyeSize * 0.18, eyeSize * 0.1), WHITE)
 	glint.Material = Enum.Material.Neon
 	add(glint, eyeX + eyeSize * 0.12, eyeY + eyeSize * 0.12, eyeZ + eyeSize * 0.3)
 
 	-- Mouth opens with the bite.
-	view.mouth = makeEllipsoid(Vector3.new(r * 0.42, r * 0.1, r * 0.3), grey(25))
+	view.mouth = makePart(Vector3.new(r * 0.42, r * 0.1, r * 0.3), grey(25))
 	table.insert(view.all, view.mouth)
 	view.mouthAt =
 		Vector3.new(length * 0.41, -height * 0.1, surface(view, length * 0.41, -height * 0.1))
@@ -488,7 +474,8 @@ local function buildFish(r: number, look: Look): FishView
 			0,
 			math.rad(-35)
 		)
-		local bulb = makeEllipsoid(Vector3.new(r * 0.4, r * 0.4, r * 0.4), look.fin)
+		local bulb = makePart(Vector3.new(r * 0.4, r * 0.4, r * 0.4), look.fin)
+		bulb.Shape = Enum.PartType.Ball
 		bulb.Material = Enum.Material.Neon
 		local light = Instance.new("PointLight")
 		light.Color = look.fin
@@ -1366,7 +1353,7 @@ local function buildTankFish(entry, index: number): TankFish?
 		frame.Size = size
 		frame.ZIndex = 23 + z -- the HUD sorts ZIndex globally
 		frame.Parent = parent
-		round(frame, radius)
+		round(frame, radius or UDim.new(0, 3)) -- blocky, like the fish in the water
 		table.insert(parts, { frame = frame, x = x, y = y, rotation = rotation or 0 })
 		return frame
 	end

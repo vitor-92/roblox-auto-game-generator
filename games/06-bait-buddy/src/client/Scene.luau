@@ -86,7 +86,7 @@ local function part(parent: Instance, size: Vector3, color: Color3, cframe: CFra
 	p.CanQuery = false
 	p.CanTouch = false
 	p.CastShadow = false
-	p.Material = Enum.Material.SmoothPlastic
+	p.Material = Enum.Material.Plastic
 	p.TopSurface = Enum.SurfaceType.Smooth
 	p.BottomSurface = Enum.SurfaceType.Smooth
 	p.Size = size
@@ -96,11 +96,15 @@ local function part(parent: Instance, size: Vector3, color: Color3, cframe: CFra
 	return p
 end
 
-local function ball(parent: Instance, size: Vector3, color: Color3, cframe: CFrame?): Part
+-- Classic Roblox look: props are Plastic blocks; only the sun, bubbles,
+-- stars and glowing dots are balls.
+local function block(parent: Instance, size: Vector3, color: Color3, cframe: CFrame?): Part
+	return part(parent, size, color, cframe)
+end
+
+local function sphere(parent: Instance, size: Vector3, color: Color3, cframe: CFrame?): Part
 	local p = part(parent, size, color, cframe)
-	local mesh = Instance.new("SpecialMesh")
-	mesh.MeshType = Enum.MeshType.Sphere
-	mesh.Parent = p
+	p.Shape = Enum.PartType.Ball
 	return p
 end
 
@@ -227,7 +231,7 @@ local function buildSkyAndWater()
 	skyPart = part(root, Vector3.new(WIDTH, 70, 1), grey(200), CFrame.new(0, surface + 35, -10))
 	horizonPart = part(root, Vector3.new(WIDTH, 8, 1), grey(220), CFrame.new(0, surface + 4, -9.8))
 	horizonPart.Transparency = 0.4
-	sunPart = ball(
+	sunPart = sphere(
 		root,
 		Vector3.new(9, 9, 0.5),
 		Color3.fromRGB(255, 240, 180),
@@ -252,7 +256,7 @@ local function buildSkyAndWater()
 	end
 	-- Surface: little waves.
 	for x = -WIDTH / 2, WIDTH / 2, 8 do
-		local wave = ball(root, Vector3.new(9, 1.2, 1.5), grey(245), CFrame.new(x, surface, -5))
+		local wave = block(root, Vector3.new(9, 1.2, 1.5), grey(245), CFrame.new(x, surface, -5))
 		wave.Transparency = 0.25
 		table.insert(waves, wave)
 	end
@@ -260,7 +264,7 @@ local function buildSkyAndWater()
 	local random = Random.new(7)
 	for index = 1, 22 do
 		local size = random:NextNumber(0.3, 0.8)
-		local bubble = ball(root, Vector3.new(size, size, size), Color3.fromRGB(220, 245, 255))
+		local bubble = sphere(root, Vector3.new(size, size, size), Color3.fromRGB(220, 245, 255))
 		bubble.Material = Enum.Material.Glass
 		bubble.Transparency = 0.35
 		table.insert(
@@ -285,7 +289,7 @@ local function seaweed(
 	local segments = math.max(2, math.floor(height / 4))
 	local parts = {}
 	for _ = 1, segments do
-		local leaf = ball(parent, Vector3.new(1.2, height / segments + 0.8, 0.5), color)
+		local leaf = block(parent, Vector3.new(1.2, height / segments + 0.8, 0.5), color)
 		table.insert(parts, leaf)
 	end
 	table.insert(weeds, {
@@ -297,7 +301,8 @@ local function seaweed(
 end
 
 local function rock(parent: Instance, x: number, z: number, size: Vector3, color: Color3)
-	local r = ball(parent, size, color, CFrame.new(x, WORLD.bottom + size.Y * 0.3, z))
+	local tilt = CFrame.Angles(0, math.sin(x) * 0.6, math.cos(x * 1.7) * 0.25)
+	local r = block(parent, size, color, CFrame.new(x, WORLD.bottom + size.Y * 0.3, z) * tilt)
 	r.Material = Enum.Material.Slate
 	return r
 end
@@ -317,7 +322,7 @@ local function coral(parent: Instance, random: Random, x: number, z: number, col
 			CFrame.lookAt(mid, base) * CFrame.Angles(0, math.rad(90), 0)
 		)
 		branch.Material = Enum.Material.Pebble
-		ball(
+		block(
 			parent,
 			Vector3.new(1.4, 1.4, 1.4),
 			color:Lerp(grey(255), 0.3),
@@ -329,7 +334,7 @@ end
 local function starfish(parent: Instance, x: number, z: number, color: Color3)
 	local center = CFrame.new(x, WORLD.bottom + 0.6, z) * CFrame.Angles(math.rad(80), 0, 0)
 	for arm = 0, 4 do
-		ball(
+		block(
 			parent,
 			Vector3.new(2.2, 0.6, 0.6),
 			color,
@@ -352,9 +357,9 @@ local function glowPlant(
 		Color3.fromRGB(60, 60, 90),
 		CFrame.new(x, WORLD.bottom + height / 2, z)
 	)
-	stalk.Material = Enum.Material.SmoothPlastic
+	stalk.Material = Enum.Material.Plastic
 	local cap =
-		ball(parent, Vector3.new(2.6, 1.3, 2.6), color, CFrame.new(x, WORLD.bottom + height, z))
+		block(parent, Vector3.new(2.6, 1.3, 2.6), color, CFrame.new(x, WORLD.bottom + height, z))
 	cap.Material = Enum.Material.Neon
 	if light then
 		local glow = Instance.new("PointLight")
@@ -401,13 +406,13 @@ local function buildStation(parent: Instance, kind: string, look: Spec)
 			CFrame.new(-10, 2.85, -1) * CFrame.Angles(0, 0, math.rad(90))
 		)
 		-- Far island.
-		ball(
+		block(
 			parent,
 			Vector3.new(60, 10, 1),
 			Color3.fromRGB(110, 160, 110),
 			CFrame.new(-70, surface + 1, -9.6)
 		)
-		ball(
+		block(
 			parent,
 			Vector3.new(30, 7, 1),
 			Color3.fromRGB(130, 175, 120),
@@ -421,14 +426,14 @@ local function buildStation(parent: Instance, kind: string, look: Spec)
 			Color3.fromRGB(240, 240, 235),
 			CFrame.new(-10, 1.2, -2)
 		)
-		local keel = ball(
+		local keel = block(
 			parent,
 			Vector3.new(17, 2.4, 5.8),
 			Color3.fromRGB(60, 90, 150),
 			CFrame.new(-10, 0, -2)
 		)
-		keel.Material = Enum.Material.SmoothPlastic
-		hull.Material = Enum.Material.SmoothPlastic
+		keel.Material = Enum.Material.Plastic
+		hull.Material = Enum.Material.Plastic
 		part(
 			parent,
 			Vector3.new(18.2, 0.5, 6.2),
@@ -448,7 +453,7 @@ local function buildStation(parent: Instance, kind: string, look: Spec)
 		-- Night: moon and stars.
 		for index = 1, 26 do
 			local random = Random.new(index)
-			local star = ball(
+			local star = sphere(
 				parent,
 				Vector3.new(0.5, 0.5, 0.2),
 				grey(255),
@@ -463,7 +468,7 @@ local function buildStation(parent: Instance, kind: string, look: Spec)
 			cloud.Parent = parent
 			local x, y = random:NextNumber(-150, 150), surface + random:NextNumber(18, 50)
 			for puff = 0, 2 do
-				ball(
+				block(
 					cloud,
 					Vector3.new(9 - puff, 4.5 - puff * 0.5, 0.6),
 					grey(255),
@@ -489,7 +494,7 @@ local function buildSpot(spot: number, look: Spec)
 	-- Dunes behind, in the water's color.
 	for index = 1, 9 do
 		local x = -150 + index * 30 + random:NextNumber(-8, 8)
-		ball(
+		block(
 			folder,
 			Vector3.new(random:NextNumber(30, 50), random:NextNumber(8, 18), 2),
 			floorColor:Lerp(rgb(look.deep), 0.45),
@@ -519,7 +524,7 @@ local function buildSpot(spot: number, look: Spec)
 			seaweed(folder, x, random:NextNumber(-6, -2), random:NextNumber(10, 26), green, index)
 		end
 		for _ = 1, 10 do
-			ball(
+			block(
 				folder,
 				Vector3.new(1, 0.6, 0.8),
 				Color3.fromRGB(250, 190, 200),
@@ -565,7 +570,7 @@ local function buildSpot(spot: number, look: Spec)
 		end
 		for _ = 1, 10 do
 			local size = random:NextNumber(4, 8)
-			local brain = ball(
+			local brain = block(
 				folder,
 				Vector3.new(size, size * 0.7, 3),
 				colors[random:NextInteger(1, #colors)]:Lerp(grey(255), 0.2),
@@ -598,7 +603,7 @@ local function buildSpot(spot: number, look: Spec)
 	else
 		for _ = 1, 12 do
 			local height = random:NextNumber(14, 34)
-			local spire = ball(
+			local spire = block(
 				folder,
 				Vector3.new(random:NextNumber(6, 12), height * 2, 4),
 				Color3.fromRGB(50, 52, 80),
@@ -631,7 +636,7 @@ local function buildSpot(spot: number, look: Spec)
 					grey(225),
 					CFrame.new(x + tube * 0.8, bottom + height / 2, -2)
 				)
-				local tip = ball(
+				local tip = block(
 					folder,
 					Vector3.new(1, 1, 1),
 					Color3.fromRGB(250, 60, 80),
@@ -642,7 +647,7 @@ local function buildSpot(spot: number, look: Spec)
 		end
 		-- Glowing plankton drifting around.
 		for index = 1, 30 do
-			local dot = ball(folder, Vector3.new(0.6, 0.6, 0.6), glows[(index % #glows) + 1])
+			local dot = sphere(folder, Vector3.new(0.6, 0.6, 0.6), glows[(index % #glows) + 1])
 			dot.Material = Enum.Material.Neon
 			table.insert(drifters, {
 				part = dot,
