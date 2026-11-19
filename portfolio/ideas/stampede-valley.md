@@ -173,6 +173,14 @@ Os números do Escape Tsunami For Brainrots vêm do RoWatcher e não foram confi
 
 Primeira nota às cegas (2026-11-18, conceito de runner em manada sem a torre): 69,3, com ícone 1 ("quatro bichos correndo de frente é a imagem padrão de runner; a fazenda não aparece").
 
+## Teste de brinquedo
+
+2026-11-19: construído em `toys/stampede-valley/`, ainda **não jogado**. O que existe: corrida de 3 faixas em formas cinzas, peças que empilham nas costas com balanço, cercas (acabam a corrida), galhos baixos (derrubam 30% do topo se o jogador não abaixar), zigue-zague com pilha alta (derruba 2 peças), porteira a cada 40 s que guarda a pilha, bônus de 10% a cada 10 peças, velocidade que sobe. Sem fazenda, sem filhotes, sem manada, sem loja, sem salvar. Controles: deslizar, teclado ou os quatro botões da tela.
+
+O que foi conferido: compila (`rojo build`), passa no lint, e as regras da corrida passam em `lune run toys/stampede-valley/run.spec`. O que não foi: nunca rodou dentro do Roblox; pode haver erro de execução, câmera ou toque.
+
+Para passar: o usuário joga 20 minutos no celular e quer continuar sem recompensa; o deslizar responde bem; a decisão de guardar ou arriscar na porteira aparece de verdade. Resultado: pendente.
+
 ## Riscos
 
 - Controle de runner no Roblox: física e latência podem deixar o deslizar impreciso no celular; precisa de protótipo do controle antes de tudo.
@@ -192,3 +200,5 @@ Primeira nota às cegas (2026-11-18, conceito de runner em manada sem a torre): 
 Próximo passo: pronta para o usuário escolher. Sem slot livre hoje, mas isso não trava mais a ideia: escolhida, o Claude cria o universo 06 pelo Studio (regra de 2026-11-18 no `CLAUDE.md`), a menos que o usuário prefira reciclar um slot. Se seguir, o primeiro teste é o controle de deslizar com a torre no celular, antes da fazenda e da manada.
 
 2026-11-19: critérios v3 (auditoria da v2 em `portfolio/audits/2026-11-19-scoring-audit.md`). Nova nota às cegas: 50,8, faixa: teste de brinquedo. A nota agora escolhe quem ganha teste de brinquedo, não protótipo.
+
+2026-11-19: escolhida para o primeiro teste de brinquedo da régua v3 (50,8; o adversário confirmou ação central 3 e servidor vazio 3; joga-se sozinho). Brinquedo em `toys/stampede-valley/`, aguardando o teste do usuário.
