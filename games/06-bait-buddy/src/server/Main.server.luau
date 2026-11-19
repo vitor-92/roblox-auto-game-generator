@@ -16,6 +16,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Common = ServerStorage:WaitForChild("Common")
 local Leaderboard = require(Common.Leaderboard)
 local Metrics = require(Common.Metrics)
+local Monetization = require(Common.Monetization)
 local PlayerData = require(Common.PlayerData)
 local Telemetry = require(Common.Telemetry)
 
@@ -27,8 +28,10 @@ local Fishing = require(Shared.Fishing)
 local Net = require(Shared.Net)
 local Progress = require(Shared.Progress)
 local Session = require(Shared.Session)
+local Shop = require(Shared.Shop)
 Session.init(Fishing, Bots)
 Decor.init(Progress)
+Shop.init(Decor)
 Aquarium.init(Progress, Decor)
 
 Players.CharacterAutoLoads = false
@@ -278,6 +281,25 @@ inputRemote.OnServerEvent:Connect(function(player: Player, kind: any, a: any, b:
 			sendProgress(player)
 		end
 		return
+	elseif kind == "shop" then
+		local data = PlayerData.get(player)
+		local context = if b == "escape" or b == "decor" then b else nil
+		if data and typeof(a) == "string" and Shop.PRODUCTS[a] then
+			local result = Shop.offer(data, a)
+			local session = sessionOf[player]
+			if
+				a == "revengeNow"
+				and not (session and Progress.revengeAt(data, session.sim.spotIndex))
+			then
+				result = "no_fish"
+			end
+			if result == "ok" then
+				Monetization.promptProduct(player, a, context)
+			else
+				eventRemote:FireClient(player, "decorResult", { id = a, result = result })
+			end
+		end
+		return
 	elseif kind == "paint" then
 		local data = PlayerData.get(player)
 		if
@@ -512,6 +534,41 @@ local function onEscape(session, fish, people, reason: string)
 		end
 	end
 end
+
+-- Robux products (see Shop). Grants validate nothing that can fail after
+-- mutating and never yield, as Monetization requires.
+local function revengeNow(player: Player, data)
+	task.delay(Shop.REVENGE_DELAY, function()
+		local session = sessionOf[player]
+		local preset = session and Progress.revengeAt(data, session.sim.spotIndex)
+		if preset and player.Parent then
+			session:addRevenge(preset) -- clients toast it when it shows up
+		end
+	end)
+	eventRemote:FireClient(player, "revengeSoon", Shop.REVENGE_DELAY)
+end
+
+local shopProducts = {}
+for name, product in Shop.PRODUCTS do
+	shopProducts[name] = {
+		id = product.id,
+		grant = function(player: Player, data)
+			if product.item then
+				if Decor.grant(data, product.item) then
+					eventRemote:FireClient(
+						player,
+						"decorResult",
+						{ id = product.item, result = "bought" }
+					)
+				end
+				sendProgress(player)
+			else
+				revengeNow(player, data)
+			end
+		end,
+	}
+end
+Monetization.start({ products = shopProducts })
 
 local SEND_EVERY = 1 / Net.SEND_HZ
 local sendClock = 0

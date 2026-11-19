@@ -20,6 +20,7 @@ local Progress = require(Shared:WaitForChild("Progress"))
 local Species = require(Shared:WaitForChild("Species"))
 local Aquarium = require(Shared:WaitForChild("Aquarium"))
 local Decor = require(Shared:WaitForChild("Decor"))
+local Shop = require(Shared:WaitForChild("Shop"))
 local Strings = require(Shared:WaitForChild("Strings"))
 local Text = require(ReplicatedStorage:WaitForChild("CommonClient"):WaitForChild("Text"))
 local Remotes = ReplicatedStorage:WaitForChild("FishRemotes")
@@ -498,6 +499,17 @@ local statsLabel = makeLabel(UDim2.new(1, -262, 0, 48), UDim2.fromOffset(250, 52
 local recordLabel = makeLabel(UDim2.new(1, -262, 0, 104), UDim2.fromOffset(250, 40), 12)
 local albumButton = makeButton(UDim2.new(1, -262, 0, 148), UDim2.fromOffset(122, 36), 14)
 albumButton.Text = T("codex_button")
+-- Offered for a few seconds after a big fish gets away (Shop.revengeNow).
+local revengeButton = makeButton(UDim2.new(0.5, -130, 0, 90), UDim2.fromOffset(260, 44), 15)
+revengeButton.BackgroundColor3 = Color3.fromRGB(255, 120, 90)
+revengeButton.Text = T("revenge_offer", { robux = Shop.PRODUCTS.revengeNow.robux })
+revengeButton.Visible = false
+local revengeOfferUntil = 0
+revengeButton.Activated:Connect(function()
+	revengeButton.Visible = false
+	inputRemote:FireServer("shop", "revengeNow", "escape")
+end)
+
 local aquariumButton = makeButton(UDim2.new(1, -134, 0, 148), UDim2.fromOffset(122, 36), 12)
 aquariumButton.Text = T("aquariums_button")
 aquariumButton.BackgroundColor3 = Color3.fromRGB(120, 220, 250)
@@ -773,6 +785,8 @@ for order, item in Decor.ITEMS do
 			showToast(T("paint_pick", { name = T("decor_" .. item.id) }), 3)
 		elseif owned then
 			inputRemote:FireServer("decor", item.id)
+		elseif item.premium then
+			inputRemote:FireServer("shop", Shop.productFor(item.id), "decor")
 		elseif item.exclusive then
 			showToast(
 				T(
@@ -796,12 +810,16 @@ local function refreshDecor()
 		local row = decorRows[item.id]
 		local name = T("decor_" .. item.id)
 		row.BackgroundColor3 = rgb(item.color)
-		row.TextColor3 = if item.id == "bg_night" or item.id == "paint_galaxy"
+		row.TextColor3 = if item.id == "bg_night"
+				or item.id == "paint_galaxy"
+				or item.id == "bg_aurora"
 			then grey(255)
 			else grey(20)
 		if not owned[item.id] then
+			local product = Shop.PRODUCTS[Shop.productFor(item.id) or ""]
 			row.Text = if item.exclusive
 				then T("decor_exclusive", { name = name, spot = spotName(item.exclusive) })
+				elseif product then T("decor_premium", { name = name, robux = product.robux })
 				else T("decor_price", { name = name, price = item.price })
 			row.BackgroundTransparency = 0.45
 		elseif item.kind == "paint" then
@@ -865,7 +883,27 @@ end
 -- Background tint and ornaments standing on the sand.
 local function drawDecor(decor)
 	local background = decor and decor.background and Decor.byId[decor.background]
-	tankPanel.BackgroundColor3 = if background then rgb(background.color) else TANK_WATER
+	tankPanel.BackgroundColor3 = if background and background.colors
+		then grey(255)
+		elseif background then rgb(background.color)
+		else TANK_WATER
+	local oldGradient = tankPanel:FindFirstChildOfClass("UIGradient")
+	if oldGradient then
+		oldGradient:Destroy()
+	end
+	if background and background.colors then
+		local keypoints = {}
+		for step, color in background.colors do
+			table.insert(
+				keypoints,
+				ColorSequenceKeypoint.new((step - 1) / (#background.colors - 1), rgb(color))
+			)
+		end
+		local gradient = Instance.new("UIGradient")
+		gradient.Color = ColorSequence.new(keypoints)
+		gradient.Rotation = 90
+		gradient.Parent = tankPanel
+	end
 	for index, id in (decor and decor.shown) or {} do
 		local item = Decor.byId[id]
 		if item and item.size then
@@ -1453,6 +1491,8 @@ eventRemote.OnClientEvent:Connect(function(kind, payload, extra)
 			painted = "paint_done",
 			cleared = "paint_cleared",
 			not_shown = "paint_not_shown",
+			owned = "shop_owned",
+			no_fish = "revenge_none",
 		})[payload.result]
 		if key then
 			showToast(T(key, { name = T("decor_" .. payload.id) }), 2)
@@ -1475,7 +1515,16 @@ eventRemote.OnClientEvent:Connect(function(kind, payload, extra)
 	elseif kind == "marked" then
 		task.delay(2, function()
 			showToast(T("marked", { name = speciesName(payload.species), kg = kg(payload.kg) }), 3)
+			revengeButton.Visible = true
+			revengeOfferUntil = os.clock() + 10
+			task.delay(10.1, function()
+				if os.clock() >= revengeOfferUntil then
+					revengeButton.Visible = false
+				end
+			end)
 		end)
+	elseif kind == "revengeSoon" then
+		showToast(T("revenge_soon", { seconds = payload }), 3)
 	end
 end)
 

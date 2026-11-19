@@ -380,4 +380,35 @@ return {
 		pt = "Só dá para pintar peixes do seu aquário",
 		es = "Solo se pueden pintar peces de tu acuario",
 	},
+	-- Shop
+	decor_premium = {
+		en = "{name} · R$ {robux}",
+		pt = "{name} · R$ {robux}",
+		es = "{name} · R$ {robux}",
+	},
+	decor_bg_aurora = { en = "Aurora water", pt = "Água de aurora", es = "Agua de aurora" },
+	decor_shipwreck = { en = "Shipwreck", pt = "Navio afundado", es = "Barco hundido" },
+	decor_royal_castle = { en = "Royal castle", pt = "Castelo real", es = "Castillo real" },
+	decor_paint_lava = { en = "Lava paint", pt = "Tinta de lava", es = "Pintura de lava" },
+	decor_paint_rainbow = {
+		en = "Rainbow paint",
+		pt = "Tinta arco-íris",
+		es = "Pintura arcoíris",
+	},
+	shop_owned = { en = "You already have it", pt = "Você já tem", es = "Ya lo tienes" },
+	revenge_offer = {
+		en = "REVENGE NOW · R$ {robux}",
+		pt = "REVANCHE AGORA · R$ {robux}",
+		es = "REVANCHA YA · R$ {robux}",
+	},
+	revenge_soon = {
+		en = "It comes back in {seconds} seconds!",
+		pt = "Ele volta em {seconds} segundos!",
+		es = "¡Vuelve en {seconds} segundos!",
+	},
+	revenge_none = {
+		en = "No fish got away here",
+		pt = "Nenhum peixe escapou aqui",
+		es = "Ningún pez escapó aquí",
+	},
 }

@@ -12,6 +12,7 @@ Decor.MAX_SHOWN = 6 -- ornaments on display at once
 -- "paint" recolors any number of fish on display (one paint per species,
 -- beauty counted per painted fish). size: width and height in pixels in the
 -- tank. exclusive: spot index whose complete codex grants it (no price).
+-- premium: sold only for Robux (see Shop), never for pearls.
 -- colors: gradient of a painted fish, fin: its tail.
 Decor.ITEMS = {
 	{ id = "bg_lagoon", kind = "background", price = 60, beauty = 1, color = { 60, 170, 190 } },
@@ -93,6 +94,54 @@ Decor.ITEMS = {
 		fin = { 230, 220, 255 },
 	},
 	{
+		id = "bg_aurora",
+		kind = "background",
+		premium = true,
+		beauty = 4,
+		color = { 70, 50, 130 },
+		colors = { { 40, 30, 110 }, { 60, 170, 150 }, { 150, 70, 170 } },
+	},
+	{
+		id = "shipwreck",
+		kind = "ornament",
+		premium = true,
+		beauty = 6,
+		color = { 110, 80, 55 },
+		size = { 110, 64 },
+	},
+	{
+		id = "royal_castle",
+		kind = "ornament",
+		premium = true,
+		beauty = 9,
+		color = { 235, 205, 120 },
+		size = { 80, 130 },
+	},
+	{
+		id = "paint_lava",
+		kind = "paint",
+		premium = true,
+		beauty = 2,
+		color = { 230, 70, 30 },
+		colors = { { 255, 200, 60 }, { 255, 80, 20 }, { 120, 10, 10 } },
+		fin = { 255, 200, 60 },
+	},
+	{
+		id = "paint_rainbow",
+		kind = "paint",
+		premium = true,
+		beauty = 3,
+		color = { 250, 120, 200 },
+		colors = {
+			{ 255, 70, 70 },
+			{ 255, 200, 60 },
+			{ 80, 220, 110 },
+			{ 70, 140, 255 },
+			{ 170, 90, 230 },
+		},
+		fin = { 255, 255, 255 },
+	},
+	{
 		id = "pier_anchor",
 		kind = "ornament",
 		exclusive = 1,
@@ -157,7 +206,7 @@ function Decor.owns(data, id: string): boolean
 end
 
 -- Buys an item with pearls and puts it in the tank when there is room.
--- Returns "bought", "owned", "exclusive", "poor" or "unknown".
+-- Returns "bought", "owned", "exclusive", "premium", "poor" or "unknown".
 function Decor.buy(data, id: string): string
 	ensure(data)
 	local item = Decor.byId[id]
@@ -169,6 +218,9 @@ function Decor.buy(data, id: string): string
 	end
 	if item.exclusive then
 		return "exclusive"
+	end
+	if item.premium then
+		return "premium"
 	end
 	if data.pearls < item.price then
 		return "poor"

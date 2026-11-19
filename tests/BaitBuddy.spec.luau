@@ -6,8 +6,11 @@ local Session = require("../games/06-bait-buddy/src/shared/Session")
 local Species = require("../games/06-bait-buddy/src/shared/Species")
 local Aquarium = require("../games/06-bait-buddy/src/shared/Aquarium")
 local Decor = require("../games/06-bait-buddy/src/shared/Decor")
+local Shop = require("../games/06-bait-buddy/src/shared/Shop")
+local Strings = require("../games/06-bait-buddy/src/shared/Strings")
 Session.init(Fishing, Bots)
 Decor.init(Progress)
+Shop.init(Decor)
 Aquarium.init(Progress)
 
 local function lcg(seed: number): () -> number
@@ -344,6 +347,37 @@ return function(test: (name: string, body: () -> ()) -> ())
 		assert(#Decor.grantExclusives(data) == 0, "granted once")
 		local old = { album = {}, best = {}, escaped = {}, caught = 0, pearls = 40 }
 		assert(Decor.buy(old, "kelp") == "bought", "old profiles work")
+	end)
+
+	test("shop: premium items only for Robux, offered once, every item named", function()
+		local data = Progress.template()
+		data.pearls = 10000
+		assert(Decor.buy(data, "shipwreck") == "premium", "no pearls for premium")
+		assert(Shop.productFor("shipwreck") == "shipwreck", "sold by a product")
+		assert(Shop.offer(data, "shipwreck") == "ok", "offered")
+		assert(
+			Decor.grant(data, "shipwreck") and table.find(data.decor.shown, "shipwreck"),
+			"granted and shown"
+		)
+		assert(Shop.offer(data, "shipwreck") == "owned", "not offered twice")
+		assert(Shop.offer(data, "revengeNow") == "ok", "revenge is a consumable")
+		assert(Shop.offer(data, "nope") == "unknown", "unknown product")
+		for _, item in Decor.ITEMS do
+			assert(Strings["decor_" .. item.id], "name for " .. item.id)
+			assert(
+				(item.premium ~= nil) == (Shop.productFor(item.id) ~= nil),
+				"premium items and products match: " .. item.id
+			)
+			assert(not (item.premium and item.price), "premium has no pearl price: " .. item.id)
+		end
+		for name, product in Shop.PRODUCTS do
+			assert(product.id == 0 or product.id > 0, name)
+			assert(
+				product.robux >= 15 and product.robux <= 199,
+				"price in the plan range: " .. name
+			)
+			assert(not product.item or Decor.byId[product.item], "item exists: " .. name)
+		end
 	end)
 
 	test("paints: bought once, put on fish on display, add beauty", function()
