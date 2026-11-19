@@ -1,0 +1,23 @@
+{
+  "name": "Bait Buddy: Your Friend Is the Bait!",
+  "description": "One of you is the BAIT. The other holds the ROD.\n🐟 Swim in front of a fish and grab it the moment it opens its mouth.\n🎣 Reel in rhythm: hold too long and the line snaps!\n🦈 Dodge sharks on the Reef and in the Abyss, and tickle your way out if a giant swallows you.\n📖 Fill a codex of 72 entries, giant and shiny fish included, and earn pearls.\n🐠 Show off your best catches in your aquarium, decorate it and collect likes.\n👑 Land the biggest fish of the week and become King of the spot!\nNo friend online? A robot buddy fishes with you until someone joins.",
+  "translations": [
+    {
+      "languageCode": "pt",
+      "name": "Bait Buddy: Seu Amigo É a Isca!",
+      "description": "Um de vocês é a ISCA. O outro segura a VARA.\n🐟 Nade na frente de um peixe e agarre no instante em que ele abre a boca.\n🎣 Recolha no ritmo: segurar demais arrebenta a linha!\n🦈 Fuja dos tubarões no Recife e no Abismo, e faça cócegas para sair se um gigante te engolir.\n📖 Complete um códex de 72 registros, com peixes gigantes e brilhantes, e ganhe pérolas.\n🐠 Exiba suas melhores pescas no seu aquário, decore e ganhe curtidas.\n👑 Pesque o maior peixe da semana e vire o Rei do ponto!\nSem amigo online? Um robô pesca com você até alguém entrar."
+    },
+    {
+      "languageCode": "es",
+      "name": "Bait Buddy: ¡Tu Amigo Es la Carnada!",
+      "description": "Uno de ustedes es la CARNADA. El otro sostiene la CAÑA.\n🐟 Nada frente a un pez y agárralo justo cuando abre la boca.\n🎣 Recoge con ritmo: ¡si aguantas demasiado, la línea se rompe!\n🦈 Esquiva tiburones en el Arrecife y el Abismo, y haz cosquillas para salir si un gigante te traga.\n📖 Completa un códice de 72 registros, con peces gigantes y brillantes, y gana perlas.\n🐠 Muestra tus mejores capturas en tu acuario, decóralo y recibe likes.\n👑 ¡Pesca el pez más grande de la semana y conviértete en el Rey del lugar!\n¿Sin amigos en línea? Un robot pesca contigo hasta que alguien entre."
+    }
+  ],
+  "icon": "assets/art/icon.png",
+  "thumbnails": [
+    { "file": "assets/art/thumb-1-friend-bait.png", "altText": "Your friend is the bait: one player holds the rod, the other is the bait next to a giant fish" },
+    { "file": "assets/art/thumb-2-collect.png", "altText": "Catch all 72 codex entries, including giant and shiny fish" },
+    { "file": "assets/art/thumb-3-aquarium.png", "altText": "Show off your aquarium and collect likes" },
+    { "file": "assets/art/thumb-4-abyss.png", "altText": "Dodge the sharks in the abyss" }
+  ]
+}

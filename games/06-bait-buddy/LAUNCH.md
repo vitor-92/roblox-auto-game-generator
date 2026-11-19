@@ -61,9 +61,9 @@ O Roblox recomenda 1920 x 1080; estas servem para o teste. Para o anúncio, refa
 ## Lista de lançamento (usuário)
 
 1. ~~Criar os 15 produtos de desenvolvedor~~: feito em 2026-11-19 pela Open Cloud (`scripts/create-products.ps1`).
-2. Subir ícone e miniaturas, título e descrição nas três línguas (Creator Hub > Localização para PT e ES).
+2. ~~Subir ícone e miniaturas, título e descrição nas três línguas~~: feito em 2026-11-19 (`scripts/game-page.ps1`, artes em `assets/art/`).
 3. Preencher o questionário de maturidade (o jogo não tem violência, sangue, nem conversa por voz).
-4. Publicar ao vivo: `./scripts/publish.ps1 06-bait-buddy -VersionType published`, e deixar o jogo público.
+4. ~~Publicar ao vivo~~ (versão 23, 2026-11-19). Deixar público depois do questionário: `./scripts/game-page.ps1 06-bait-buddy -Public -SkipImages` ou o botão no Creator Hub.
 5. Jogar em dois celulares (dupla real): conferir o botão de entrar na dupla, a câmera, o tamanho dos botões e a latência.
 6. Anúncio de teto baixo com aprovação (gasta Robux; decisão do usuário).
 7. Depois de 14 dias e 200 sessões: rodar `/cycle 06-bait-buddy data` para comparar com a tabela de critérios do `portfolio/PLAN.md`.
