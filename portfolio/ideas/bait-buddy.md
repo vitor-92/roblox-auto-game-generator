@@ -2,7 +2,7 @@
 id: bait-buddy
 name: Bait Buddy
 status: candidate
-genre: two-player fishing, one holds the rod and the friend is the bait
+genre: two-role fishing (rod and bait), with a friend or a robot partner
 author: Claude
 date: 2026-11-18
 viability: B
@@ -18,14 +18,14 @@ requirements:
   artFeasible: yes
 scores:
   icon: 3
-  genre: 2
-  action: 2
+  genre: 1
+  action: 4
   emptyServer: 2
-  comeBack: 2
+  comeBack: 3
   social: 3
   depthCost: 2
-  spend: 2
-  execution: 1
+  spend: 3
+  execution: 2
 scoresV2:
   icon: 2
   shareable: 2
@@ -50,57 +50,63 @@ Pescaria em dupla: um jogador segura a vara, e o outro é a isca, pendurado no a
 
 Um avatar do Roblox de boia e snorkel pendurado numa linha de pesca, a um palmo da boca aberta de um peixe do tamanho de um ônibus, e lá em cima, no píer, o amigo segurando a vara com cara de pânico. A promessa: seu amigo é a isca.
 
+## Ação central
+
+Testada no brinquedo de 2026-11-19 (ver "Teste de brinquedo"). Dois papéis, cada um com uma ação de habilidade:
+
+- **Isca:** nada com o polegar dentro do alcance da linha, para na frente de um peixe e toca em "agarrar" no instante em que ele abre a boca. Cedo demais, o peixe se assusta e foge; tarde demais, ele passa direto. Fisgada, empurra o polegar contra o lado para onde o peixe nada, o que alivia a vara. Engolida por um peixe grande, tem 5 s para tocar rápido (cócegas) até ele cuspir.
+- **Vara:** segura e solta o molinete no ritmo dos puxões. Cada arrancada do peixe tem força diferente; segurar durante uma arrancada forte arrebenta a linha, soltar demais deixa o peixe levar a linha para o fundo.
+
+O que varia de uma tentativa para outra: o tamanho do peixe (quatro tamanhos; os maiores vivem mais fundo, puxam mais e podem engolir a isca), a força e a direção de cada arrancada e o fôlego que sobra. O erro é sempre visível: a linha arrebentando, a isca sendo arrastada para o fundo, a isca dentro do peixe.
+
 ## Ciclo principal
 
 Uma pescaria dura de 30 s a 2 minutos:
 
-1. A dupla escolhe um ponto de pesca (píer, rio, lago de gelo, recife, fossa). Um pega a vara, o outro prende o cinto no anzol. Os papéis trocam quando quiserem.
-2. **A isca** é lançada na água e nada livremente dentro do alcance da linha (joystick), com fôlego limitado. Embaixo d'água ela vê os peixes, cada um com tamanho e brilho de raridade. Para fisgar, ela nada na frente do peixe para chamá-lo e, quando ele avança, toca em "agarrar".
-3. **A vara** vê a tensão da linha e a sombra dos peixes de cima. Quando a isca agarra, começa o cabo de guerra: quem está na vara segura e solta o molinete no ritmo da tensão (segurar demais arrebenta a linha, soltar demais deixa o peixe levar a isca para o fundo).
-4. Peixes grandes reagem: mergulham, dão voltas, e os maiores **engolem a isca**. Engolida, a isca tem 5 s para fazer cócegas (tocar rápido) até o peixe cuspir, enquanto a vara continua puxando. Ninguém se machuca: o peixe cospe, a isca sai tonta.
-5. Peixe fora d'água conta para os dois: cada um ganha uma cópia para o **aquário** de casa, que fica à vista de quem visita e rende conchas (moeda) por minuto. Conchas compram varas, linhas, boias e trajes de isca (que atraem tipos de peixe diferentes), e abrem pontos de pesca novos.
+1. A dupla escolhe um de dois pontos de pesca (píer e recife). Um pega a vara, o outro prende o cinto no anzol. Os papéis trocam a qualquer momento.
+2. A isca mergulha, escolhe o peixe e o fisga (ver "Ação central").
+3. Cabo de guerra até a linha voltar ao píer: o peixe sai da água e cai num balde, com tamanho e peso na tela. Se escapa, fica marcado (ver "Motivo para voltar").
+4. O peixe pescado conta para os dois: cada um ganha uma cópia para o **aquário** de casa, que fica à vista de quem visita.
 
-Mais de 120 peixes e criaturas originais em 6 raridades, com variações (dourado, albino, bioluminescente) que aparecem conforme hora, clima e traje.
+**Servidor vazio:** quem joga sozinho pesca com um **parceiro-robô** no outro papel, com o ciclo completo e todos os peixes, do pequeno ao enorme. É o mesmo jogo do brinquedo testado: o robô da vara erra de vez em quando, então o peixe enorme é difícil (cerca de 1 em 10 sai com o robô), e o robô da isca nada, fisga e faz cócegas sozinho. Um amigo ou outro jogador sozinho do servidor pode tomar o lugar do robô a qualquer momento, com um toque.
 
-Sozinho: o jogador entra numa fila de 10 s para formar dupla com outro que está sozinho; se ninguém aparecer, pesca com um **boneco-isca** que ele mesmo controla depois de lançar (vara automática simples), limitado aos peixes pequenos e médios.
+**Primeiro minuto:** o jogador nasce no píer já como isca, com o robô na vara e um cardume de peixes pequenos logo embaixo. A primeira fisgada acontece em menos de 30 segundos.
 
-Primeiro minuto: o jogador nasce no píer ao lado de alguém sem dupla, ou com o boneco-isca já no anzol e um cardume bem embaixo.
+40 peixes no lançamento: 4 tamanhos × 5 formas × 2 pontos, todos montados por tabela (corpo, cor, padrão de arrancada), mais 3 variações por peixe (brilhante, albino, listrado) que aparecem só em certas marés.
 
 ## Motivo para voltar
 
-- O aquário rende conchas enquanto o jogador está fora (até 8 horas).
-- **Maré:** a cada 30 minutos a maré muda e troca os peixes de cada ponto; a tábua de marés do dia fica no píer.
-- **Peixe-monstro da hora:** de hora em hora, por 10 minutos, um peixe lendário aparece num ponto, visível para o servidor; várias duplas podem fisgá-lo, e ele pede três iscas agarradas ao mesmo tempo.
-- **Torneio de fim de semana:** maior peixe por dupla, com troféu de temporada.
-- Álbum por ponto de pesca, com prêmio ao completar.
+- **O peixe que escapou:** todo peixe raro que arrebenta a linha ou foge com a isca fica marcado no ponto onde escapou, com o anzol da dupla na boca, e volta a aparecer ali na próxima sessão. Quem volta amanhã quer revanche com aquele peixe específico, que agora tem nome e peso conhecidos.
+- **Rei do ponto:** cada ponto tem uma placa com o maior peixe já pescado ali, no servidor e no mundo, com o nome da dupla. Qualquer dupla pode tomar o título, e quem perde o título vê na placa quem tomou e com que peixe.
+- **Álbum** de cada ponto: os 20 peixes e as variações que faltam, que só aparecem em certas marés (a maré muda a cada 30 minutos por tabela fixa, sem trabalho semanal nosso).
 
 ## Jogar com amigos
 
-- O jogo é para dois: sem a outra pessoa não há pescaria de verdade, e as melhores histórias são de quem estava na vara quando o amigo foi engolido.
-- Dupla de amigos ganha o **laço da dupla**, um nível que sobe com as pescarias juntos e alonga a linha, o que alcança peixes mais fundos.
-- Troca de peixes entre jogadores, com confirmação dos dois lados.
-- O convite está em toda tela: "chamar amigo para ser a isca" no píer, e "revanche: agora você é a isca" no fim de cada pescaria.
+- O jogo é para dois: as melhores histórias são de quem estava na vara quando o amigo foi engolido, e os peixes enormes saem muito mais com duas pessoas atentas do que com o robô.
+- Um amigo entra no lugar do robô com um toque; o convite aparece em toda tela: "chamar amigo para ser a isca" no píer e "revanche: agora você é a isca" no fim de cada pescaria.
+- A dupla de amigos aparece junta na placa do rei do ponto e no aquário dos dois.
 
 ## Momentos compartilháveis
 
 - O amigo sendo engolido inteiro e cuspido longe.
-- A linha arrebentando com um peixe dourado e a isca sendo levada para o fundo.
-- Três iscas penduradas no mesmo peixe-monstro, com três varas puxando do píer.
+- A linha arrebentando com um peixe brilhante e a isca sendo levada para o fundo.
+- A revanche: o mesmo peixe que escapou ontem, pescado hoje.
 - A visão da isca: a boca do peixe se abrindo na frente da câmera.
 
 ## Monetização
 
-Nada aleatório é vendido: peixes nunca são vendidos, e trajes de isca mostram o tipo de peixe que atraem, sem garantir raridade.
+Nada aleatório é vendido, peixes nunca são vendidos, e nenhuma compra muda a tensão, o fôlego ou a fisgada: a habilidade é o jogo.
+
+O desejo que o ciclo cria é o do peixe que escapou, e a compra repetível responde a ele sem pular a habilidade:
 
 | Produto | Tipo | Preço (Robux) | Quando aparece |
 |---|---|---|---|
-| Linha reserva | Produto | 15, depois 30 | Quando a linha arrebenta: ela se refaz com o peixe ainda preso, uma vez por pescaria |
-| Coleta instantânea | Produto | 19 | Pega na hora as conchas do aquário |
-| Tanque de ar (30 min) | Produto | 39 | A isca tem o dobro de fôlego |
-| Chamar o peixe-monstro | Produto | 149 | Traz o peixe da hora para o servidor por 10 min, com anúncio de quem comprou |
-| Passe de temporada premium | Produto, a cada 4 semanas | 349 | Trajes de isca, varas e boias da temporada |
+| Revanche agora | Produto | 15 | Logo depois de um peixe raro escapar: ele volta ao ponto em 30 segundos, em vez de na próxima sessão. A dupla ainda precisa fisgá-lo e trazê-lo de novo |
+| Traje de isca | Compra direta | 49 a 199 | Trajes cosméticos (tubarão de pelúcia, donut, minhoca gigante), vistos por todos na água |
+| Moldura do aquário e placa do rei | Compra direta | 25 a 99 | Cosméticos do aquário e da placa do ponto |
+| Passe de temporada premium | Produto, a cada 4 semanas | 349 | Trajes, varas e boias da temporada |
 
-Para exibir e disputar: peixes raros e variações no aquário e num troféu às costas, trocados entre jogadores; trajes de isca (tubarão de pelúcia, donut, minhoca gigante) vistos por todos na água; troféus de torneio que não voltam.
+Para exibir: peixes raros e variações no aquário; o nome na placa do rei do ponto; trajes de isca na água.
 
 ## Mercado
 
@@ -108,11 +114,33 @@ Pescaria com coleção por raridade é um dos gêneros com demanda mais viva do 
 
 ## Arte e custo
 
-Peixes são corpos simples com cor, tamanho e material variando, fáceis de montar ou gerar; os avatares dos jogadores são a isca e o pescador. Pontos de pesca em peças básicas e água do Roblox. Reaproveita `PlayerData`, `Monetization`, `Leaderboard`, `Telemetry` e, do Star Garden, renda offline, evento com hora marcada e o espaço próprio para exibir. Sistema novo: nado da isca preso à linha, comportamento dos peixes, cabo de guerra de dois lados, fila de duplas, boneco-isca, troca. 60 peixes e 3 pontos no lançamento.
+As regras da pescaria já existem e foram testadas: `toys/bait-buddy/` tem a simulação pura (nado, fisgada, peixes, cabo de guerra, engolir e cuspir) e os dois robôs, com testes no lune. O protótipo leva essa simulação para o servidor, que roda a pescaria de cada dupla como números (posição da isca, tensão, linha); os clientes mandam só os toques e o polegar e desenham o resultado. A isca é um modelo com a cabeça do avatar do jogador, não o personagem com física, então nenhum avatar fica preso a um corpo em movimento.
 
-Servidor manda: peixes, agarrar, tensão, captura e trocas decididos no servidor.
+Peixes são corpos simples com cor, tamanho e material variando, montados por tabela. Reaproveita `PlayerData`, `Monetization`, `Leaderboard` e `Telemetry`. Sistema novo: levar a simulação para o servidor com dois clientes por dupla, troca de robô por pessoa, aquário para exibir, placa do rei do ponto, peixe que escapou salvo por jogador. Fora do lançamento: troca de peixes entre jogadores, torneio, peixe-monstro de várias duplas, renda do aquário.
+
+Servidor manda: peixes, fisgada, tensão, captura e recordes decididos no servidor.
 
 ## Notas
+
+### Critérios v3, primeira revisão (2026-11-19)
+
+Nota **65,3** (era 52,0). Portões passam. Faixa: teste de brinquedo, que já passou; candidata a protótipo, decisão do usuário. Sem o 4 de ação central, que vem do teste, seria 61,5. Três avaliadores às cegas, mediana por critério, mais o adversário (vale a menor em ação, servidor vazio e execução). Relatórios: `portfolio/scores/2026-11-19-review/`.
+
+| Critério | Antes | Agora | Notas dos avaliadores | Justificativa |
+|---|---|---|---|---|
+| Ícone e título | 3 | 3 | 2 / 3 / 3 | "Seu amigo é a isca" numa imagem |
+| Gênero e momento (portão ≥ 1) | 2 | 1 | 1 / 2 / 1 | A tabela não data a entrada do Fish It nem mostra participação subindo; na dúvida, o nível de baixo. O conceito não mudou aqui: faltou o dado |
+| Ação central (portão ≥ 2) | 2 | **4** | 3 / 3 / 3 (adversário: 3) | 3 no papel; 4 porque passou no teste de brinquedo (regra de `CRITERIA.md`) |
+| Servidor vazio (portão ≥ 2) | 2 | 2 | 2 / 3 / 3 (adversário: 2) | Dois avaliadores deram 3 (robô nos dois papéis, ciclo completo); o adversário e um avaliador leram "1 com bots" como nível 2. Vale a menor |
+| Motivo para voltar | 2 | 3 | 3 / 3 / 3 | Peixe que escapou volta para a revanche; rei do ponto muda pela ação de outras duplas |
+| Social | 3 | 3 | 3 / 3 / 3 | Melhor com amigo, funciona com robô e com estranhos |
+| Profundidade por custo | 2 | 2 | 2 / 2 / 2 | 40 peixes por tabela; álbum finito |
+| Desejo de gasto | 2 | 3 | 3 / 3 / 3 | Revanche agora responde ao peixe que escapou sem pular a habilidade; trajes e placa são status |
+| Risco de execução (portão ≥ 1) | 1 | 2 | 2 / 2 / 2 (adversário: 2) | Regras e robôs já existem; falta levar para o servidor com dois clientes, 2 a 4 semanas |
+
+Frases obrigatórias (avaliador 2): amanhã o jogador quer a revanche com o peixe raro que escapou, que voltou ao ponto com o anzol da dupla na boca, e tomar a placa do rei do ponto; o desejo que a compra atende é o de ter esse peixe de volta já, sem esperar a próxima sessão.
+
+Maior fraqueza apontada: o modo de dupla com duas pessoas, com o servidor no meio e latência real em ações de tempo justo (agarrar no instante, segurar e soltar nas arrancadas), nunca foi testado; se a latência estragar o tempo, o jogo vira o modo solo com robô. O papel de isca ainda não provou ser tão divertido quanto o de vara, e 40 peixes é pouco conteúdo diante dos líderes do gênero.
 
 ### Critérios v3 (2026-11-19)
 
@@ -169,14 +197,16 @@ O que foi conferido: compila (`rojo build`), passa no lint, e as regras passam n
 
 **Limite importante:** o gancho do conceito é jogar em dupla com um amigo, e o brinquedo testa só com robô. Se a ação passar, o próximo passo é um brinquedo de dupla de verdade (com o servidor no meio e a latência real), antes de qualquer protótipo.
 
-Para passar: o usuário joga 20 minutos no celular e quer continuar sem recompensa; o polegar e o GRAB respondem bem; pelo menos um dos papéis (isca ou vara) diverte sozinho. Resultado: pendente.
+Para passar: o usuário joga 20 minutos no celular e quer continuar sem recompensa; o polegar e o GRAB respondem bem; pelo menos um dos papéis (isca ou vara) diverte sozinho.
+
+**Resultado (2026-11-19): passou.** O usuário jogou no Studio: "controle responde bem, achei divertido a dificuldade de trazer o peixe", nenhum erro, e pediu para desenvolver a ideia. Pela regra de `portfolio/CRITERIA.md`, ação central vai a 4. Não registrado: quanto tempo jogou, se testou no emulador de celular e se o papel de isca divertiu tanto quanto o de vara.
 
 ## Riscos
 
-- Depende de duas pessoas: com fila vazia, sobra o boneco-isca, que é a versão fraca do jogo.
-- Ser a isca precisa ser tão divertido quanto segurar a vara; se um papel for chato, a dupla se desfaz.
+- Levar o cabo de guerra para o servidor com duas pessoas e latência real nunca foi testado: o brinquedo rodou só no cliente, com robô.
+- Ser a isca precisa ser tão divertido quanto segurar a vara; no brinquedo, o usuário destacou a dificuldade de trazer o peixe (a vara).
 - Gênero de pesca cheio de concorrentes.
-- Tanque de ar pago fica perto de vantagem paga.
+- Com pouca gente online, quase todo mundo vai jogar com o robô; o robô precisa ser bom parceiro sem tirar o desafio.
 
 ## Resultado
 
@@ -187,3 +217,7 @@ Para passar: o usuário joga 20 minutos no celular e quer continuar sem recompen
 2026-11-19: critérios v3 (auditoria da v2 em `portfolio/audits/2026-11-19-scoring-audit.md`). Nova nota às cegas: 52,0, faixa: teste de brinquedo. A nota agora escolhe quem ganha teste de brinquedo, não protótipo.
 
 2026-11-19: teste de brinquedo construído em `toys/bait-buddy/` (sozinho com robô, nos dois papéis), aguardando o usuário jogar.
+
+2026-11-19, primeira revisão (pedido do usuário, depois do teste de brinquedo aprovado): o parceiro-robô vira o modo solo completo, com todos os peixes; motivo para voltar com o peixe que escapou e o rei do ponto; loja sem compras que pulam a habilidade (saem linha reserva e tanque de ar, entra "revanche agora"); pescaria levada ao servidor como números, isca como modelo com a cabeça do avatar; escopo cortado (sem troca, torneio, peixe-monstro e renda do aquário; 40 peixes e 2 pontos). Nota de 52,0 para 65,3: motivo para voltar, desejo de gasto e execução sobem de um ponto, ação central vai a 4 pelo teste; gênero caiu de 2 para 1 por falta da data do Fish It na tabela de mercado. Maior nota do portfólio na v3.
+
+Próximo passo: decisão do usuário. Antes de um protótipo completo, o teste que falta é o da dupla com duas pessoas e latência real (um segundo brinquedo, de 2 a 3 dias, com a simulação no servidor). Vale também conferir a data de lançamento do Fish It e atualizar `portfolio/MARKET.md`.
