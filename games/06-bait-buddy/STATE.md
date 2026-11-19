@@ -2,7 +2,7 @@
 
 ## Foco atual
 
-M1 pronto (2026-11-19). Universo privado 10777877918 (lugar 80068379150509) criado por `scripts/create-universe.ps1`; versões salvas 2 a 21 publicadas (3: brilhantes mais difíceis; 4: códex e pérolas; 5: traduções PT e ES; 6: aquário; 7: decoração; 8: tintas de peixe; 9: loja, parte 1; 10: peixes redesenhados; 11: cenários; 12: aquário e interface; 13: avatares; 14: interface de simulador; 15: blocos clássicos; 16: ilha 3D; 17: pescadores visíveis na ilha; 18: prédio dos aquários; 19: trajes, linhas e loja; 20: placa do rei e convites; 21: piso do prédio acima da grama). Falta a versão ao vivo (`-VersionType published`), que o modo automático bloqueou para o Claude.
+M1 pronto (2026-11-19). Universo privado 10777877918 (lugar 80068379150509) criado por `scripts/create-universe.ps1`; versões salvas 2 a 22 publicadas (3: brilhantes mais difíceis; 4: códex e pérolas; 5: traduções PT e ES; 6: aquário; 7: decoração; 8: tintas de peixe; 9: loja, parte 1; 10: peixes redesenhados; 11: cenários; 12: aquário e interface; 13: avatares; 14: interface de simulador; 15: blocos clássicos; 16: ilha 3D; 17: pescadores visíveis na ilha; 18: prédio dos aquários; 19: trajes, linhas e loja; 20: placa do rei e convites; 21: piso do prédio acima da grama; 22: produtos criados e loja em cards). Falta a versão ao vivo (`-VersionType published`), que o modo automático bloqueou para o Claude.
 
 ## Tarefas
 
@@ -33,7 +33,8 @@ M1 pronto (2026-11-19). Universo privado 10777877918 (lugar 80068379150509) cria
 - [x] Traduções PT e ES (2026-11-19): todo texto do cliente vem de `src/shared/Strings.luau` (inglês, português, espanhol) pelo `CommonClient.Text`, com o idioma do `LocaleId`; nomes das espécies ficam em inglês. Conferido no Studio (inglês na tela, sem chave crua; português e espanhol formatados no Roblox). Versão salva 5. Não conferido: um jogador com o Roblox em português ou espanhol vendo a tela inteira, e o tamanho dos botões com texto mais longo.
 
 - [x] M3.1 material de lançamento (2026-11-19): `LAUNCH.md` com título e descrição em inglês, português e espanhol, a proposta de ícone (o ícone em si precisa de arte: montado no Studio, por artista ou por IA) e a lista de lançamento; 4 miniaturas capturadas no Studio em `assets/thumbnails/` (ilha, pescaria, prédio dos aquários, loja). Achado nas capturas e corrigido: o piso e as plaquetas do prédio dos aquários ficavam escondidos pela grama do Terrain (prédio subiu 1,6). Versão salva 21.
-- [ ] M3.2 (usuário) subir ícone e miniaturas, questionário de maturidade, criar os produtos, publicar ao vivo, teste em dois celulares, anúncio de teto baixo.
+- [x] Produtos e loja em cards (pedido do usuário, 2026-11-19): os 15 produtos de desenvolvedor criados pela Open Cloud com a chave de API (`scripts/create-products.ps1 06-bait-buddy`, catálogo em `products.json`, ids em `products.ids.json` e em `Shop.luau`; o cookie da conta não foi usado, pela regra do `CLAUDE.md`); um teste confere que preço e produto batem. A loja virou uma grade de cards com prévia 3D girando de cada item (`ViewportFrame`: boia de donut, fantasia de tubarão, minhoca, carretel com boia na cor da linha, moldura com coroa, peixe pintado, água em faixas, navio, castelo), nome e botão de preço (R$, USAR, USANDO ✓, É SEU ✓). Conferido no Studio (cards e prévias desenhados, sem erro). Versão salva 22. Não conferido: uma compra de verdade ou de teste concluída (a janela de compra precisa de clique).
+- [ ] M3.2 (usuário) subir ícone e miniaturas, questionário de maturidade, publicar ao vivo, teste em dois celulares, anúncio de teto baixo.
 
 ## Bugs
 
@@ -42,5 +43,4 @@ Nenhum conhecido.
 ## Aguardando humano
 
 - Lançamento: seguir a lista de `games/06-bait-buddy/LAUNCH.md` (produtos, ícone e miniaturas, questionário, publicar ao vivo, dois celulares, anúncio).
-- Criar 15 produtos de desenvolvedor no Creator Hub do Bait Buddy (universo 10777877918) e me passar os ids, ou colar em `games/06-bait-buddy/src/shared/Shop.luau` (`id`): Revenge Now 15, Aurora Water 49, Shipwreck 99, Royal Castle 199, Lava Paint 29, Rainbow Paint 99, Donut Float 49, Shark Suit 99, Giant Worm 149, Gold Line 25, Neon Line 35, Rainbow Line 49, Gold Frame 25, Coral Frame 49, Galaxy Frame 99 (Robux). Até lá a loja aparece, mas o botão de compra só avisa no Output.
 - Publicar a versão ao vivo: `./scripts/publish.ps1 06-bait-buddy -VersionType published`.

@@ -30,7 +30,6 @@ Jogos trazidos em 2026-11-17: Nonsenseauto (04) e HortiGang (05) já estão cons
 
 ## Aguardando humano
 
-- Bait Buddy (06-bait-buddy): criar 15 produtos de desenvolvedor no Creator Hub do Bait Buddy (universo 10777877918) e me passar os ids, ou colar em `games/06-bait-buddy/src/shared/Shop.luau` (`id`): Revenge Now 15, Aurora Water 49, Shipwreck 99, Royal Castle 199, Lava Paint 29, Rainbow Paint 99, Donut Float 49, Shark Suit 99, Giant Worm 149, Gold Line 25, Neon Line 35, Rainbow Line 49, Gold Frame 25, Coral Frame 49, Galaxy Frame 99 (Robux). Até lá a loja aparece, mas o botão de compra só avisa no Output.
 - Bait Buddy (06-bait-buddy): publicar a versão ao vivo (`./scripts/publish.ps1 06-bait-buddy -VersionType published`; bloqueada para o Claude pelo modo automático em 2026-11-19) e jogar em dois celulares. O universo é privado.
 - Jogar o teste de brinquedo do Stampede Valley por 20 minutos, de preferência no celular: abrir `build/toy-stampede-valley.rbxl` no Studio (ou `rojo serve toys/stampede-valley` num Baseplate vazio, porta 34891) e dar Play. Dizer se deu vontade de continuar, se o deslizar responde, e mandar o Output se houver erro.
 - Decidir o destino do Star Garden (25,3 na régua v3, portões de gênero e de ação) e do Rocket Yard (45,0, portão de servidor vazio): seguir, testar a ação em 2 dias ou parar.

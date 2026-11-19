@@ -381,6 +381,23 @@ return function(test: (name: string, body: () -> ()) -> ())
 		end
 	end)
 
+	test("shop: prices match the created products", function()
+		local fs = require("@lune/fs")
+		local serde = require("@lune/serde")
+		local catalog = serde.decode("json", fs.readFile("games/06-bait-buddy/products.json"))
+		local seen = {}
+		for _, item in catalog do
+			local product = Shop.PRODUCTS[item.key]
+			assert(product, "product in Shop: " .. item.key)
+			assert(product.robux == item.price, "same price: " .. item.key)
+			seen[item.key] = true
+		end
+		for name, product in Shop.PRODUCTS do
+			assert(seen[name], "in products.json: " .. name)
+			assert(product.id > 0, "created: " .. name)
+		end
+	end)
+
 	test("gear: bought in the shop, worn one per kind, seen by the buddy", function()
 		local data = Progress.template()
 		assert(Gear.equip(data, "costume_shark") == "not_owned", "buy first")

@@ -802,65 +802,311 @@ aquariumCaption.Text = T("aquariums_button")
 local shopButton, shopCaption = makeIconButton(0, "🛒", Color3.fromRGB(240, 70, 90))
 shopCaption.Text = T("shop_button")
 
--- The shop: every Robux item, with its price, or wear / owned once bought.
-local shopPanel = Instance.new("ScrollingFrame")
-shopPanel.BackgroundColor3 = grey(25)
-shopPanel.BackgroundTransparency = 0.05
+-- The shop: a grid of cards, each with a turning 3D preview of the item,
+-- its name and a price button (or wear / owned once bought).
+local shopPanel = Instance.new("Frame")
+shopPanel.BackgroundColor3 = Color3.fromRGB(28, 32, 48)
+shopPanel.BackgroundTransparency = 0.02
 shopPanel.BorderSizePixel = 0
 shopPanel.AnchorPoint = Vector2.new(0.5, 0.5)
-shopPanel.Position = UDim2.fromScale(0.5, 0.52)
-shopPanel.Size = UDim2.new(0, 360, 0.72, 0)
-shopPanel.ScrollBarThickness = 6
-shopPanel.AutomaticCanvasSize = Enum.AutomaticSize.Y
-shopPanel.CanvasSize = UDim2.new()
+shopPanel.Position = UDim2.fromScale(0.5, 0.53)
+shopPanel.Size = UDim2.fromScale(0.7, 0.78)
 shopPanel.Visible = false
 shopPanel.ZIndex = 40
 shopPanel.Parent = gui
 corner(shopPanel)
-local shopLayout = Instance.new("UIListLayout")
-shopLayout.Padding = UDim.new(0, 6)
-shopLayout.SortOrder = Enum.SortOrder.LayoutOrder
-shopLayout.Parent = shopPanel
-local shopPadding = Instance.new("UIPadding")
-shopPadding.PaddingTop, shopPadding.PaddingBottom, shopPadding.PaddingLeft, shopPadding.PaddingRight =
-	UDim.new(0, 8), UDim.new(0, 8), UDim.new(0, 8), UDim.new(0, 8)
-shopPadding.Parent = shopPanel
+local shopSize = Instance.new("UISizeConstraint")
+shopSize.MaxSize = Vector2.new(760, 560)
+shopSize.Parent = shopPanel
 local shopHeader = Instance.new("TextLabel")
 shopHeader.BackgroundTransparency = 1
 shopHeader.Font = Enum.Font.FredokaOne
-shopHeader.TextSize = 22
+shopHeader.TextSize = 28
 shopHeader.TextColor3 = grey(255)
-shopHeader.Size = UDim2.new(1, 0, 0, 30)
+shopHeader.Position = UDim2.fromOffset(0, 6)
+shopHeader.Size = UDim2.new(1, 0, 0, 40)
 shopHeader.Text = T("shop_title")
-shopHeader.LayoutOrder = 0
 shopHeader.ZIndex = 41
 shopHeader.Parent = shopPanel
-local shopRows: { [string]: TextButton } = {}
+local shopClose = Instance.new("TextButton")
+shopClose.BackgroundColor3 = Color3.fromRGB(235, 70, 70)
+shopClose.BorderSizePixel = 0
+shopClose.Font = Enum.Font.FredokaOne
+shopClose.TextSize = 22
+shopClose.TextColor3 = grey(255)
+shopClose.Text = "X"
+shopClose.AnchorPoint = Vector2.new(1, 0)
+shopClose.Position = UDim2.new(1, -8, 0, 8)
+shopClose.Size = UDim2.fromOffset(40, 40)
+shopClose.ZIndex = 42
+shopClose.Parent = shopPanel
+corner(shopClose)
+local shopGrid = Instance.new("ScrollingFrame")
+shopGrid.BackgroundTransparency = 1
+shopGrid.BorderSizePixel = 0
+shopGrid.Position = UDim2.fromOffset(10, 52)
+shopGrid.Size = UDim2.new(1, -20, 1, -62)
+shopGrid.ScrollBarThickness = 6
+shopGrid.AutomaticCanvasSize = Enum.AutomaticSize.Y
+shopGrid.CanvasSize = UDim2.new()
+shopGrid.ZIndex = 41
+shopGrid.Parent = shopPanel
+local shopLayout = Instance.new("UIGridLayout")
+shopLayout.CellSize = UDim2.fromOffset(170, 214)
+shopLayout.CellPadding = UDim2.fromOffset(10, 10)
+shopLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+shopLayout.SortOrder = Enum.SortOrder.LayoutOrder
+shopLayout.Parent = shopGrid
 
-local function itemColor(name: string): Color3
-	local product = Shop.PRODUCTS[name]
-	local item = product.gear and Gear.byId[product.gear]
-		or product.item and Decor.byId[product.item]
-	local color = if item then item.color else { 120, 120, 140 }
-	return Color3.fromRGB(color[1], color[2], color[3])
+local function rgbList(values: { number }): Color3
+	return Color3.fromRGB(values[1], values[2], values[3])
 end
 
+-- A small model of the item for its card, built from blocks.
+local function previewModel(name: string): Model
+	local product = Shop.PRODUCTS[name]
+	local gear = product.gear and Gear.byId[product.gear]
+	local item = product.item and Decor.byId[product.item]
+	local model = Instance.new("Model")
+	local function block(size: Vector3, color: Color3, cframe: CFrame, ball: boolean?): Part
+		local p = Instance.new("Part")
+		p.Anchored = true
+		p.Size = size
+		p.Color = color
+		p.CFrame = cframe
+		p.Material = Enum.Material.SmoothPlastic
+		if ball then
+			p.Shape = Enum.PartType.Ball
+		end
+		p.Parent = model
+		return p
+	end
+	if gear and gear.kind == "costume" then
+		local color, accent = rgbList(gear.color), rgbList(gear.accent)
+		if gear.id == "costume_donut" then
+			for step = 0, 11 do
+				local angle = step * math.pi * 2 / 12
+				block(
+					Vector3.new(1.1, 0.9, 0.9),
+					if step % 2 == 0 then color else color:Lerp(grey(255), 0.25),
+					CFrame.Angles(0, angle, 0) * CFrame.new(1.8, 0, 0)
+				)
+				if step % 2 == 0 then
+					block(
+						Vector3.new(0.25, 0.25, 0.6),
+						accent,
+						CFrame.Angles(0, angle, 0) * CFrame.new(1.8, 0.5, 0)
+					)
+				end
+			end
+		elseif gear.id == "costume_shark" then
+			block(Vector3.new(3.4, 1.6, 1.6), color, CFrame.new())
+			block(Vector3.new(3, 0.6, 1.62), accent, CFrame.new(0, -0.55, 0))
+			block(
+				Vector3.new(1.2, 1.2, 0.3),
+				color,
+				CFrame.new(-0.2, 1, 0) * CFrame.Angles(0, 0, math.rad(45))
+			)
+			block(
+				Vector3.new(1.1, 1.1, 0.3),
+				color,
+				CFrame.new(-2, 0, 0) * CFrame.Angles(0, 0, math.rad(45))
+			)
+			block(Vector3.new(0.3, 0.3, 1.64), grey(15), CFrame.new(1.2, 0.3, 0))
+			for tooth = 0, 2 do
+				block(
+					Vector3.new(0.2, 0.25, 0.2),
+					grey(255),
+					CFrame.new(1.5 - tooth * 0.3, -0.15, 0.7)
+				)
+			end
+		else
+			for step = 0, 6 do
+				block(
+					Vector3.new(0.9, 0.9, 0.9) * (1.1 - step * 0.08),
+					if step % 2 == 0 then color else accent,
+					CFrame.new(1.8 - step * 0.75, math.sin(step * 0.9) * 0.6, 0)
+				)
+			end
+			block(Vector3.new(0.18, 0.18, 0.2), grey(15), CFrame.new(2.1, 0.25, 0.4))
+		end
+	elseif gear and gear.kind == "line" then
+		-- A coil of line with a bobber.
+		for step = 0, 9 do
+			local color = if gear.id == "line_rainbow"
+				then Color3.fromHSV(step / 10, 0.8, 1)
+				else rgbList(gear.color)
+			local p = block(
+				Vector3.new(0.25, 0.25, 1.3),
+				color,
+				CFrame.Angles(0, step * math.pi * 2 / 10, 0) * CFrame.new(1.4, step * 0.12 - 0.6, 0)
+			)
+			p.Material = Enum.Material.Neon
+		end
+		block(Vector3.new(1.1, 1.1, 1.1), rgbList(gear.color), CFrame.new(0, 1, 0), true)
+		block(Vector3.new(1.12, 0.5, 1.12), grey(255), CFrame.new(0, 0.75, 0), true)
+	elseif gear and gear.kind == "frame" then
+		local color = rgbList(gear.color)
+		for _, side in
+			{
+				{ 0, 1.6, 3.6, 0.5 },
+				{ 0, -1.6, 3.6, 0.5 },
+				{ 1.6, 0, 0.5, 3.6 },
+				{ -1.6, 0, 0.5, 3.6 },
+			}
+		do
+			local p =
+				block(Vector3.new(side[3], side[4], 0.5), color, CFrame.new(side[1], side[2], 0))
+			p.Material = Enum.Material.Neon
+		end
+		block(Vector3.new(2.6, 2.6, 0.2), Color3.fromRGB(40, 35, 30), CFrame.new(0, 0, -0.1))
+		for point = -1, 1 do
+			block(
+				Vector3.new(0.5, 0.5, 0.3),
+				Color3.fromRGB(250, 210, 70),
+				CFrame.new(point * 0.6, 2.2, 0) * CFrame.Angles(0, 0, math.rad(45))
+			)
+		end
+	elseif item and item.kind == "paint" then
+		-- A blocky fish wearing the paint.
+		for index, value in item.colors do
+			local width = 3 / #item.colors
+			block(
+				Vector3.new(width, 1.6, 1.2),
+				rgbList(value),
+				CFrame.new(-1.5 + width * (index - 0.5), 0, 0)
+			)
+		end
+		block(
+			Vector3.new(0.9, 1.1, 0.3),
+			rgbList(item.fin),
+			CFrame.new(-1.9, 0, 0) * CFrame.Angles(0, 0, math.rad(45))
+		)
+		block(Vector3.new(0.35, 0.35, 1.25), grey(255), CFrame.new(1, 0.3, 0))
+		block(Vector3.new(0.18, 0.18, 1.3), grey(15), CFrame.new(1.05, 0.3, 0))
+	elseif item and item.kind == "background" then
+		local colors = item.colors or { item.color, item.color }
+		for index, value in colors do
+			local p = block(
+				Vector3.new(3.6, 3 / #colors, 0.4),
+				rgbList(value),
+				CFrame.new(0, 1.5 - 3 / #colors * (index - 0.5), 0)
+			)
+			p.Material = Enum.Material.Neon
+		end
+		block(Vector3.new(3.6, 0.5, 0.6), Color3.fromRGB(225, 205, 150), CFrame.new(0, -1.7, 0))
+	elseif item and item.id == "shipwreck" then
+		local wood = rgbList(item.color)
+		block(
+			Vector3.new(3.6, 1.2, 1.4),
+			wood,
+			CFrame.new(0, -0.4, 0) * CFrame.Angles(0, 0, math.rad(-10))
+		)
+		block(Vector3.new(1.2, 0.8, 1.2), wood:Lerp(grey(0), 0.2), CFrame.new(-1, 0.5, 0))
+		block(
+			Vector3.new(0.25, 2.6, 0.25),
+			wood:Lerp(grey(0), 0.3),
+			CFrame.new(0.4, 1, 0) * CFrame.Angles(0, 0, math.rad(-20))
+		)
+		block(
+			Vector3.new(1.2, 0.9, 0.1),
+			grey(225),
+			CFrame.new(0.8, 1.4, 0) * CFrame.Angles(0, 0, math.rad(-20))
+		)
+	elseif item then
+		-- The royal castle: towers with a gold trim.
+		local stone, trim = rgbList(item.color), Color3.fromRGB(250, 210, 70)
+		block(Vector3.new(3, 1.6, 1.4), stone, CFrame.new(0, -0.6, 0))
+		for _, x in { -1.3, 1.3 } do
+			block(Vector3.new(0.9, 2.6, 0.9), stone, CFrame.new(x, -0.1, 0))
+			block(Vector3.new(1, 0.3, 1), trim, CFrame.new(x, 1.3, 0))
+		end
+		block(Vector3.new(1, 3.2, 1), stone, CFrame.new(0, 0.2, 0))
+		block(Vector3.new(1.1, 0.3, 1.1), trim, CFrame.new(0, 1.85, 0))
+		block(Vector3.new(0.5, 0.7, 0.2), Color3.fromRGB(80, 50, 30), CFrame.new(0, -1, 0.72))
+	end
+	return model
+end
+
+type Card = { button: TextButton, price: TextLabel, model: Model, center: Vector3 }
+local shopCards: { [string]: Card } = {}
+
 for order, name in Shop.ORDER do
-	local row = Instance.new("TextButton")
-	row.LayoutOrder = order
-	row.BorderSizePixel = 0
-	row.Font = Enum.Font.FredokaOne
-	row.TextSize = 16
-	row.TextWrapped = true
-	row.TextColor3 = grey(255)
-	row.BackgroundColor3 = itemColor(name)
-	row.Size = UDim2.new(1, 0, 0, 46)
-	row.ZIndex = 41
-	row.Parent = shopPanel
-	corner(row)
-	shopRows[name] = row
-	row.Activated:Connect(function()
-		local product = Shop.PRODUCTS[name]
+	local product = Shop.PRODUCTS[name]
+	local id = product.gear or product.item or name
+	local card = Instance.new("TextButton")
+	card:SetAttribute("NoStyle", true)
+	card.Text = ""
+	card.AutoButtonColor = true
+	card.LayoutOrder = order
+	card.BackgroundColor3 = Color3.fromRGB(52, 58, 84)
+	card.BorderSizePixel = 0
+	card.ZIndex = 42
+	card.Parent = shopGrid
+	corner(card)
+	local cardStroke = Instance.new("UIStroke")
+	cardStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	cardStroke.Color = grey(15)
+	cardStroke.Thickness = 3
+	cardStroke.Parent = card
+
+	local view = Instance.new("ViewportFrame")
+	view.BackgroundColor3 = Color3.fromRGB(80, 160, 220)
+	view.BorderSizePixel = 0
+	view.Position = UDim2.fromOffset(8, 8)
+	view.Size = UDim2.new(1, -16, 0, 116)
+	view.Ambient = Color3.fromRGB(170, 170, 180)
+	view.LightColor = grey(255)
+	view.ZIndex = 43
+	view.Parent = card
+	corner(view)
+	local viewShade = Instance.new("UIGradient")
+	viewShade.Color = ColorSequence.new(grey(255), grey(170))
+	viewShade.Rotation = 90
+	viewShade.Parent = view
+	local model = previewModel(name)
+	model.Parent = view
+	local box, size = model:GetBoundingBox()
+	local viewCamera = Instance.new("Camera")
+	viewCamera.FieldOfView = 40
+	local distance = math.max(size.X, size.Y, size.Z) * 1.45 + 1.5
+	viewCamera.CFrame =
+		CFrame.lookAt(box.Position + Vector3.new(0, distance * 0.35, distance), box.Position)
+	viewCamera.Parent = view
+	view.CurrentCamera = viewCamera
+
+	local title = Instance.new("TextLabel")
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.FredokaOne
+	title.TextSize = 17
+	title.TextWrapped = true
+	title.TextColor3 = grey(255)
+	title.Position = UDim2.fromOffset(6, 128)
+	title.Size = UDim2.new(1, -12, 0, 36)
+	title.Text = T("decor_" .. id)
+	title.ZIndex = 43
+	title.Parent = card
+
+	local price = Instance.new("TextLabel")
+	price.BackgroundColor3 = Color3.fromRGB(60, 200, 90)
+	price.BorderSizePixel = 0
+	price.Font = Enum.Font.FredokaOne
+	price.TextSize = 20
+	price.TextColor3 = grey(255)
+	price.AnchorPoint = Vector2.new(0.5, 1)
+	price.Position = UDim2.new(0.5, 0, 1, -8)
+	price.Size = UDim2.new(1, -24, 0, 36)
+	price.ZIndex = 43
+	price.Parent = card
+	corner(price)
+	local priceStroke = Instance.new("UIStroke")
+	priceStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	priceStroke.Color = grey(15)
+	priceStroke.Thickness = 2
+	priceStroke.Parent = price
+
+	shopCards[name] = { button = card, price = price, model = model, center = box.Position }
+	card.Activated:Connect(function()
 		local gearOwned = product.gear
 			and progress
 			and progress.gear
@@ -885,20 +1131,40 @@ local function refreshShop()
 	local gear = (progress and progress.gear) or {}
 	local gearOwned = gear.owned or {}
 	local decorOwned = (progress and progress.decor and progress.decor.owned) or {}
-	for name, row in shopRows do
+	for name, card in shopCards do
 		local product = Shop.PRODUCTS[name]
-		local id = product.gear or product.item or name
-		local label = T("decor_" .. id)
 		if product.gear and gearOwned[product.gear] then
-			local worn = gear.costume == product.gear or gear.line == product.gear
-			row.Text = T(if worn then "shop_wearing" else "shop_wear", { name = label })
+			local worn = gear.costume == product.gear
+				or gear.line == product.gear
+				or gear.frame == product.gear
+			card.price.Text = T(if worn then "shop_card_wearing" else "shop_card_wear")
+			card.price.BackgroundColor3 = if worn
+				then Color3.fromRGB(250, 190, 50)
+				else Color3.fromRGB(70, 150, 240)
 		elseif product.item and decorOwned[product.item] then
-			row.Text = T("shop_owned", { name = label })
+			card.price.Text = T("shop_card_owned")
+			card.price.BackgroundColor3 = Color3.fromRGB(120, 120, 140)
 		else
-			row.Text = T("decor_premium", { name = label, robux = product.robux })
+			card.price.Text = "R$ " .. product.robux
+			card.price.BackgroundColor3 = Color3.fromRGB(60, 200, 90)
 		end
 	end
 end
+
+-- The previews turn slowly while the shop is open.
+RunService.RenderStepped:Connect(function()
+	if not shopPanel.Visible then
+		return
+	end
+	local turn = CFrame.Angles(0, os.clock() * 0.8, 0)
+	for _, card in shopCards do
+		card.model:PivotTo(CFrame.new(card.center) * turn)
+	end
+end)
+
+shopClose.Activated:Connect(function()
+	shopPanel.Visible = false
+end)
 
 shopButton.Activated:Connect(function()
 	shopPanel.Visible = not shopPanel.Visible

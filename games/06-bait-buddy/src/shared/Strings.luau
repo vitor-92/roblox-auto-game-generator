@@ -493,4 +493,7 @@ return {
 		pt = "Pescar é melhor com um amigo! Toque em CONVIDAR para chamar um parceiro",
 		es = "¡Pescar es mejor con un amigo! Toca INVITAR para llamar a un compañero",
 	},
+	shop_card_wear = { en = "WEAR", pt = "USAR", es = "USAR" },
+	shop_card_wearing = { en = "WEARING ✓", pt = "USANDO ✓", es = "USANDO ✓" },
+	shop_card_owned = { en = "OWNED ✓", pt = "É SEU ✓", es = "ES TUYO ✓" },
 }

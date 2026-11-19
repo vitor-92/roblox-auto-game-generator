@@ -60,7 +60,7 @@ O Roblox recomenda 1920 x 1080; estas servem para o teste. Para o anúncio, refa
 
 ## Lista de lançamento (usuário)
 
-1. Criar os 15 produtos de desenvolvedor (tabela em `STATE.md`, "Aguardando humano") e me passar os ids.
+1. ~~Criar os 15 produtos de desenvolvedor~~: feito em 2026-11-19 pela Open Cloud (`scripts/create-products.ps1`).
 2. Subir ícone e miniaturas, título e descrição nas três línguas (Creator Hub > Localização para PT e ES).
 3. Preencher o questionário de maturidade (o jogo não tem violência, sangue, nem conversa por voz).
 4. Publicar ao vivo: `./scripts/publish.ps1 06-bait-buddy -VersionType published`, e deixar o jogo público.

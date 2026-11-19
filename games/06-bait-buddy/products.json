@@ -1,0 +1,17 @@
+[
+  { "key": "revengeNow", "name": "Revenge Now", "price": 15, "description": "The fish that just got away comes back to your spot in 30 seconds. You still have to hook it and land it." },
+  { "key": "bg_aurora", "name": "Aurora Water", "price": 49, "description": "A glowing aurora background for your aquarium." },
+  { "key": "shipwreck", "name": "Shipwreck", "price": 99, "description": "A sunken ship ornament for your aquarium." },
+  { "key": "royal_castle", "name": "Royal Castle", "price": 199, "description": "A golden royal castle for your aquarium." },
+  { "key": "paint_lava", "name": "Lava Paint", "price": 29, "description": "Paint any fish in your aquarium with lava colors." },
+  { "key": "paint_rainbow", "name": "Rainbow Paint", "price": 99, "description": "Paint any fish in your aquarium with rainbow colors." },
+  { "key": "costume_donut", "name": "Donut Float", "price": 49, "description": "A frosted donut float your buddy sees when you are the bait." },
+  { "key": "costume_shark", "name": "Shark Suit", "price": 99, "description": "A shark hood, fin and tail for when you are the bait." },
+  { "key": "costume_worm", "name": "Giant Worm", "price": 149, "description": "Wiggle like a giant worm on the hook." },
+  { "key": "line_gold", "name": "Gold Line", "price": 25, "description": "A gold fishing line and bobber." },
+  { "key": "line_neon", "name": "Neon Line", "price": 35, "description": "A neon green fishing line and bobber." },
+  { "key": "line_rainbow", "name": "Rainbow Line", "price": 49, "description": "A fishing line that cycles through every color." },
+  { "key": "frame_gold", "name": "Gold Frame", "price": 25, "description": "Your name in gold on the king plaques and your tank plate." },
+  { "key": "frame_coral", "name": "Coral Frame", "price": 49, "description": "Your name in coral on the king plaques and your tank plate." },
+  { "key": "frame_galaxy", "name": "Galaxy Frame", "price": 99, "description": "Your name in galaxy purple on the king plaques and your tank plate." }
+]

@@ -29,6 +29,7 @@ AI-run portfolio of original Roblox games. Claude Code (in VSCode) is the orches
 - Economy sim (Star Garden, 01-star-garden): `lune run tools/economy-sim/stargarden [minutes]` — rerun after any balance change in `games/01-star-garden/src/shared/Config.luau`; `tests/StarGardenEconomy.spec.luau` locks the pacing targets
 - Test: `lune run tests/run` (pure Luau modules of games 01 to 03 and the shared base; register new specs in `tests/run.luau`). HortiGang has its own suite: from `games/05-hortigang`, `lune run tests/run`, `lune run tests/server/scenarios`, `lune run tests/syntax` (see its `CLAUDE.md`)
 - Publish: `./scripts/publish.ps1 <nn-name> -VersionType saved|published` (needs `ROBLOX_API_KEY` with access to that game's universe)
+- Developer products: `./scripts/create-products.ps1 <nn-name>` creates the products listed in `games/<nn-name>/products.json` through Open Cloud (API key, never the cookie), reuses ones that already exist by name, and writes `products.ids.json`; copy the ids into the game's shop config (the user allowed creating products on 2026-11-19)
 - Studio MCP: `.mcp.json` at the repository root configures the `Roblox_Studio` MCP server (Play/Stop, Output, `execute_luau`, screenshots), brought from the nonsenseauto repository; it needs the user's approval when the session starts
 - Platform (in `platform/`): `npm run dev` (web on http://127.0.0.1:5310, API on 4310, localhost only), `npm test`, `npx tsc --noEmit`, `npm run snapshot` (save metric history of games with players)
 

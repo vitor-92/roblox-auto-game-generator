@@ -1,6 +1,6 @@
--- Robux products. Ids stay 0 until the user creates the developer products
--- in the Creator Hub (Monetization warns and skips the prompt meanwhile);
--- robux is the price to create them with and what the client shows.
+-- Robux products. Ids come from scripts/create-products.ps1 (Open Cloud,
+-- games/06-bait-buddy/products.json -> products.ids.json); robux is the
+-- price shown by the client and must match products.json.
 -- Nothing here changes tension, breath, the hook or the shark.
 --
 -- gear: the Gear item a product grants (costumes and line colors).
@@ -14,21 +14,21 @@ local Shop = {}
 Shop.REVENGE_DELAY = 30
 
 Shop.PRODUCTS = {
-	revengeNow = { id = 0, robux = 15 },
-	bg_aurora = { id = 0, robux = 49, item = "bg_aurora" },
-	shipwreck = { id = 0, robux = 99, item = "shipwreck" },
-	royal_castle = { id = 0, robux = 199, item = "royal_castle" },
-	paint_lava = { id = 0, robux = 29, item = "paint_lava" },
-	paint_rainbow = { id = 0, robux = 99, item = "paint_rainbow" },
-	costume_donut = { id = 0, robux = 49, gear = "costume_donut" },
-	costume_shark = { id = 0, robux = 99, gear = "costume_shark" },
-	costume_worm = { id = 0, robux = 149, gear = "costume_worm" },
-	line_gold = { id = 0, robux = 25, gear = "line_gold" },
-	line_neon = { id = 0, robux = 35, gear = "line_neon" },
-	line_rainbow = { id = 0, robux = 49, gear = "line_rainbow" },
-	frame_gold = { id = 0, robux = 25, gear = "frame_gold" },
-	frame_coral = { id = 0, robux = 49, gear = "frame_coral" },
-	frame_galaxy = { id = 0, robux = 99, gear = "frame_galaxy" },
+	revengeNow = { id = 3733719248, robux = 15 },
+	bg_aurora = { id = 3733719259, robux = 49, item = "bg_aurora" },
+	shipwreck = { id = 3733719266, robux = 99, item = "shipwreck" },
+	royal_castle = { id = 3733719276, robux = 199, item = "royal_castle" },
+	paint_lava = { id = 3733719287, robux = 29, item = "paint_lava" },
+	paint_rainbow = { id = 3733719296, robux = 99, item = "paint_rainbow" },
+	costume_donut = { id = 3733719308, robux = 49, gear = "costume_donut" },
+	costume_shark = { id = 3733719313, robux = 99, gear = "costume_shark" },
+	costume_worm = { id = 3733719322, robux = 149, gear = "costume_worm" },
+	line_gold = { id = 3733719328, robux = 25, gear = "line_gold" },
+	line_neon = { id = 3733719332, robux = 35, gear = "line_neon" },
+	line_rainbow = { id = 3733719339, robux = 49, gear = "line_rainbow" },
+	frame_gold = { id = 3733719344, robux = 25, gear = "frame_gold" },
+	frame_coral = { id = 3733719347, robux = 49, gear = "frame_coral" },
+	frame_galaxy = { id = 3733719352, robux = 99, gear = "frame_galaxy" },
 }
 
 -- Order of the shop panel.
