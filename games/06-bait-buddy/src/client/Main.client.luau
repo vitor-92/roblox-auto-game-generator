@@ -1847,6 +1847,9 @@ local function applyLobby(list, best)
 		elseif entry.rod == me then
 			session, role, partner = entry.id, "rod", entry.baitName
 		end
+		if entry.bait == me or entry.rod == me then
+			Scene.setSeats(entry.bait, entry.rod)
+		end
 	end
 	if session ~= mySession then
 		mySession = session

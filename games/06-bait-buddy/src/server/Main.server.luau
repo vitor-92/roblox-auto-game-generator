@@ -55,6 +55,49 @@ pingRemote.Name = "Ping"
 pingRemote.Parent = remotes
 remotes.Parent = ReplicatedStorage
 
+-- Avatars drawn as the fisher and the bait: every client clones them from
+-- here. The robot partner is a classic yellow, blue and green figure.
+local avatarFolder = Instance.new("Folder")
+avatarFolder.Name = "Avatars"
+avatarFolder.Parent = ReplicatedStorage
+
+local function makeAvatar(name: string, description: HumanoidDescription)
+	local ok, model = pcall(
+		Players.CreateHumanoidModelFromDescription,
+		Players,
+		description,
+		Enum.HumanoidRigType.R15
+	)
+	if not ok then
+		warn("[Avatars] could not build", name, model)
+		return
+	end
+	model.Name = name
+	local old = avatarFolder:FindFirstChild(name)
+	if old then
+		old:Destroy()
+	end
+	model.Parent = avatarFolder
+end
+
+task.spawn(function()
+	local robot = Instance.new("HumanoidDescription")
+	local yellow, blue, green =
+		Color3.fromRGB(245, 205, 48), Color3.fromRGB(13, 105, 172), Color3.fromRGB(40, 127, 71)
+	robot.HeadColor, robot.LeftArmColor, robot.RightArmColor = yellow, yellow, yellow
+	robot.TorsoColor = blue
+	robot.LeftLegColor, robot.RightLegColor = green, green
+	makeAvatar("Robot", robot)
+end)
+
+local function loadAvatar(player: Player)
+	local ok, description =
+		pcall(Players.GetHumanoidDescriptionFromUserId, Players, math.max(player.UserId, 1))
+	if ok and player.Parent then
+		makeAvatar(tostring(player.UserId), description)
+	end
+end
+
 local random = Random.new()
 local function rand(): number
 	return random:NextNumber()
@@ -403,6 +446,7 @@ local function onPlayerAdded(player: Player)
 	byUserId[player.UserId] = player
 	lagOf[player] = 0
 	catchesThisSession[player] = 0
+	task.spawn(loadAvatar, player)
 	fishAlone(player)
 end
 
@@ -428,6 +472,10 @@ end)
 Players.PlayerRemoving:Connect(function(player)
 	leaveSession(player)
 	byUserId[player.UserId] = nil
+	local avatar = avatarFolder:FindFirstChild(tostring(player.UserId))
+	if avatar then
+		avatar:Destroy()
+	end
 	sessionOf[player], lagOf[player], rttOf[player], catchesThisSession[player] = nil, nil, nil, nil
 	broadcastLobby()
 end)

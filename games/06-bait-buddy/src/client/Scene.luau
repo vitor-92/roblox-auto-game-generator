@@ -5,6 +5,7 @@
 -- the bait position.
 
 local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Scene = {}
@@ -113,139 +114,112 @@ end
 -- Pieces that never change
 --------------------------------------------------------------------------------
 
--- Fisher and bait are drawn every frame from offsets around a base CFrame.
-type Rig = { { part: Part, offset: CFrame } }
+-- The fisher and the bait are the Roblox avatars of the players in those
+-- seats (the server puts them in ReplicatedStorage.Avatars; "Robot" is the
+-- robot partner). Each client clones them, anchors the root and poses the
+-- limbs through their Motor6Ds.
+type Avatar = {
+	id: number,
+	model: Model,
+	root: BasePart,
+	motors: { [string]: Motor6D },
+	feet: number, -- root height above the feet
+}
 
-local fisher: Rig = {}
-local bait: Rig = {}
-local flippers: { { part: Part, offset: CFrame, side: number } } = {}
-local ring: Part
+local FISHER_AT = Vector3.new(-6, 2.6, 0) -- feet on the deck
+local FISHER_LOOK = Vector3.new(1, 0, 0.55).Unit -- toward the water, turned to the camera
+local BAIT_SCALE = 1
+local FISHER_SCALE = 1.2
+
+local seats = { bait = -1, rod = -1 }
+local avatars: { [string]: Avatar? } = { bait = nil, rod = nil }
+local rod: Part
+local reel: Part
 local line: Part
 local baitFacing = 1
-local FISHER_AT = Vector3.new(-6, 6.2, 0)
-local rodTipLocal: Vector3 -- rod tip around the fisher, at the line anchor
 local lastBaitX = 0
 
-local function rig(list: Rig, p: Part, offset: CFrame): Part
-	table.insert(list, { part = p, offset = offset })
-	return p
+local function avatarSource(id: number): Model?
+	local folder = ReplicatedStorage:FindFirstChild("Avatars")
+	local source = folder and folder:FindFirstChild(if id == 0 then "Robot" else tostring(id))
+	return if source and source:IsA("Model") then source else nil
 end
 
-local function buildFisher()
-	local skin = Color3.fromRGB(250, 205, 160)
-	rig(
-		fisher,
-		part(root, Vector3.new(0.8, 2.4, 0.9), Color3.fromRGB(50, 60, 90)),
-		CFrame.new(-0.5, -2.6, 0)
-	)
-	rig(
-		fisher,
-		part(root, Vector3.new(0.8, 2.4, 0.9), Color3.fromRGB(50, 60, 90)),
-		CFrame.new(0.5, -2.6, 0)
-	)
-	rig(
-		fisher,
-		ball(root, Vector3.new(2.4, 3.2, 1.8), Color3.fromRGB(240, 130, 50)),
-		CFrame.new(0, 0, 0)
-	)
-	-- Vest straps.
-	rig(
-		fisher,
-		part(root, Vector3.new(0.3, 2.8, 1.85), Color3.fromRGB(240, 220, 90)),
-		CFrame.new(-0.5, 0.1, 0)
-	)
-	rig(
-		fisher,
-		part(root, Vector3.new(0.3, 2.8, 1.85), Color3.fromRGB(240, 220, 90)),
-		CFrame.new(0.5, 0.1, 0)
-	)
-	rig(fisher, ball(root, Vector3.new(1.9, 1.9, 1.9), skin), CFrame.new(0, 2.3, 0))
-	rig(fisher, ball(root, Vector3.new(0.25, 0.25, 0.2), grey(20)), CFrame.new(0.45, 2.45, 0.8))
-	-- Cap with a visor.
-	rig(
-		fisher,
-		ball(root, Vector3.new(2, 1.1, 2), Color3.fromRGB(220, 50, 50)),
-		CFrame.new(0, 3, 0)
-	)
-	rig(
-		fisher,
-		part(root, Vector3.new(1.3, 0.2, 1.4), Color3.fromRGB(200, 40, 40)),
-		CFrame.new(1, 2.85, 0)
-	)
-	-- Arms reaching for the rod.
-	rig(
-		fisher,
-		part(root, Vector3.new(2, 0.6, 0.6), Color3.fromRGB(240, 130, 50)),
-		CFrame.new(1, 0.3, 0.6) * CFrame.Angles(0, 0, math.rad(20))
-	)
-	rig(fisher, ball(root, Vector3.new(0.7, 0.7, 0.7), skin), CFrame.new(1.9, 0.65, 0.6))
-	-- Rod with a reel.
-	local rodStart = Vector3.new(1.9, 0.6, 0.6)
-	local rodTip = rodTipLocal
-	rig(
-		fisher,
-		part(
-			root,
-			Vector3.new(0.3, 0.3, (rodTip - rodStart).Magnitude + 1),
-			Color3.fromRGB(60, 40, 30)
-		),
-		CFrame.lookAt((rodStart + rodTip) / 2, rodTip, Vector3.zAxis)
-	)
-	rig(fisher, cylinder(root, Vector3.new(0.4, 0.9, 0.9), grey(200)), CFrame.new(1.6, 0.2, 0.9))
-end
-
-local function buildBait()
-	local skin = Color3.fromRGB(250, 205, 160)
-	local suit = Color3.fromRGB(40, 120, 220)
-	rig(bait, ball(root, Vector3.new(2.6, 1.5, 1.5), suit), CFrame.new(-0.9, -0.1, 0))
-	rig(bait, ball(root, Vector3.new(1.9, 1.9, 1.9), skin), CFrame.new(0.7, 0.35, 0))
-	-- Diving mask and snorkel.
-	local mask = rig(
-		bait,
-		ball(root, Vector3.new(0.9, 0.85, 1.6), Color3.fromRGB(150, 230, 255)),
-		CFrame.new(1.4, 0.55, 0)
-	)
-	mask.Material = Enum.Material.Glass
-	mask.Transparency = 0.2
-	rig(bait, part(root, Vector3.new(0.25, 0.3, 2), grey(30)), CFrame.new(0.9, 0.55, 0))
-	rig(
-		bait,
-		part(root, Vector3.new(0.35, 1.8, 0.35), Color3.fromRGB(250, 210, 40)),
-		CFrame.new(0.3, 1.5, 0.6)
-	)
-	rig(
-		bait,
-		part(root, Vector3.new(0.6, 0.35, 0.35), Color3.fromRGB(250, 210, 40)),
-		CFrame.new(0.5, 2.35, 0.6)
-	)
-	-- Arm forward.
-	rig(
-		bait,
-		ball(root, Vector3.new(1.5, 0.5, 0.5), suit),
-		CFrame.new(0.4, -0.6, 0.5) * CFrame.Angles(0, 0, math.rad(-20))
-	)
-	-- Legs and flippers that kick.
-	for _, side in { -1, 1 } do
-		rig(
-			bait,
-			ball(root, Vector3.new(1.6, 0.55, 0.55), suit),
-			CFrame.new(-2.2, -0.2 + side * 0.25, side * 0.3)
-		)
-		local flipper = part(root, Vector3.new(1.2, 0.15, 0.8), Color3.fromRGB(250, 210, 40))
-		table.insert(flippers, {
-			part = flipper,
-			offset = CFrame.new(-3.2, -0.2 + side * 0.25, side * 0.3),
-			side = side,
-		})
+local function cloneAvatar(id: number, scale: number): Avatar?
+	local source = avatarSource(id)
+	if not source then
+		return nil
 	end
-	-- The float ring that makes it bait.
-	ring = cylinder(root, Vector3.new(0.7, 3.2, 3.2), Color3.fromRGB(240, 70, 60))
-	table.insert(
-		bait,
-		{ part = ring, offset = CFrame.new(-0.9, -0.1, 0) * CFrame.Angles(0, 0, math.rad(90)) }
-	)
+	local model = source:Clone()
+	local rootPart = model:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not rootPart then
+		model:Destroy()
+		return nil
+	end
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.EvaluateStateMachine = false
+		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		humanoid.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	end
+	local motors = {}
+	for _, item in model:GetDescendants() do
+		if item:IsA("BasePart") then
+			item.Anchored = item == rootPart
+			item.CanCollide = false
+			item.CanQuery = false
+			item.CanTouch = false
+			item.CastShadow = false
+			item.Massless = true
+		elseif item:IsA("Motor6D") then
+			motors[item.Name] = item
+		elseif item:IsA("Script") or item:IsA("LocalScript") then
+			item:Destroy()
+		end
+	end
+	rootPart.Transparency = 1
+	model.PrimaryPart = rootPart
+	if scale ~= 1 then
+		model:ScaleTo(scale)
+	end
+	model:PivotTo(CFrame.new())
+	local box, size = model:GetBoundingBox()
+	local feet = rootPart.Position.Y - (box.Position.Y - size.Y / 2)
+	model.Parent = root
+	return { id = id, model = model, root = rootPart, motors = motors, feet = feet }
+end
+
+-- Puts the avatars of these seats in the scene (0 is the robot).
+local function useSeat(seat: string, id: number, scale: number)
+	local current = avatars[seat]
+	if seats[seat] == id and current then
+		return
+	end
+	local avatar = cloneAvatar(id, scale)
+	if not avatar then
+		return -- not replicated yet; drawBait tries again
+	end
+	if current then
+		current.model:Destroy()
+	end
+	seats[seat] = id
+	avatars[seat] = avatar
+end
+
+local function buildRod()
+	rod = part(root, Vector3.new(0.3, 0.3, 1), Color3.fromRGB(60, 40, 30))
+	reel = cylinder(root, Vector3.new(0.4, 0.9, 0.9), grey(200))
 	line = part(root, Vector3.new(0.1, 0.1, 1), grey(245))
 	line.Transparency = 0.15
+end
+
+local function pose(avatar: Avatar, joints: { [string]: CFrame })
+	for name, transform in joints do
+		local motor = avatar.motors[name]
+		if motor then
+			motor.Transform = transform
+		end
+	end
 end
 
 local function buildSkyAndWater()
@@ -699,13 +673,11 @@ end
 
 function Scene.init(world)
 	WORLD = world
-	rodTipLocal = Vector3.new(WORLD.anchorX, WORLD.anchorY, 0.6) - FISHER_AT
 	root = Instance.new("Folder")
 	root.Name = "Scene"
 	root.Parent = Workspace
 	buildSkyAndWater()
-	buildFisher()
-	buildBait()
+	buildRod()
 end
 
 function Scene.setSpot(spot: number)
@@ -791,47 +763,78 @@ function Scene.animate(clock: number, dt: number, focusX: number)
 	end
 end
 
+-- Which avatars sit on the line now; userId 0 is the robot.
+local wantSeats = { bait = 0, rod = 0 }
+
+function Scene.setSeats(baitId: number, rodId: number)
+	wantSeats.bait, wantSeats.rod = baitId, rodId
+end
+
 -- The swimmer on the hook, the line from the rod tip and the fisher leaning
 -- back while reeling.
 function Scene.drawBait(position, swallowed: boolean, reeling: boolean, clock: number)
+	useSeat("bait", wantSeats.bait, BAIT_SCALE)
+	useSeat("rod", wantSeats.rod, FISHER_SCALE)
+
 	local dx = position.x - lastBaitX
 	lastBaitX = position.x
 	if math.abs(dx) > 0.02 then
 		baitFacing = if dx > 0 then 1 else -1
 	end
 	local moving = math.abs(dx) > 0.01
-	local turn = if baitFacing > 0 then CFrame.new() else CFrame.Angles(0, math.pi, 0)
 	local bob = math.sin(clock * 2) * 0.12
-	local origin = CFrame.new(position.x, position.y + bob, 1) * turn
-	local transparency = if swallowed then 1 else 0
-	for _, piece in bait do
-		piece.part.CFrame = origin * piece.offset
-		if piece.part.Material ~= Enum.Material.Glass then
-			piece.part.Transparency = transparency
+	local at = Vector3.new(position.x, position.y + bob, 1)
+	local hook = at + Vector3.new(0, 0.9, 0)
+
+	-- Bait: lying on its belly, head first, face turned toward the camera.
+	local swimmer = avatars.bait
+	if swimmer then
+		if swallowed then
+			swimmer.model:PivotTo(CFrame.new(0, -1000, 0))
 		else
-			piece.part.Transparency = if swallowed then 1 else 0.2
+			local up = Vector3.new(baitFacing, 0, 0)
+			local back = -Vector3.new(0, -0.5, 0.87).Unit
+			local right = up:Cross(back)
+			swimmer.model:PivotTo(CFrame.fromMatrix(at, right, up, back))
+			local kick = math.sin(clock * (if moving then 12 else 3))
+				* (if moving then 0.6 else 0.15)
+			local stroke = math.sin(clock * (if moving then 6 else 1.5)) * 0.25
+			pose(swimmer, {
+				RightHip = CFrame.Angles(kick, 0, 0),
+				LeftHip = CFrame.Angles(-kick, 0, 0),
+				RightShoulder = CFrame.Angles(math.rad(165) + stroke, 0, 0),
+				LeftShoulder = CFrame.Angles(math.rad(165) - stroke, 0, 0),
+			})
+			hook = (swimmer.root.CFrame * CFrame.new(0, 0, 0.9)).Position
 		end
 	end
-	local kick = math.sin(clock * (if moving then 12 else 3)) * (if moving then 0.5 else 0.15)
-	for _, flipper in flippers do
-		flipper.part.Transparency = transparency
-		flipper.part.CFrame = origin
-			* flipper.offset
-			* CFrame.new(0.6, 0, 0)
-			* CFrame.Angles(0, 0, kick * flipper.side)
-			* CFrame.new(-0.6, 0, 0)
-	end
 
-	local lean = if reeling then math.rad(-14) else math.sin(clock * 0.8) * math.rad(2)
-	local fisherBase = CFrame.new(FISHER_AT) * CFrame.Angles(0, 0, lean)
-	for _, piece in fisher do
-		piece.part.CFrame = fisherBase * piece.offset
+	-- Fisher: standing on the deck, rod in both hands.
+	local fisher = avatars.rod
+	local hand = Vector3.new(-4.5, 6, 0.6)
+	if fisher then
+		local lean = if reeling then math.rad(14) else math.sin(clock * 0.8) * math.rad(2)
+		local feet = FISHER_AT + Vector3.new(0, fisher.feet, 0)
+		fisher.model:PivotTo(CFrame.lookAt(feet, feet + FISHER_LOOK) * CFrame.Angles(lean, 0, 0))
+		pose(fisher, {
+			RightShoulder = CFrame.Angles(math.rad(if reeling then 75 else 60), 0, 0),
+			LeftShoulder = CFrame.Angles(math.rad(if reeling then 70 else 50), 0, math.rad(-20)),
+		})
+		local rightHand = fisher.model:FindFirstChild("RightHand") :: BasePart?
+		if rightHand then
+			hand = rightHand.Position
+		end
 	end
-	local tipWorld = fisherBase * rodTipLocal
-	local hook = (origin * CFrame.new(-0.9, 1.2, 0)).Position
-	local distance = (hook - tipWorld).Magnitude
+	local tip = Vector3.new(WORLD.anchorX, WORLD.anchorY, 0.6)
+	rod.Size = Vector3.new(0.3, 0.3, (tip - hand).Magnitude + 0.6)
+	rod.CFrame = CFrame.lookAt((hand + tip) / 2, tip)
+	reel.CFrame = CFrame.lookAt(hand, tip)
+		* CFrame.new(0, -0.4, -0.6)
+		* CFrame.Angles(0, math.rad(90), 0)
+
+	local distance = (hook - tip).Magnitude
 	line.Size = Vector3.new(0.1, 0.1, math.max(distance, 0.1))
-	line.CFrame = CFrame.lookAt((tipWorld + hook) / 2, hook, Vector3.zAxis)
+	line.CFrame = CFrame.lookAt((tip + hook) / 2, hook, Vector3.zAxis)
 end
 
 return Scene
