@@ -40,7 +40,7 @@ You have access to Engram persistent memory via MCP tools (mem_save, mem_search,
 
 ## Rules
 
-- Universes are created by hand; never try to create one. Work only inside the slots in `portfolio/slots.json`.
+- Work only inside the slots in `portfolio/slots.json`. Claude may create a new universe (user's permission, 2026-11-18) when an idea the user chose needs a slot and none is `empty` or `dead`, up to 10 universes in total. Create it through Roblox Studio (the Studio MCP: a new Baseplate, then File > Publish to Roblox as a new experience, kept private) or an official Open Cloud endpoint if one exists; never with the account's cookie or private web APIs. Then add it to `portfolio/slots.json` with the next number and its own `servePort`, and tell the user to give `ROBLOX_API_KEY` access to it (Claude cannot manage API keys), since publishing and metrics fail until they do. Recycling a `dead` slot comes before creating one.
 - Games must be original. Working inside a genre is fine; copying a specific existing game's name, characters, art or levels is not.
 - New project concepts follow `portfolio/CRITERIA.md` and are written as `portfolio/ideas/<id>.md`; game text is written in English (base language), with Portuguese and Spanish translations before launch.
 - Build and lint must pass before any publish.
