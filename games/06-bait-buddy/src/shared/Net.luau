@@ -67,7 +67,13 @@ function Net.encode(sim, extra): buffer
 		buffer.writeu32(b, at, fish.id)
 		buffer.writeu8(b, at + 4, extra.sizeIndex[fish.size])
 		buffer.writeu8(b, at + 5, STATE_INDEX[fish.state] or 1)
-		buffer.writeu8(b, at + 6, (if fish.shiny then 1 else 0) + (if fish.vx >= 0 then 2 else 0))
+		buffer.writeu8(
+			b,
+			at + 6,
+			(if fish.shiny then 1 else 0)
+				+ (if fish.vx >= 0 then 2 else 0)
+				+ (if fish.giant then 4 else 0)
+		)
 		buffer.writeu8(b, at + 7, byte(fish.mouth))
 		buffer.writei16(b, at + 8, i16(fish.x))
 		buffer.writei16(b, at + 10, i16(fish.y))
@@ -123,6 +129,7 @@ function Net.decode(b: buffer, sizes)
 			size = sizes[buffer.readu8(b, at + 4)],
 			state = STATES[buffer.readu8(b, at + 5)] or "swim",
 			shiny = bit32.btest(fishFlags, 1),
+			giant = bit32.btest(fishFlags, 4),
 			vx = if bit32.btest(fishFlags, 2) then 1 else -1,
 			mouth = buffer.readu8(b, at + 7) / 255,
 			x = buffer.readi16(b, at + 8) / 100,

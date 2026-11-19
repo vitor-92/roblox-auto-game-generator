@@ -104,6 +104,7 @@ local function sendProgress(player: Player)
 		open = Progress.openSpots(data),
 		album = data.album,
 		caught = data.caught,
+		pearls = data.pearls or 0,
 		best = data.best,
 		escaped = data.escaped,
 	})
@@ -322,6 +323,7 @@ local function describe(event)
 		species = if fish then fish.species else nil,
 		kg = if fish then fish.kg else nil,
 		shiny = if fish then fish.shiny else nil,
+		giant = if fish then fish.giant else nil,
 		revenge = if fish then fish.revenge else nil,
 		swallowed = event.swallowed,
 	}
@@ -359,6 +361,10 @@ local function onCaught(session, fish, people)
 			if result.revenge then
 				Telemetry.event(person, "revenge_caught")
 			end
+			Telemetry.event(person, "pearls_earned", result.pearls)
+			if result.newVariant then
+				Telemetry.event(person, "codex_new_" .. result.newVariant)
+			end
 			if result.opened then
 				Telemetry.event(person, "spot_opened_" .. Fishing.SPOTS[result.opened].id)
 			end
@@ -367,6 +373,11 @@ local function onCaught(session, fish, people)
 				species = fish.species,
 				kg = fish.kg,
 				newSpecies = result.newSpecies,
+				newVariant = result.newVariant,
+				rarity = result.rarity,
+				pearls = result.pearls,
+				giant = fish.giant,
+				shiny = fish.shiny,
 				opened = result.opened,
 				revenge = result.revenge,
 				record = result.record,

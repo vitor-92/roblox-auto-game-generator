@@ -183,4 +183,65 @@ return function(test: (name: string, body: () -> ()) -> ())
 			"rests less between dashes"
 		)
 	end)
+	test("about 5% of fish are giants, and the giant mark survives the snapshot", function()
+		local sim = Fishing.new(lcg(55), 2)
+		local giants = 0
+		for _ = 1, 4000 do
+			if sim:spawnFish(true).giant then
+				giants += 1
+			end
+		end
+		assert(giants > 4000 * 0.035 and giants < 4000 * 0.065, `giant share {giants / 40}%`)
+		table.clear(sim.fish)
+		local fish =
+			sim:spawnFish(true, { size = "L", form = 1, shiny = false, giant = true, kg = 29 })
+		local snap =
+			Net.decode(Net.encode(sim, { session = 1, sizeIndex = SIZE_INDEX }), Fishing.SIZES)
+		assert(fish.giant and snap.fish[1].giant and not snap.fish[1].shiny, "giant flag sent")
+	end)
+
+	test("codex: three entries per species, rarity by size and spot, pearls per catch", function()
+		assert(Progress.rarity("pier_S1", "normal") == 1, "pier small is common")
+		assert(Progress.rarity("abyss_XL2", "normal") == 5, "abyss huge is legendary")
+		assert(
+			Progress.rarity("pier_S1", "giant") == 2 and Progress.rarity("pier_S1", "shiny") == 3,
+			"variants bump"
+		)
+		assert(Progress.rarity("reef_XL1", "shiny") == 5, "capped at legendary")
+
+		local data = Progress.template()
+		local first = Progress.catch(data, 1, fakeFish("pier_S1", "S", 2))
+		assert(
+			first.newSpecies and first.pearls == 1 + Progress.NEW_ENTRY_PEARLS,
+			"new species bonus"
+		)
+		local again = Progress.catch(data, 1, fakeFish("pier_S1", "S", 2.5))
+		assert(
+			not again.newSpecies and again.newVariant == nil and again.pearls == 1,
+			"a repeat still pays"
+		)
+		local giant = Progress.catch(data, 1, fakeFish("pier_S1", "S", 3, { giant = true }))
+		assert(
+			giant.newVariant == "giant" and giant.pearls == 2 + Progress.NEW_ENTRY_PEARLS,
+			"new giant entry"
+		)
+		local shiny =
+			Progress.catch(data, 1, fakeFish("pier_S1", "S", 4, { shiny = true, giant = true }))
+		assert(shiny.newVariant == "shiny" and shiny.rarity == 3, "shiny wins over giant")
+		assert(Progress.codexCount(data) == 3, "one species, all three entries")
+		assert(
+			data.pearls == first.pearls + again.pearls + giant.pearls + shiny.pearls,
+			"pearls add up"
+		)
+
+		local old = {
+			album = { pier_M1 = { count = 1, bestKg = 5, shiny = false } },
+			best = {},
+			escaped = {},
+			caught = 1,
+		}
+		assert(Progress.codexCount(old) == 1, "profiles saved before giants still count")
+		Progress.catch(old, 1, fakeFish("pier_M1", "M", 6))
+		assert(old.pearls == 1, "pearls start from zero on old profiles")
+	end)
 end

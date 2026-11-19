@@ -149,6 +149,7 @@ local function viewAt(t: number)
 				size = fish.size,
 				form = fish.form,
 				revenge = fish.revenge,
+				giant = fish.giant,
 				shiny = fish.shiny,
 				kg = fish.kg,
 				state = if alpha < 0.5 then prev.state else fish.state,
@@ -293,7 +294,7 @@ local function viewFor(fish, spot: number): FishView
 		return view
 	end
 	local species = speciesOf(fish, spot)
-	local r = fish.size.radius
+	local r = fish.size.radius * (if fish.giant then 1.3 else 1)
 	local stretch = if species then species.stretch else 1
 	local color = if species then rgb(species.color) else grey(180)
 	local fin = if species then rgb(species.fin) else grey(120)
@@ -334,7 +335,7 @@ local function drawFish(fishList, spot: number, telling: boolean)
 	for _, fish in fishList do
 		alive[fish.id] = true
 		local view = viewFor(fish, spot)
-		local r = fish.size.radius
+		local r = fish.size.radius * (if fish.giant then 1.3 else 1)
 		local stretch = view.body.Size.X / (r * 2.6)
 		local facing = if fish.vx >= 0 then 1 else -1
 		local shaking = fish.state == "hooked" and telling
@@ -483,7 +484,7 @@ lagButton.Visible = STUDIO
 local statsLabel = makeLabel(UDim2.new(1, -262, 0, 48), UDim2.fromOffset(250, 52), 15)
 local recordLabel = makeLabel(UDim2.new(1, -262, 0, 104), UDim2.fromOffset(250, 40), 12)
 local albumButton = makeButton(UDim2.new(1, -262, 0, 148), UDim2.fromOffset(250, 36), 15)
-albumButton.Text = "ALBUM"
+albumButton.Text = "CODEX"
 
 local joinButtons = {}
 for index = 1, 3 do
@@ -571,13 +572,16 @@ local function refreshAlbum()
 		local entry = progress and progress.album[species.id]
 		local spotName = Progress.SPOT_NAMES[species.spot]
 		if entry then
+			local rarity = Progress.RARITY[Progress.rarity(species.id, "normal")]
 			cell.BackgroundColor3 = rgb(species.color)
 			cell.TextColor3 = grey(15)
 			cell.Text = string.format(
-				"%s%s\n%s · best %.1f kg · x%d",
+				"%s · %s\n%s %s %s · best %.1f kg · x%d",
 				species.name,
-				if entry.shiny then " ✦" else "",
-				spotName,
+				rarity.name,
+				"● normal",
+				if entry.giant then "◆ giant" else "◇ giant?",
+				if entry.shiny then "✦ shiny" else "✧ shiny?",
 				entry.bestKg,
 				entry.count
 			)
@@ -856,8 +860,9 @@ local function handleEvents(events)
 		if event.type == "grab" then
 			showToast(
 				string.format(
-					"HOOKED: %s%s",
+					"HOOKED: %s%s%s",
 					if event.shiny then "SHINY " else "",
+					if event.giant then "GIANT " else "",
 					speciesName(event.species)
 				),
 				1.2
@@ -879,12 +884,25 @@ local function handleEvents(events)
 end
 
 local function onCatch(info)
-	local parts = { string.format("CAUGHT %s, %.1f kg!", speciesName(info.species), info.kg) }
+	local rarity = Progress.RARITY[info.rarity or 1]
+	local parts = {
+		string.format(
+			"%s%s%s, %.1f kg! (%s) +%d pearls",
+			if info.shiny then "SHINY " else "",
+			if info.giant then "GIANT " else "",
+			speciesName(info.species),
+			info.kg,
+			rarity.name,
+			info.pearls or 0
+		),
+	}
 	if info.revenge then
 		table.insert(parts, "REVENGE!")
 	end
 	if info.newSpecies then
 		table.insert(parts, "NEW SPECIES")
+	elseif info.newVariant then
+		table.insert(parts, "NEW " .. string.upper(info.newVariant) .. " IN THE CODEX")
 	end
 	if info.serverRecord then
 		table.insert(parts, "SERVER RECORD")
@@ -1049,17 +1067,12 @@ local function updateHud()
 		breathFrame.Visible, tensionFrame.Visible, lineFrame.Visible = false, false, false
 		return
 	end
-	local albumCount = 0
-	if progress then
-		for _ in progress.album do
-			albumCount += 1
-		end
-	end
 	statsLabel.Text = string.format(
-		"caught %d   album %d/%d\nping %d ms",
+		"caught %d   codex %d/%d\npearls %d   ping %d ms",
 		if progress then progress.caught else latest.caught,
-		albumCount,
-		#Species.list,
+		if progress then Progress.codexCount(progress) else 0,
+		Progress.CODEX_TOTAL,
+		if progress then progress.pearls or 0 else 0,
 		math.floor(rtt * 1000)
 	)
 

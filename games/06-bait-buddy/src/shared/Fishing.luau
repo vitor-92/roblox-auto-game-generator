@@ -35,6 +35,7 @@ Fishing.TUNING = {
 	missScareRadius = 15,
 	fishCount = 9,
 	shinyChance = 0.04,
+	giantFrom = 0.95, -- a fish rolled in the top 5% of its weight range is a giant
 	shinyPull = 1.15, -- shiny fish pull this much harder...
 	shinyRest = 0.65, -- ...and rest this share of the usual time between dashes
 	reelSpeed = 10,
@@ -223,7 +224,8 @@ function Fishing:spawnFish(anywhere: boolean, preset: any?)
 		else WORLD.right - 2
 	local y = self:between(size.depth[2], size.depth[1])
 	local shiny = self.rand() < TUNING.shinyChance
-	local kg = self:between(size.kg[1], size.kg[2]) * (if shiny then 1.5 else 1)
+	local weightRoll = self.rand()
+	local kg = (size.kg[1] + (size.kg[2] - size.kg[1]) * weightRoll) * (if shiny then 1.5 else 1)
 	local form = if self.rand() < 0.5 then 1 else 2
 	local fish = {
 		id = self.nextId,
@@ -238,6 +240,7 @@ function Fishing:spawnFish(anywhere: boolean, preset: any?)
 		state = "swim", -- swim | curious | lunge | flee | hooked
 		timer = 0,
 		shiny = shiny,
+		giant = weightRoll >= TUNING.giantFrom,
 		kg = math.floor(kg * 10 + 0.5) / 10,
 		mouth = 0, -- 0 closed, 1 wide open (for the visuals)
 	}
@@ -267,6 +270,7 @@ function Fishing:spawnPreset(preset)
 		state = "swim",
 		timer = 0,
 		shiny = preset.shiny == true,
+		giant = preset.giant == true,
 		kg = preset.kg,
 		mouth = 0,
 	}

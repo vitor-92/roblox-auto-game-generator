@@ -30,12 +30,17 @@ Testes: `tests/BaitBuddy.spec.luau` (no `lune run tests/run`); equilíbrio por p
 - Peixe que escapou (grande, enorme ou brilhante) volta na próxima sessão com o anzol na boca.
 - Telemetria: `fish_caught` (com kg), por tamanho e em dupla, `fish_lost_<motivo>`, `duo_join`, `spot_<id>`, `spot_opened_<id>`, `revenge_caught`; onboarding `first_hook`, `first_catch`, `five_catches`.
 
-### M2 — loja e exibição
+### M2 — códex, aquário e loja (ideia do usuário de 2026-11-19, ver a ficha)
 
-- Produtos: Revanche agora (15), trajes de isca (49 a 199), cor de linha e boia (25 a 49), molduras do aquário e placa (25 a 99). Criar pela Open Cloud, passar por `Monetization` (um `ProcessReceipt`), nada que mude tensão, fôlego, fisgada ou tubarão.
-- Aquário de casa à vista de quem visita; placa do rei do ponto com o placar global.
-- Isca com a cabeça do avatar do jogador.
-- Convites: "chamar amigo para ser a isca" e "revanche: agora você é a isca".
+Em partes, um ciclo cada:
+
+1. **Códex e pérolas.** Cada espécie tem três registros: comum, gigante (os 5% mais pesados) e brilhante; 72 no total. Raridade de comum a lendário pelo tamanho e pelo ponto, um nível a mais para gigante e dois para brilhante. Cada peixe pescado rende pérolas pela raridade (repetido também), com bônus para registro novo. Telemetria: `pearls_earned` (com valor), `codex_new_giant`, `codex_new_shiny`.
+2. **Aquário.** Até 12 peixes do códex expostos num tanque visto de lado; botão "Aquariums" abre o tanque de qualquer jogador do servidor; uma curtida por tanque por dia, que dá pérolas ao dono; nota de beleza pela raridade. Telemetria: `aquarium_visit`, `aquarium_like`.
+3. **Decoração.** Fundos, plantas, corais, baús e tintas de peixe comprados com pérolas; peça exclusiva por ponto completo do códex.
+4. **Loja.** Produtos: Revanche agora (15), trajes de isca (49 a 199), cor de linha e boia (25 a 49), decoração premium do aquário (49 a 199), tintas de peixe (29 a 99), moldura da placa do rei (25 a 99). Passam por `Monetization` (um `ProcessReceipt`); nada que mude tensão, fôlego, fisgada ou tubarão. Criar os produtos é com o usuário.
+5. Placa do rei do ponto com o placar global; isca com a cabeça do avatar; convites "chamar amigo para ser a isca" e "revanche: agora você é a isca".
+
+Fora: batalha entre peixes (avaliada e descartada em 2026-11-19).
 
 ### M3 — lançamento para teste
 
