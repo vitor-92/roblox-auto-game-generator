@@ -432,7 +432,13 @@ local function dropGear(player: Player)
 	end
 end
 
-local function addGear(player: Player, character: Model, root: BasePart, spotName: string)
+local function addGear(
+	player: Player,
+	character: Model,
+	root: BasePart,
+	spotName: string,
+	lineColor: Color3?
+)
 	local parts = {}
 	local rod = Instance.new("Part")
 	rod.Size = Vector3.new(0.25, 0.25, 7)
@@ -456,7 +462,7 @@ local function addGear(player: Player, character: Model, root: BasePart, spotNam
 	local bobber = Instance.new("Part")
 	bobber.Shape = Enum.PartType.Ball
 	bobber.Size = Vector3.new(0.9, 0.9, 0.9)
-	bobber.Color = Color3.fromRGB(240, 60, 50)
+	bobber.Color = lineColor or Color3.fromRGB(240, 60, 50)
 	bobber.Anchored = true
 	bobber.CanCollide = false
 	bobber.CanQuery = false
@@ -470,7 +476,7 @@ local function addGear(player: Player, character: Model, root: BasePart, spotNam
 	line.Attachment0 = tip
 	line.Attachment1 = hook
 	line.Width0, line.Width1 = 0.06, 0.06
-	line.Color = ColorSequence.new(Color3.new(1, 1, 1))
+	line.Color = ColorSequence.new(lineColor or Color3.new(1, 1, 1))
 	line.FaceCamera = true
 	line.Segments = 1
 	line.Parent = bobber
@@ -513,7 +519,13 @@ local function addGear(player: Player, character: Model, root: BasePart, spotNam
 end
 
 -- Parks a fishing character on its spot (slot 2 beside its buddy), or frees it.
-function Lobby.park(player: Player, spot: number?, slot: number?, spotName: string?)
+function Lobby.park(
+	player: Player,
+	spot: number?,
+	slot: number?,
+	spotName: string?,
+	lineColor: Color3?
+)
 	dropGear(player)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -523,7 +535,7 @@ function Lobby.park(player: Player, spot: number?, slot: number?, spotName: stri
 	if spot then
 		root.Anchored = true
 		character:PivotTo(Lobby.standAt(spot, slot))
-		addGear(player, character, root, spotName or "")
+		addGear(player, character, root, spotName or "", lineColor)
 	else
 		root.Anchored = false
 	end

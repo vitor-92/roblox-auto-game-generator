@@ -7,6 +7,7 @@ local Species = require("../games/06-bait-buddy/src/shared/Species")
 local Aquarium = require("../games/06-bait-buddy/src/shared/Aquarium")
 local Decor = require("../games/06-bait-buddy/src/shared/Decor")
 local Shop = require("../games/06-bait-buddy/src/shared/Shop")
+local Gear = require("../games/06-bait-buddy/src/shared/Gear")
 local Strings = require("../games/06-bait-buddy/src/shared/Strings")
 Session.init(Fishing, Bots)
 Decor.init(Progress)
@@ -378,6 +379,48 @@ return function(test: (name: string, body: () -> ()) -> ())
 			)
 			assert(not product.item or Decor.byId[product.item], "item exists: " .. name)
 		end
+	end)
+
+	test("gear: bought in the shop, worn one per kind, seen by the buddy", function()
+		local data = Progress.template()
+		assert(Gear.equip(data, "costume_shark") == "not_owned", "buy first")
+		assert(Gear.equip(data, "nope") == "unknown", "unknown")
+		assert(
+			Gear.grant(data, "costume_shark") and not Gear.grant(data, "costume_shark"),
+			"granted once"
+		)
+		assert(Gear.view(data).costume == "costume_shark", "worn when bought")
+		Gear.grant(data, "costume_donut")
+		assert(Gear.view(data).costume == "costume_donut", "one costume at a time")
+		assert(
+			Gear.equip(data, "costume_shark") == "equipped"
+				and Gear.view(data).costume == "costume_shark",
+			"switch"
+		)
+		assert(
+			Gear.equip(data, "costume_shark") == "unequipped" and Gear.view(data).costume == nil,
+			"take off"
+		)
+		Gear.grant(data, "line_gold")
+		assert(Gear.view(data).line == "line_gold", "line worn apart from the costume")
+		Shop.init(Decor, Gear)
+		assert(
+			Shop.offer(data, "line_gold") == "owned" and Shop.offer(data, "line_neon") == "ok",
+			"offered once"
+		)
+		for name, product in Shop.PRODUCTS do
+			assert(not product.gear or Gear.byId[product.gear], "gear exists: " .. name)
+			assert(
+				name == "revengeNow" or table.find(Shop.ORDER, name),
+				"in the shop panel: " .. name
+			)
+		end
+		for _, item in Gear.ITEMS do
+			assert(Strings["decor_" .. item.id], "name for " .. item.id)
+		end
+		local old = { album = {}, best = {}, escaped = {}, caught = 0 }
+		assert(Gear.view(old).costume == nil, "old profiles work")
+		Shop.init(Decor)
 	end)
 
 	test("paints: bought once, put on fish on display, add beauty", function()

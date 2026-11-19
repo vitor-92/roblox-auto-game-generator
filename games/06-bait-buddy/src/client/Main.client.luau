@@ -23,6 +23,7 @@ local Species = require(Shared:WaitForChild("Species"))
 local Aquarium = require(Shared:WaitForChild("Aquarium"))
 local Decor = require(Shared:WaitForChild("Decor"))
 local Shop = require(Shared:WaitForChild("Shop"))
+local Gear = require(Shared:WaitForChild("Gear"))
 local Strings = require(Shared:WaitForChild("Strings"))
 local Text = require(ReplicatedStorage:WaitForChild("CommonClient"):WaitForChild("Text"))
 local Remotes = ReplicatedStorage:WaitForChild("FishRemotes")
@@ -762,7 +763,7 @@ local columnScale = Instance.new("UIScale")
 columnScale.Parent = iconColumn
 local function fitColumn()
 	local available = camera.ViewportSize.Y - COLUMN_TOP - 12
-	columnScale.Scale = math.clamp(available / (5 * (ICON_SIZE + 10) + 46), 0.5, 1)
+	columnScale.Scale = math.clamp(available / (6 * (ICON_SIZE + 10) + 46), 0.5, 1)
 end
 camera:GetPropertyChangedSignal("ViewportSize"):Connect(fitColumn)
 fitColumn()
@@ -797,6 +798,114 @@ local albumButton, albumCaption = makeIconButton(3, "📖", Color3.fromRGB(255, 
 albumCaption.Text = T("codex_button")
 local aquariumButton, aquariumCaption = makeIconButton(4, "🐠", Color3.fromRGB(40, 170, 240))
 aquariumCaption.Text = T("aquariums_button")
+local shopButton, shopCaption = makeIconButton(0, "🛒", Color3.fromRGB(240, 70, 90))
+shopCaption.Text = T("shop_button")
+
+-- The shop: every Robux item, with its price, or wear / owned once bought.
+local shopPanel = Instance.new("ScrollingFrame")
+shopPanel.BackgroundColor3 = grey(25)
+shopPanel.BackgroundTransparency = 0.05
+shopPanel.BorderSizePixel = 0
+shopPanel.AnchorPoint = Vector2.new(0.5, 0.5)
+shopPanel.Position = UDim2.fromScale(0.5, 0.52)
+shopPanel.Size = UDim2.new(0, 360, 0.72, 0)
+shopPanel.ScrollBarThickness = 6
+shopPanel.AutomaticCanvasSize = Enum.AutomaticSize.Y
+shopPanel.CanvasSize = UDim2.new()
+shopPanel.Visible = false
+shopPanel.ZIndex = 40
+shopPanel.Parent = gui
+corner(shopPanel)
+local shopLayout = Instance.new("UIListLayout")
+shopLayout.Padding = UDim.new(0, 6)
+shopLayout.SortOrder = Enum.SortOrder.LayoutOrder
+shopLayout.Parent = shopPanel
+local shopPadding = Instance.new("UIPadding")
+shopPadding.PaddingTop, shopPadding.PaddingBottom, shopPadding.PaddingLeft, shopPadding.PaddingRight =
+	UDim.new(0, 8), UDim.new(0, 8), UDim.new(0, 8), UDim.new(0, 8)
+shopPadding.Parent = shopPanel
+local shopHeader = Instance.new("TextLabel")
+shopHeader.BackgroundTransparency = 1
+shopHeader.Font = Enum.Font.FredokaOne
+shopHeader.TextSize = 22
+shopHeader.TextColor3 = grey(255)
+shopHeader.Size = UDim2.new(1, 0, 0, 30)
+shopHeader.Text = T("shop_title")
+shopHeader.LayoutOrder = 0
+shopHeader.ZIndex = 41
+shopHeader.Parent = shopPanel
+local shopRows: { [string]: TextButton } = {}
+
+local function itemColor(name: string): Color3
+	local product = Shop.PRODUCTS[name]
+	local item = product.gear and Gear.byId[product.gear]
+		or product.item and Decor.byId[product.item]
+	local color = if item then item.color else { 120, 120, 140 }
+	return Color3.fromRGB(color[1], color[2], color[3])
+end
+
+for order, name in Shop.ORDER do
+	local row = Instance.new("TextButton")
+	row.LayoutOrder = order
+	row.BorderSizePixel = 0
+	row.Font = Enum.Font.FredokaOne
+	row.TextSize = 16
+	row.TextWrapped = true
+	row.TextColor3 = grey(255)
+	row.BackgroundColor3 = itemColor(name)
+	row.Size = UDim2.new(1, 0, 0, 46)
+	row.ZIndex = 41
+	row.Parent = shopPanel
+	corner(row)
+	shopRows[name] = row
+	row.Activated:Connect(function()
+		local product = Shop.PRODUCTS[name]
+		local gearOwned = product.gear
+			and progress
+			and progress.gear
+			and progress.gear.owned
+			and progress.gear.owned[product.gear]
+		local decorOwned = product.item
+			and progress
+			and progress.decor
+			and progress.decor.owned
+			and progress.decor.owned[product.item]
+		if gearOwned then
+			inputRemote:FireServer("gear", product.gear)
+		elseif decorOwned then
+			showToast(T("shop_in_tank"), 2.5)
+		else
+			inputRemote:FireServer("shop", name, "shop")
+		end
+	end)
+end
+
+local function refreshShop()
+	local gear = (progress and progress.gear) or {}
+	local gearOwned = gear.owned or {}
+	local decorOwned = (progress and progress.decor and progress.decor.owned) or {}
+	for name, row in shopRows do
+		local product = Shop.PRODUCTS[name]
+		local id = product.gear or product.item or name
+		local label = T("decor_" .. id)
+		if product.gear and gearOwned[product.gear] then
+			local worn = gear.costume == product.gear or gear.line == product.gear
+			row.Text = T(if worn then "shop_wearing" else "shop_wear", { name = label })
+		elseif product.item and decorOwned[product.item] then
+			row.Text = T("shop_owned", { name = label })
+		else
+			row.Text = T("decor_premium", { name = label, robux = product.robux })
+		end
+	end
+end
+
+shopButton.Activated:Connect(function()
+	shopPanel.Visible = not shopPanel.Visible
+	if shopPanel.Visible then
+		refreshShop()
+	end
+end)
+
 -- Back to the island from a fishing spot.
 local islandButton, islandCaption = makeIconButton(5, "🏝️", Color3.fromRGB(240, 190, 90))
 islandCaption.Text = T("island_button")
@@ -2022,6 +2131,7 @@ local function applyLobby(list, best)
 		end
 		if entry.bait == me or entry.rod == me then
 			Scene.setSeats(entry.bait, entry.rod)
+			Scene.setGear(entry.costume, entry.line)
 		end
 	end
 	if session ~= mySession then
@@ -2062,6 +2172,9 @@ eventRemote.OnClientEvent:Connect(function(kind, payload, extra)
 		if decorPanel.Visible then
 			refreshDecor()
 		end
+		if shopPanel.Visible then
+			refreshShop()
+		end
 	elseif kind == "catch" then
 		onCatch(payload)
 	elseif kind == "aquarium" then
@@ -2083,8 +2196,10 @@ eventRemote.OnClientEvent:Connect(function(kind, payload, extra)
 			painted = "paint_done",
 			cleared = "paint_cleared",
 			not_shown = "paint_not_shown",
-			owned = "shop_owned",
+			owned = "shop_owned_toast",
 			no_fish = "revenge_none",
+			equipped = "gear_equipped",
+			unequipped = "gear_unequipped",
 		})[payload.result]
 		if key then
 			showToast(T(key, { name = T("decor_" .. payload.id) }), 2)

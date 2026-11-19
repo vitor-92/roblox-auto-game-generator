@@ -787,6 +787,92 @@ function Scene.setSeats(baitId: number, rodId: number)
 	wantSeats.bait, wantSeats.rod = baitId, rodId
 end
 
+-- Shop gear on the line: the bait's costume and the rod's line color.
+local Gear = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Gear") :: any)
+type CostumePiece = { part: Part, offset: CFrame, trail: number? }
+local costumeId: string? = nil
+local costumePieces: { CostumePiece } = {}
+local lineId: string? = nil
+
+local function rgbOf(values: { number }): Color3
+	return Color3.fromRGB(values[1], values[2], values[3])
+end
+
+-- Pieces around the swimmer's root (R15: Y toward the head, +Z its back).
+local function buildCostume(id: string?)
+	for _, piece in costumePieces do
+		piece.part:Destroy()
+	end
+	table.clear(costumePieces)
+	local item = id and Gear.byId[id]
+	if not item then
+		return
+	end
+	local color, accent = rgbOf(item.color), rgbOf(item.accent)
+	local function add(size: Vector3, tint: Color3, offset: CFrame, trail: number?)
+		local p = part(root, size, tint)
+		table.insert(costumePieces, { part = p, offset = offset, trail = trail })
+	end
+	if id == "costume_donut" then
+		-- A frosted ring around the waist, with sprinkles.
+		for step = 0, 9 do
+			local angle = step * math.pi * 2 / 10
+			add(
+				Vector3.new(1, 0.8, 0.8),
+				if step % 2 == 0 then color else color:Lerp(grey(255), 0.2),
+				CFrame.Angles(0, angle, 0) * CFrame.new(1.5, -0.4, 0)
+			)
+			if step % 3 == 0 then
+				add(
+					Vector3.new(0.2, 0.2, 0.5),
+					accent,
+					CFrame.Angles(0, angle, 0) * CFrame.new(1.5, 0.05, 0)
+				)
+			end
+		end
+	elseif id == "costume_shark" then
+		-- Hood, a dorsal fin and a tail. Swimming prone, the avatar's right
+		-- side (+X) faces up on screen, so the fins stand out on that side.
+		add(Vector3.new(1.5, 1.3, 1.5), color, CFrame.new(0, 1.75, 0.1))
+		add(Vector3.new(1.4, 0.2, 0.5), accent, CFrame.new(0, 1.25, -0.6))
+		add(
+			Vector3.new(1.5, 1.5, 0.3),
+			color,
+			CFrame.new(1, -0.2, 0) * CFrame.Angles(0, 0, math.rad(45))
+		)
+		add(
+			Vector3.new(1.3, 1.3, 0.3),
+			color,
+			CFrame.new(0.5, -3.1, 0) * CFrame.Angles(0, 0, math.rad(45))
+		)
+		add(
+			Vector3.new(1.3, 1.3, 0.3),
+			color,
+			CFrame.new(-0.5, -3.1, 0) * CFrame.Angles(0, 0, math.rad(45))
+		)
+	elseif id == "costume_worm" then
+		-- A pink worm body trailing from the feet, wiggling.
+		for step = 1, 6 do
+			local size = 1.3 - step * 0.12
+			add(
+				Vector3.new(size, 0.9, size),
+				if step % 2 == 0 then color else accent,
+				CFrame.new(0, -2.2 - step * 0.85, 0),
+				step
+			)
+		end
+		add(Vector3.new(1.6, 1.6, 1.6), color, CFrame.new(0, 1.7, 0))
+	end
+end
+
+function Scene.setGear(costume: string?, lineGear: string?)
+	if costume ~= costumeId then
+		costumeId = costume
+		buildCostume(costume)
+	end
+	lineId = lineGear
+end
+
 -- The swimmer on the hook, the line from the rod tip and the fisher leaning
 -- back while reeling.
 function Scene.drawBait(position, swallowed: boolean, reeling: boolean, clock: number)
@@ -808,6 +894,9 @@ function Scene.drawBait(position, swallowed: boolean, reeling: boolean, clock: n
 	if swimmer then
 		if swallowed then
 			swimmer.model:PivotTo(CFrame.new(0, -1000, 0))
+			for _, piece in costumePieces do
+				piece.part.CFrame = CFrame.new(0, -1000, 0)
+			end
 		else
 			local up = Vector3.new(baitFacing, 0, 0)
 			local back = -Vector3.new(0, -0.5, 0.87).Unit
@@ -823,6 +912,12 @@ function Scene.drawBait(position, swallowed: boolean, reeling: boolean, clock: n
 				LeftShoulder = CFrame.Angles(math.rad(165) - stroke, 0, 0),
 			})
 			hook = (swimmer.root.CFrame * CFrame.new(0, 0, 0.9)).Position
+			for _, piece in costumePieces do
+				local wiggle = if piece.trail
+					then CFrame.new(math.sin(clock * 6 - piece.trail) * 0.25 * piece.trail, 0, 0)
+					else CFrame.new()
+				piece.part.CFrame = swimmer.root.CFrame * wiggle * piece.offset
+			end
 		end
 	end
 
@@ -852,6 +947,14 @@ function Scene.drawBait(position, swallowed: boolean, reeling: boolean, clock: n
 	local distance = (hook - tip).Magnitude
 	line.Size = Vector3.new(0.1, 0.1, math.max(distance, 0.1))
 	line.CFrame = CFrame.lookAt((tip + hook) / 2, hook, Vector3.zAxis)
+	local lineItem = lineId and Gear.byId[lineId]
+	line.Color = if lineId == "line_rainbow"
+		then Color3.fromHSV((clock * 0.25) % 1, 0.75, 1)
+		elseif lineItem then rgbOf(lineItem.color)
+		else grey(245)
+	line.Material = if lineItem then Enum.Material.Neon else Enum.Material.Plastic
+	line.Size =
+		Vector3.new(if lineItem then 0.16 else 0.1, if lineItem then 0.16 else 0.1, line.Size.Z)
 end
 
 return Scene

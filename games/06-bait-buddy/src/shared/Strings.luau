@@ -395,7 +395,7 @@ return {
 		pt = "Tinta arco-íris",
 		es = "Pintura arcoíris",
 	},
-	shop_owned = { en = "You already have it", pt = "Você já tem", es = "Ya lo tienes" },
+	shop_owned_toast = { en = "You already have it", pt = "Você já tem", es = "Ya lo tienes" },
 	revenge_offer = {
 		en = "REVENGE NOW · R$ {robux}",
 		pt = "REVANCHE AGORA · R$ {robux}",
@@ -438,4 +438,39 @@ return {
 	},
 	prompt_join = { en = "Join as buddy", pt = "Entrar na dupla", es = "Unirse a la pareja" },
 	prompt_visit = { en = "Visit tank", pt = "Visitar aquário", es = "Visitar acuario" },
+	-- Shop panel and gear
+	shop_button = { en = "SHOP", pt = "LOJA", es = "TIENDA" },
+	shop_title = { en = "🛒 Shop", pt = "🛒 Loja", es = "🛒 Tienda" },
+	shop_owned = {
+		en = "{name} · owned ✓",
+		pt = "{name} · já é seu ✓",
+		es = "{name} · ya es tuyo ✓",
+	},
+	shop_wear = {
+		en = "{name} · tap to wear",
+		pt = "{name} · toque para usar",
+		es = "{name} · toca para usar",
+	},
+	shop_wearing = {
+		en = "{name} · wearing ✓",
+		pt = "{name} · usando ✓",
+		es = "{name} · usando ✓",
+	},
+	shop_in_tank = {
+		en = "Place it from DECOR in your aquarium",
+		pt = "Coloque pelo DECORAR no seu aquário",
+		es = "Colócalo desde DECORAR en tu acuario",
+	},
+	gear_equipped = { en = "Wearing: {name}", pt = "Usando: {name}", es = "Usando: {name}" },
+	gear_unequipped = { en = "Took off: {name}", pt = "Tirou: {name}", es = "Te quitaste: {name}" },
+	decor_costume_donut = { en = "Donut float", pt = "Boia de donut", es = "Flotador de dona" },
+	decor_costume_shark = {
+		en = "Shark suit",
+		pt = "Fantasia de tubarão",
+		es = "Disfraz de tiburón",
+	},
+	decor_costume_worm = { en = "Giant worm", pt = "Minhoca gigante", es = "Gusano gigante" },
+	decor_line_gold = { en = "Gold line", pt = "Linha dourada", es = "Línea dorada" },
+	decor_line_neon = { en = "Neon line", pt = "Linha neon", es = "Línea neón" },
+	decor_line_rainbow = { en = "Rainbow line", pt = "Linha arco-íris", es = "Línea arcoíris" },
 }

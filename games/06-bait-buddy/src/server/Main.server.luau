@@ -30,9 +30,10 @@ local Progress = require(Shared.Progress)
 local Session = require(Shared.Session)
 local Species = require(Shared.Species)
 local Shop = require(Shared.Shop)
+local Gear = require(Shared.Gear)
 Session.init(Fishing, Bots)
 Decor.init(Progress)
-Shop.init(Decor)
+Shop.init(Decor, Gear)
 Aquarium.init(Progress, Decor)
 
 local Lobby = require(script.Parent.Lobby)
@@ -182,6 +183,7 @@ local function sendProgress(player: Player)
 		pearls = data.pearls or 0,
 		tank = data.tank or {},
 		decor = data.decor,
+		gear = data.gear,
 		likes = data.likes or 0,
 		best = data.best,
 		escaped = data.escaped,
@@ -192,7 +194,12 @@ local function lobbyList()
 	local list = {}
 	for id, session in sessions do
 		local bait, rod = byUserId[session.seats.bait or 0], byUserId[session.seats.rod or 0]
+		local baitData = bait and PlayerData.get(bait)
+		local rodData = rod and PlayerData.get(rod)
 		table.insert(list, {
+			-- What the buddy sees: the bait's costume and the rod's line.
+			costume = if baitData then Gear.view(baitData).costume else nil,
+			line = if rodData then Gear.view(rodData).line else nil,
 			id = id,
 			spot = session.sim.spotIndex,
 			bait = session.seats.bait or 0,
@@ -225,7 +232,15 @@ local function parkSession(session)
 	for role, userId in session.seats do
 		local person = byUserId[userId]
 		if person then
-			Lobby.park(person, spot, if role == "bait" then 1 else 2, Fishing.SPOTS[spot].name)
+			local data = PlayerData.get(person)
+			local line = data and Gear.byId[Gear.view(data).line or ""]
+			Lobby.park(
+				person,
+				spot,
+				if role == "bait" then 1 else 2,
+				Fishing.SPOTS[spot].name,
+				if line then Color3.fromRGB(line.color[1], line.color[2], line.color[3]) else nil
+			)
 		end
 	end
 end
@@ -414,7 +429,7 @@ inputRemote.OnServerEvent:Connect(function(player: Player, kind: any, a: any, b:
 		return
 	elseif kind == "shop" then
 		local data = PlayerData.get(player)
-		local context = if b == "escape" or b == "decor" then b else nil
+		local context = if b == "escape" or b == "decor" or b == "shop" then b else nil
 		if data and typeof(a) == "string" and Shop.PRODUCTS[a] then
 			local result = Shop.offer(data, a)
 			local session = sessionOf[player]
@@ -429,6 +444,22 @@ inputRemote.OnServerEvent:Connect(function(player: Player, kind: any, a: any, b:
 			else
 				eventRemote:FireClient(player, "decorResult", { id = a, result = result })
 			end
+		end
+		return
+	elseif kind == "gear" then
+		local data = PlayerData.get(player)
+		if data and typeof(a) == "string" and Gear.byId[a] then
+			local result = Gear.equip(data, a)
+			if result == "equipped" then
+				Telemetry.event(player, "gear_equip_" .. a)
+			end
+			eventRemote:FireClient(player, "decorResult", { id = a, result = result })
+			sendProgress(player)
+			local session = sessionOf[player]
+			if session then
+				parkSession(session)
+			end
+			broadcastLobby()
 		end
 		return
 	elseif kind == "paint" then
@@ -710,7 +741,21 @@ for name, product in Shop.PRODUCTS do
 	shopProducts[name] = {
 		id = product.id,
 		grant = function(player: Player, data)
-			if product.item then
+			if product.gear then
+				if Gear.grant(data, product.gear) then
+					eventRemote:FireClient(
+						player,
+						"decorResult",
+						{ id = product.gear, result = "bought" }
+					)
+				end
+				sendProgress(player)
+				local session = sessionOf[player]
+				if session then
+					parkSession(session)
+				end
+				broadcastLobby()
+			elseif product.item then
 				if Decor.grant(data, product.item) then
 					eventRemote:FireClient(
 						player,
