@@ -473,4 +473,24 @@ return {
 	decor_line_gold = { en = "Gold line", pt = "Linha dourada", es = "Línea dorada" },
 	decor_line_neon = { en = "Neon line", pt = "Linha neon", es = "Línea neón" },
 	decor_line_rainbow = { en = "Rainbow line", pt = "Linha arco-íris", es = "Línea arcoíris" },
+	-- King plaques, frames and invites
+	king_title = {
+		en = "👑 KING OF THE {spot}",
+		pt = "👑 REI DO {spot}",
+		es = "👑 REY DEL {spot}",
+	},
+	decor_frame_gold = { en = "Gold frame", pt = "Moldura dourada", es = "Marco dorado" },
+	decor_frame_coral = { en = "Coral frame", pt = "Moldura de coral", es = "Marco de coral" },
+	decor_frame_galaxy = { en = "Galaxy frame", pt = "Moldura galáxia", es = "Marco galaxia" },
+	invite_button = { en = "INVITE", pt = "CONVIDAR", es = "INVITAR" },
+	invite_unavailable = {
+		en = "Invites are not available here",
+		pt = "Convites não estão disponíveis aqui",
+		es = "Las invitaciones no están disponibles aquí",
+	},
+	invite_nudge = {
+		en = "Fishing is better with a friend! Tap INVITE to call one as your buddy",
+		pt = "Pescar é melhor com um amigo! Toque em CONVIDAR para chamar um parceiro",
+		es = "¡Pescar es mejor con un amigo! Toca INVITAR para llamar a un compañero",
+	},
 }

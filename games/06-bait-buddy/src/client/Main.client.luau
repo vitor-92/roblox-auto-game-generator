@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 local TweenService = game:GetService("TweenService")
 local CollectionService = game:GetService("CollectionService")
+local SocialService = game:GetService("SocialService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Fishing = require(Shared:WaitForChild("Fishing"))
@@ -763,7 +764,7 @@ local columnScale = Instance.new("UIScale")
 columnScale.Parent = iconColumn
 local function fitColumn()
 	local available = camera.ViewportSize.Y - COLUMN_TOP - 12
-	columnScale.Scale = math.clamp(available / (6 * (ICON_SIZE + 10) + 46), 0.5, 1)
+	columnScale.Scale = math.clamp(available / (7 * (ICON_SIZE + 10) + 46), 0.5, 1)
 end
 camera:GetPropertyChangedSignal("ViewportSize"):Connect(fitColumn)
 fitColumn()
@@ -906,11 +907,33 @@ shopButton.Activated:Connect(function()
 	end
 end)
 
+-- Invite friends: the fastest way to get a human buddy instead of the robot.
+local inviteButton, inviteCaption = makeIconButton(5, "📨", Color3.fromRGB(90, 200, 120))
+inviteCaption.Text = T("invite_button")
+
+local function promptInvite(source: string)
+	inputRemote:FireServer("invite", source)
+	local ok, canInvite = pcall(function()
+		return SocialService:CanSendGameInviteAsync(player)
+	end)
+	if ok and canInvite then
+		pcall(function()
+			SocialService:PromptGameInvite(player)
+		end)
+	else
+		showToast(T("invite_unavailable"), 2.5)
+	end
+end
+
+inviteButton.Activated:Connect(function()
+	promptInvite("button")
+end)
+
 -- Back to the island from a fishing spot.
-local islandButton, islandCaption = makeIconButton(5, "🏝️", Color3.fromRGB(240, 190, 90))
+local islandButton, islandCaption = makeIconButton(6, "🏝️", Color3.fromRGB(240, 190, 90))
 islandCaption.Text = T("island_button")
 local leaveButton = makeButton(UDim2.new(), UDim2.fromOffset(ICON_SIZE * 2 + 10, 36), 13)
-leaveButton.LayoutOrder = 6
+leaveButton.LayoutOrder = 7
 leaveButton.Parent = iconColumn
 leaveButton.BackgroundColor3 = Color3.fromRGB(235, 70, 70)
 
@@ -1957,12 +1980,18 @@ Workspace.DescendantAdded:Connect(function(item)
 		item.ActionText = T("prompt_join")
 	elseif item:IsA("ProximityPrompt") and item:GetAttribute("Kind") == "visit" then
 		item.ActionText = T("prompt_visit")
+	elseif item:IsA("TextLabel") and item:GetAttribute("KingSpot") then
+		item.Text =
+			T("king_title", { spot = string.upper(spotName(item:GetAttribute("KingSpot"))) })
 	end
 end)
 
 for _, item in Workspace:GetDescendants() do
 	if item:IsA("ProximityPrompt") and item:GetAttribute("Kind") == "visit" then
 		item.ActionText = T("prompt_visit")
+	elseif item:IsA("TextLabel") and item:GetAttribute("KingSpot") then
+		item.Text =
+			T("king_title", { spot = string.upper(spotName(item:GetAttribute("KingSpot"))) })
 	end
 end
 
@@ -2084,7 +2113,18 @@ local function handleEvents(events)
 	end
 end
 
+-- After a few catches with the robot, suggest inviting a friend once.
+local robotCatches = 0
+
 local function onCatch(info)
+	if partnerName == "" then
+		robotCatches += 1
+		if robotCatches == 3 then
+			task.delay(4, function()
+				showToast(T("invite_nudge"), 4)
+			end)
+		end
+	end
 	local parts = {
 		T("caught", {
 			name = speciesName(info.species),

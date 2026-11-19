@@ -26,6 +26,9 @@ Shop.PRODUCTS = {
 	line_gold = { id = 0, robux = 25, gear = "line_gold" },
 	line_neon = { id = 0, robux = 35, gear = "line_neon" },
 	line_rainbow = { id = 0, robux = 49, gear = "line_rainbow" },
+	frame_gold = { id = 0, robux = 25, gear = "frame_gold" },
+	frame_coral = { id = 0, robux = 49, gear = "frame_coral" },
+	frame_galaxy = { id = 0, robux = 99, gear = "frame_galaxy" },
 }
 
 -- Order of the shop panel.
@@ -36,6 +39,9 @@ Shop.ORDER = {
 	"line_gold",
 	"line_neon",
 	"line_rainbow",
+	"frame_gold",
+	"frame_coral",
+	"frame_galaxy",
 	"paint_lava",
 	"paint_rainbow",
 	"bg_aurora",

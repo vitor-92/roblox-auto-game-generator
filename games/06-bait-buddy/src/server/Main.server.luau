@@ -167,7 +167,15 @@ local function updateHallTank(player: Player, data)
 			})
 		end
 	end
-	Lobby.showTank(player, player.DisplayName, view.beauty, view.likes, looks)
+	local frame = Gear.byId[Gear.view(data).frame or ""]
+	Lobby.showTank(
+		player,
+		player.DisplayName,
+		view.beauty,
+		view.likes,
+		looks,
+		if frame then Color3.fromRGB(frame.color[1], frame.color[2], frame.color[3]) else nil
+	)
 end
 
 local function sendProgress(player: Player)
@@ -369,6 +377,46 @@ local function showAquarium(visitor: Player, owner: Player)
 	eventRemote:FireClient(visitor, "aquarium", view)
 end
 
+-- King plaques on the dock: the weekly global top 3 of each spot, or the
+-- server record while the board is empty (Studio, or a new week).
+local function updatePlaque(spot: number)
+	local rows = {}
+	for _, entry in boards[spot]:top() do
+		if #rows >= 3 then
+			break
+		end
+		local person = byUserId[entry.userId]
+		local data = person and PlayerData.get(person)
+		local frame = data and Gear.byId[Gear.view(data).frame or ""]
+		table.insert(rows, {
+			name = entry.name,
+			kg = entry.value / 10,
+			frame = if frame
+				then Color3.fromRGB(frame.color[1], frame.color[2], frame.color[3])
+				else nil,
+		})
+	end
+	local best = serverBest[tostring(spot)]
+	if #rows == 0 and best then
+		rows[1] = { name = best.names, kg = best.kg }
+	end
+	Lobby.setKing(spot, rows)
+end
+
+local function updatePlaques()
+	for spot in Fishing.SPOTS do
+		updatePlaque(spot)
+	end
+end
+
+Lobby.buildPlaques()
+for spot, board in boards do
+	board:onRefresh(function()
+		updatePlaque(spot)
+	end)
+end
+updatePlaques()
+
 -- Tanks in the aquarium hall on the island open the same view.
 Lobby.buildHall(function(visitor: Player, owner: Player)
 	if owner ~= visitor then
@@ -453,6 +501,9 @@ inputRemote.OnServerEvent:Connect(function(player: Player, kind: any, a: any, b:
 			if result == "equipped" then
 				Telemetry.event(player, "gear_equip_" .. a)
 			end
+			if Gear.byId[a].kind == "frame" then
+				updatePlaques()
+			end
 			eventRemote:FireClient(player, "decorResult", { id = a, result = result })
 			sendProgress(player)
 			local session = sessionOf[player]
@@ -519,6 +570,9 @@ inputRemote.OnServerEvent:Connect(function(player: Player, kind: any, a: any, b:
 		if finite(a) then
 			joinBuddy(player, a)
 		end
+		return
+	elseif kind == "invite" then
+		Telemetry.event(player, "invite_" .. (if a == "nudge" then "nudge" else "button"))
 		return
 	elseif kind == "rtt" then
 		if finite(a) then
@@ -646,6 +700,7 @@ local function onCaught(session, fish, people)
 	local serverRecord = not best or fish.kg > best.kg
 	if serverRecord then
 		serverBest[tostring(spot)] = { kg = fish.kg, names = table.concat(names, " & ") }
+		task.defer(updatePlaque, spot)
 	end
 	for _, person in people do
 		local data = PlayerData.get(person)
@@ -742,6 +797,9 @@ for name, product in Shop.PRODUCTS do
 		id = product.id,
 		grant = function(player: Player, data)
 			if product.gear then
+				if Gear.byId[product.gear].kind == "frame" then
+					task.defer(updatePlaques)
+				end
 				if Gear.grant(data, product.gear) then
 					eventRemote:FireClient(
 						player,
