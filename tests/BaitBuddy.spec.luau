@@ -4,7 +4,9 @@ local Net = require("../games/06-bait-buddy/src/shared/Net")
 local Progress = require("../games/06-bait-buddy/src/shared/Progress")
 local Session = require("../games/06-bait-buddy/src/shared/Session")
 local Species = require("../games/06-bait-buddy/src/shared/Species")
+local Aquarium = require("../games/06-bait-buddy/src/shared/Aquarium")
 Session.init(Fishing, Bots)
+Aquarium.init(Progress)
 
 local function lcg(seed: number): () -> number
 	local state = seed
@@ -243,5 +245,52 @@ return function(test: (name: string, body: () -> ()) -> ())
 		assert(Progress.codexCount(old) == 1, "profiles saved before giants still count")
 		Progress.catch(old, 1, fakeFish("pier_M1", "M", 6))
 		assert(old.pearls == 1, "pearls start from zero on old profiles")
+	end)
+	test("aquarium: new codex entries go on display, 12 at most, best variant shown", function()
+		local data = Progress.template()
+		local ids = {}
+		for _, species in Species.list do
+			table.insert(ids, species.id)
+		end
+		for index = 1, 14 do
+			Progress.catch(data, 1, fakeFish(ids[index], "S", 1))
+			Aquarium.afterCatch(data, ids[index])
+		end
+		assert(#data.tank == Aquarium.MAX, "only 12 on display")
+		assert(Aquarium.toggle(data, ids[14]) == "full", "full tank refuses")
+		assert(Aquarium.toggle(data, ids[1]) == "removed" and #data.tank == 11, "take one off")
+		assert(Aquarium.toggle(data, ids[14]) == "added", "room again")
+		assert(Aquarium.toggle(data, "abyss_XL2") == "not_caught", "only caught species")
+
+		Progress.catch(data, 1, fakeFish(ids[2], "S", 1, { shiny = true }))
+		Aquarium.afterCatch(data, ids[2])
+		local index = Aquarium.indexOf(data, ids[2])
+		assert(
+			index and data.tank[index].variant == "shiny",
+			"a shiny upgrades the fish on display"
+		)
+
+		local before = Aquarium.beauty(data)
+		assert(before > 0, "beauty adds rarity")
+		local view = Aquarium.view(data)
+		assert(
+			#view.fish == 12 and view.beauty == before and view.fish[1].kg > 0,
+			"visitors see the tank"
+		)
+	end)
+
+	test("aquarium likes: once per visitor per tank per day, pearls to the owner", function()
+		local owner, visitor = Progress.template(), Progress.template()
+		assert(not Aquarium.like(owner, 1, owner, 1, 100), "no liking your own tank")
+		assert(Aquarium.like(visitor, 2, owner, 1, 100), "first like counts")
+		assert(owner.likes == 1 and owner.pearls == Aquarium.LIKE_PEARLS, "owner gets pearls")
+		assert(not Aquarium.like(visitor, 2, owner, 1, 100), "same day again does not count")
+		assert(Aquarium.likedToday(visitor, 1, 100), "liked today")
+		assert(Aquarium.like(visitor, 2, owner, 1, 101), "next day counts again")
+		local old = { album = {}, best = {}, escaped = {}, caught = 0 }
+		assert(
+			Aquarium.like(visitor, 2, old, 3, 101) and old.pearls == Aquarium.LIKE_PEARLS,
+			"old profiles work"
+		)
 	end)
 end

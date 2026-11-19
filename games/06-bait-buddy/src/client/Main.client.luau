@@ -18,6 +18,7 @@ local Fishing = require(Shared:WaitForChild("Fishing"))
 local Net = require(Shared:WaitForChild("Net"))
 local Progress = require(Shared:WaitForChild("Progress"))
 local Species = require(Shared:WaitForChild("Species"))
+local Aquarium = require(Shared:WaitForChild("Aquarium"))
 local Strings = require(Shared:WaitForChild("Strings"))
 local Text = require(ReplicatedStorage:WaitForChild("CommonClient"):WaitForChild("Text"))
 local Remotes = ReplicatedStorage:WaitForChild("FishRemotes")
@@ -494,8 +495,11 @@ lagButton.Visible = STUDIO
 
 local statsLabel = makeLabel(UDim2.new(1, -262, 0, 48), UDim2.fromOffset(250, 52), 15)
 local recordLabel = makeLabel(UDim2.new(1, -262, 0, 104), UDim2.fromOffset(250, 40), 12)
-local albumButton = makeButton(UDim2.new(1, -262, 0, 148), UDim2.fromOffset(250, 36), 15)
+local albumButton = makeButton(UDim2.new(1, -262, 0, 148), UDim2.fromOffset(122, 36), 14)
 albumButton.Text = T("codex_button")
+local aquariumButton = makeButton(UDim2.new(1, -134, 0, 148), UDim2.fromOffset(122, 36), 12)
+aquariumButton.Text = T("aquariums_button")
+aquariumButton.BackgroundColor3 = Color3.fromRGB(120, 220, 250)
 
 local joinButtons = {}
 for index = 1, 3 do
@@ -563,9 +567,10 @@ local albumPadding = Instance.new("UIPadding")
 albumPadding.PaddingTop, albumPadding.PaddingLeft, albumPadding.PaddingRight =
 	UDim.new(0, 8), UDim.new(0, 8), UDim.new(0, 8)
 albumPadding.Parent = albumPanel
-local albumCells: { [string]: TextLabel } = {}
+local albumCells: { [string]: TextButton } = {}
 for order, species in Species.list do
-	local cell = Instance.new("TextLabel")
+	local cell = Instance.new("TextButton")
+	cell.AutoButtonColor = false
 	cell.LayoutOrder = order
 	cell.BorderSizePixel = 0
 	cell.Font = Enum.Font.GothamBold
@@ -575,6 +580,21 @@ for order, species in Species.list do
 	cell.Parent = albumPanel
 	corner(cell)
 	albumCells[species.id] = cell
+	-- Tapping a caught species puts it in the aquarium or takes it off.
+	cell.Activated:Connect(function()
+		if progress and progress.album[species.id] then
+			inputRemote:FireServer("display", species.id)
+		end
+	end)
+end
+
+local function onDisplay(speciesId: string): boolean
+	for _, slot in (progress and progress.tank) or {} do
+		if slot.species == speciesId then
+			return true
+		end
+	end
+	return false
 end
 
 local function refreshAlbum()
@@ -591,6 +611,7 @@ local function refreshAlbum()
 					T("mark_normal"),
 					T(if entry.giant then "mark_giant_yes" else "mark_giant_no"),
 					T(if entry.shiny then "mark_shiny_yes" else "mark_shiny_no"),
+					if onDisplay(species.id) then T("mark_display") else "",
 				}, " "),
 				kg = kg(entry.bestKg),
 				count = entry.count,
@@ -603,10 +624,245 @@ local function refreshAlbum()
 	end
 end
 
+-- Aquarium: a list of the players here, and a tank drawn in 2D where the
+-- owner's fish swim back and forth.
+local visitPanel = Instance.new("Frame")
+visitPanel.BackgroundColor3 = grey(25)
+visitPanel.BackgroundTransparency = 0.1
+visitPanel.BorderSizePixel = 0
+visitPanel.Position = UDim2.new(1, -262, 0, 190)
+visitPanel.Size = UDim2.fromOffset(250, 0)
+visitPanel.AutomaticSize = Enum.AutomaticSize.Y
+visitPanel.Visible = false
+visitPanel.ZIndex = 12
+visitPanel.Parent = gui
+corner(visitPanel)
+local visitLayout = Instance.new("UIListLayout")
+visitLayout.Padding = UDim.new(0, 6)
+visitLayout.SortOrder = Enum.SortOrder.LayoutOrder
+visitLayout.Parent = visitPanel
+local visitPadding = Instance.new("UIPadding")
+visitPadding.PaddingTop, visitPadding.PaddingBottom, visitPadding.PaddingLeft, visitPadding.PaddingRight =
+	UDim.new(0, 6), UDim.new(0, 6), UDim.new(0, 6), UDim.new(0, 6)
+visitPadding.Parent = visitPanel
+
+local tankPanel = Instance.new("Frame")
+tankPanel.AnchorPoint = Vector2.new(0.5, 0.5)
+tankPanel.Position = UDim2.fromScale(0.5, 0.5)
+tankPanel.Size = UDim2.fromScale(0.86, 0.8)
+tankPanel.BackgroundColor3 = Color3.fromRGB(40, 120, 170)
+tankPanel.BorderSizePixel = 0
+tankPanel.ClipsDescendants = true
+tankPanel.Visible = false
+tankPanel.ZIndex = 20
+tankPanel.Parent = gui
+corner(tankPanel)
+local tankSand = Instance.new("Frame")
+tankSand.BackgroundColor3 = Color3.fromRGB(220, 200, 150)
+tankSand.BorderSizePixel = 0
+tankSand.Position = UDim2.fromScale(0, 0.9)
+tankSand.Size = UDim2.fromScale(1, 0.1)
+tankSand.ZIndex = 21
+tankSand.Parent = tankPanel
+local tankTitle = Instance.new("TextLabel")
+tankTitle.BackgroundTransparency = 1
+tankTitle.Font = Enum.Font.GothamBold
+tankTitle.TextSize = 18
+tankTitle.TextColor3 = grey(255)
+tankTitle.TextStrokeTransparency = 0.5
+tankTitle.TextXAlignment = Enum.TextXAlignment.Left
+tankTitle.Position = UDim2.fromOffset(14, 8)
+tankTitle.Size = UDim2.new(1, -330, 0, 36)
+tankTitle.ZIndex = 24
+tankTitle.Parent = tankPanel
+local likeButton = Instance.new("TextButton")
+likeButton.BackgroundColor3 = Color3.fromRGB(250, 120, 150)
+likeButton.BorderSizePixel = 0
+likeButton.Font = Enum.Font.GothamBold
+likeButton.TextSize = 14
+likeButton.TextColor3 = grey(255)
+likeButton.TextWrapped = true
+likeButton.AnchorPoint = Vector2.new(1, 0)
+likeButton.Position = UDim2.new(1, -110, 0, 8)
+likeButton.Size = UDim2.fromOffset(200, 36)
+likeButton.ZIndex = 24
+likeButton.Parent = tankPanel
+corner(likeButton)
+local closeButton = Instance.new("TextButton")
+closeButton.BackgroundColor3 = grey(240)
+closeButton.BorderSizePixel = 0
+closeButton.Font = Enum.Font.GothamBold
+closeButton.TextSize = 14
+closeButton.TextColor3 = grey(25)
+closeButton.AnchorPoint = Vector2.new(1, 0)
+closeButton.Position = UDim2.new(1, -8, 0, 8)
+closeButton.Size = UDim2.fromOffset(94, 36)
+closeButton.Text = T("close")
+closeButton.ZIndex = 24
+closeButton.Parent = tankPanel
+corner(closeButton)
+local tankEmpty = Instance.new("TextLabel")
+tankEmpty.BackgroundTransparency = 1
+tankEmpty.Font = Enum.Font.GothamBold
+tankEmpty.TextSize = 18
+tankEmpty.TextColor3 = grey(255)
+tankEmpty.Size = UDim2.fromScale(1, 1)
+tankEmpty.Text = T("aquarium_empty")
+tankEmpty.ZIndex = 22
+tankEmpty.Parent = tankPanel
+
+type TankFish = {
+	body: Frame,
+	tail: Frame,
+	label: TextLabel,
+	width: number,
+	y: number,
+	speed: number,
+	phase: number,
+}
+local tankFish: { TankFish } = {}
+local tankOwner = 0
+
+local FISH_WIDTH = { S = 46, M = 62, L = 82, XL = 110 }
+
+local function clearTank()
+	for _, fish in tankFish do
+		fish.body:Destroy()
+		fish.tail:Destroy()
+		fish.label:Destroy()
+	end
+	table.clear(tankFish)
+end
+
+local function showTank(view)
+	clearTank()
+	tankOwner = view.owner
+	tankTitle.Text =
+		T("aquarium_title", { name = view.name, beauty = view.beauty, likes = view.likes })
+	likeButton.Visible = view.owner ~= player.UserId
+	likeButton.Text = if view.likedToday
+		then T("liked_already")
+		else T("like_button", { pearls = Aquarium.LIKE_PEARLS })
+	likeButton.AutoButtonColor = not view.likedToday
+	tankEmpty.Visible = #view.fish == 0
+	for index, entry in view.fish do
+		local species = Species.byId[entry.species]
+		if species then
+			local fishWidth = (FISH_WIDTH[species.size] or 50)
+				* (if entry.variant == "giant" then 1.3 else 1)
+			local body = Instance.new("Frame")
+			body.BackgroundColor3 = rgb(species.color)
+			body.BorderSizePixel = 0
+			body.Size = UDim2.fromOffset(fishWidth * species.stretch, fishWidth * 0.55)
+			body.AnchorPoint = Vector2.new(0.5, 0.5)
+			body.ZIndex = 23
+			body.Parent = tankPanel
+			local round = Instance.new("UICorner")
+			round.CornerRadius = UDim.new(0.5, 0)
+			round.Parent = body
+			if entry.variant == "shiny" then
+				local glow = Instance.new("UIStroke")
+				glow.Color = Color3.fromRGB(255, 230, 120)
+				glow.Thickness = 3
+				glow.Parent = body
+			end
+			local tail = Instance.new("Frame")
+			tail.BackgroundColor3 = rgb(species.fin)
+			tail.BorderSizePixel = 0
+			tail.Size = UDim2.fromOffset(fishWidth * 0.32, fishWidth * 0.4)
+			tail.AnchorPoint = Vector2.new(0.5, 0.5)
+			tail.Rotation = 45
+			tail.ZIndex = 22
+			tail.Parent = tankPanel
+			local label = Instance.new("TextLabel")
+			label.BackgroundTransparency = 1
+			label.Font = Enum.Font.GothamBold
+			label.TextSize = 11
+			label.TextColor3 = rgb(Progress.RARITY[entry.rarity].color)
+			label.TextStrokeTransparency = 0.3
+			label.Text = string.format("%s · %s kg", species.name, kg(entry.kg))
+			label.Size = UDim2.fromOffset(160, 14)
+			label.AnchorPoint = Vector2.new(0.5, 0)
+			label.ZIndex = 24
+			label.Parent = tankPanel
+			table.insert(tankFish, {
+				body = body,
+				tail = tail,
+				label = label,
+				width = fishWidth * species.stretch,
+				y = 0.2 + 0.62 * ((index - 1) % 6) / 5,
+				speed = 0.25 + (index % 5) * 0.06,
+				phase = index * 1.7,
+			})
+		end
+	end
+	tankPanel.Visible = true
+	visitPanel.Visible = false
+	albumPanel.Visible = false
+end
+
+local function swimTank(time: number)
+	for _, fish in tankFish do
+		local x = 0.5 + 0.38 * math.sin(time * fish.speed + fish.phase)
+		local facing = if math.cos(time * fish.speed + fish.phase) >= 0 then 1 else -1
+		local y = fish.y + 0.02 * math.sin(time * 1.3 + fish.phase)
+		fish.body.Position = UDim2.fromScale(x, y)
+		fish.tail.Position = UDim2.new(x, -facing * fish.width * 0.55, y, 0)
+		fish.label.Position = UDim2.new(x, 0, y, fish.width * 0.32)
+	end
+end
+
+local function openVisitList()
+	for _, child in visitPanel:GetChildren() do
+		if child:IsA("TextButton") then
+			child:Destroy()
+		end
+	end
+	for order, other in Players:GetPlayers() do
+		local button = Instance.new("TextButton")
+		button.LayoutOrder = if other == player then 0 else order
+		button.BackgroundColor3 = if other == player
+			then Color3.fromRGB(255, 210, 70)
+			else grey(235)
+		button.BorderSizePixel = 0
+		button.Font = Enum.Font.GothamBold
+		button.TextSize = 14
+		button.TextColor3 = grey(25)
+		button.Size = UDim2.new(1, 0, 0, 36)
+		button.Text = if other == player then T("my_aquarium") else other.DisplayName
+		button.ZIndex = 13
+		button.Parent = visitPanel
+		corner(button)
+		button.Activated:Connect(function()
+			inputRemote:FireServer("visit", other.UserId)
+		end)
+	end
+	visitPanel.Visible = true
+end
+
 albumButton.Activated:Connect(function()
 	albumPanel.Visible = not albumPanel.Visible
 	if albumPanel.Visible then
 		refreshAlbum()
+	end
+end)
+
+aquariumButton.Activated:Connect(function()
+	if visitPanel.Visible then
+		visitPanel.Visible = false
+	else
+		openVisitList()
+	end
+end)
+
+closeButton.Activated:Connect(function()
+	tankPanel.Visible = false
+	clearTank()
+end)
+
+likeButton.Activated:Connect(function()
+	if tankOwner ~= 0 and tankOwner ~= player.UserId then
+		inputRemote:FireServer("like", tankOwner)
 	end
 end)
 
@@ -981,6 +1237,17 @@ eventRemote.OnClientEvent:Connect(function(kind, payload, extra)
 		end
 	elseif kind == "catch" then
 		onCatch(payload)
+	elseif kind == "aquarium" then
+		showTank(payload)
+	elseif kind == "display" then
+		local key = (
+			{ added = "display_added", removed = "display_removed", full = "display_full" }
+		)[payload]
+		if key then
+			showToast(T(key), 2)
+		end
+	elseif kind == "liked" then
+		showToast(T("liked_you", { name = payload.name, pearls = payload.pearls }), 3)
 	elseif kind == "marked" then
 		task.delay(2, function()
 			showToast(T("marked", { name = speciesName(payload.species), kg = kg(payload.kg) }), 3)
@@ -1214,6 +1481,9 @@ RunService.RenderStepped:Connect(function(dt)
 		drawnFish, drawnBait = view.fish, bait
 		drawFish(view.fish, latest.spot, latest.telling)
 		drawSharks(view.sharks)
+		if tankPanel.Visible then
+			swimTank(clock)
+		end
 		drawBait(bait, latest.phase == "hooked" and latest.swallowed, latest.rodReeling)
 		updateCamera(dt, bait)
 	end

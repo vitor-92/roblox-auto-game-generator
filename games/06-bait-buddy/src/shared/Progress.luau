@@ -38,6 +38,9 @@ function Progress.template()
 		album = {}, -- [speciesId] = { count, bestKg, shiny, giant }
 		caught = 0,
 		pearls = 0,
+		tank = {}, -- aquarium: { { species, variant } }, see Aquarium
+		likes = 0,
+		likesGiven = {},
 		escaped = {}, -- [spot index as string] = { size, form, shiny, kg }
 		best = {}, -- [spot index as string] = kg
 		lastSpot = 1,

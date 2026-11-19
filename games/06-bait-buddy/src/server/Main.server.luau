@@ -20,12 +20,14 @@ local PlayerData = require(Common.PlayerData)
 local Telemetry = require(Common.Telemetry)
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Aquarium = require(Shared.Aquarium)
 local Bots = require(Shared.Bots)
 local Fishing = require(Shared.Fishing)
 local Net = require(Shared.Net)
 local Progress = require(Shared.Progress)
 local Session = require(Shared.Session)
 Session.init(Fishing, Bots)
+Aquarium.init(Progress)
 
 Players.CharacterAutoLoads = false
 
@@ -105,6 +107,8 @@ local function sendProgress(player: Player)
 		album = data.album,
 		caught = data.caught,
 		pearls = data.pearls or 0,
+		tank = data.tank or {},
+		likes = data.likes or 0,
 		best = data.best,
 		escaped = data.escaped,
 	})
@@ -208,8 +212,30 @@ local function changeSpot(player: Player, spot: number)
 	end
 end
 
+-- Sends a player's aquarium to a visitor (or to the owner).
+local function showAquarium(visitor: Player, owner: Player)
+	local ownerData = PlayerData.get(owner)
+	local visitorData = PlayerData.get(visitor)
+	if not ownerData or not visitorData then
+		return
+	end
+	local view = Aquarium.view(ownerData)
+	view.owner = owner.UserId
+	view.name = owner.DisplayName
+	view.likedToday = Aquarium.likedToday(visitorData, owner.UserId, Aquarium.day(os.time()))
+	eventRemote:FireClient(visitor, "aquarium", view)
+end
+
 local function finite(value: any): boolean
 	return typeof(value) == "number" and value == value and math.abs(value) < 1e6
+end
+
+-- A user id from the network: a whole number (ids are far above 1e6).
+local function userIdArg(value: any): boolean
+	return typeof(value) == "number"
+		and value == value
+		and value % 1 == 0
+		and math.abs(value) < 2 ^ 53
 end
 
 inputRemote.OnServerEvent:Connect(function(player: Player, kind: any, a: any, b: any, c: any)
@@ -225,6 +251,45 @@ inputRemote.OnServerEvent:Connect(function(player: Player, kind: any, a: any, b:
 		-- The client's listeners are ready: send what it may have missed.
 		eventRemote:FireClient(player, "lobby", lobbyList(), serverBest)
 		sendProgress(player)
+		return
+	elseif kind == "display" then
+		local data = PlayerData.get(player)
+		if data and typeof(a) == "string" and #a < 32 then
+			local result = Aquarium.toggle(data, a)
+			if result == "added" then
+				Telemetry.event(player, "aquarium_display")
+			end
+			eventRemote:FireClient(player, "display", result)
+			sendProgress(player)
+		end
+		return
+	elseif kind == "visit" then
+		local owner = if userIdArg(a) then byUserId[a] else nil
+		if owner then
+			if owner ~= player then
+				Telemetry.event(player, "aquarium_visit")
+			end
+			showAquarium(player, owner)
+		end
+		return
+	elseif kind == "like" then
+		local owner = if userIdArg(a) then byUserId[a] else nil
+		local data = PlayerData.get(player)
+		local ownerData = owner and PlayerData.get(owner)
+		if owner and data and ownerData then
+			if
+				Aquarium.like(data, player.UserId, ownerData, owner.UserId, Aquarium.day(os.time()))
+			then
+				Telemetry.event(player, "aquarium_like")
+				eventRemote:FireClient(
+					owner,
+					"liked",
+					{ name = player.DisplayName, pearls = Aquarium.LIKE_PEARLS }
+				)
+				sendProgress(owner)
+			end
+			showAquarium(player, owner)
+		end
 		return
 	elseif kind == "rtt" then
 		if finite(a) then
@@ -364,6 +429,9 @@ local function onCaught(session, fish, people)
 			Telemetry.event(person, "pearls_earned", result.pearls)
 			if result.newVariant then
 				Telemetry.event(person, "codex_new_" .. result.newVariant)
+			end
+			if result.newSpecies or result.newVariant then
+				Aquarium.afterCatch(data, fish.species)
 			end
 			if result.opened then
 				Telemetry.event(person, "spot_opened_" .. Fishing.SPOTS[result.opened].id)

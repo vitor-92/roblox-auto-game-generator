@@ -240,4 +240,45 @@ return {
 		pt = "{name} ({kg} kg) escapou... ele vai voltar.",
 		es = "{name} ({kg} kg) se escapó... volverá.",
 	},
+	-- Aquarium
+	aquariums_button = { en = "AQUARIUMS", pt = "AQUÁRIOS", es = "ACUARIOS" },
+	my_aquarium = { en = "My aquarium", pt = "Meu aquário", es = "Mi acuario" },
+	aquarium_title = {
+		en = "{name}'s aquarium · beauty {beauty} · ♥ {likes}",
+		pt = "Aquário de {name} · beleza {beauty} · ♥ {likes}",
+		es = "Acuario de {name} · belleza {beauty} · ♥ {likes}",
+	},
+	like_button = {
+		en = "♥ LIKE (+{pearls} pearls to the owner)",
+		pt = "♥ CURTIR (+{pearls} pérolas ao dono)",
+		es = "♥ ME GUSTA (+{pearls} perlas al dueño)",
+	},
+	liked_already = { en = "♥ liked today", pt = "♥ curtido hoje", es = "♥ te gustó hoy" },
+	close = { en = "CLOSE", pt = "FECHAR", es = "CERRAR" },
+	aquarium_empty = {
+		en = "Empty tank - catch fish to fill it",
+		pt = "Tanque vazio - pesque para enchê-lo",
+		es = "Tanque vacío - pesca para llenarlo",
+	},
+	display_added = {
+		en = "On display in your aquarium",
+		pt = "No seu aquário",
+		es = "En tu acuario",
+	},
+	display_removed = {
+		en = "Taken off display",
+		pt = "Saiu do aquário",
+		es = "Salió del acuario",
+	},
+	display_full = {
+		en = "Aquarium full (12): tap a fish in the codex to take it off",
+		pt = "Aquário cheio (12): toque num peixe do códex para tirar",
+		es = "Acuario lleno (12): toca un pez del códice para sacarlo",
+	},
+	liked_you = {
+		en = "{name} liked your aquarium! +{pearls} pearls",
+		pt = "{name} curtiu seu aquário! +{pearls} pérolas",
+		es = "¡A {name} le gustó tu acuario! +{pearls} perlas",
+	},
+	mark_display = { en = "★ on display", pt = "★ no aquário", es = "★ en el acuario" },
 }
