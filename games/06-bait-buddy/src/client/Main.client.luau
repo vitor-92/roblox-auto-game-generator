@@ -760,7 +760,7 @@ local columnScale = Instance.new("UIScale")
 columnScale.Parent = iconColumn
 local function fitColumn()
 	local available = camera.ViewportSize.Y - COLUMN_TOP - 12
-	columnScale.Scale = math.clamp(available / (4 * (ICON_SIZE + 10) + 46), 0.5, 1)
+	columnScale.Scale = math.clamp(available / (5 * (ICON_SIZE + 10) + 46), 0.5, 1)
 end
 camera:GetPropertyChangedSignal("ViewportSize"):Connect(fitColumn)
 fitColumn()
@@ -795,8 +795,11 @@ local albumButton, albumCaption = makeIconButton(3, "📖", Color3.fromRGB(255, 
 albumCaption.Text = T("codex_button")
 local aquariumButton, aquariumCaption = makeIconButton(4, "🐠", Color3.fromRGB(40, 170, 240))
 aquariumCaption.Text = T("aquariums_button")
+-- Back to the island from a fishing spot.
+local islandButton, islandCaption = makeIconButton(5, "🏝️", Color3.fromRGB(240, 190, 90))
+islandCaption.Text = T("island_button")
 local leaveButton = makeButton(UDim2.new(), UDim2.fromOffset(ICON_SIZE * 2 + 10, 36), 13)
-leaveButton.LayoutOrder = 5
+leaveButton.LayoutOrder = 6
 leaveButton.Parent = iconColumn
 leaveButton.BackgroundColor3 = Color3.fromRGB(235, 70, 70)
 
@@ -1682,6 +1685,7 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		if
 			not processed
 			and stickInput == nil
+			and mySession ~= 0
 			and input.Position.X < camera.ViewportSize.X * 0.5
 		then
 			stickInput = input
@@ -1767,6 +1771,70 @@ end)
 
 leaveButton.Activated:Connect(function()
 	inputRemote:FireServer("leave")
+end)
+
+islandButton.Activated:Connect(function()
+	inputRemote:FireServer("stop")
+end)
+
+-- Island or fishing: the island uses Roblox's character, camera and
+-- controls; fishing shows the side-view pond and parks the character.
+local controls = nil
+task.spawn(function()
+	local ok, module = pcall(function()
+		return require(player:WaitForChild("PlayerScripts"):WaitForChild("PlayerModule") :: any)
+	end)
+	if ok and module then
+		controls = module:GetControls()
+		if mySession ~= 0 then
+			controls:Disable()
+		end
+	end
+end)
+
+local fishingOnly: { GuiObject } =
+	{ roleButton, spotButton, islandButton, roleLabel, hintLabel, actionButton }
+
+local function setMode(fishing: boolean)
+	Scene.setVisible(fishing)
+	world.Parent = if fishing then Workspace else nil
+	if controls then
+		if fishing then
+			controls:Disable()
+		else
+			controls:Enable()
+		end
+	end
+	for _, item in fishingOnly do
+		item.Visible = fishing
+	end
+	if not fishing then
+		stickInput = nil
+		stickVector = Vector2.zero
+		stickBase.Visible = false
+		camera.CameraType = Enum.CameraType.Custom
+		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			camera.CameraSubject = humanoid
+		end
+	end
+end
+setMode(false)
+
+-- Prompts and signs on the dock in the player's language.
+task.spawn(function()
+	local lobbyFolder = Workspace:WaitForChild("Lobby", 30)
+	if not lobbyFolder then
+		return
+	end
+	for index in Fishing.SPOTS do
+		local disc = lobbyFolder:WaitForChild("Spot" .. index, 10)
+		local prompt = disc and disc:FindFirstChildOfClass("ProximityPrompt")
+		if prompt then
+			prompt.ActionText = T("prompt_fish")
+			prompt.ObjectText = spotName(index)
+		end
+	end
 end)
 
 lagButton.Activated:Connect(function()
@@ -1921,9 +1989,13 @@ local function applyLobby(list, best)
 		end
 	end
 	if session ~= mySession then
+		local wasFishing = mySession ~= 0
 		mySession = session
 		resetView()
 		helpUntil = sessionSeconds + 12
+		if wasFishing ~= (session ~= 0) then
+			setMode(session ~= 0)
+		end
 	end
 	if role ~= myRole then
 		myRole = role
@@ -1996,6 +2068,10 @@ eventRemote.OnClientEvent:Connect(function(kind, payload, extra)
 		end)
 	elseif kind == "liked" then
 		showToast(T("liked_you", { name = payload.name, pearls = payload.pearls }), 3)
+	elseif kind == "locked" then
+		if Fishing.SPOTS[payload] then
+			showToast(lockedHint(payload), 3)
+		end
 	elseif kind == "marked" then
 		task.delay(2, function()
 			showToast(T("marked", { name = speciesName(payload.species), kg = kg(payload.kg) }), 3)
@@ -2036,10 +2112,14 @@ end)
 --------------------------------------------------------------------------------
 
 local function updateHud()
+	if toast.Visible and os.clock() > toastUntil then
+		toast.Visible = false
+	end
+	local fishing = mySession ~= 0
 	local partner = if partnerName ~= "" then partnerName else T("robot")
 	roleLabel.Text =
 		T(if myRole == "bait" then "role_info_bait" else "role_info_rod", { partner = partner })
-	leaveButton.Visible = partnerName ~= ""
+	leaveButton.Visible = fishing and partnerName ~= ""
 	leaveButton.Text = T("leave_button", { name = partnerName })
 	lagButton.Text = T("fake_lag", { ms = Net.LAG_STEPS[lagIndex] })
 
@@ -2087,8 +2167,21 @@ local function updateHud()
 	})
 
 	if not latest then
-		statsLabel.Text = T("loading")
 		breathFrame.Visible, tensionFrame.Visible, lineFrame.Visible = false, false, false
+		swallowLabel.Visible = false
+		if fishing or not progress then
+			statsLabel.Text = T("loading")
+		else
+			statsLabel.Text = T("stats_short", {
+				caught = progress.caught,
+				codex = Progress.codexCount(progress),
+				total = Progress.CODEX_TOTAL,
+				ping = math.floor(rtt * 1000),
+			})
+			pearlPill.Text = tostring(progress.pearls or 0)
+			help.Text = T("help_lobby")
+			help.Visible = true
+		end
 		return
 	end
 	statsLabel.Text = T("stats_short", {
@@ -2148,10 +2241,6 @@ local function updateHud()
 		help.Text = T("help_rod")
 	end
 	help.Visible = sessionSeconds < helpUntil
-
-	if toast.Visible and os.clock() > toastUntil then
-		toast.Visible = false
-	end
 end
 
 local function drawBait(bait, swallowed: boolean, rodReeling: boolean)

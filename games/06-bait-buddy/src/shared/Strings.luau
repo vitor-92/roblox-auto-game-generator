@@ -428,4 +428,12 @@ return {
 		pt = "🐟 {caught}   📖 {codex}/{total}   📶 {ping}",
 		es = "🐟 {caught}   📖 {codex}/{total}   📶 {ping}",
 	},
+	-- Island
+	island_button = { en = "ISLAND", pt = "ILHA", es = "ISLA" },
+	prompt_fish = { en = "Fish here", pt = "Pescar aqui", es = "Pescar aquí" },
+	help_lobby = {
+		en = "Walk down the dock to a glowing spot and press it to fish!",
+		pt = "Ande pelo píer até um ponto brilhante e aperte para pescar!",
+		es = "¡Camina por el muelle hasta un punto brillante y púlsalo para pescar!",
+	},
 }

@@ -685,6 +685,18 @@ function Scene.init(world)
 	buildRod()
 end
 
+-- Hides the pond while the player walks on the island, with daylight back.
+function Scene.setVisible(visible: boolean)
+	root.Parent = if visible then Workspace else nil
+	if not visible then
+		currentSpot = 0 -- the next setSpot puts the spot light back
+		Lighting.ClockTime = 14
+		Lighting.Brightness = 2
+		Lighting.Ambient = Color3.fromRGB(110, 110, 120)
+		Lighting.OutdoorAmbient = Color3.fromRGB(128, 128, 135)
+	end
+end
+
 function Scene.setSpot(spot: number)
 	if spot == currentSpot then
 		return

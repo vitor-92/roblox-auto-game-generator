@@ -34,7 +34,7 @@ Decor.init(Progress)
 Shop.init(Decor)
 Aquarium.init(Progress, Decor)
 
-Players.CharacterAutoLoads = false
+local Lobby = require(script.Parent.Lobby)
 
 PlayerData.start({ store = "baitbuddy_v1", template = Progress.template() })
 Metrics.start({ game = "baitbuddy" })
@@ -210,17 +210,19 @@ local function leaveSession(player: Player)
 	end
 end
 
-local function fishAlone(player: Player)
+local function fishAlone(player: Player, wanted: number?)
 	leaveSession(player)
 	local data = PlayerData.get(player)
-	local spot = if data and Progress.isOpen(data, data.lastSpot or 1)
-		then data.lastSpot or 1
-		else 1
+	local spot = wanted or data and data.lastSpot or 1
+	if not (data and Progress.isOpen(data, spot)) then
+		spot = 1
+	end
 	nextSessionId += 1
 	local session = Session.new(nextSessionId, rand, spot)
 	sessions[session.id] = session
 	session:sit(player.UserId, "bait")
 	sessionOf[player] = session
+	Lobby.park(player, spot)
 	stockRevenge(session)
 	broadcastLobby()
 end
@@ -233,6 +235,7 @@ local function joinBuddy(player: Player, id: number)
 	leaveSession(player)
 	target:sit(player.UserId)
 	sessionOf[player] = target
+	Lobby.park(player, target.sim.spotIndex)
 	Telemetry.event(player, "duo_join")
 	for _, person in peopleIn(target) do
 		if person ~= player then
@@ -254,12 +257,38 @@ local function changeSpot(player: Player, spot: number)
 			if personData and Progress.isOpen(personData, spot) then
 				personData.lastSpot = spot
 			end
+			Lobby.park(person, spot)
 		end
 		stockRevenge(session)
 		Telemetry.event(player, "spot_" .. Fishing.SPOTS[spot].id)
 		broadcastLobby()
 	end
 end
+
+-- A spot's prompt on the dock: fish there if it is open for this player.
+local function fishAt(player: Player, spot: number)
+	local data = PlayerData.get(player)
+	if not data then
+		return
+	end
+	if not Progress.isOpen(data, spot) then
+		eventRemote:FireClient(player, "locked", spot)
+		return
+	end
+	local session = sessionOf[player]
+	if session then
+		changeSpot(player, spot)
+	else
+		fishAlone(player, spot)
+		Telemetry.event(player, "lobby_fish_" .. Fishing.SPOTS[spot].id)
+	end
+end
+
+local spotNames = {}
+for index, spot in Fishing.SPOTS do
+	spotNames[index] = spot.name
+end
+Lobby.build(spotNames, fishAt)
 
 -- Sends a player's aquarium to a visitor (or to the owner).
 local function showAquarium(visitor: Player, owner: Player)
@@ -388,6 +417,19 @@ inputRemote.OnServerEvent:Connect(function(player: Player, kind: any, a: any, b:
 			showAquarium(player, owner)
 		end
 		return
+	elseif kind == "stop" then
+		if sessionOf[player] then
+			leaveSession(player)
+			Lobby.park(player, nil)
+			Telemetry.event(player, "lobby_back")
+			broadcastLobby()
+		end
+		return
+	elseif kind == "join" then
+		if finite(a) then
+			joinBuddy(player, a)
+		end
+		return
 	elseif kind == "rtt" then
 		if finite(a) then
 			rttOf[player] = math.clamp(a, 0, 5)
@@ -418,13 +460,9 @@ inputRemote.OnServerEvent:Connect(function(player: Player, kind: any, a: any, b:
 			if session:swap() then
 				broadcastLobby()
 			end
-		elseif kind == "join" then
-			if finite(a) then
-				joinBuddy(player, a)
-			end
 		elseif kind == "leave" then
 			if session:humans() == 2 then
-				fishAlone(player)
+				fishAlone(player, session.sim.spotIndex)
 			end
 		elseif kind == "spot" then
 			if finite(a) then
@@ -447,7 +485,15 @@ local function onPlayerAdded(player: Player)
 	lagOf[player] = 0
 	catchesThisSession[player] = 0
 	task.spawn(loadAvatar, player)
-	fishAlone(player)
+	-- Players start on the island; a respawn while fishing goes back to the spot.
+	player.CharacterAdded:Connect(function()
+		task.defer(function()
+			local session = sessionOf[player]
+			if session then
+				Lobby.park(player, session.sim.spotIndex)
+			end
+		end)
+	end)
 end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
