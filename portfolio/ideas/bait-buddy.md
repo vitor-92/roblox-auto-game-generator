@@ -1,0 +1,139 @@
+---
+id: bait-buddy
+name: Bait Buddy
+status: candidate
+genre: two-player fishing, one holds the rod and the friend is the bait
+author: Claude
+date: 2026-11-18
+viability: B
+requirements:
+  original: yes
+  allAges: yes
+  audience16: yes
+  languages: yes
+  mobileFirst: yes
+  noPaidRandom: yes
+  serverAuthority: yes
+  artFeasible: yes
+scores:
+  icon: 2
+  shareable: 2
+  market: 1
+  firstMinutes: 2
+  comeBack: 3
+  friends: 3
+  depth: 2
+  repeatable: 2
+  ceiling: 2
+prediction:
+  d1: 18-28%
+  sessionMinutes: 15-25
+  ccu14d: 20-150 com anúncio de teto baixo
+---
+
+# Bait Buddy
+
+Pescaria em dupla: um jogador segura a vara, e o outro é a isca, pendurado no anzol com boia e snorkel. A isca mergulha, provoca o peixe e o agarra; quem está na vara puxa os dois para fora antes que o peixe engula o amigo.
+
+## Gancho
+
+Um avatar do Roblox de boia e snorkel pendurado numa linha de pesca, a um palmo da boca aberta de um peixe do tamanho de um ônibus, e lá em cima, no píer, o amigo segurando a vara com cara de pânico. A promessa: seu amigo é a isca.
+
+## Ciclo principal
+
+Uma pescaria dura de 30 s a 2 minutos:
+
+1. A dupla escolhe um ponto de pesca (píer, rio, lago de gelo, recife, fossa). Um pega a vara, o outro prende o cinto no anzol. Os papéis trocam quando quiserem.
+2. **A isca** é lançada na água e nada livremente dentro do alcance da linha (joystick), com fôlego limitado. Embaixo d'água ela vê os peixes, cada um com tamanho e brilho de raridade. Para fisgar, ela nada na frente do peixe para chamá-lo e, quando ele avança, toca em "agarrar".
+3. **A vara** vê a tensão da linha e a sombra dos peixes de cima. Quando a isca agarra, começa o cabo de guerra: quem está na vara segura e solta o molinete no ritmo da tensão (segurar demais arrebenta a linha, soltar demais deixa o peixe levar a isca para o fundo).
+4. Peixes grandes reagem: mergulham, dão voltas, e os maiores **engolem a isca**. Engolida, a isca tem 5 s para fazer cócegas (tocar rápido) até o peixe cuspir, enquanto a vara continua puxando. Ninguém se machuca: o peixe cospe, a isca sai tonta.
+5. Peixe fora d'água conta para os dois: cada um ganha uma cópia para o **aquário** de casa, que fica à vista de quem visita e rende conchas (moeda) por minuto. Conchas compram varas, linhas, boias e trajes de isca (que atraem tipos de peixe diferentes), e abrem pontos de pesca novos.
+
+Mais de 120 peixes e criaturas originais em 6 raridades, com variações (dourado, albino, bioluminescente) que aparecem conforme hora, clima e traje.
+
+Sozinho: o jogador entra numa fila de 10 s para formar dupla com outro que está sozinho; se ninguém aparecer, pesca com um **boneco-isca** que ele mesmo controla depois de lançar (vara automática simples), limitado aos peixes pequenos e médios.
+
+Primeiro minuto: o jogador nasce no píer ao lado de alguém sem dupla, ou com o boneco-isca já no anzol e um cardume bem embaixo.
+
+## Motivo para voltar
+
+- O aquário rende conchas enquanto o jogador está fora (até 8 horas).
+- **Maré:** a cada 30 minutos a maré muda e troca os peixes de cada ponto; a tábua de marés do dia fica no píer.
+- **Peixe-monstro da hora:** de hora em hora, por 10 minutos, um peixe lendário aparece num ponto, visível para o servidor; várias duplas podem fisgá-lo, e ele pede três iscas agarradas ao mesmo tempo.
+- **Torneio de fim de semana:** maior peixe por dupla, com troféu de temporada.
+- Álbum por ponto de pesca, com prêmio ao completar.
+
+## Jogar com amigos
+
+- O jogo é para dois: sem a outra pessoa não há pescaria de verdade, e as melhores histórias são de quem estava na vara quando o amigo foi engolido.
+- Dupla de amigos ganha o **laço da dupla**, um nível que sobe com as pescarias juntos e alonga a linha, o que alcança peixes mais fundos.
+- Troca de peixes entre jogadores, com confirmação dos dois lados.
+- O convite está em toda tela: "chamar amigo para ser a isca" no píer, e "revanche: agora você é a isca" no fim de cada pescaria.
+
+## Momentos compartilháveis
+
+- O amigo sendo engolido inteiro e cuspido longe.
+- A linha arrebentando com um peixe dourado e a isca sendo levada para o fundo.
+- Três iscas penduradas no mesmo peixe-monstro, com três varas puxando do píer.
+- A visão da isca: a boca do peixe se abrindo na frente da câmera.
+
+## Monetização
+
+Nada aleatório é vendido: peixes nunca são vendidos, e trajes de isca mostram o tipo de peixe que atraem, sem garantir raridade.
+
+| Produto | Tipo | Preço (Robux) | Quando aparece |
+|---|---|---|---|
+| Linha reserva | Produto | 15, depois 30 | Quando a linha arrebenta: ela se refaz com o peixe ainda preso, uma vez por pescaria |
+| Coleta instantânea | Produto | 19 | Pega na hora as conchas do aquário |
+| Tanque de ar (30 min) | Produto | 39 | A isca tem o dobro de fôlego |
+| Chamar o peixe-monstro | Produto | 149 | Traz o peixe da hora para o servidor por 10 min, com anúncio de quem comprou |
+| Passe de temporada premium | Produto, a cada 4 semanas | 349 | Trajes de isca, varas e boias da temporada |
+
+Para exibir e disputar: peixes raros e variações no aquário e num troféu às costas, trocados entre jogadores; trajes de isca (tubarão de pelúcia, donut, minhoca gigante) vistos por todos na água; troféus de torneio que não voltam.
+
+## Mercado
+
+Pescaria com coleção por raridade é um dos gêneros com demanda mais viva do Roblox (Fisch em 2024 e 2025, e outros jogos de pesca que cresceram depois dele), quase sempre solo: um jogador, uma vara, um minijogo de barra. O espaço: a mesma coleção e os mesmos peixes raros, com a pescaria feita por duas pessoas em papéis diferentes, e a piada inteira no ícone. Julgamento de memória; o gênero tem muitos concorrentes e não temos dados atuais de CCU.
+
+## Arte e custo
+
+Peixes são corpos simples com cor, tamanho e material variando, fáceis de montar ou gerar; os avatares dos jogadores são a isca e o pescador. Pontos de pesca em peças básicas e água do Roblox. Reaproveita `PlayerData`, `Monetization`, `Leaderboard`, `Telemetry` e, do Star Garden, renda offline, evento com hora marcada e o espaço próprio para exibir. Sistema novo: nado da isca preso à linha, comportamento dos peixes, cabo de guerra de dois lados, fila de duplas, boneco-isca, troca. 60 peixes e 3 pontos no lançamento.
+
+Servidor manda: peixes, agarrar, tensão, captura e trocas decididos no servidor.
+
+## Notas
+
+Critérios v2, primeira nota às cegas, de 2026-11-18 (agente novo, só com o conceito e as âncoras). Nota 71,0: aquisição 16,7 de 30, retenção 37,7 de 45, receita 16,7 de 25. Os três portões passam. Faixa de protótipo, 1,0 acima do corte. O proponente não deu nota.
+
+| Critério | Nota às cegas | Justificativa do avaliador |
+|---|---|---|
+| Promessa no ícone | 2 | "Seu amigo é a isca" cabe numa imagem; ainda enquadrado como mais um jogo de pesca, sem comparável que prove o clique |
+| Momentos compartilháveis | 2 | Ser engolido e cuspido só acontece com os peixes maiores; o ciclo comum não gera clipe sozinho |
+| Momento do mercado | 1 | Gênero de pesca cheio depois de Fisch e Fish It!; diferencial real (dupla em papéis diferentes), mas sem dados de demanda viva no fim de 2026. Na dúvida, o menor |
+| Primeiros 3 minutos | 2 | Boneco-isca e cardume embaixo: menos de 1 minuto, sozinho; a dupla depende de a fila de 10 s ter gente |
+| Motivo para voltar | 3 | Aquário offline de 8 h, maré a cada 30 min, peixe-monstro de hora em hora, torneio de fim de semana. Prova citada: Grow a Garden |
+| Jogar com amigos | 3 | Papéis assimétricos, laço da dupla, "revanche: agora você é a isca". Prova citada: 99 Nights in the Forest, Dress to Impress e obbies de dupla |
+| Profundidade | 2 | Semanas: contam os 60 peixes e 3 pontos do lançamento; sem metajogo além de coleção e troca |
+| Compras repetíveis | 2 | Linha reserva, coleta instantânea, tanque de ar; a linha só arrebenta às vezes, não é um ponto de compra por ciclo |
+| Teto de gasto | 2 | Aquário, troféu às costas, trajes; a raridade disputada (peixes) não é vendida, o gasto alto não tem alvo |
+
+Ressalvas do avaliador:
+
+- Depende de formar dupla exatamente quando há menos gente (lançamento); a alternativa solo é a versão fraca, e pode ser a primeira sessão da maioria.
+- Aquisição é o pilar mais fraco: gênero de pesca cheio, e o melhor momento de vídeo só aparece nos peixes grandes.
+- O que os jogadores disputam não se compra, e o tanque de ar pago fica perto de vantagem paga.
+
+Fisch, Fish It!, Grow a Garden, 99 Nights in the Forest e Dress to Impress citados de memória; não conferidos em fonte por nós.
+
+## Riscos
+
+- Depende de duas pessoas: com fila vazia, sobra o boneco-isca, que é a versão fraca do jogo.
+- Ser a isca precisa ser tão divertido quanto segurar a vara; se um papel for chato, a dupla se desfaz.
+- Gênero de pesca cheio de concorrentes.
+- Tanque de ar pago fica perto de vantagem paga.
+
+## Resultado
+
+## Decisão
+
+2026-11-18: proposta pelo `/idea-new` (tema livre, com o ícone como ponto de partida). Primeira nota às cegas: 71,0, faixa de protótipo.
