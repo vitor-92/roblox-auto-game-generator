@@ -151,4 +151,36 @@ return function(test: (name: string, body: () -> ()) -> ())
 			assert(caught >= 5, `spot {spot}: only {caught} fish in 10 minutes`)
 		end
 	end)
+	test("shiny fish are rare (about 4%) and harder: stronger pull, shorter rests", function()
+		local sim = Fishing.new(lcg(77), 1)
+		local shiny = 0
+		for _ = 1, 5000 do
+			if sim:spawnFish(true).shiny then
+				shiny += 1
+			end
+		end
+		assert(shiny > 5000 * 0.025 and shiny < 5000 * 0.055, `shiny share {shiny / 50}%`)
+
+		local function hooked(isShiny: boolean)
+			local pond = Fishing.new(lcg(9), 1)
+			table.clear(pond.fish)
+			local fish = pond:spawnFish(true)
+			fish.size, fish.shiny = Fishing.SIZES[3], isShiny
+			pond.bait.x, pond.bait.y = 10, -30
+			fish.x, fish.y = 10, -30
+			pond:hook(fish, {})
+			pond.dashing, pond.dashTimer = true, 0 -- the dash ends on the next step
+			pond:step(1 / 60, { reel = false })
+			return pond
+		end
+		local plain, bright = hooked(false), hooked(true)
+		assert(
+			math.abs(bright.pull / plain.pull - Fishing.TUNING.shinyPull) < 1e-6,
+			"pulls 15% harder"
+		)
+		assert(
+			math.abs(bright.dashTimer / plain.dashTimer - Fishing.TUNING.shinyRest) < 1e-3,
+			"rests less between dashes"
+		)
+	end)
 end

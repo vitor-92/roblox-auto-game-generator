@@ -34,7 +34,9 @@ Fishing.TUNING = {
 	grabCooldown = 0.8,
 	missScareRadius = 15,
 	fishCount = 9,
-	shinyChance = 0.08,
+	shinyChance = 0.04,
+	shinyPull = 1.15, -- shiny fish pull this much harder...
+	shinyRest = 0.65, -- ...and rest this share of the usual time between dashes
 	reelSpeed = 10,
 	lineOutSpeed = 12,
 	snapGrace = 0.35, -- seconds at full tension before the line snaps
@@ -506,13 +508,22 @@ function Fishing:stepFree(dt: number, input, events)
 	end
 end
 
+-- Shiny fish are rare and harder: they pull harder and dash more often.
+function Fishing:shinyPull(): number
+	return if self.hooked and self.hooked.shiny then TUNING.shinyPull else 1
+end
+
+function Fishing:shinyRest(): number
+	return if self.hooked and self.hooked.shiny then TUNING.shinyRest else 1
+end
+
 function Fishing:startDash(input, size)
 	self.dashing = true
 	self.dashTimer = self:between(1, 1.8)
 	self.headingTarget = self:between(math.rad(-170), math.rad(-10))
 	self.dashStrength = self:between(TUNING.dashPull[1], TUNING.dashPull[2])
 	if input.reel then
-		self.tension += TUNING.dashJerk * size.pull * self.spot.pullMul
+		self.tension += TUNING.dashJerk * size.pull * self.spot.pullMul * self:shinyPull()
 	end
 end
 
@@ -578,11 +589,11 @@ function Fishing:stepHooked(dt: number, input, events)
 	if self.dashTimer <= 0 then
 		if self.dashing then
 			self.dashing = false
-			self.dashTimer = self:between(0.8, 1.5)
+			self.dashTimer = self:between(0.8, 1.5) * self:shinyRest()
 		elseif self.telling then
 			self.telling = false
 			if self.rand() < spot.feint then
-				self.dashTimer = self:between(0.6, 1.2)
+				self.dashTimer = self:between(0.6, 1.2) * self:shinyRest()
 			else
 				self:startDash(input, size)
 			end
@@ -603,6 +614,7 @@ function Fishing:stepHooked(dt: number, input, events)
 	self.stun = math.max(0, self.stun - dt)
 	local pull = size.pull
 		* spot.pullMul
+		* self:shinyPull()
 		* (if self.dashing then self.dashStrength else TUNING.restPull)
 		* (1 - TUNING.resistShare * resist)
 		* (if self.stun > 0 then 0.3 else 1)

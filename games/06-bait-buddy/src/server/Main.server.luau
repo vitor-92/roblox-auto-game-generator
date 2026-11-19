@@ -345,6 +345,9 @@ local function onCaught(session, fish, people)
 			catchesThisSession[person] = (catchesThisSession[person] or 0) + 1
 			Telemetry.event(person, "fish_caught", fish.kg)
 			Telemetry.event(person, "fish_caught_" .. fish.size.id)
+			if fish.shiny then
+				Telemetry.event(person, "fish_caught_shiny")
+			end
 			if #people == 2 then
 				Telemetry.event(person, "fish_caught_duo")
 			end
@@ -380,6 +383,9 @@ end
 local function onEscape(session, fish, people, reason: string)
 	for _, person in people do
 		Telemetry.event(person, "fish_lost_" .. reason)
+		if fish.shiny then
+			Telemetry.event(person, "fish_lost_shiny")
+		end
 		local data = PlayerData.get(person)
 		if data and Progress.escape(data, session.sim.spotIndex, fish) then
 			eventRemote:FireClient(person, "marked", { species = fish.species, kg = fish.kg })
