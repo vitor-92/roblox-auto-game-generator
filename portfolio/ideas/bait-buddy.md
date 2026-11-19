@@ -21,11 +21,11 @@ scores:
   genre: 2
   action: 4
   emptyServer: 2
-  comeBack: 2
+  comeBack: 3
   social: 3
   depthCost: 2
   spend: 3
-  execution: 2
+  execution: 1
 scoresV2:
   icon: 2
   shareable: 2
@@ -76,7 +76,11 @@ Uma pescaria dura de 30 s a 2 minutos:
 1. A dupla escolhe um ponto de pesca aberto (píer, recife, abismo). Um pega a vara, o outro prende o cinto no anzol. Os papéis trocam a qualquer momento, menos com peixe na linha.
 2. A isca mergulha, escolhe o peixe e o fisga (ver "Ação central").
 3. Cabo de guerra até a linha voltar: o peixe sai da água e cai no balde, com espécie, tamanho e peso na tela. Se escapa, fica marcado (ver "Motivo para voltar").
-4. O peixe pescado conta para os dois: entra no **álbum** e no **aquário** de cada um, que fica à vista de quem visita.
+4. O peixe pescado conta para os dois: entra no **códex** de cada um e rende **pérolas** pela raridade (peixe repetido também rende, então pescar de novo sempre vale).
+
+**Códex:** cada espécie tem três registros, a forma comum, a **gigante** (os 5% mais pesados) e a **brilhante**, e um nível de raridade (comum, incomum, raro, épico, lendário) pelo tamanho e pelo ponto. Completar as espécies de um ponto dá uma peça de aquário que só sai ali.
+
+**Aquário:** cada jogador tem um tanque onde escolhe até 12 peixes do códex para exibir, e eles nadam ali com o peso e a variação com que foram pescados. Um botão "Aquários" mostra os tanques de quem está no servidor; qualquer um pode entrar e ver as raridades de outro jogador e deixar uma curtida (uma por tanque por dia), que dá pérolas ao dono. Pérolas compram decoração do tanque (fundos, plantas, corais, baús) e tintas de peixe, ganhas jogando; o tanque tem uma nota de beleza pela raridade dos peixes e pela decoração, mostrada para quem visita.
 
 **Progressão:** cada ponto tem 8 espécies (duas por tamanho). Pescar 5 espécies do píer abre o recife; 5 do recife abrem o abismo. O jogador escolhe quando subir de dificuldade e pode voltar ao píer a qualquer hora. Os equipamentos são ganhos jogando, nunca vendidos, e abrem lugares em vez de facilitar: linha longa para o abismo, roupa de mergulho com o fôlego daquele ponto.
 
@@ -84,20 +88,22 @@ Uma pescaria dura de 30 s a 2 minutos:
 
 **Primeiro minuto:** o jogador nasce no píer já como isca, com o robô na vara e um cardume de peixes pequenos logo embaixo. A primeira fisgada acontece em menos de 30 segundos.
 
-24 espécies no lançamento (3 pontos × 8), todas montadas por tabela (corpo, cor, padrão), mais a variação brilhante (8% dos peixes, 1,5 vez o peso).
+24 espécies no lançamento (3 pontos × 8), todas montadas por tabela (corpo, cor, padrão), 72 registros no códex com as variações. Brilhantes são raros (4% dos peixes) e difíceis: pesam 1,5 vez mais, puxam 15% mais forte e arrancam com mais frequência.
 
 ## Motivo para voltar
 
 - **O próximo ponto:** quem parou a 2 espécies do recife ou do abismo volta para abrir o ponto novo, que muda o jogo (tubarão, blefes).
 - **O peixe que escapou:** todo peixe grande, enorme ou brilhante que arrebenta a linha, foge com a isca ou é levado pelo tubarão fica marcado no ponto onde escapou, com nome e peso, e é o primeiro a aparecer ali na próxima sessão. Quem volta amanhã quer revanche com aquele peixe específico.
 - **Rei do ponto:** cada ponto tem uma placa com o maior peixe pescado ali, no servidor e no mundo, com o nome da dupla. Qualquer dupla pode tomar o título.
-- **Álbum:** as 24 espécies e as brilhantes que faltam.
+- **Códex:** os registros que faltam (72 no lançamento), com a peça de aquário de cada ponto completo.
+- **Aquário:** a nota de beleza do tanque e as curtidas de quem visitou enquanto o jogador estava fora, que viram pérolas para a próxima decoração.
 
 ## Jogar com amigos
 
 - O jogo é para dois: as melhores histórias são de quem estava na vara quando o amigo foi engolido, e o enorme do abismo só sai com duas pessoas atentas.
 - Um amigo entra no lugar do robô com um toque; o convite aparece em toda tela: "chamar amigo para ser a isca" no píer e "revanche: agora você é a isca" no fim de cada pescaria. Um jogador que já abriu o abismo leva o amigo novato junto.
-- A dupla de amigos aparece junta na placa do rei do ponto e no aquário dos dois.
+- A dupla de amigos aparece junta na placa do rei do ponto, e cada peixe pescado em dupla leva no códex o nome do parceiro.
+- Visitar o aquário dos outros é o jeito de ver as raridades do servidor; o tanque mais curtido do dia aparece no píer.
 
 ## Momentos compartilháveis
 
@@ -105,6 +111,7 @@ Uma pescaria dura de 30 s a 2 minutos:
 - O tubarão passando a um palmo da isca, ou levando o enorme fisgado a dois metros do píer.
 - A linha arrebentando num blefe com um peixe brilhante.
 - A revanche: o mesmo peixe que escapou ontem, pescado hoje.
+- O aquário cheio de lendários e brilhantes, para mostrar.
 
 ## Monetização
 
@@ -117,10 +124,12 @@ O desejo que o ciclo cria é o do peixe que escapou e o de ser visto na água e 
 | Revanche agora | Produto | 15 | Logo depois de um peixe raro escapar: ele volta ao ponto em 30 segundos, em vez de na próxima sessão. A dupla ainda precisa fisgá-lo e trazê-lo de novo |
 | Traje de isca | Compra direta | 49 a 199 | Trajes cosméticos (tubarão de pelúcia, donut, minhoca gigante), vistos por todos na água |
 | Cor de linha e boia | Compra direta | 25 a 49 | Visto pelo parceiro em toda pescaria |
-| Moldura do aquário e placa do rei | Compra direta | 25 a 99 | Cosméticos do aquário e da placa do ponto |
+| Decoração premium do aquário | Compra direta | 49 a 199 | Fundos animados, castelo, navio afundado; vistos por quem visita |
+| Tinta de peixe | Compra direta | 29 a 99 | Galáxia, ouro, neon, aplicada num peixe exibido; vista por quem visita |
+| Moldura da placa do rei | Compra direta | 25 a 99 | Cosmético da placa do ponto |
 | Passe de temporada premium | Produto, a cada 4 semanas | 349 | Trajes, linhas e boias da temporada |
 
-Para exibir: espécies raras e brilhantes no aquário; o nome na placa do rei do ponto; trajes de isca e cor da linha na água.
+Pérolas não são vendidas: o que elas compram também existe em versão premium à venda, sem atalho na habilidade. Para exibir: o aquário com raridades, decoração e tintas, aberto a visitas; o nome na placa do rei do ponto; trajes de isca e cor da linha na água.
 
 ## Mercado
 
@@ -130,11 +139,24 @@ Pescaria com coleção por raridade é um dos gêneros com demanda mais viva do 
 
 As regras da pescaria já existem e foram testadas: `toys/bait-buddy/` tem a simulação pura (nado, fisgada, peixes, cabo de guerra, engolir e cuspir, pontos de pesca, tubarão) e os dois robôs, com testes no lune; `toys/bait-buddy-duo/` roda essa simulação no servidor, uma sessão por dupla, com compensação de atraso no agarrão e na vara. O protótipo parte do brinquedo de dupla. A isca é um modelo com a cabeça do avatar do jogador, não o personagem com física.
 
-Peixes e tubarão são corpos simples com cor, tamanho e material variando, montados por tabela. Reaproveita `PlayerData`, `Monetization`, `Leaderboard` e `Telemetry`. Sistema novo: álbum e pontos abertos salvos por jogador, aquário para exibir, placa do rei do ponto, peixe que escapou salvo por jogador. Fora do lançamento: troca de peixes entre jogadores, torneio, peixe-monstro de várias duplas, renda do aquário, marés.
+Peixes e tubarão são corpos simples com cor, tamanho e material variando, montados por tabela. Reaproveita `PlayerData`, `Monetization`, `Leaderboard` e `Telemetry`. O aquário é uma cena vista de lado, como a pescaria: os peixes exibidos nadam num tanque, e visitar é abrir o tanque de outro jogador do servidor (dados salvos dele, sem andar com avatar). Sistema novo: códex com variações, pérolas, aquário com decoração e visitas, placa do rei do ponto, peixe que escapou salvo por jogador. Fora do lançamento: batalha entre peixes, troca de peixes entre jogadores, torneio, peixe-monstro de várias duplas, marés.
 
 Servidor manda: peixes, fisgada, tensão, tubarão, captura e recordes decididos no servidor.
 
 ## Notas
+
+### Critérios v3, terceira revisão: códex e aquário (2026-11-19)
+
+Nota **65,8** (igual). A ideia do usuário de códex, aquário visitável, skins e pontos subiu o motivo para voltar e baixou o risco de execução. Três avaliadores às cegas e o adversário; ação central em 4 pelos testes. Relatórios: `portfolio/scores/2026-11-19-review3/`.
+
+| Critério | Antes | Agora | Notas dos avaliadores | O que mudou |
+|---|---|---|---|---|
+| Motivo para voltar | 2 | 3 | 3 / 3 / 3 | Códex com variações e o aquário com curtidas dão o que querer amanhã |
+| Risco de execução | 2 | 1 | 2 / 2 / 2 (adv. 1) | O adversário: tempo de rede sensível mais o escopo do aquário, decoração e visitas passam de 4 semanas para uma pessoa |
+| Os outros sete | - | iguais | - | Ícone 3, gênero 2, ação 4, servidor vazio 2, social 3, profundidade 2, gasto 3 |
+
+Avaliado e deixado de fora: batalha entre peixes (outro jogo, sistema grande, não usa a habilidade da vara e da isca).
+
 
 ### Critérios v3, segunda revisão (2026-11-19)
 
@@ -282,3 +304,5 @@ Como jogar: Studio > aba Test > Clients and Servers > 2 jogadores (ou com outra 
 Próximo passo: decisão do usuário. Antes de um protótipo completo, o teste que falta é o da dupla com duas pessoas e latência real (um segundo brinquedo, de 2 a 3 dias, com a simulação no servidor). Vale também conferir a data de lançamento do Fish It e atualizar `portfolio/MARKET.md`.
 
 2026-11-19: brinquedo de dupla aprovado com ressalva ("tá legal, mas tá muito fácil"). Conceito revisto (dificuldade por ponto de pesca, progressão por álbum, equipamentos ganhos que abrem lugares, venda só cosmética e opcional): nota 65,3 para 65,8. **Escolhida pelo usuário** para protótipo, com universo novo: `games/06-bait-buddy/` (M1 no código: dupla no servidor, 3 pontos, 24 espécies, álbum salvo, revanche, recordes, telemetria).
+
+2026-11-19: ideia do usuário avaliada: códex tipo coleção (comum, gigante, brilhante, raridade), pérolas por peixe pescado e por curtida, aquário de até 12 peixes com decoração e tintas, aberto a visitas; brilhantes mais raros e mais fortes (pedido do usuário). Batalha entre peixes ficou de fora. Nota igual (65,8): motivo para voltar 2 para 3, execução 2 para 1 pelo escopo. Próximo passo: entra no M2 do protótipo se o usuário confirmar, construído enxuto (aquário como cena lateral, sem andar com avatar) para não estourar o escopo.
