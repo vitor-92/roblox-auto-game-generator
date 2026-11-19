@@ -194,7 +194,7 @@ end
 -- Clients swim the fish (models tagged "TankFish", see Main).
 local TANKS = 8
 local HALL_Z = Lobby.CENTER.Z + 76
-local GROUND_Y = 3 -- grass top
+local GROUND_Y = 4.6 -- above the grass (terrain voxels and blades reach about 4.5)
 local tankOwners: { [number]: Player? } = {}
 local tankOf: { [Player]: number } = {}
 local tankParts: {
