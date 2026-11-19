@@ -184,7 +184,7 @@ Fisch, Fish It!, Grow a Garden, 99 Nights in the Forest e Dress to Impress citad
 
 ## Teste de brinquedo
 
-2026-11-19: construído em `toys/bait-buddy/`, ainda **não jogado**. O que existe: pescaria vista de lado, em formas cinzas; você joga sozinho com um robô no outro papel e troca de papel quando quiser.
+2026-11-19: construído em `toys/bait-buddy/`, jogado pelo usuário no mesmo dia (resultado abaixo). O que existe: pescaria vista de lado, em formas cinzas; você joga sozinho com um robô no outro papel e troca de papel quando quiser.
 
 - **Como isca (padrão):** nada com o polegar esquerdo (ou WASD), para na frente de um peixe e toca em GRAB quando ele abre a boca. Fisgado, empurra o polegar contra o lado para onde o peixe nada, o que diminui o puxão. Peixes grandes e enormes podem engolir a isca: TICKLE rápido (14 ou 20 toques em 5 s) faz o peixe cuspir. Fôlego de 30 s embaixo d'água. O robô segura a vara.
 - **Como vara:** segura REEL (ou Espaço) para recolher a linha e solta antes de a tensão chegar à zona preta; soltar demais deixa o peixe levar a linha para o fundo. O robô é a isca.
@@ -193,7 +193,7 @@ Fisch, Fish It!, Grow a Garden, 99 Nights in the Forest e Dress to Impress citad
 
 Equilíbrio medido com robô na isca e robô na vara, 30 minutos simulados em três sementes (`lune run toys/bait-buddy/run.spec`): pequenos e médios saem em 100%, grandes em 80 a 95%, enormes em 4 a 13%; um peixe a cada 18 a 22 s. Os números ficam em `Fishing.TUNING` e `Fishing.SIZES`.
 
-O que foi conferido: compila (`rojo build`), passa no lint, e as regras passam no lune (fisgar, errar, fôlego, linha arrebentando, linha levada ao fundo, engolir e cuspir, simulação de robôs). O que não foi: nunca rodou dentro do Roblox; pode haver erro de execução, câmera ou toque.
+O que foi conferido: compila (`rojo build`), passa no lint, e as regras passam no lune (fisgar, errar, fôlego, linha arrebentando, linha levada ao fundo, engolir e cuspir, simulação de robôs). No Studio, o usuário jogou sem nenhum erro.
 
 **Limite importante:** o gancho do conceito é jogar em dupla com um amigo, e o brinquedo testa só com robô. Se a ação passar, o próximo passo é um brinquedo de dupla de verdade (com o servidor no meio e a latência real), antes de qualquer protótipo.
 
