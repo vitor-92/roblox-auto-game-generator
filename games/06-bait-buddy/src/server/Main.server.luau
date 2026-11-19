@@ -184,6 +184,25 @@ end
 
 local function broadcastLobby()
 	eventRemote:FireAllClients("lobby", lobbyList(), serverBest)
+	-- On the island, a fisher with the robot as buddy can be joined.
+	for _, session in sessions do
+		local alone = session:humans() == 1
+		for _, person in peopleIn(session) do
+			Lobby.setJoinable(person, alone)
+		end
+	end
+end
+
+-- Puts the characters of a session on its spot on the dock: the bait seat
+-- in front, the rod seat beside it.
+local function parkSession(session)
+	local spot = session.sim.spotIndex
+	for role, userId in session.seats do
+		local person = byUserId[userId]
+		if person then
+			Lobby.park(person, spot, if role == "bait" then 1 else 2, Fishing.SPOTS[spot].name)
+		end
+	end
 end
 
 -- Puts a fish that got away back at this spot, if someone here has one.
@@ -222,7 +241,7 @@ local function fishAlone(player: Player, wanted: number?)
 	sessions[session.id] = session
 	session:sit(player.UserId, "bait")
 	sessionOf[player] = session
-	Lobby.park(player, spot)
+	parkSession(session)
 	stockRevenge(session)
 	broadcastLobby()
 end
@@ -235,7 +254,7 @@ local function joinBuddy(player: Player, id: number)
 	leaveSession(player)
 	target:sit(player.UserId)
 	sessionOf[player] = target
-	Lobby.park(player, target.sim.spotIndex)
+	parkSession(target)
 	Telemetry.event(player, "duo_join")
 	for _, person in peopleIn(target) do
 		if person ~= player then
@@ -257,9 +276,9 @@ local function changeSpot(player: Player, spot: number)
 			if personData and Progress.isOpen(personData, spot) then
 				personData.lastSpot = spot
 			end
-			Lobby.park(person, spot)
 		end
 		stockRevenge(session)
+		parkSession(session)
 		Telemetry.event(player, "spot_" .. Fishing.SPOTS[spot].id)
 		broadcastLobby()
 	end
@@ -289,6 +308,12 @@ for index, spot in Fishing.SPOTS do
 	spotNames[index] = spot.name
 end
 Lobby.build(spotNames, fishAt)
+Lobby.onJoin(function(joiner: Player, owner: Player)
+	local session = sessionOf[owner]
+	if session then
+		joinBuddy(joiner, session.id)
+	end
+end)
 
 -- Sends a player's aquarium to a visitor (or to the owner).
 local function showAquarium(visitor: Player, owner: Player)
@@ -458,6 +483,7 @@ inputRemote.OnServerEvent:Connect(function(player: Player, kind: any, a: any, b:
 			end
 		elseif kind == "swap" then
 			if session:swap() then
+				parkSession(session)
 				broadcastLobby()
 			end
 		elseif kind == "leave" then
@@ -490,7 +516,7 @@ local function onPlayerAdded(player: Player)
 		task.defer(function()
 			local session = sessionOf[player]
 			if session then
-				Lobby.park(player, session.sim.spotIndex)
+				parkSession(session)
 			end
 		end)
 	end)
@@ -517,6 +543,7 @@ end)
 
 Players.PlayerRemoving:Connect(function(player)
 	leaveSession(player)
+	Lobby.park(player, nil) -- drops the bobber left on the water
 	byUserId[player.UserId] = nil
 	local avatar = avatarFolder:FindFirstChild(tostring(player.UserId))
 	if avatar then

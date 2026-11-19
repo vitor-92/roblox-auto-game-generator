@@ -436,4 +436,5 @@ return {
 		pt = "Ande pelo píer até um ponto brilhante e aperte para pescar!",
 		es = "¡Camina por el muelle hasta un punto brillante y púlsalo para pescar!",
 	},
+	prompt_join = { en = "Join as buddy", pt = "Entrar na dupla", es = "Unirse a la pareja" },
 }

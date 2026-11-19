@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Fishing = require(Shared:WaitForChild("Fishing"))
@@ -1795,7 +1796,26 @@ end)
 local fishingOnly: { GuiObject } =
 	{ roleButton, spotButton, islandButton, roleLabel, hintLabel, actionButton }
 
+-- A splash of water over the screen when diving in or climbing out.
+local splash = Instance.new("Frame")
+splash.BackgroundColor3 = Color3.fromRGB(30, 110, 180)
+splash.BackgroundTransparency = 1
+splash.BorderSizePixel = 0
+splash.Size = UDim2.fromScale(1, 1)
+splash.ZIndex = 200
+splash.Active = false
+splash:SetAttribute("NoStyle", true)
+splash.Parent = gui
+
+local function playSplash()
+	splash.BackgroundTransparency = 0
+	TweenService
+		:Create(splash, TweenInfo.new(0.7, Enum.EasingStyle.Quad), { BackgroundTransparency = 1 })
+		:Play()
+end
+
 local function setMode(fishing: boolean)
+	playSplash()
 	Scene.setVisible(fishing)
 	world.Parent = if fishing then Workspace else nil
 	if controls then
@@ -1820,6 +1840,13 @@ local function setMode(fishing: boolean)
 	end
 end
 setMode(false)
+
+-- Join prompts on fishers' characters, in the player's language.
+Workspace.DescendantAdded:Connect(function(item)
+	if item:IsA("ProximityPrompt") and item:GetAttribute("Kind") == "join" then
+		item.ActionText = T("prompt_join")
+	end
+end)
 
 -- Prompts and signs on the dock in the player's language.
 task.spawn(function()
