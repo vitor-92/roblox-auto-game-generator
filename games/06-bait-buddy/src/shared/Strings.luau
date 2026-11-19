@@ -496,4 +496,20 @@ return {
 	shop_card_wear = { en = "WEAR", pt = "USAR", es = "USAR" },
 	shop_card_wearing = { en = "WEARING ✓", pt = "USANDO ✓", es = "USANDO ✓" },
 	shop_card_owned = { en = "OWNED ✓", pt = "É SEU ✓", es = "ES TUYO ✓" },
+	-- Codex cards
+	codex_title = {
+		en = "📖 Codex {count}/{total}",
+		pt = "📖 Códex {count}/{total}",
+		es = "📖 Códice {count}/{total}",
+	},
+	codex_info = {
+		en = "x{count} · best {kg} kg",
+		pt = "x{count} · recorde {kg} kg",
+		es = "x{count} · récord {kg} kg",
+	},
+	codex_hint = { en = "Not caught yet", pt = "Ainda não pescado", es = "Aún no pescado" },
+	size_S = { en = "Small", pt = "Pequeno", es = "Pequeño" },
+	size_M = { en = "Medium", pt = "Médio", es = "Mediano" },
+	size_L = { en = "Large", pt = "Grande", es = "Grande" },
+	size_XL = { en = "Huge", pt = "Enorme", es = "Enorme" },
 }

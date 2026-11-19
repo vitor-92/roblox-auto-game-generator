@@ -1156,7 +1156,7 @@ RunService.RenderStepped:Connect(function()
 	if not shopPanel.Visible then
 		return
 	end
-	local turn = CFrame.Angles(0, os.clock() * 0.8, 0)
+	local turn = CFrame.Angles(0, math.sin(os.clock() * 0.9) * 0.6, 0)
 	for _, card in shopCards do
 		card.model:PivotTo(CFrame.new(card.center) * turn)
 	end
@@ -1166,9 +1166,12 @@ shopClose.Activated:Connect(function()
 	shopPanel.Visible = false
 end)
 
+local closeOtherPanels: () -> () = function() end
 shopButton.Activated:Connect(function()
-	shopPanel.Visible = not shopPanel.Visible
-	if shopPanel.Visible then
+	local open = not shopPanel.Visible
+	closeOtherPanels()
+	shopPanel.Visible = open
+	if open then
 		refreshShop()
 	end
 end)
@@ -1288,45 +1291,161 @@ actionButton.Parent = gui
 corner(actionButton)
 actionButton:FindFirstChildOfClass("UICorner").CornerRadius = UDim.new(0.5, 0)
 
--- Album panel: every species, caught or not.
-local albumPanel = Instance.new("ScrollingFrame")
-albumPanel.BackgroundColor3 = grey(25)
-albumPanel.BackgroundTransparency = 0.1
+-- Codex panel: a card per species with its fish in 3D (a black silhouette
+-- until caught), name, rarity, the three entries (normal, giant, shiny),
+-- count and best weight. Tapping a caught species puts it in the aquarium
+-- or takes it off.
+local albumPanel = Instance.new("Frame")
+albumPanel.BackgroundColor3 = Color3.fromRGB(28, 32, 48)
+albumPanel.BackgroundTransparency = 0.02
 albumPanel.BorderSizePixel = 0
 albumPanel.AnchorPoint = Vector2.new(0.5, 0.5)
-albumPanel.Position = UDim2.fromScale(0.5, 0.5)
-albumPanel.Size = UDim2.fromScale(0.8, 0.75)
-albumPanel.ScrollBarThickness = 8
-albumPanel.AutomaticCanvasSize = Enum.AutomaticSize.Y
-albumPanel.CanvasSize = UDim2.new()
+albumPanel.Position = UDim2.fromScale(0.5, 0.53)
+albumPanel.Size = UDim2.fromScale(0.74, 0.8)
 albumPanel.Visible = false
 albumPanel.ZIndex = 10
 albumPanel.Parent = gui
 corner(albumPanel)
+local albumSize = Instance.new("UISizeConstraint")
+albumSize.MaxSize = Vector2.new(820, 600)
+albumSize.Parent = albumPanel
+local albumHeader = Instance.new("TextLabel")
+albumHeader.BackgroundTransparency = 1
+albumHeader.Font = Enum.Font.FredokaOne
+albumHeader.TextSize = 26
+albumHeader.TextColor3 = grey(255)
+albumHeader.Position = UDim2.fromOffset(0, 6)
+albumHeader.Size = UDim2.new(1, 0, 0, 38)
+albumHeader.ZIndex = 11
+albumHeader.Parent = albumPanel
+local albumClose = Instance.new("TextButton")
+albumClose.BackgroundColor3 = Color3.fromRGB(235, 70, 70)
+albumClose.BorderSizePixel = 0
+albumClose.Font = Enum.Font.FredokaOne
+albumClose.TextSize = 22
+albumClose.TextColor3 = grey(255)
+albumClose.Text = "X"
+albumClose.AnchorPoint = Vector2.new(1, 0)
+albumClose.Position = UDim2.new(1, -8, 0, 8)
+albumClose.Size = UDim2.fromOffset(40, 40)
+albumClose.ZIndex = 12
+albumClose.Parent = albumPanel
+corner(albumClose)
+local albumGrid = Instance.new("ScrollingFrame")
+albumGrid.BackgroundTransparency = 1
+albumGrid.BorderSizePixel = 0
+albumGrid.Position = UDim2.fromOffset(10, 52)
+albumGrid.Size = UDim2.new(1, -20, 1, -62)
+albumGrid.ScrollBarThickness = 6
+albumGrid.AutomaticCanvasSize = Enum.AutomaticSize.Y
+albumGrid.CanvasSize = UDim2.new()
+albumGrid.ZIndex = 11
+albumGrid.Parent = albumPanel
 local albumLayout = Instance.new("UIGridLayout")
-albumLayout.CellSize = UDim2.new(0.25, -8, 0, 64)
-albumLayout.CellPadding = UDim2.fromOffset(6, 6)
+albumLayout.CellSize = UDim2.fromOffset(150, 196)
+albumLayout.CellPadding = UDim2.fromOffset(8, 8)
+albumLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 albumLayout.SortOrder = Enum.SortOrder.LayoutOrder
-albumLayout.Parent = albumPanel
-local albumPadding = Instance.new("UIPadding")
-albumPadding.PaddingTop, albumPadding.PaddingLeft, albumPadding.PaddingRight =
-	UDim.new(0, 8), UDim.new(0, 8), UDim.new(0, 8)
-albumPadding.Parent = albumPanel
-local albumCells: { [string]: TextButton } = {}
+albumLayout.Parent = albumGrid
+
+type CodexCard = {
+	card: TextButton,
+	parts: { BasePart },
+	colors: { [BasePart]: Color3 },
+	materials: { [BasePart]: Enum.Material },
+	lights: { Light },
+	name: TextLabel,
+	rarity: TextLabel,
+	marks: TextLabel,
+	info: TextLabel,
+	caught: boolean?,
+}
+local albumCards: { [string]: CodexCard } = {}
+
+local function codexLabel(parent: GuiObject, y: number, height: number, size: number): TextLabel
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.FredokaOne
+	label.TextSize = size
+	label.TextWrapped = true
+	label.TextColor3 = grey(255)
+	label.Position = UDim2.fromOffset(4, y)
+	label.Size = UDim2.new(1, -8, 0, height)
+	label.ZIndex = 13
+	label.Parent = parent
+	return label
+end
+
 for order, species in Species.list do
-	local cell = Instance.new("TextButton")
-	cell.AutoButtonColor = false
-	cell.LayoutOrder = order
-	cell.BorderSizePixel = 0
-	cell.Font = Enum.Font.FredokaOne
-	cell.TextSize = 13
-	cell.TextWrapped = true
-	cell.ZIndex = 11
-	cell.Parent = albumPanel
-	corner(cell)
-	albumCells[species.id] = cell
-	-- Tapping a caught species puts it in the aquarium or takes it off.
-	cell.Activated:Connect(function()
+	local card = Instance.new("TextButton")
+	card:SetAttribute("NoStyle", true)
+	card.Text = ""
+	card.AutoButtonColor = true
+	card.LayoutOrder = order
+	card.BackgroundColor3 = Color3.fromRGB(52, 58, 84)
+	card.BorderSizePixel = 0
+	card.ZIndex = 12
+	card.Parent = albumGrid
+	corner(card)
+	local stroke = Instance.new("UIStroke")
+	stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	stroke.Color = grey(15)
+	stroke.Thickness = 3
+	stroke.Parent = card
+
+	local view = Instance.new("ViewportFrame")
+	view.BackgroundColor3 = Color3.fromRGB(70, 150, 210)
+	view.BorderSizePixel = 0
+	view.Position = UDim2.fromOffset(6, 6)
+	view.Size = UDim2.new(1, -12, 0, 92)
+	view.Ambient = Color3.fromRGB(170, 170, 180)
+	view.LightColor = grey(255)
+	view.ZIndex = 13
+	view.Parent = card
+	corner(view)
+	local shade = Instance.new("UIGradient")
+	shade.Color = ColorSequence.new(grey(255), grey(160))
+	shade.Rotation = 90
+	shade.Parent = view
+
+	-- The fish, built by the same code as in the water.
+	local fish = buildFish(1, lookOf(species))
+	placeFish(fish, CFrame.new() * CFrame.Angles(0, math.rad(-20), 0), 1, 0.25, 0.3, 0.3)
+	local model = Instance.new("Model")
+	local parts, colors, materials, lights = {}, {}, {}, {}
+	for _, fishPart in fish.all do
+		fishPart.Parent = model
+		table.insert(parts, fishPart)
+		colors[fishPart] = fishPart.Color
+		materials[fishPart] = fishPart.Material
+		for _, item in fishPart:GetChildren() do
+			if item:IsA("Light") then
+				table.insert(lights, item)
+			end
+		end
+	end
+	model.Parent = view
+	local box, size = model:GetBoundingBox()
+	local viewCamera = Instance.new("Camera")
+	viewCamera.FieldOfView = 35
+	local distance = math.max(size.X, size.Y * 1.6) * 1.55 + 0.8
+	viewCamera.CFrame =
+		CFrame.lookAt(box.Position + Vector3.new(0, distance * 0.15, distance), box.Position)
+	viewCamera.Parent = view
+	view.CurrentCamera = viewCamera
+
+	albumCards[species.id] = {
+		card = card,
+		parts = parts,
+		colors = colors,
+		materials = materials,
+		lights = lights,
+		name = codexLabel(card, 100, 22, 15),
+		rarity = codexLabel(card, 121, 16, 12),
+		marks = codexLabel(card, 138, 22, 17),
+		info = codexLabel(card, 160, 30, 12),
+	}
+	card.Activated:Connect(function()
 		if progress and progress.album[species.id] then
 			inputRemote:FireServer("display", species.id)
 		end
@@ -1343,31 +1462,60 @@ local function onDisplay(speciesId: string): boolean
 end
 
 local function refreshAlbum()
+	albumHeader.Text = T("codex_title", {
+		count = if progress then Progress.codexCount(progress) else 0,
+		total = Progress.CODEX_TOTAL,
+	})
 	for _, species in Species.list do
-		local cell = albumCells[species.id]
+		local card = albumCards[species.id]
 		local entry = progress and progress.album[species.id]
+		local caught = entry ~= nil
+		if card.caught ~= caught then
+			card.caught = caught
+			-- A black silhouette until the first catch.
+			for _, fishPart in card.parts do
+				fishPart.Color = if caught then card.colors[fishPart] else grey(18)
+				fishPart.Material = if caught
+					then card.materials[fishPart]
+					else Enum.Material.SmoothPlastic
+			end
+			for _, light in card.lights do
+				light.Enabled = caught
+			end
+		end
+		local sizeName = T("size_" .. species.size)
 		if entry then
-			cell.BackgroundColor3 = rgb(species.color)
-			cell.TextColor3 = grey(255)
-			cell.Text = T("codex_cell", {
-				name = species.name,
-				rarity = T("rarity_" .. Progress.rarity(species.id, "normal")),
-				marks = table.concat({
-					T("mark_normal"),
-					T(if entry.giant then "mark_giant_yes" else "mark_giant_no"),
-					T(if entry.shiny then "mark_shiny_yes" else "mark_shiny_no"),
-					if onDisplay(species.id) then T("mark_display") else "",
-				}, " "),
-				kg = kg(entry.bestKg),
-				count = entry.count,
-			})
+			local rank = Progress.rarity(species.id, "normal")
+			card.name.Text = species.name
+			card.rarity.Text = T("rarity_" .. rank) .. " · " .. sizeName
+			card.rarity.TextColor3 = rgb(Progress.RARITY[rank].color)
+			card.marks.Text = table.concat({
+				"●",
+				if entry.giant then "◆" else "◇",
+				if entry.shiny then "✦" else "✧",
+				if onDisplay(species.id) then "★" else "",
+			}, " ")
+			card.marks.TextColor3 = if entry.shiny
+				then Color3.fromRGB(255, 225, 90)
+				elseif entry.giant then Color3.fromRGB(140, 220, 255)
+				else grey(255)
+			card.info.Text = T("codex_info", { count = entry.count, kg = kg(entry.bestKg) })
+			card.card.BackgroundColor3 = rgb(species.color):Lerp(Color3.fromRGB(40, 44, 64), 0.55)
 		else
-			cell.BackgroundColor3 = grey(60)
-			cell.TextColor3 = grey(170)
-			cell.Text = T("codex_unknown", { spot = spotName(species.spot), size = species.size })
+			card.name.Text = "???"
+			card.rarity.Text = spotName(species.spot) .. " · " .. sizeName
+			card.rarity.TextColor3 = grey(180)
+			card.marks.Text = "◇ ◇ ◇"
+			card.marks.TextColor3 = grey(110)
+			card.info.Text = T("codex_hint")
+			card.card.BackgroundColor3 = Color3.fromRGB(44, 48, 66)
 		end
 	end
 end
+
+albumClose.Activated:Connect(function()
+	albumPanel.Visible = false
+end)
 
 -- Aquarium: a list of the players here, and a tank drawn in 2D where the
 -- owner's fish swim back and forth.
@@ -1947,17 +2095,34 @@ local function openVisitList()
 	visitPanel.Visible = true
 end
 
+-- One big panel at a time: opening one closes the others.
+local function closePanels()
+	albumPanel.Visible = false
+	shopPanel.Visible = false
+	visitPanel.Visible = false
+	if tankPanel.Visible then
+		tankPanel.Visible = false
+		decorPanel.Visible = false
+		paintMode = nil
+		clearTank()
+	end
+end
+
+closeOtherPanels = closePanels
+
 albumButton.Activated:Connect(function()
-	albumPanel.Visible = not albumPanel.Visible
-	if albumPanel.Visible then
+	local open = not albumPanel.Visible
+	closePanels()
+	albumPanel.Visible = open
+	if open then
 		refreshAlbum()
 	end
 end)
 
 aquariumButton.Activated:Connect(function()
-	if visitPanel.Visible then
-		visitPanel.Visible = false
-	else
+	local open = not visitPanel.Visible
+	closePanels()
+	if open then
 		openVisitList()
 	end
 end)
