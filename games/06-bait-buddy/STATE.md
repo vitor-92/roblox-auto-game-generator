@@ -32,6 +32,9 @@ M1 pronto (2026-11-19). Universo privado 10777877918 (lugar 80068379150509) cria
 - [x] M2.5 placa do rei e convites (2026-11-19): no fim do píer, ao lado de cada ponto, uma placa "👑 REI DO <PONTO>" (traduzida no cliente) com o top 3 semanal do placar global do ponto (`Leaderboard`), ou o recorde do servidor enquanto o placar está vazio; atualiza quando o placar atualiza, num recorde do servidor e quando alguém troca de moldura. Isca com a cabeça do avatar: coberta pelo R1 (a isca é o avatar inteiro). Convites: botão 📨 CONVIDAR na coluna (convite de jogo do Roblox, `SocialService`), e depois de 3 peixes com o robô uma sugestão para chamar um amigo. Telemetria `invite_button`. Conferido no Studio (placa do Píer com o recorde do servidor depois de pescar, botão na coluna, sem erro). Versão salva 20. Não conferido: placar global de verdade (DataStore só no jogo publicado), a janela de convite (não abre no Studio) e a sugestão de convite na tela.
 - [x] Traduções PT e ES (2026-11-19): todo texto do cliente vem de `src/shared/Strings.luau` (inglês, português, espanhol) pelo `CommonClient.Text`, com o idioma do `LocaleId`; nomes das espécies ficam em inglês. Conferido no Studio (inglês na tela, sem chave crua; português e espanhol formatados no Roblox). Versão salva 5. Não conferido: um jogador com o Roblox em português ou espanhol vendo a tela inteira, e o tamanho dos botões com texto mais longo.
 
+- [ ] M3.1 material de lançamento: miniaturas capturadas no Studio (ilha, pescaria com avatares, prédio dos aquários, loja) em `games/06-bait-buddy/assets/`, proposta de ícone, título e descrição da página em inglês, português e espanhol, e uma lista de lançamento para o usuário.
+- [ ] M3.2 (usuário) subir ícone e miniaturas, questionário de maturidade, criar os produtos, publicar ao vivo, teste em dois celulares, anúncio de teto baixo.
+
 ## Bugs
 
 Nenhum conhecido.
