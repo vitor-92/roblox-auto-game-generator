@@ -201,9 +201,34 @@ Para passar: o usuário joga 20 minutos no celular e quer continuar sem recompen
 
 **Resultado (2026-11-19): passou.** O usuário jogou no Studio: "controle responde bem, achei divertido a dificuldade de trazer o peixe", nenhum erro, e pediu para desenvolver a ideia. Pela regra de `portfolio/CRITERIA.md`, ação central vai a 4. Não registrado: quanto tempo jogou, se testou no emulador de celular e se o papel de isca divertiu tanto quanto o de vara.
 
+### Brinquedo de dupla (2026-11-19)
+
+Construído em `toys/bait-buddy-duo/`, ainda **não jogado**. A mesma pescaria do brinquedo solo (mesmas regras, sem cópia: `Fishing` e `Bots` vêm de `toys/bait-buddy/`), agora rodando no servidor como números, do jeito que o protótipo faria:
+
+- Cada jogador entra pescando sozinho com o robô. Outro jogador toca em JOIN e toma o lugar do robô; LEAVE volta a pescar sozinho; SWAP troca os papéis (com o parceiro ou com o robô), menos com peixe na linha.
+- Os clientes mandam só o polegar, os toques e o botão de recolher; o servidor manda 20 fotos por segundo (cerca de 160 bytes cada), que o cliente desenha 0,1 s atrasado para os peixes andarem suaves. Só o nado da própria isca é previsto no celular, para o polegar responder na hora.
+- **Compensação de atraso.** Agarrar: o servidor aceita um GRAB se o peixe estava ao alcance em algum momento dos últimos décimos de segundo (até 0,35 s). Vara: a tolerância antes de a linha arrebentar cresce pelo atraso medido de quem segura a vara (até 0,3 s).
+- **Atraso falso.** Botão FAKE LAG soma 0, 100, 200 ou 300 ms de ida e volta, para sentir uma conexão ruim sem publicar.
+- O HUD mostra ping, agarrões salvos pela compensação e vazios, e o placar em dupla. A cada minuto e ao fim de cada sessão o servidor escreve no Output uma linha `[duo-toy]` com esses números.
+
+Medido antes de qualquer pessoa jogar (`lune run toys/bait-buddy-duo/run.spec`, robô na vara vendo a tensão atrasada, 30 minutos por linha):
+
+| Atraso falso | Sem compensação (G / E) | Com compensação (G / E) |
+|---|---|---|
+| +0 ms (celular bom, ~40 ms) | 72% / 0% | 90% / 20% |
+| +100 ms | 14% / 0% | 93% / 28% |
+| +200 ms | 7% / 0% | 90% / 10% |
+| +300 ms | 1% / 0% | 71% / 5% |
+
+G = peixes grandes trazidos, E = enormes; pequenos e médios saem 100% em todos os casos. No brinquedo solo, sem rede: G 80 a 95%, E 4 a 13%. **Achado:** sem compensação, o cabo de guerra quebra com qualquer atraso real, porque a margem antes de arrebentar (0,35 s) é do tamanho do atraso de um celular. Com a compensação, aguenta até +200 ms. Isso vira requisito do protótipo.
+
+Conferido: compila, passa no lint e nos testes; no Studio (Play), o servidor roda a sessão, a vara humana trouxe 6 peixes em 45 s pela rede, SWAP e FAKE LAG funcionam e não houve erro no Output. Não conferido: duas pessoas de verdade.
+
+Como jogar: Studio > aba Test > Clients and Servers > 2 jogadores (ou com outra pessoa num servidor publicado). Para passar: as duas pessoas jogam 20 minutos e querem continuar; o agarrão e a vara parecem justos com +100 ms; e a isca diverte tanto quanto a vara.
+
 ## Riscos
 
-- Levar o cabo de guerra para o servidor com duas pessoas e latência real nunca foi testado: o brinquedo rodou só no cliente, com robô.
+- Cabo de guerra com latência real: no simulador, sem compensação ele quebra com qualquer atraso; com a compensação (tolerância maior pelo ping de quem segura a vara) aguenta até +200 ms. Falta duas pessoas jogarem `toys/bait-buddy-duo/`.
 - Ser a isca precisa ser tão divertido quanto segurar a vara; no brinquedo, o usuário destacou a dificuldade de trazer o peixe (a vara).
 - Gênero de pesca cheio de concorrentes.
 - Com pouca gente online, quase todo mundo vai jogar com o robô; o robô precisa ser bom parceiro sem tirar o desafio.

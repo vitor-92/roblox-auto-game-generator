@@ -113,6 +113,9 @@ function Fishing.new(rand: () -> number)
 	self.nextId = 0
 	self.time = 0
 	self.stats = { caught = 0, escaped = 0, biggestKg = 0, biggestName = "", bySize = {} }
+	-- Extra seconds at full tension before a snap; the duo server sets it to the
+	-- rod player's network delay so a release in time on their screen counts.
+	self.graceBonus = 0
 	self:resetBait()
 	for _ = 1, TUNING.fishCount do
 		self:spawnFish(true)
@@ -197,16 +200,40 @@ function Fishing:grabbable()
 	end
 	local best, bestDistance = nil, math.huge
 	for _, fish in self.fish do
-		local reach = if fish.state == "lunge"
-			then fish.size.radius + 2.5
-			elseif fish.state == "curious" then fish.size.radius + 1.5
-			else -1
-		local distance = length(fish.x - self.bait.x, fish.y - self.bait.y)
-		if distance < reach and distance < bestDistance then
+		local distance = Fishing.reachDistance(fish, self.bait)
+		if distance and distance < bestDistance then
 			best, bestDistance = fish, distance
 		end
 	end
 	return best
+end
+
+-- Distance from the bait to a fish that can be grabbed now, or nil. Takes
+-- plain tables ({ x, y, state, size }) so a client can run it on what it sees.
+function Fishing.reachDistance(fish, bait): number?
+	local reach = if fish.state == "lunge"
+		then fish.size.radius + 2.5
+		elseif fish.state == "curious" then fish.size.radius + 1.5
+		else -1
+	local distance = length(fish.x - bait.x, fish.y - bait.y)
+	return if distance < reach then distance else nil
+end
+
+-- Moves the bait by a stick input, kept inside the water and the line's reach.
+-- Shared with the client so it can predict its own swimming.
+function Fishing.moveBait(bait, moveX: number, moveY: number, dt: number)
+	local magnitude = length(moveX, moveY)
+	if magnitude > 1 then
+		moveX, moveY = moveX / magnitude, moveY / magnitude
+	end
+	bait.x = clamp(bait.x + moveX * TUNING.baitSpeed * dt, WORLD.left + 2, WORLD.right - 2)
+	bait.y = clamp(bait.y + moveY * TUNING.baitSpeed * dt, WORLD.bottom + 1.5, WORLD.surface - 0.5)
+	local dx, dy = bait.x - WORLD.anchorX, bait.y - WORLD.anchorY
+	local distance = length(dx, dy)
+	if distance > WORLD.lineMax then
+		bait.x = WORLD.anchorX + dx / distance * WORLD.lineMax
+		bait.y = WORLD.anchorY + dy / distance * WORLD.lineMax
+	end
 end
 
 function Fishing:startReset()
@@ -337,19 +364,7 @@ end
 
 function Fishing:stepFree(dt: number, input, events)
 	local bait = self.bait
-	local mx, my = input.moveX or 0, input.moveY or 0
-	local magnitude = length(mx, my)
-	if magnitude > 1 then
-		mx, my = mx / magnitude, my / magnitude
-	end
-	bait.x = clamp(bait.x + mx * TUNING.baitSpeed * dt, WORLD.left + 2, WORLD.right - 2)
-	bait.y = clamp(bait.y + my * TUNING.baitSpeed * dt, WORLD.bottom + 1.5, WORLD.surface - 0.5)
-	local dx, dy = bait.x - WORLD.anchorX, bait.y - WORLD.anchorY
-	local distance = length(dx, dy)
-	if distance > WORLD.lineMax then
-		bait.x = WORLD.anchorX + dx / distance * WORLD.lineMax
-		bait.y = WORLD.anchorY + dy / distance * WORLD.lineMax
-	end
+	Fishing.moveBait(bait, input.moveX or 0, input.moveY or 0, dt)
 
 	if bait.y < WORLD.surface - 2 then
 		self.breath -= dt / TUNING.breathSeconds
@@ -418,7 +433,7 @@ function Fishing:stepHooked(dt: number, input, events)
 	if self.tension >= 1 then
 		self.tension = 1
 		self.overTension += dt
-		if self.overTension > TUNING.snapGrace then
+		if self.overTension > TUNING.snapGrace + self.graceBonus then
 			self:escape("snap", events)
 			return
 		end

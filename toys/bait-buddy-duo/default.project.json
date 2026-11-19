@@ -1,0 +1,29 @@
+{
+  "name": "toy-bait-buddy-duo",
+  "servePort": 34893,
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": {
+        "$path": "src/shared",
+        "Fishing": { "$path": "../bait-buddy/src/client/Fishing.luau" },
+        "Bots": { "$path": "../bait-buddy/src/client/Bots.luau" }
+      }
+    },
+    "ServerScriptService": {
+      "Server": { "$path": "src/server" }
+    },
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": { "$path": "src/client" }
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "Brightness": 2,
+        "ClockTime": 14,
+        "GlobalShadows": false
+      }
+    }
+  }
+}
