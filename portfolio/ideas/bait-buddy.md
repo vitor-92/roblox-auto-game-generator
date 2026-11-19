@@ -1,7 +1,7 @@
 ---
 id: bait-buddy
 name: Bait Buddy
-status: chosen
+status: prototype
 genre: two-role fishing (rod and bait), with a friend or a robot partner
 author: Claude
 date: 2026-11-18

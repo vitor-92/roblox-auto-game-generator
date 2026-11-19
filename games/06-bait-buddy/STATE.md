@@ -2,12 +2,13 @@
 
 ## Foco atual
 
-M1 pronto no código (2026-11-19). Falta o universo: criado pelo usuário no Studio, depois publicado por `./scripts/publish.ps1 06-bait-buddy`.
+M1 pronto (2026-11-19). Universo privado 10777877918 (lugar 80068379150509) criado por `scripts/create-universe.ps1`; versão salva 2 publicada. Falta a versão ao vivo (`-VersionType published`), que o modo automático bloqueou para o Claude.
 
 ## Tarefas
 
-- [ ] Universo novo (privado) e ids em `portfolio/slots.json`.
-- [ ] Publicar o M1 e jogar em dois celulares (dupla real, latência real).
+- [x] Universo novo (privado) e ids em `portfolio/slots.json`.
+- [x] Publicar o M1 como versão salva (versão 2).
+- [ ] Publicar como versão ao vivo e jogar em dois celulares (dupla real, latência real).
 - [ ] M2: loja cosmética, aquário, placa do rei com o placar global, isca com a cabeça do avatar.
 - [ ] Traduções PT e ES antes de abrir ao público.
 
@@ -17,4 +18,4 @@ Nenhum conhecido.
 
 ## Aguardando humano
 
-- Criar o universo (File > Publish to Roblox, experiência nova, privada).
+- Publicar a versão ao vivo: `./scripts/publish.ps1 06-bait-buddy -VersionType published`.

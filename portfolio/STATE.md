@@ -2,7 +2,7 @@
 
 ## Foco atual
 
-Bait Buddy (06-bait-buddy): escolhido pelo usuário em 2026-11-19 depois dos dois testes de brinquedo; M1 jogável no código (dupla no servidor, 3 pontos de pesca, 24 espécies, álbum, revanche, recordes). Falta o universo novo para publicar.
+Bait Buddy (06-bait-buddy): escolhido pelo usuário em 2026-11-19 depois dos dois testes de brinquedo; M1 jogável (dupla no servidor, 3 pontos de pesca, 24 espécies, álbum, revanche, recordes), universo privado 10777877918 criado em 2026-11-19, versão salva 2 publicada. Falta a versão ao vivo e o teste em dois celulares.
 
 Star Garden (01-star-garden): plano fechado pelo usuário em 2026-11-16; M1 (horta e chuva) com código completo, aguardando teste no Studio. Próximo: M2 (salvar e construir). Daily Tower (02-daily-tower) tem M1 a M3 em código e espera o teste no Studio para fechar M1 e seguir ao M4. Rocket Yard (03-rocket-yard): conceito "One Rocket" escolhido para protótipo em 2026-11-17, plano reescrito, M1 não iniciado.
 
@@ -30,7 +30,7 @@ Jogos trazidos em 2026-11-17: Nonsenseauto (04) e HortiGang (05) já estão cons
 
 ## Aguardando humano
 
-- Criar o universo do Bait Buddy (06-bait-buddy): no Studio, com `build/06-bait-buddy-b.rbxl` aberto, File > Publish to Roblox > nova experiência "Bait Buddy", privada. Depois eu registro em `portfolio/slots.json` e publico pela Open Cloud.
+- Bait Buddy (06-bait-buddy): publicar a versão ao vivo (`./scripts/publish.ps1 06-bait-buddy -VersionType published`; bloqueada para o Claude pelo modo automático em 2026-11-19) e jogar em dois celulares. O universo é privado.
 - Jogar o teste de brinquedo do Stampede Valley por 20 minutos, de preferência no celular: abrir `build/toy-stampede-valley.rbxl` no Studio (ou `rojo serve toys/stampede-valley` num Baseplate vazio, porta 34891) e dar Play. Dizer se deu vontade de continuar, se o deslizar responde, e mandar o Output se houver erro.
 - Decidir o destino do Star Garden (25,3 na régua v3, portões de gênero e de ação) e do Rocket Yard (45,0, portão de servidor vazio): seguir, testar a ação em 2 dias ou parar.
 - Criar no Creator Hub do Daily Tower (02-daily-tower), em Monetização, e me passar os ids (sem pressa: só necessário antes do lançamento):

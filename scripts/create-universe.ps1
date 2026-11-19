@@ -45,7 +45,7 @@ function Invoke-Roblox([string]$Method, [string]$Uri, $Body) {
 }
 
 # 95206881 is Roblox's Baseplate template; the place is replaced on the first publish.
-$created = Invoke-Roblox 'POST' 'https://apis.roblox.com/universes/v1/universes/create' @{ templatePlaceIdToUse = 95206881 }
+$created = Invoke-Roblox 'POST' 'https://apis.roblox.com/universes/v1/universes/create' @{ templatePlaceId = 95206881 }
 $universeId = $created.universeId
 $placeId = $created.rootPlaceId
 if (-not $universeId -or -not $placeId) { throw "Unexpected answer: $($created | ConvertTo-Json -Compress)" }
