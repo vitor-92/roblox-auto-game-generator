@@ -1,23 +1,30 @@
 {
-  "name": "devloop-server",
-  "private": true,
-  "version": "0.1.0",
-  "type": "module",
-  "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "start": "tsx src/index.ts",
-    "test": "vitest run",
-    "agent": "tsx src/agent-cli.ts"
-  },
-  "devDependencies": {
-    "@types/node": "^24",
-    "@types/ws": "^8.18.2",
-    "tsx": "^4",
-    "typescript": "~6.0.3",
-    "vitest": "^4"
-  },
-  "dependencies": {
-    "@anthropic-ai/sdk": "^1.11.0",
-    "ws": "^8.23.0"
-  }
+    "name":  "devloop-server",
+    "private":  true,
+    "version":  "0.1.0",
+    "type":  "module",
+    "scripts":  {
+                    "dev":  "tsx watch src/index.ts",
+                    "start":  "tsx src/index.ts",
+                    "test":  "vitest run",
+                    "agent":  "tsx src/agent-cli.ts",
+                    "migrate":  "tsx src/migrate.ts"
+                },
+    "devDependencies":  {
+                            "@electric-sql/pglite":  "^0.5.17",
+                            "@types/node":  "^24",
+                            "@types/pg":  "^8.23.1",
+                            "@types/ws":  "^8.18.2",
+                            "typescript":  "~6.0.3",
+                            "vitest":  "^4"
+                        },
+    "dependencies":  {
+                         "@anthropic-ai/sdk":  "^1.11.0",
+                         "pg":  "^8.23.1",
+                         "ws":  "^8.23.0",
+                         "tsx":  "^4.23.15"
+                     },
+    "engines":  {
+                    "node":  "\u003e=22"
+                }
 }
