@@ -16,6 +16,7 @@ import { IdeaStore, languageOf, newIdea } from "./ideas.js";
 import { gameMetrics } from "./gamemetrics.js";
 import type { Notifier } from "./alerts.js";
 import type { LiveWatch } from "./watch.js";
+import type { Entitlements } from "./plans.js";
 import { ModelQueue, type QueueHooks } from "./queue.js";
 import { Usage, validateLimits } from "./usage.js";
 import { brief } from "./retention.js";
@@ -56,6 +57,8 @@ export type ManagerOptions = {
   sessionBudgetUsd?: number;
   /** The line for model calls, shared by every session and idea. */
   queue?: ModelQueue;
+  /** Plan checks (F4.2): the agent needs a paid plan. */
+  entitlements?: Entitlements;
   /** Watches a version after a live publish (F3.7). */
   liveWatch?: LiveWatch;
   /** Sends notices to the creator's channels (F3.6). */
@@ -113,6 +116,7 @@ export class SessionManager {
     if (!task || task.length > MAX_TASK) throw new SessionError("invalid_task", `describe the task in 1 to ${MAX_TASK} characters`);
     if (!this.options.createMessage) throw new SessionError("not_configured", "the agent is not configured on this server");
     await this.checkStanding(principal.accountId);
+    await this.options.entitlements?.require(principal.accountId, "agent");
     const bridge = this.options.bridgeFor(principal.deviceId);
     if (!bridge) throw new SessionError("app_not_connected", "this computer is not connected to DevLoop");
     const busy = [...this.running.values()].some((entry) => entry.deviceId === principal.deviceId);

@@ -353,6 +353,8 @@ const en = {
   "data.deleteHint": "This deletes your account, run history, ideas, schedules, telemetry and notices for good. Type {email} to confirm.",
   "data.deleteConfirm": "Delete account",
   "error.confirm_email": "Type your account's e-mail exactly to confirm.",
+  "error.plan_required": "Your plan does not include this. See the plans on DevLoop's site.",
+  "error.game_limit": "Your plan's number of games with telemetry is full. Turn one off or change plan.",
   "error.unknown": "Something went wrong: {message}",
 } as const;
 
@@ -706,6 +708,8 @@ const es: Dictionary = {
   "data.deleteHint": "Esto elimina para siempre tu cuenta, el historial de ejecuciones, ideas, agendas, telemetría y avisos. Escribe {email} para confirmar.",
   "data.deleteConfirm": "Eliminar cuenta",
   "error.confirm_email": "Escribe exactamente el correo de tu cuenta para confirmar.",
+  "error.plan_required": "Tu plan no incluye esto. Mira los planes en el sitio de DevLoop.",
+  "error.game_limit": "Llegaste al número de juegos con telemetría de tu plan. Apaga uno o cambia de plan.",
   "error.unknown": "Algo salió mal: {message}",
 };
 
@@ -1056,6 +1060,8 @@ const pt: Dictionary = {
   "data.deleteHint": "Isso apaga para sempre a sua conta, o histórico de execuções, ideias, agendas, telemetria e avisos. Digite {email} para confirmar.",
   "data.deleteConfirm": "Apagar conta",
   "error.confirm_email": "Digite exatamente o e-mail da sua conta para confirmar.",
+  "error.plan_required": "O seu plano não inclui isso. Veja os planos no site do DevLoop.",
+  "error.game_limit": "O número de jogos com telemetria do seu plano está cheio. Desligue um ou mude de plano.",
   "error.unknown": "Algo deu errado: {message}",
 };
 
@@ -1406,6 +1412,8 @@ const zh: Dictionary = {
   "data.deleteHint": "这将永久删除你的账户、运行记录、创意、定时任务、遥测和通知。输入 {email} 以确认。",
   "data.deleteConfirm": "删除账户",
   "error.confirm_email": "请准确输入账户邮箱以确认。",
+  "error.plan_required": "你的套餐不包含此功能。请在 DevLoop 网站查看套餐。",
+  "error.game_limit": "你的套餐中开启遥测的游戏数量已满。请关闭一个或更换套餐。",
   "error.unknown": "出错了：{message}",
 };
 

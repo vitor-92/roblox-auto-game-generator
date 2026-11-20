@@ -108,6 +108,8 @@ export class Billing {
            plan = COALESCE($9, subscriptions.plan), status = $5, past_due_since = $6, current_period_end = COALESCE($7, subscriptions.current_period_end), last_event_at = $8, updated_at = now()`,
         [accountId, data.id, data.customer_id ?? null, plan ?? "creator", status, pastDueSince, data.current_billing_period?.ends_at ?? null, at, plan ?? null],
       );
+      // Cancelled: the games' telemetry stops; the data waits 90 days (F3.8).
+      if (status === "canceled") await tx.query("UPDATE telemetry_projects SET revoked_at = now() WHERE account_id = $1 AND revoked_at IS NULL", [accountId]);
       return "applied";
     });
   }

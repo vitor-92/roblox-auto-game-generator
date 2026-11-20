@@ -14,6 +14,7 @@ import type { Principal } from "./auth.js";
 import type { ToolBridge, ToolResult } from "./bridge.js";
 import type { Db } from "./db.js";
 import { SessionError, type SessionManager } from "./manager.js";
+import { PlanError } from "./plans.js";
 import type { Usage } from "./usage.js";
 import { brief } from "./retention.js";
 
@@ -33,6 +34,7 @@ export type StopReason =
   | "daily_limit"
   | "monthly_limit"
   | "busy"
+  | "plan_required"
   | "error";
 
 /** Failed steps in a `run_checks` result; null when the checks could not run. */
@@ -169,6 +171,7 @@ export class Autonomy {
         sessionId = await this.deps.manager.start(principal, autonomousTask(seq, maxCycles), projectId);
       } catch (error) {
         if (error instanceof SessionError && ["app_not_connected", "busy", "daily_limit", "monthly_limit"].includes(error.code)) return this.finish(id, error.code as StopReason);
+        if (error instanceof PlanError) return this.finish(id, "plan_required");
         throw error;
       }
       entry.session = sessionId;

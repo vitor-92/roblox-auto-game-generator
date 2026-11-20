@@ -21,6 +21,7 @@ import { summarize } from "./metrics.js";
 import { LiveWatch } from "./watch.js";
 import { purgeOldMetrics } from "./lifecycle.js";
 import { Billing, paddleCheckout, priceMap } from "./billing.js";
+import { Entitlements } from "./plans.js";
 
 const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const config = readConfig(process.env);
@@ -51,12 +52,19 @@ const spendCapUsd = Number(process.env.DEVLOOP_SPEND_CAP_USD ?? "10");
 // Model calls in flight at once on our Anthropic account (gap 9); the rest wait in line.
 const concurrency = Number(process.env.DEVLOOP_MODEL_CONCURRENCY ?? "4");
 const queue = new ModelQueue({ global: Number.isInteger(concurrency) && concurrency > 0 ? concurrency : 4 });
+// Paddle (sandbox until the operator allows live): prices map, API key and webhook secret from the environment.
+const prices = priceMap(process.env.DEVLOOP_PADDLE_PRICES);
+const billing = db
+  ? { billing: new Billing(db, prices), webhookSecret: process.env.PADDLE_WEBHOOK_SECRET, checkout: paddleCheckout(process.env.PADDLE_SANDBOX_API_KEY), prices }
+  : undefined;
+// Plans are checked only once Paddle is set up (webhook secret); until then the beta runs open.
+const entitlements = db ? new Entitlements(db, billing && billing.webhookSecret ? billing.billing : null) : undefined;
 const notifier = db ? new Notifier(db) : undefined;
 // After a live publish: compare the new version with the last one; roll back if it is worse (gap 6).
 const liveWatch = db ? new LiveWatch({ db, notifier, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge }) : undefined;
 liveWatch?.startTimer();
 const manager = db
-  ? new SessionManager({ db, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge, createMessage, spendCapUsd: Number.isFinite(spendCapUsd) ? spendCapUsd : 10, queue, notifier, liveWatch })
+  ? new SessionManager({ db, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge, createMessage, spendCapUsd: Number.isFinite(spendCapUsd) ? spendCapUsd : 10, queue, notifier, liveWatch, entitlements })
   : undefined;
 
 // Autonomous mode: cycles in a row within the creator's limits.
@@ -81,12 +89,7 @@ if (db) {
 const telemetry = db ? new Telemetry(db) : undefined;
 // Every hour: alerts about the games' numbers (errors up, retention down, no data).
 if (db && notifier) new AlertWatcher(db, notifier, summarize).start();
-// Paddle (sandbox until the operator allows live): prices map, API key and webhook secret from the environment.
-const prices = priceMap(process.env.DEVLOOP_PADDLE_PRICES);
-const billing = db
-  ? { billing: new Billing(db, prices), webhookSecret: process.env.PADDLE_WEBHOOK_SECRET, checkout: paddleCheckout(process.env.PADDLE_SANDBOX_API_KEY), prices }
-  : undefined;
-const server = createServer(app({ version: VERSION, db, auth, bridges, manager, autonomy, telemetry, notifier, billing }));
+const server = createServer(app({ version: VERSION, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements }));
 
 // Apps connect to /bridge with their access token. Without accounts (no
 // database or AUTH_SECRET), the unauthenticated prototype bridge exists only

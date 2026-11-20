@@ -8,6 +8,7 @@ import type { Principal } from "./auth.js";
 import type { ToolBridge } from "./bridge.js";
 import type { Db } from "./db.js";
 import { SessionError, type SessionManager } from "./manager.js";
+import { PlanError } from "./plans.js";
 import { brief } from "./retention.js";
 
 export type ScheduleKind = "cycle" | "analysis";
@@ -231,6 +232,7 @@ export class Scheduler {
       return { status: "started", code: null, sessionId };
     } catch (error) {
       if (error instanceof SessionError) return { status: error.code === "app_not_connected" ? "missed" : "refused", code: error.code, sessionId: null };
+      if (error instanceof PlanError) return { status: "refused", code: error.code, sessionId: null };
       return { status: "refused", code: "error", sessionId: null };
     }
   }

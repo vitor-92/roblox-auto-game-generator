@@ -10,6 +10,7 @@ import type { Autonomy } from "./autonomy.js";
 import { TelemetryError, type Telemetry } from "./telemetry.js";
 import { installTelemetry } from "./kit.js";
 import { deleteAccount, exportAccount } from "./lifecycle.js";
+import { PlanError, type Entitlements } from "./plans.js";
 import { BillingError, verifySignature, type Billing, type Checkout, type Plan } from "./billing.js";
 
 export type BillingDeps = { billing: Billing; webhookSecret?: string; checkout: Checkout | null; prices: Record<string, Exclude<Plan, "free">> };
@@ -76,7 +77,7 @@ async function readJson(req: IncomingMessage, limit = MAX_BODY): Promise<Record<
   throw new HttpError(400, "bad_json", "the body must be a JSON object");
 }
 
-export type AppDeps = { version: string; db: Db | null; auth: Auth | null; bridges?: BridgeRegistry; manager?: SessionManager; autonomy?: Autonomy; telemetry?: Telemetry; notifier?: Notifier; billing?: BillingDeps };
+export type AppDeps = { version: string; db: Db | null; auth: Auth | null; bridges?: BridgeRegistry; manager?: SessionManager; autonomy?: Autonomy; telemetry?: Telemetry; notifier?: Notifier; billing?: BillingDeps; entitlements?: Entitlements };
 
 const SESSION_STATUS: Record<SessionError["code"], number> = {
   app_not_connected: 409,
@@ -96,7 +97,7 @@ const SESSION_STATUS: Record<SessionError["code"], number> = {
   not_roblox_project: 422,
 };
 
-export function app({ version, db, auth, bridges, manager, autonomy, telemetry, notifier, billing }: AppDeps): RequestListener {
+export function app({ version, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements }: AppDeps): RequestListener {
   return (req, res) => {
     void handle(req, res).catch((error: unknown) => {
       if (error instanceof AuthError) return send(res, AUTH_STATUS[error.code], { error: error.code, message: error.message });
@@ -104,6 +105,7 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
       if (error instanceof HttpError) return send(res, error.status, { error: error.code, message: error.message });
       if (error instanceof TelemetryError) return send(res, error.status, { error: error.code, message: error.message });
       if (error instanceof BillingError) return send(res, error.status, { error: error.code, message: error.message });
+      if (error instanceof PlanError) return send(res, 402, { error: error.code, feature: error.feature, needed: error.needed, message: error.message });
       console.error("request failed", req.method, req.url, brief(error));
       send(res, 500, { error: "internal", message: "something went wrong" });
     });
@@ -189,6 +191,7 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
       const schedules = new ScheduleStore(db);
       if (route === "GET /schedules") return send(res, 200, { schedules: await schedules.list(principal.accountId) });
       if (route === "POST /schedules") {
+        await entitlements?.require(principal.accountId, "schedules");
         const input = validateSchedule(await readJson(req));
         if (typeof input === "string") throw new SessionError("invalid_schedule", input);
         return send(res, 201, { id: await schedules.save(principal, input) });
@@ -201,7 +204,7 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
     }
     if (route === "GET /billing" || route === "POST /billing/checkout") {
       if (!billing) throw new BillingError(503, "not_configured", "billing is not configured on this server");
-      if (route === "GET /billing") return send(res, 200, await billing.billing.access(principal.accountId));
+      if (route === "GET /billing") return send(res, 200, { ...(await billing.billing.access(principal.accountId)), ...(entitlements ? await entitlements.features(principal.accountId) : {}) });
       const body = await readJson(req);
       const priceId = Object.entries(billing.prices).find(([, plan]) => plan === body.plan)?.[0];
       if (!priceId) throw new BillingError(400, "invalid_plan", "choose creator, pro or studio");
@@ -217,7 +220,11 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
     if (url.pathname === "/telemetry" || url.pathname.startsWith("/telemetry/")) {
       if (!telemetry) throw new HttpError(503, "not_configured", "telemetry is not configured on this server");
       if (route === "GET /telemetry") return send(res, 200, { games: await telemetry.list(principal) });
-      if (route === "POST /telemetry") return send(res, 201, await telemetry.createToken(principal, await readJson(req)));
+      if (route === "POST /telemetry") {
+        const body = await readJson(req);
+        await entitlements?.requireGameSlot(principal.accountId, String(body.projectId ?? ""));
+        return send(res, 201, await telemetry.createToken(principal, body));
+      }
       const one = /^\/telemetry\/([0-9a-f-]{36})(\/days|\/summary)?$/.exec(url.pathname);
       if (one && req.method === "DELETE" && !one[2]) {
         await telemetry.revoke(principal, one[1]);
@@ -225,6 +232,7 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
       }
       const install = /^\/telemetry\/([0-9a-f-]{36})\/install$/.exec(url.pathname);
       if (install && req.method === "POST") {
+        await entitlements?.require(principal.accountId, "telemetry");
         const bridge = bridges?.device(principal.deviceId)?.bridge;
         if (!bridge) throw new HttpError(409, "app_not_connected", "this computer is not connected to DevLoop");
         const game = (await telemetry.list(principal)).find((g) => g.id === install[1] && !g.revoked);
@@ -236,6 +244,8 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
         return send(res, 200, result);
       }
       if (one && req.method === "GET" && one[2]) {
+        // Dashboards close with the subscription (the data waits 90 days).
+        await entitlements?.require(principal.accountId, "telemetry");
         const to = url.searchParams.get("to") ?? new Date().toISOString().slice(0, 10);
         const from = url.searchParams.get("from") ?? new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) throw new HttpError(400, "bad_range", "from and to must be YYYY-MM-DD");
@@ -246,7 +256,10 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
     if (url.pathname === "/autonomy" || url.pathname.startsWith("/autonomy/")) {
       if (!autonomy) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
       if (route === "GET /autonomy") return send(res, 200, { runs: await autonomy.list(principal) });
-      if (route === "POST /autonomy") return send(res, 201, { id: await autonomy.start(principal, await readJson(req)) });
+      if (route === "POST /autonomy") {
+        await entitlements?.require(principal.accountId, "autonomy");
+        return send(res, 201, { id: await autonomy.start(principal, await readJson(req)) });
+      }
       const stop = /^\/autonomy\/([0-9a-f-]{36})\/stop$/.exec(url.pathname);
       if (stop && req.method === "POST") {
         await autonomy.stop(principal, stop[1]);
