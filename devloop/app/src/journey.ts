@@ -1,0 +1,113 @@
+// Where a game is on its journey (idea, build, publish, launch, measure,
+// grow), worked out from what the core and the server already know. The
+// rules are a pure function so they can be tested; the hook gathers the facts.
+import { useCallback, useEffect, useState } from "react";
+import { core } from "./core";
+import type { MessageKey } from "./i18n";
+import { JOURNEY, type JourneyStep } from "./routes";
+
+export type Facts = {
+  /** Saved changes in the game's history. */
+  commits: number;
+  uncommitted: number;
+  /** Experience and place ids are set. */
+  ids: boolean;
+  /** A version went to Roblox from this computer. */
+  published: boolean;
+  page: boolean;
+  icon: boolean;
+  telemetry: "none" | "waiting" | "data";
+  schedules: number;
+  runs: number;
+  signedIn: boolean;
+  keySaved: boolean;
+};
+
+export type StepState = "done" | "next" | "todo";
+export type StepView = { step: JourneyStep; state: StepState; status: MessageKey };
+export type JourneyView = { steps: StepView[]; next: JourneyStep | null; done: number };
+
+const EMPTY: Facts = { commits: 0, uncommitted: 0, ids: false, published: false, page: false, icon: false, telemetry: "none", schedules: 0, runs: 0, signedIn: false, keySaved: false };
+
+/** One line on each step, and which one comes next. */
+export function journeyOf(facts: Facts): JourneyView {
+  const status: Record<JourneyStep, { done: boolean; key: MessageKey }> = {
+    idea: { done: true, key: "journey.idea.status.done" },
+    build: facts.commits >= 2 ? { done: true, key: "journey.build.status.done" } : { done: false, key: "journey.build.status.todo" },
+    publish:
+      facts.ids && (facts.published || facts.telemetry === "data")
+        ? { done: true, key: "journey.publish.status.done" }
+        : { done: false, key: !facts.keySaved ? "journey.publish.status.key" : facts.ids ? "journey.publish.status.ids" : "journey.publish.status.todo" },
+    launch: facts.page && facts.icon ? { done: true, key: "journey.launch.status.done" } : { done: false, key: facts.page ? "journey.launch.status.images" : "journey.launch.status.todo" },
+    metrics:
+      facts.telemetry === "data"
+        ? { done: true, key: "journey.metrics.status.done" }
+        : { done: false, key: facts.telemetry === "waiting" ? "journey.metrics.status.waiting" : "journey.metrics.status.todo" },
+    grow: facts.schedules > 0 || facts.runs > 0 ? { done: true, key: "journey.grow.status.done" } : { done: false, key: "journey.grow.status.todo" },
+  };
+  const next = JOURNEY.find((step) => !status[step].done) ?? null;
+  const steps = JOURNEY.map((step) => ({ step, state: status[step].done ? ("done" as const) : step === next ? ("next" as const) : ("todo" as const), status: status[step].key }));
+  return { steps, next, done: steps.filter((s) => s.state === "done").length };
+}
+
+const PUBLISHED_KEY = "pilotblox.published";
+
+function publishedHere(path: string): boolean {
+  try {
+    return Boolean((JSON.parse(localStorage.getItem(PUBLISHED_KEY) ?? "{}") as Record<string, number>)[path]);
+  } catch {
+    return false;
+  }
+}
+
+/** Remembers that this computer sent a version of the game to Roblox. */
+export function rememberPublished(path: string, version: number): void {
+  try {
+    const all = JSON.parse(localStorage.getItem(PUBLISHED_KEY) ?? "{}") as Record<string, number>;
+    localStorage.setItem(PUBLISHED_KEY, JSON.stringify({ ...all, [path]: version }));
+  } catch {
+    // storage unavailable: the journey shows the step as open
+  }
+}
+
+async function gather(path: string): Promise<Facts> {
+  // Each fact fails on its own: signed out, the server's answers are missing
+  // and those steps stay open.
+  const soft = <T>(call: Promise<T>, fallback: T) => call.catch(() => fallback);
+  const [history, changes, settings, launch, account, key, id, games, schedules, runs] = await Promise.all([
+    soft(core.history(path, 50), []),
+    soft(core.workingChanges(path), []),
+    soft(core.projectSettings(path), { universeId: null, placeId: null }),
+    soft(core.launchOverview(path), null),
+    soft(core.accountStatus(), null),
+    soft(core.keyStatus(), null),
+    soft(core.projectId(path), null),
+    soft(core.telemetryList(), { games: [] }),
+    soft(core.schedules(), { schedules: [] }),
+    soft(core.autonomyRuns(), { runs: [] }),
+  ]);
+  const game = games.games.find((g) => g.projectId === id && !g.revoked);
+  return {
+    commits: history.length,
+    uncommitted: changes.length,
+    ids: settings.universeId !== null && settings.placeId !== null,
+    published: publishedHere(path),
+    page: Boolean(launch?.page),
+    icon: Boolean(launch?.page?.icon),
+    telemetry: !game ? "none" : game.lastDay ? "data" : "waiting",
+    schedules: schedules.schedules.filter((s) => s.projectId === id && s.enabled).length,
+    runs: runs.runs.filter((r) => r.projectId === id).length,
+    signedIn: Boolean(account?.signedIn),
+    keySaved: Boolean(key?.saved),
+  };
+}
+
+/** The game's journey, reloaded when `reload` is called. */
+export function useJourney(path: string): { facts: Facts | null; journey: JourneyView | null; reload: () => void } {
+  const [facts, setFacts] = useState<Facts | null>(null);
+  const reload = useCallback(() => {
+    gather(path).then(setFacts, () => setFacts(EMPTY));
+  }, [path]);
+  useEffect(reload, [reload]);
+  return { facts, journey: facts ? journeyOf(facts) : null, reload };
+}

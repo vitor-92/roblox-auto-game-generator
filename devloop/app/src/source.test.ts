@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { parseRoute } from "./App";
+import { parseRoute, projectHref } from "./routes";
 import { asCoreError, errorKey, type Notice } from "./core";
 import { isMessageKey, translate } from "./i18n";
 import { noticeKey } from "./pages/Notifications";
@@ -32,13 +32,19 @@ describe("app source", () => {
 describe("routes", () => {
   it("parses project paths with any characters", () => {
     const path = "C:\\Users\\Ana Maria\\games\\fish #1";
-    expect(parseRoute(`#/project/${encodeURIComponent(path)}`)).toEqual({ page: "project", path });
-    expect(parseRoute("#/key")).toEqual({ page: "key" });
-    expect(parseRoute("#/account")).toEqual({ page: "account" });
+    expect(parseRoute(projectHref(path))).toEqual({ page: "project", path, stage: "overview" });
+    expect(parseRoute(projectHref(path, "launch"))).toEqual({ page: "project", path, stage: "launch" });
+    expect(parseRoute(`#/project/${encodeURIComponent(path)}/nonsense`)).toEqual({ page: "project", path, stage: "overview" });
+    expect(parseRoute("#/key")).toEqual({ page: "settings", tab: "key" });
+    expect(parseRoute("#/account")).toEqual({ page: "settings", tab: "account" });
+    expect(parseRoute("#/settings/appearance")).toEqual({ page: "settings", tab: "appearance" });
     expect(parseRoute("#/ideas")).toEqual({ page: "ideas" });
-    expect(parseRoute(`#/dashboard/${encodeURIComponent(path)}`)).toEqual({ page: "dashboard", path });
-    expect(parseRoute("")).toEqual({ page: "projects" });
-    expect(parseRoute("#/project/%E0%A4%A")).toEqual({ page: "projects" });
+    expect(parseRoute("#/new")).toEqual({ page: "home", create: true });
+    // Links from before the journey still open the right step.
+    expect(parseRoute(`#/dashboard/${encodeURIComponent(path)}`)).toEqual({ page: "project", path, stage: "metrics" });
+    expect(parseRoute(`#/launch/${encodeURIComponent(path)}`)).toEqual({ page: "project", path, stage: "launch" });
+    expect(parseRoute("")).toEqual({ page: "home" });
+    expect(parseRoute("#/project/%E0%A4%A")).toEqual({ page: "home" });
   });
 });
 

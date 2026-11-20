@@ -1,16 +1,15 @@
 import { invoke } from "@tauri-apps/api/core";
 import clsx from "clsx";
-import { Bell, Download, FolderGit2, Gamepad2, KeyRound, Lightbulb, Menu, Moon, Sun, UserRound, X, type LucideIcon } from "lucide-react";
+import { Bell, Download, Gamepad2, Home, Lightbulb, Menu, Moon, Plus, Settings, Sun, X, type LucideIcon } from "lucide-react";
 import logo from "../assets/logo.png";
 import { useEffect, useState, type ReactNode } from "react";
 import { core, type BridgeState, type ProjectRow } from "../core";
-import { LANGUAGE_NAMES, LANGUAGES, type Language } from "../i18n";
 import { useErrorText, useLanguage } from "../language";
 import { ApprovalDialog } from "./ApprovalDialog";
-import { projectHref } from "../pages/Projects";
+import { projectHref, settingsHref, type Route } from "../routes";
+import { useTheme } from "../theme";
 import { Button, Dot } from "../ui";
 
-export type Route = { page: "projects" } | { page: "project"; path: string } | { page: "key" } | { page: "account" } | { page: "ideas" } | { page: "notifications" } | { page: "dashboard"; path: string } | { page: "legal"; kind: "terms" | "privacy" } | { page: "launch"; path: string };
 
 type CoreInfo = { name: string; version: string };
 
@@ -61,33 +60,18 @@ function useBridgeState(): BridgeState | null {
   return state;
 }
 
-type Theme = "light" | "dark";
-
-function useTheme(): [Theme, () => void] {
-  const [theme, setTheme] = useState<Theme>(() => (document.documentElement.classList.contains("dark") ? "dark" : "light"));
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", theme === "dark");
-    try {
-      localStorage.setItem("pilotblox.theme", theme);
-    } catch {
-      // storage unavailable
-    }
-  }, [theme]);
-  return [theme, () => setTheme(theme === "dark" ? "light" : "dark")];
-}
-
 function NavItem({ href, icon: Icon, label, active, onClick, trailing }: { href: string; icon: LucideIcon; label: string; active: boolean; onClick: () => void; trailing?: ReactNode }) {
   return (
     <a
       href={href}
       onClick={onClick}
+      aria-current={active ? "page" : undefined}
       className={clsx(
-        "focus-ring flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm transition-colors",
-        active
-          ? "bg-zinc-100 font-medium text-zinc-900 dark:bg-zinc-800 dark:text-zinc-50"
-          : "text-zinc-600 hover:bg-zinc-100/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800/60 dark:hover:text-zinc-100",
+        "focus-ring relative flex items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm transition-colors focus-visible:ring-brand-yellow focus-visible:ring-offset-indigo-950",
+        active ? "bg-white/10 font-medium text-white" : "text-indigo-100/70 hover:bg-white/5 hover:text-white",
       )}
     >
+      {active && <span aria-hidden className="absolute inset-y-1.5 -left-3 w-1 rounded-r bg-brand-yellow" />}
       <span className="flex min-w-0 items-center gap-2.5">
         <Icon className="h-4 w-4 shrink-0" />
         <span className="truncate">{label}</span>
@@ -110,9 +94,9 @@ function useUpdate(): { version: string } | null {
 }
 
 export function Shell({ route, projects, children }: { route: Route; projects: ProjectRow[] | null; children: ReactNode }) {
-  const { t, language, setLanguage } = useLanguage();
+  const { t, language } = useLanguage();
   const errorText = useErrorText();
-  const [theme, toggleTheme] = useTheme();
+  const [theme, setTheme] = useTheme();
   const coreVersion = useCoreVersion();
   const bridge = useBridgeState();
   const unread = useUnread(bridge !== null && bridge.state !== "signed_out", route);
@@ -138,77 +122,73 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
 
+  const connection = bridge && (
+    <a href={settingsHref("account")} onClick={close} className="focus-ring flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-indigo-100/70 hover:text-white">
+      <Dot tone={bridge.state === "connected" ? "green" : bridge.state === "signed_out" ? "neutral" : "amber"} />
+      <span className="truncate">{bridge.state === "retrying" ? t("bridge.retrying", { seconds: bridge.wait_seconds }) : t(`bridge.${bridge.state}`)}</span>
+    </a>
+  );
+
   const sidebar = (
-    <div className="flex h-full flex-col">
-      <div className="flex h-14 items-center gap-2.5 px-4">
-        <img src={logo} alt="" className="h-9 w-9 shrink-0 rounded-lg bg-white p-0.5 ring-1 ring-zinc-200 dark:ring-0" draggable={false} />
-        <div className="leading-tight">
-          <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">PilotBlox</div>
-          <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
-            {coreVersion ? t("app.coreVersion", { version: coreVersion }) : t("app.coreUnavailable")}
-          </div>
-        </div>
-      </div>
-      <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
+    <div className="flex h-full flex-col bg-indigo-950 text-white">
+      <a href="#/" onClick={close} className="focus-ring flex h-16 items-center gap-3 px-4">
+        <img src={logo} alt="" className="h-9 w-9 shrink-0 rounded-lg bg-white p-0.5" draggable={false} />
+        <span className="text-base font-semibold tracking-tight">PilotBlox</span>
+      </a>
+      <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-3">
         <div className="space-y-0.5">
-          <NavItem href="#/" icon={FolderGit2} label={t("nav.projects")} active={route.page === "projects"} onClick={close} />
+          <NavItem href="#/" icon={Home} label={t("nav.home")} active={route.page === "home"} onClick={close} />
+          <NavItem href="#/ideas" icon={Lightbulb} label={t("nav.ideas")} active={route.page === "ideas"} onClick={close} />
+        </div>
+        <div className="space-y-0.5">
+          <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-indigo-200/50">{t("nav.games")}</p>
+          {projects?.map((project) => (
+            <NavItem
+              key={project.path}
+              href={projectHref(project.path)}
+              icon={Gamepad2}
+              label={project.name}
+              active={route.page === "project" && route.path === project.path}
+              onClick={close}
+              trailing={<Dot tone={!project.exists ? "red" : project.uncommitted > 0 ? "amber" : "green"} />}
+            />
+          ))}
+          <NavItem href="#/new" icon={Plus} label={t("projects.new")} active={false} onClick={close} />
+        </div>
+      </nav>
+      <div className="space-y-2 border-t border-white/10 p-3">
+        {update && (
+          <div className="space-y-1.5 rounded-lg bg-brand-yellow/15 p-2.5 text-sm ring-1 ring-brand-yellow/40">
+            <p className="font-medium text-white">{t("update.available", { version: update.version })}</p>
+            {updateError && <p className="text-xs text-red-300">{updateError}</p>}
+            <Button size="sm" variant="primary" icon={Download} disabled={installing} onClick={() => void install()}>
+              {installing ? t("update.installing") : t("update.install")}
+            </Button>
+          </div>
+        )}
+        <div className="space-y-0.5">
           <NavItem
             href="#/notifications"
             icon={Bell}
             label={t("nav.notifications")}
             active={route.page === "notifications"}
             onClick={close}
-            trailing={unread > 0 ? <span className="rounded-full bg-amber-500 px-1.5 text-[11px] font-semibold text-zinc-950">{unread}</span> : undefined}
+            trailing={unread > 0 ? <span className="rounded-full bg-brand-yellow px-1.5 text-[11px] font-semibold text-zinc-950">{unread}</span> : undefined}
           />
-          <NavItem href="#/ideas" icon={Lightbulb} label={t("nav.ideas")} active={route.page === "ideas"} onClick={close} />
-          <NavItem href="#/key" icon={KeyRound} label={t("nav.key")} active={route.page === "key"} onClick={close} />
-          <NavItem href="#/account" icon={UserRound} label={t("nav.account")} active={route.page === "account"} onClick={close} />
+          <NavItem href={settingsHref("account")} icon={Settings} label={t("nav.settings")} active={route.page === "settings"} onClick={close} />
         </div>
-        {projects && projects.length > 0 && (
-          <div className="space-y-0.5">
-            {projects.map((project) => (
-              <NavItem
-                key={project.path}
-                href={projectHref(project.path)}
-                icon={Gamepad2}
-                label={project.name}
-                active={(route.page === "project" || route.page === "dashboard" || route.page === "launch") && route.path === project.path}
-                onClick={close}
-                trailing={<Dot tone={!project.exists ? "red" : project.uncommitted > 0 ? "amber" : "green"} />}
-              />
-            ))}
-          </div>
-        )}
-      </nav>
-      <div className="space-y-2 border-t border-zinc-200 p-3 dark:border-zinc-800">
-        {bridge && (
-          <a href="#/account" className="focus-ring flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-zinc-600 dark:text-zinc-400">
-            <Dot tone={bridge.state === "connected" ? "green" : bridge.state === "signed_out" ? "neutral" : "amber"} />
-            {bridge.state === "retrying" ? t("bridge.retrying", { seconds: bridge.wait_seconds }) : t(`bridge.${bridge.state}`)}
-          </a>
-        )}
-        {update && (
-          <div className="mx-1 space-y-1.5 rounded-lg bg-brand-yellow/15 p-2.5 text-sm ring-1 ring-brand-yellow/50">
-            <p className="font-medium text-zinc-900 dark:text-zinc-100">{t("update.available", { version: update.version })}</p>
-            {updateError && <p className="text-xs text-red-600 dark:text-red-400">{updateError}</p>}
-            <Button size="sm" variant="primary" icon={Download} disabled={installing} onClick={() => void install()}>
-              {installing ? t("update.installing") : t("update.install")}
-            </Button>
-          </div>
-        )}
-        <label className="flex items-center justify-between gap-2 px-2.5 text-sm text-zinc-600 dark:text-zinc-400">
-          {t("app.language")}
-          <select className="input py-1" value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
-            {LANGUAGES.map((code) => (
-              <option key={code} value={code}>
-                {LANGUAGE_NAMES[code]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Button variant="ghost" className="w-full justify-start" icon={theme === "dark" ? Sun : Moon} onClick={toggleTheme}>
-          {theme === "dark" ? t("theme.light") : t("theme.dark")}
-        </Button>
+        <div className="flex items-center gap-1">
+          {connection}
+          <button
+            className="focus-ring ml-auto rounded-lg p-2 text-indigo-100/70 hover:bg-white/5 hover:text-white focus-visible:ring-brand-yellow focus-visible:ring-offset-indigo-950"
+            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            aria-label={theme === "dark" ? t("theme.light") : t("theme.dark")}
+            title={theme === "dark" ? t("theme.light") : t("theme.dark")}
+          >
+            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+        </div>
+        <p className="px-2.5 text-[11px] text-indigo-200/40">{coreVersion ? t("app.coreVersion", { version: coreVersion }) : t("app.coreUnavailable")}</p>
       </div>
     </div>
   );
@@ -216,19 +196,19 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
   return (
     <div className="min-h-screen">
       <ApprovalDialog />
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-zinc-200 bg-white lg:block dark:border-zinc-800 dark:bg-zinc-900">{sidebar}</aside>
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 lg:block">{sidebar}</aside>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-zinc-950/40 backdrop-blur-sm" onClick={close} />
-          <aside className="absolute inset-y-0 left-0 w-72 border-r border-zinc-200 bg-white shadow-xl dark:border-zinc-800 dark:bg-zinc-900">
-            <button className="focus-ring absolute right-3 top-3.5 rounded-lg p-1.5 text-zinc-500" onClick={close} aria-label={t("menu.close")}>
+          <aside className="absolute inset-y-0 left-0 w-72 shadow-xl">
+            <button className="focus-ring absolute right-3 top-4 z-10 rounded-lg p-1.5 text-indigo-100/70" onClick={close} aria-label={t("menu.close")}>
               <X className="h-5 w-5" />
             </button>
             {sidebar}
           </aside>
         </div>
       )}
-      <div className="lg:pl-64">
+      <div className="lg:pl-60">
         <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-zinc-200 bg-white/80 px-4 backdrop-blur sm:px-6 lg:hidden dark:border-zinc-800 dark:bg-zinc-950/80">
           <button className="focus-ring rounded-lg p-1.5 text-zinc-600 dark:text-zinc-300" onClick={() => setOpen(true)} aria-label={t("menu.open")}>
             <Menu className="h-5 w-5" />
@@ -236,7 +216,7 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
           <img src={logo} alt="" className="h-7 w-7 rounded-md bg-white p-0.5" draggable={false} />
           <span className="text-sm font-semibold">PilotBlox</span>
         </header>
-        <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">{children}</main>
+        <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-10">{children}</main>
       </div>
     </div>
   );

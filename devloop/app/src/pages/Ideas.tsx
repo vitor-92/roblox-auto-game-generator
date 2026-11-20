@@ -1,7 +1,8 @@
 import clsx from "clsx";
-import { Lightbulb, Loader2, Sparkles } from "lucide-react";
+import { Hammer, Lightbulb, Loader2, Sparkles } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { core, type GameIdea, type IdeaVerdict, type ScoredIdea } from "../core";
+import { offerIdea } from "../handoff";
 import { isMessageKey } from "../i18n";
 import { useErrorText, useLanguage } from "../language";
 import { Badge, Button, Card, CardBody, CardHeader, EmptyState, PageHeader, Skeleton, type Tone } from "../ui";
@@ -29,6 +30,11 @@ function ScoreBar({ score }: { score: number }) {
 
 function IdeaDetail({ idea }: { idea: ScoredIdea }) {
   const { t } = useLanguage();
+  // Step 1 hands over to step 2: the new game opens on Build with this request written.
+  const build = () => {
+    offerIdea(idea.idea.title, t("ideas.buildTask", { title: idea.idea.title, pitch: idea.idea.pitch, coreAction: idea.idea.coreAction, firstMinute: idea.idea.firstMinute, loop: idea.idea.loop }));
+    window.location.hash = "#/new";
+  };
   const label = (id: string, fallback: string) => {
     const key = `ideas.criterion.${id}`;
     return isMessageKey(key) ? t(key) : fallback;
@@ -47,7 +53,12 @@ function IdeaDetail({ idea }: { idea: ScoredIdea }) {
         }
       />
       <CardBody className="space-y-5">
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">{t(`ideas.verdictHint.${idea.verdict}`)}</p>
+        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-indigo-50 px-4 py-3 dark:bg-indigo-500/10">
+          <p className="min-w-0 flex-1 text-sm text-indigo-900 dark:text-indigo-100">{t(`ideas.verdictHint.${idea.verdict}`)}</p>
+          <Button variant="primary" icon={Hammer} onClick={build}>
+            {t("ideas.build")}
+          </Button>
+        </div>
         <dl className="grid gap-4 sm:grid-cols-2">
           {SECTIONS.map((section) => (
             <div key={section}>
@@ -118,7 +129,7 @@ export function Ideas() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t("ideas.title")} description={t("ideas.subtitle")} />
+      <PageHeader eyebrow={t("journey.stepOf", { n: 1, total: 6 })} title={t("ideas.title")} description={t("ideas.subtitle")} />
       <Card>
         <CardBody>
           <form className="flex flex-col gap-2 sm:flex-row" onSubmit={generate}>
@@ -141,21 +152,25 @@ export function Ideas() {
           </EmptyState>
         </Card>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[18rem_1fr]">
+        <div className="grid gap-6 lg:grid-cols-[19rem_1fr]">
           <Card className="h-fit">
             <ul className="p-2">
               {ideas.map((idea) => (
                 <li key={idea.id}>
                   <button
                     className={clsx(
-                      "focus-ring flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm",
+                      "focus-ring flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm",
                       idea.id === selected ? "bg-zinc-100 dark:bg-zinc-800" : "hover:bg-zinc-50 dark:hover:bg-zinc-800/50",
                     )}
                     onClick={() => setSelected(idea.id)}
                   >
-                    <span className="min-w-0 flex-1 truncate font-medium text-zinc-800 dark:text-zinc-200">{idea.idea.title}</span>
-                    <span className="tabular-nums text-zinc-500">{idea.total}</span>
-                    <Badge tone={VERDICT_TONE[idea.verdict]}>{t(`ideas.verdict.${idea.verdict}`)}</Badge>
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-sm font-semibold tabular-nums text-zinc-900 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-100 dark:ring-zinc-700">{idea.total}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium text-zinc-800 dark:text-zinc-200">{idea.idea.title}</span>
+                      <span className="mt-0.5 block">
+                        <Badge tone={VERDICT_TONE[idea.verdict]}>{t(`ideas.verdict.${idea.verdict}`)}</Badge>
+                      </span>
+                    </span>
                   </button>
                 </li>
               ))}

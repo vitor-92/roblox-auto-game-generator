@@ -222,3 +222,37 @@ export function PageHeader({
     </div>
   );
 }
+
+const LINK_VARIANTS = {
+  primary: "bg-indigo-600 text-white shadow-sm hover:bg-indigo-500",
+  secondary: "border border-zinc-200 bg-white text-zinc-700 shadow-sm hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800",
+  ghost: "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800",
+};
+
+/** A link that looks like a button: for going to another screen. */
+export function LinkButton({ href, variant = "secondary", size = "md", icon: Icon, trailing: Trailing, className, children }: { href: string; variant?: keyof typeof LINK_VARIANTS; size?: "sm" | "md"; icon?: LucideIcon; trailing?: LucideIcon; className?: string; children: ReactNode }) {
+  return (
+    <a href={href} className={clsx("focus-ring inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-lg font-medium transition-colors", size === "sm" ? "h-8 px-2.5 text-xs" : "h-9 px-3.5 text-sm", LINK_VARIANTS[variant], className)}>
+      {Icon && <Icon className={size === "sm" ? "h-3.5 w-3.5" : "h-4 w-4"} />}
+      {children}
+      {Trailing && <Trailing className={size === "sm" ? "h-3.5 w-3.5" : "h-4 w-4"} />}
+    </a>
+  );
+}
+
+const CALLOUT_TONES = {
+  amber: "bg-amber-50 text-amber-900 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-100 dark:ring-amber-500/30",
+  red: "bg-rose-50 text-rose-900 ring-rose-200 dark:bg-rose-500/10 dark:text-rose-100 dark:ring-rose-500/30",
+  brand: "bg-indigo-50 text-indigo-900 ring-indigo-200 dark:bg-indigo-500/10 dark:text-indigo-100 dark:ring-indigo-500/30",
+};
+
+/** One thing the creator has to know or do before the rest of the screen works. */
+export function Callout({ tone = "brand", icon: Icon, action, children }: { tone?: keyof typeof CALLOUT_TONES; icon?: LucideIcon; action?: ReactNode; children: ReactNode }) {
+  return (
+    <div className={clsx("flex flex-wrap items-center gap-3 rounded-xl px-4 py-3 text-sm ring-1 ring-inset", CALLOUT_TONES[tone])}>
+      {Icon && <Icon className="h-4 w-4 shrink-0" />}
+      <div className="min-w-0 flex-1">{children}</div>
+      {action && <div className="shrink-0">{action}</div>}
+    </div>
+  );
+}

@@ -1,10 +1,9 @@
-import { ArrowLeft, BarChart3 } from "lucide-react";
+import { BarChart3 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { core, type DaySummary, type MetricsSummary, type TelemetryGame } from "../core";
 import { useErrorText, useLanguage } from "../language";
-import { Card, CardBody, CardHeader, EmptyState, PageHeader, Progress, Skeleton, Stat } from "../ui";
-import { projectHref } from "./Projects";
+import { Card, CardBody, CardHeader, EmptyState, Progress, Skeleton, Stat } from "../ui";
 
 const percent = (v: number | null) => (v === null ? "—" : `${Math.round(v * 100)}%`);
 
@@ -21,8 +20,8 @@ function Chart({ days, pick, label, format }: { days: DaySummary[]; pick: (d: Da
           <AreaChart data={rows} margin={{ top: 4, right: 12, left: -12, bottom: 0 }}>
             <defs>
               <linearGradient id={`fill-${id}`} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#6366f1" stopOpacity={0.25} />
-                <stop offset="100%" stopColor="#6366f1" stopOpacity={0} />
+                <stop offset="0%" stopColor="#973eb2" stopOpacity={0.25} />
+                <stop offset="100%" stopColor="#973eb2" stopOpacity={0} />
               </linearGradient>
             </defs>
             <CartesianGrid strokeDasharray="3 3" stroke="currentColor" className="text-zinc-200 dark:text-zinc-800" vertical={false} />
@@ -32,7 +31,7 @@ function Chart({ days, pick, label, format }: { days: DaySummary[]; pick: (d: Da
               formatter={(value: number) => [format ? format(value) : value.toLocaleString(language), label]}
               contentStyle={{ borderRadius: 8, border: "1px solid #e4e4e7", fontSize: 12, color: "#18181b" }}
             />
-            <Area type="monotone" dataKey="value" stroke="#6366f1" strokeWidth={2} fill={`url(#fill-${id})`} />
+            <Area type="monotone" dataKey="value" stroke="#7a2896" strokeWidth={2} fill={`url(#fill-${id})`} isAnimationActive={false} />
           </AreaChart>
         </ResponsiveContainer>
       </div>
@@ -41,7 +40,7 @@ function Chart({ days, pick, label, format }: { days: DaySummary[]; pick: (d: Da
 }
 
 /** A game's dashboard, from the telemetry on PilotBlox's server (last 30 days). */
-export function Dashboard({ path, name }: { path: string; name: string }) {
+export function Dashboard({ path }: { path: string }) {
   const { t, language } = useLanguage();
   const errorText = useErrorText();
   const [game, setGame] = useState<TelemetryGame | null | undefined>(undefined);
@@ -63,25 +62,12 @@ export function Dashboard({ path, name }: { path: string; name: string }) {
   }, [path]);
 
   const n = (v: number) => v.toLocaleString(language);
-  const back = (
-    <a href={projectHref(path)} className="focus-ring inline-flex items-center gap-1 text-sm text-zinc-500 hover:text-zinc-800 dark:hover:text-zinc-200">
-      <ArrowLeft className="h-4 w-4" />
-      {name}
-    </a>
-  );
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow={back} title={t("dashboard.title", { name })} description={summary ? t("dashboard.range", { from: summary.from, to: summary.to }) : undefined} />
+      {summary && summary.days.length > 0 && <p className="text-sm text-zinc-500 dark:text-zinc-400">{t("dashboard.range", { from: summary.from, to: summary.to })}</p>}
       {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
       {game === undefined && !error && <Skeleton className="h-40" />}
-      {game === null && (
-        <Card>
-          <EmptyState icon={BarChart3} title={t("dashboard.off")}>
-            {t("dashboard.offHint")}
-          </EmptyState>
-        </Card>
-      )}
       {summary && summary.days.length === 0 && (
         <Card>
           <EmptyState icon={BarChart3} title={t("dashboard.empty")}>

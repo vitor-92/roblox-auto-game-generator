@@ -1,0 +1,275 @@
+// Demo data for looking at the interface in a browser, without the Rust core
+// or the server: `npm run dev`, then http://localhost:1420/?demo (or
+// ?demo=fresh for a first run; &lang=pt, &theme=dark). Loaded only by the dev
+// server (see main.tsx); it is not part of the app that ships.
+import type { CommitSummary, DaySummary, MetricsSummary, ScoredIdea, SessionProgress } from "../src/core";
+
+const query = new URLSearchParams(window.location.search);
+const fresh = query.get("demo") === "fresh";
+const lang = query.get("lang");
+const theme = query.get("theme");
+if (lang) localStorage.setItem("pilotblox.language", lang);
+if (theme) {
+  localStorage.setItem("pilotblox.theme", theme);
+  document.documentElement.classList.toggle("dark", theme === "dark");
+}
+
+const GAME = "C:\\Games\\pet-bakery-rush";
+const OTHER = "C:\\Games\\cloud-kingdom";
+const now = Math.floor(Date.now() / 1000);
+
+const commit = (n: number, summary: string, hoursAgo: number, author = "PilotBlox"): CommitSummary => ({
+  id: `${n}`.padStart(40, "a"),
+  short_id: `a${n}f3c2e`.slice(0, 7),
+  summary,
+  message: summary,
+  author,
+  time: now - hoursAgo * 3600,
+  parents: 1,
+});
+
+const HISTORY: CommitSummary[] = [
+  commit(9, "Daily order streak with a growing reward", 2),
+  commit(8, "Customers queue outside when the bakery is full", 9),
+  commit(7, "Fix: oven timer kept running after leaving the game", 26),
+  commit(6, "Pet helpers carry trays to the counter", 31),
+  commit(5, "Shop: three starter products and the receipt check", 50),
+  commit(4, "Telemetry kit installed", 52),
+  commit(3, "First playable: bake, serve, earn coins", 74),
+  commit(2, "Game plan and first-minute script", 80, "Ana"),
+  commit(1, "New game", 81, "Ana"),
+];
+
+const days: DaySummary[] = Array.from({ length: 30 }, (_, i) => {
+  const date = new Date(Date.now() - (29 - i) * 86_400_000).toISOString().slice(0, 10);
+  const wave = Math.sin(i / 3.2) * 0.12 + (i % 7 >= 5 ? 0.25 : 0);
+  const players = Math.round((180 + i * 34) * (1 + wave));
+  return {
+    day: date,
+    players,
+    newPlayers: Math.round(players * 0.46),
+    sessions: Math.round(players * 1.7),
+    sessionMinutes: Math.round((9.5 + i * 0.12 + wave * 4) * 10) / 10,
+    playersMax: Math.round(players / 9),
+    robux: Math.round(players * (1.1 + i * 0.03)),
+    errors: i === 21 ? 64 : Math.round(players * 0.012),
+    d1: i === 29 ? null : Math.round((0.21 + i * 0.003 + wave * 0.05) * 1000) / 1000,
+    d7: i > 22 ? null : Math.round((0.07 + i * 0.001) * 1000) / 1000,
+  };
+});
+const sum = (pick: (d: DaySummary) => number) => days.reduce((total, d) => total + pick(d), 0);
+
+const SUMMARY: MetricsSummary = {
+  from: days[0].day,
+  to: days[29].day,
+  days,
+  totals: { players: sum((d) => d.players), newPlayers: sum((d) => d.newPlayers), sessions: sum((d) => d.sessions), sessionMinutes: 11.8, robux: sum((d) => d.robux), errors: sum((d) => d.errors) },
+  retention: { d1: 0.274, d7: 0.091 },
+  funnels: [
+    {
+      name: "first_minute",
+      steps: [
+        { index: 1, step: "joined", count: 9120, ofFirst: 1 },
+        { index: 2, step: "baked_first_bread", count: 7480, ofFirst: 0.82 },
+        { index: 3, step: "served_first_customer", count: 6110, ofFirst: 0.67 },
+        { index: 4, step: "bought_first_upgrade", count: 3740, ofFirst: 0.41 },
+      ],
+    },
+  ],
+  robuxByProduct: [
+    { productId: "golden_oven", robux: 21840 },
+    { productId: "pet_helper_pack", robux: 14210 },
+    { productId: "coin_boost_2x", robux: 9630 },
+  ],
+  errorsByVersion: [
+    { version: "24", errors: 112 },
+    { version: "23", errors: 418 },
+  ],
+  topErrors: [
+    { message: "OvenService: attempt to index nil with 'timer'", count: 64 },
+    { message: "PetHelper: path blocked at counter", count: 31 },
+  ],
+  events: [],
+};
+
+const SESSIONS: SessionProgress[] = [
+  {
+    id: "s3",
+    task: "Add a daily order streak: serving 5 orders in a day grows a reward that resets if a day is missed.",
+    status: "done",
+    iterations: 14,
+    costUsd: 0.31,
+    chargedUsd: 0.41,
+    projectId: "p1",
+    createdAt: new Date(Date.now() - 2 * 3600_000).toISOString(),
+    finalText: "Done. The streak is saved per player, shows on the order board and pays 50 coins more each day, up to 7 days. Checks pass: build, format, lint and 23 tests. One change saved: \"Daily order streak with a growing reward\".",
+    steps: [
+      { tool: "read_file", path: "src/server/Orders.luau", ok: true },
+      { tool: "write_file", path: "src/shared/Streak.luau", ok: true },
+      { tool: "write_file", path: "src/server/Orders.luau", ok: true },
+      { tool: "write_file", path: "tests/Streak.spec.luau", ok: true },
+      { tool: "run_checks", ok: true },
+      { tool: "commit", ok: true },
+    ],
+  },
+  { id: "s2", task: "Customers should queue outside when all tables are taken.", status: "done", iterations: 9, costUsd: 0.22, chargedUsd: 0.29, projectId: "p1", createdAt: new Date(Date.now() - 9 * 3600_000).toISOString(), finalText: "", steps: [] },
+  { id: "s1", task: "The oven timer keeps running after a player leaves. Find and fix it.", status: "done", iterations: 6, costUsd: 0.12, chargedUsd: 0.16, projectId: "p1", createdAt: new Date(Date.now() - 26 * 3600_000).toISOString(), finalText: "", steps: [] },
+];
+
+const criterion = (id: string, label: string, score: number, reason: string) => ({ id, label, score, reason });
+const IDEAS: ScoredIdea[] = [
+  {
+    id: "i1",
+    total: 74,
+    verdict: "toy_test",
+    failedRequirements: [],
+    idea: {
+      title: "Lighthouse Rescue Crew",
+      pitch: "Run a lighthouse with friends: spot ships in the storm, guide them in and upgrade the lamp.",
+      coreAction: "Aim the lighthouse beam at a ship and hold it steady while the ship follows the light to the harbor.",
+      firstMinute: "A ship is already in trouble when you spawn. Grab the lamp, sweep the sea, bring the first ship in and get paid.",
+      loop: "Rescue ships, earn coins, upgrade the lamp and the harbor, unlock harder storms with bigger ships.",
+      comeBack: "A daily storm with a shared server goal, and a lighthouse that keeps earning while you are away.",
+      social: "Two players on one lamp steady the beam faster; a full server can save a cruise ship together.",
+      monetization: "Lamp skins, a second beam, storm passes. Nothing that sells the rescue itself.",
+      risks: "Aiming must feel good on phones; the storm has to stay readable at night.",
+    },
+    criteria: [
+      criterion("genre", "Genre and audience", 3, "Co-op simulators with a clear job keep growing with young players."),
+      criterion("core_action", "Core action", 3, "Aiming a beam is simple, visible and satisfying when the ship turns."),
+      criterion("first_minute", "First minute", 3, "The first rescue happens before any menu."),
+      criterion("empty_server", "Works on an empty server", 2, "Playable alone, but the big ships need friends."),
+      criterion("execution", "Execution risk", 2, "Water and night lighting need care on low-end phones."),
+    ],
+  },
+  {
+    id: "i2",
+    total: 61,
+    verdict: "revise",
+    failedRequirements: [],
+    idea: { title: "Mini Golf Builders", pitch: "Build a mini golf hole in two minutes, then everyone plays it.", coreAction: "", firstMinute: "", loop: "", comeBack: "", social: "", monetization: "", risks: "" },
+    criteria: [],
+  },
+  {
+    id: "i3",
+    total: 43,
+    verdict: "discard",
+    failedRequirements: [],
+    idea: { title: "Elevator Trivia", pitch: "Answer before the doors close.", coreAction: "", firstMinute: "", loop: "", comeBack: "", social: "", monetization: "", risks: "" },
+    criteria: [],
+  },
+];
+
+const iso = (hoursAgo: number) => new Date(Date.now() - hoursAgo * 3600_000).toISOString();
+
+const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
+  core_info: () => ({ name: "pilotblox", version: "0.1.0" }),
+  list_projects: () =>
+    fresh
+      ? []
+      : [
+          { name: "Pet Bakery Rush", path: GAME, exists: true, last_commit: HISTORY[0], uncommitted: 2 },
+          { name: "Cloud Kingdom", path: OTHER, exists: true, last_commit: commit(1, "New game", 30, "Ana"), uncommitted: 0 },
+        ],
+  project_history: (a) => (a.path === GAME ? HISTORY : [commit(1, "New game", 30, "Ana")]),
+  working_changes: (a) =>
+    a.path === GAME
+      ? [
+          { path: "src/client/OrderBoard.luau", kind: "modified" },
+          { path: "assets/thumbnail-2.png", kind: "added" },
+        ]
+      : [],
+  commit_diff: (a) => ({
+    commit: HISTORY.find((c) => c.id === a.id) ?? HISTORY[0],
+    files: [
+      {
+        path: "src/shared/Streak.luau",
+        old_path: null,
+        kind: "added",
+        additions: 12,
+        deletions: 0,
+        binary: false,
+        truncated: false,
+        patch: "@@ -0,0 +1,12 @@\n+local Streak = {}\n+\n+local MAX_DAYS = 7\n+local STEP = 50\n+\n+function Streak.reward(days: number): number\n+\treturn math.min(days, MAX_DAYS) * STEP\n+end\n+\n+function Streak.next(last: number, today: number, days: number): number\n+\treturn if today - last == 1 then days + 1 else 1\n+end",
+      },
+    ],
+  }),
+  run_checks: () => [
+    { kind: "build", outcome: "passed", millis: 840, summary: "place built", code: "build_ok", params: {}, diagnostics: [], output: "" },
+    { kind: "format", outcome: "passed", millis: 310, summary: "formatted", code: "format_ok", params: {}, diagnostics: [], output: "" },
+    { kind: "lint", outcome: "passed", millis: 520, summary: "no problems", code: "lint_clean", params: {}, diagnostics: [], output: "" },
+    { kind: "test", outcome: "passed", millis: 1930, summary: "23 passed, 0 failed", code: "tests_counts", params: { passed: "23", failed: "0" }, diagnostics: [], output: "" },
+  ],
+  project_settings: (a) => (a.path === GAME ? { universeId: 6841230951, placeId: 18764423107 } : { universeId: null, placeId: null }),
+  bridge_status: () => (fresh ? { state: "signed_out" } : { state: "connected", since: now - 4000 }),
+  pending_approval: () => null,
+  list_sessions: () => ({ sessions: fresh ? [] : SESSIONS }),
+  session_progress: (a) => SESSIONS.find((s) => s.id === a.id) ?? SESSIONS[0],
+  list_ideas: () => ({ ideas: fresh ? [] : IDEAS }),
+  usage: () => ({ limits: { sessionUsd: 2, dailyUsd: 10, monthlyUsd: 60 }, todayUsd: 0.86, monthUsd: 14.2, ranges: { sessionUsd: [0.5, 20], dailyUsd: [1, 100], monthlyUsd: [5, 1000] } }),
+  wallet: () => ({
+    enforced: true,
+    balanceUsd: 18.4,
+    estimateUsd: 0.45,
+    marginPercent: 30,
+    lots: [{ source: "topup", amountUsd: 20, remainingUsd: 13.4, expiresAt: iso(-24 * 300) }, { source: "bonus", amountUsd: 5, remainingUsd: 5, expiresAt: iso(-24 * 340) }],
+    entries: [
+      { kind: "charge", amountUsd: -0.41, balanceAfterUsd: 18.4, unpaidUsd: 0, sessionId: "s3", usage: "agent_turn", createdAt: iso(2) },
+      { kind: "charge", amountUsd: -0.29, balanceAfterUsd: 18.81, unpaidUsd: 0, sessionId: "s2", usage: "agent_turn", createdAt: iso(9) },
+      { kind: "topup", amountUsd: 20, balanceAfterUsd: 25, unpaidUsd: 0, sessionId: null, usage: null, createdAt: iso(90) },
+    ],
+    topUps: { configured: true, amountsUsd: [10, 20, 50], cap: { perTopUpUsd: 25, windowUsd: 50, usedUsd: 20, established: false }, auto: { enabled: false, thresholdUsd: 5, amountUsd: 20 }, blocked: false, frozen: false, recent: [] },
+  }),
+  license_status: () => (fresh ? { mode: "reader", plan: null, features: [], expiresAt: null, reason: "signed_out", offline: false } : { mode: "full", plan: "creator", features: ["agent"], expiresAt: now + 6 * 86400, reason: null, offline: false }),
+  launch_overview: (a) =>
+    a.path === GAME
+      ? {
+          universeId: 6841230951,
+          placeId: 18764423107,
+          products: [
+            { key: "golden_oven", name: "Golden Oven", price: 149, description: "Bakes twice as fast." },
+            { key: "pet_helper_pack", name: "Pet Helper Pack", price: 99, description: "Two extra pet helpers." },
+            { key: "coin_boost_2x", name: "2x Coins (30 min)", price: 49, description: "Double coins for half an hour." },
+          ],
+          productsProblem: null,
+          page: { name: "Pet Bakery Rush", description: "Bake, serve and grow the busiest pet bakery in town.", languages: ["pt", "es", "zh-cn"], icon: "assets/icon.png", thumbnails: [{ file: "assets/thumbnail-1.png", altText: "A busy bakery full of pets" }] },
+          pageProblem: null,
+          questionnaireAnswers: 0,
+          kit: [],
+        }
+      : { universeId: null, placeId: null, products: null, productsProblem: "missing", page: null, pageProblem: "missing", questionnaireAnswers: 0, kit: [] },
+  launch_image: () => Promise.reject({ code: "not_found", message: "demo" }),
+  ads_overview: () => ({ ceilingUsd: 10, campaigns: [{ id: "c1", name: "Launch week", status: "PAUSED", delivery_status: "NOT_SERVING", daily_budget_usd: 5 }], problem: null }),
+  check_update: () => null,
+  project_id: (a) => (a.path === GAME ? "p1" : "p2"),
+  schedules: () => ({ schedules: [] }),
+  autonomy_runs: () => ({ runs: [] }),
+  telemetry_list: () => ({ games: fresh ? [] : [{ id: "g1", projectId: "p1", name: "Pet Bakery Rush", tokenHint: "pbx_…4f2a", createdAt: iso(52), revoked: false, lastDay: days[29].day }] }),
+  telemetry_summary: () => SUMMARY,
+  telemetry_days: () => ({ days: [] }),
+  notifications: () => ({
+    unread: fresh ? 0 : 2,
+    notifications: fresh
+      ? []
+      : [
+          { id: "n1", kind: "published", title: "", body: "", params: { version: "24", live: false }, read: false, createdAt: iso(3) },
+          { id: "n2", kind: "errors_rising", title: "", body: "", params: { game: "Pet Bakery Rush", errors: 64, sessions: 1310, day: days[21].day, rate: "0.05", usual: "0.01" }, read: false, createdAt: iso(190) },
+        ],
+  }),
+  notifications_read: () => ({ unread: 0, notifications: [] }),
+  account_status: () => (fresh ? { signedIn: false, email: null, deviceId: null, devices: [] } : { signedIn: true, email: "ana@example.com", deviceId: "d1", devices: [{ id: "d1", name: "Windows PC", createdAt: iso(400), lastSeenAt: iso(0) }] }),
+  key_status: () => (fresh ? { saved: false, hint: null } : { saved: true, hint: "…k3Qz" }),
+  set_tray_labels: () => undefined,
+  set_agent_project: () => "p1",
+};
+
+localStorage.setItem("pilotblox.published", JSON.stringify({ [GAME]: 24 }));
+
+(window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
+  invoke: async (command: string, args: Record<string, unknown> = {}) => {
+    const answer = answers[command];
+    if (!answer) throw { code: "unknown", message: `demo: no answer for ${command}` };
+    return answer(args);
+  },
+  transformCallback: () => 0,
+};

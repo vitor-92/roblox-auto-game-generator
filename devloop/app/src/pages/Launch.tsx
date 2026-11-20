@@ -1,10 +1,11 @@
-import { ArrowLeft, Bot, ClipboardCopy, ExternalLink, Image as ImageIcon, Package, Rocket } from "lucide-react";
+import { Bot, ClipboardCopy, ExternalLink, Image as ImageIcon, Package, Rocket } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { core, type KitItem, type LaunchOverview, type ProductsPlan } from "../core";
 import type { MessageKey } from "../i18n";
 import { useErrorText, useLanguage } from "../language";
 import { AdsCard } from "../components/AdsCard";
-import { Badge, Button, Card, CardBody, CardHeader, PageHeader, Skeleton } from "../ui";
+import { projectHref } from "../routes";
+import { Badge, Button, Callout, Card, CardBody, CardHeader, LinkButton, Skeleton } from "../ui";
 
 /** Roblox's limits for the page text (what the kit warns about). */
 export const NAME_LIMIT = 50;
@@ -31,7 +32,7 @@ export const PREPARE_TASK =
   "Prepare this game's Roblox page for launch. Write page.json at the project root with: name (at most 50 characters), description (at most 1000 characters, what the game is and why it is fun), translations for pt, es and zh-cn (languageCode, name, description), icon and thumbnails (files under assets/, with altText) if images exist, and serverSize if the game design says it. If products.json is missing and the game sells developer products, write it from the code (key, name, price in Robux, description). Do not invent features the game does not have. Run the checks and update STATE.md.";
 
 /** The game's launch (F5.5): products, icon and thumbnails, and the copy-and-paste kit. */
-export function Launch({ path, name }: { path: string; name: string }) {
+export function Launch({ path }: { path: string }) {
   const { t } = useLanguage();
   const errorText = useErrorText();
   const [view, setView] = useState<LaunchOverview | null>(null);
@@ -47,7 +48,7 @@ export function Launch({ path, name }: { path: string; name: string }) {
     try {
       await core.setAgentProject(path);
       await core.startSession(PREPARE_TASK);
-      window.location.hash = `#/project/${encodeURIComponent(path)}`;
+      window.location.hash = projectHref(path, "build");
     } catch (reason) {
       setError(errorText(reason));
     }
@@ -55,22 +56,16 @@ export function Launch({ path, name }: { path: string; name: string }) {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        eyebrow={
-          <a href={`#/project/${encodeURIComponent(path)}`} className="focus-ring inline-flex items-center gap-1 rounded hover:text-zinc-900 dark:hover:text-zinc-100">
-            <ArrowLeft className="h-3.5 w-3.5" />
-            {name}
-          </a>
-        }
-        title={t("launch.title")}
-        description={t("launch.hint")}
-      />
       {error && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{error}</p>}
       {!view ? (
         !error && <Skeleton className="h-64" />
       ) : (
         <>
-          {(!view.universeId || !view.placeId) && <p className="rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200">{t("launch.noIds")}</p>}
+          {(!view.universeId || !view.placeId) && (
+            <Callout tone="amber" icon={Rocket} action={<LinkButton href={projectHref(path, "publish")}>{t("journey.publish.title")}</LinkButton>}>
+              {t("launch.noIds")}
+            </Callout>
+          )}
           <Card>
             <CardHeader title={t("launch.prepare.title")} description={t("launch.prepare.hint")} icon={Bot} />
             <CardBody className="flex flex-wrap items-center gap-3">

@@ -2,6 +2,7 @@ import clsx from "clsx";
 import { Bot, CheckCircle2, Loader2, Square, XCircle } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { core, type SessionProgress, type SessionStatus, type WalletSummary } from "../core";
+import { clearTask, pendingTask } from "../handoff";
 import { money } from "./LimitsCard";
 import { useErrorText, useLanguage } from "../language";
 import { Badge, Button, Card, CardBody, CardHeader, type Tone } from "../ui";
@@ -23,7 +24,9 @@ const OPEN: SessionStatus[] = ["queued", "running", "waiting_tool", "waiting_app
 export function AgentCard({ path, onFinished }: { path: string; onFinished: () => void }) {
   const { t } = useLanguage();
   const errorText = useErrorText();
-  const [task, setTask] = useState("");
+  // A game created from an idea arrives with its first request written.
+  const [task, setTask] = useState(() => pendingTask(path));
+  useEffect(clearTask, [path]);
   const [current, setCurrent] = useState<SessionProgress | null>(null);
   const [history, setHistory] = useState<SessionProgress[]>([]);
   const [error, setError] = useState<string | null>(null);

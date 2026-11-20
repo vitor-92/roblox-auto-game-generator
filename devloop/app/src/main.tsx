@@ -15,12 +15,22 @@ try {
   // storage unavailable: keep the default theme
 }
 
-const root = document.getElementById("root");
-if (!root) throw new Error("missing #root");
-createRoot(root).render(
-  <StrictMode>
-    <LanguageProvider>
-      <App />
-    </LanguageProvider>
-  </StrictMode>,
-);
+function start() {
+  const root = document.getElementById("root");
+  if (!root) throw new Error("missing #root");
+  createRoot(root).render(
+    <StrictMode>
+      <LanguageProvider>
+        <App />
+      </LanguageProvider>
+    </StrictMode>,
+  );
+}
+
+// "?demo" on the dev server shows the interface with sample data in a plain
+// browser (design work, screenshots). The shipped app never loads it.
+if (import.meta.env.DEV && new URLSearchParams(window.location.search).has("demo")) {
+  void import("../demo/mock").then(start);
+} else {
+  start();
+}

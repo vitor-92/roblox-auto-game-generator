@@ -2,7 +2,7 @@ import { CheckCircle2, KeyRound, ShieldCheck, Trash2, XCircle } from "lucide-rea
 import { useEffect, useState, type FormEvent } from "react";
 import { core, type KeyProblem, type KeyReport, type KeyStatus } from "../core";
 import { useErrorText, useLanguage } from "../language";
-import { Button, Card, CardBody, CardHeader, PageHeader } from "../ui";
+import { Button, Card, CardBody, CardHeader } from "../ui";
 
 function ProblemLine({ problem }: { problem: KeyProblem }) {
   const { t } = useLanguage();
@@ -61,8 +61,8 @@ export function KeySettings() {
   };
 
   return (
-    <div className="max-w-2xl space-y-6">
-      <PageHeader title={t("key.title")} description={t("key.subtitle")} />
+    <div className="space-y-6">
+      <p className="text-sm text-zinc-500 dark:text-zinc-400">{t("key.subtitle")}</p>
       <Card>
         <CardHeader
           title={status?.saved ? t("key.saved", { hint: status.hint ?? "" }) : t("key.none")}

@@ -2,7 +2,7 @@ import { LogOut, Mail, MonitorSmartphone, Trash2, UserRound } from "lucide-react
 import { useEffect, useState, type FormEvent } from "react";
 import { core, type AccountStatus } from "../core";
 import { useErrorText, useLanguage } from "../language";
-import { Badge, Button, Card, CardBody, CardHeader, PageHeader, Skeleton } from "../ui";
+import { Badge, Button, Card, CardBody, CardHeader, Skeleton } from "../ui";
 import { LimitsCard } from "../components/LimitsCard";
 import { DataCard } from "../components/DataCard";
 import { WalletCard } from "../components/WalletCard";
@@ -65,8 +65,7 @@ export function Account() {
   };
 
   return (
-    <div className="max-w-2xl space-y-6">
-      <PageHeader title={t("account.title")} description={t("account.subtitle")} />
+    <div className="space-y-6">
       {!status && !error && <Skeleton className="h-40" />}
       {error && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{error}</p>}
 
