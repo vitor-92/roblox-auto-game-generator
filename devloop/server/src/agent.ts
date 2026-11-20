@@ -21,6 +21,13 @@ export const DEFAULT_MODEL = "claude-opus-5-5";
 // `strict` keeps inputs schema-valid; the core validates them again anyway.
 export const TOOLS: Anthropic.Beta.BetaTool[] = [
   {
+    name: "game_metrics",
+    description:
+      "The game's numbers from DevLoop telemetry for the last 14 days: players, new players, sessions and their length, day-1 and day-7 retention, funnels, Robux by product, errors by version and the most common errors, with each one compared to the minimum and the goal. Use it before choosing a task and cite the numbers. Says when the game has no telemetry yet.",
+    strict: true,
+    input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
+  },
+  {
     name: "decline_request",
     description:
       "Use only when the creator's request is not about this Roblox game (for example a website, homework, an essay, or code for another program). DevLoop works only on Roblox games. Give the reason in one short sentence, then tell the creator, without doing the request.",
@@ -157,7 +164,7 @@ export const APPROVAL_TIMEOUT_MS = 16 * 60 * 1000;
 
 const TOOL_NAMES = new Set<string>(TOOLS.map((tool) => tool.name));
 /** Tools the server answers itself; they never reach the app. */
-const SERVER_TOOLS = new Set(["decline_request"]);
+const SERVER_TOOLS = new Set(["decline_request", "game_metrics"]);
 
 // Prototype system prompt. The product's real prompts and skills stay in
 // this server package and are never sent to the app.
@@ -263,6 +270,8 @@ export type SessionOptions = Omit<AgentOptions, "task"> & {
   beforeTurn?: () => Promise<string | null>;
   /** The model declined an off-topic request (counted per account, gap 2). */
   onDecline?: () => Promise<void>;
+  /** The game's metrics summary for the `game_metrics` tool (server side). */
+  metrics?: () => Promise<unknown>;
   /** Each model call's model, tokens and real cost (the usage ledger). */
   onUsage?: (usage: { model: string; tokens: Tokens; costUsd: number }) => Promise<void>;
   store: SessionStore;
@@ -331,6 +340,9 @@ export async function runSession(options: SessionOptions): Promise<AgentRun> {
         if (!result) {
           if (!TOOL_NAMES.has(use.name)) {
             result = { id: use.id, ok: false, error: { code: "unknown_tool", message: use.name } };
+          } else if (use.name === "game_metrics") {
+            const metrics = options.metrics ? await options.metrics() : { available: false, reason: "no telemetry for this session" };
+            result = { id: use.id, ok: true, output: metrics as Record<string, unknown> };
           } else if (SERVER_TOOLS.has(use.name)) {
             run.declined = true;
             await options.onDecline?.();
@@ -437,6 +449,6 @@ export async function runSession(options: SessionOptions): Promise<AgentRun> {
 }
 
 /** Runs one task with its state in memory (the local CLI, tests). */
-export async function runAgent(options: AgentOptions): Promise<AgentRun> {
+export async function runAgent(options: AgentOptions & Pick<SessionOptions, "guard" | "metrics" | "onDecline" | "beforeTurn" | "onUsage">): Promise<AgentRun> {
   return runSession({ ...options, store: new MemoryStore(options.task) });
 }

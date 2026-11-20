@@ -13,6 +13,7 @@ import { commitMessage, loadSkill } from "./skills.js";
 import { randomUUID } from "node:crypto";
 import { serverDetector, SessionGuard, stringsOf, type Leak } from "./guard.js";
 import { IdeaStore, languageOf, newIdea } from "./ideas.js";
+import { gameMetrics } from "./gamemetrics.js";
 import { ModelQueue, type QueueHooks } from "./queue.js";
 import { Usage, validateLimits } from "./usage.js";
 import { brief } from "./retention.js";
@@ -146,6 +147,7 @@ export class SessionManager {
     const entry = { deviceId, accountId, stop: false, done: Promise.resolve<AgentRun | undefined>(undefined) };
     entry.done = (async () => {
       const limits = await this.usage.limits(accountId);
+      const [own] = await this.options.db.query<{ project_id: string | null }>("SELECT project_id FROM agent_sessions WHERE id = $1", [id]);
       return runSession({
         store: this.sessions.store(id),
         bridge,
@@ -155,6 +157,7 @@ export class SessionManager {
         skill: loadSkill("cycle"),
         guard: new SessionGuard(serverDetector([SYSTEM]), (leak) => this.recordLeak(leak, { sessionId: id })),
         beforeTurn: () => this.usage.blocker(accountId),
+        metrics: () => gameMetrics(this.options.db, accountId, own?.project_id ?? null),
         onDecline: () => this.recordLeak({ kind: "off_topic", copiedWords: 0, where: "task" }, { sessionId: id }),
         onUsage: (usage) => this.usage.record(accountId, { sessionId: id, kind: "agent_turn", ...usage }),
       });

@@ -4,7 +4,7 @@ You run one work cycle on the creator's Roblox game. One cycle is one unit of wo
 
 ## 1. Read the state
 
-Start with `list_dir` on the project root. If the project has them, read `STATE.md` (current focus, task list, bugs, things waiting on the creator) and `PLAN.md` (the game's design and milestones). Read only the code the task touches; use `search_text` to find it instead of reading every file.
+Start with `list_dir` on the project root and `game_metrics` (the game's real numbers: players, retention, session length, funnels, Robux, errors, each against its minimum and goal). When there are numbers, let them pick the task (the weakest one below its minimum first, then errors that grow) and cite them in `STATE.md` and in your final reply; when there are none, say so and work from the plan. If the project has them, read `STATE.md` (current focus, task list, bugs, things waiting on the creator) and `PLAN.md` (the game's design and milestones). Read only the code the task touches; use `search_text` to find it instead of reading every file.
 
 ## 2. Choose the task
 
