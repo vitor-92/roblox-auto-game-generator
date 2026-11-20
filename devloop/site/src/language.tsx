@@ -41,7 +41,7 @@ export function useLanguage(): LanguageValue {
   return value;
 }
 
-const KNOWN = new Set(["invalid_email", "invalid_code", "too_many_codes", "rate_limited", "not_configured", "offline"]);
+const KNOWN = new Set(["terms_required", "invalid_email", "invalid_code", "too_many_codes", "rate_limited", "not_configured", "offline"]);
 
 /** An API error in the visitor's language. */
 export function useErrorText(): (reason: unknown) => string {

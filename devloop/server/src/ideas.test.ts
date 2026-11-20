@@ -70,7 +70,7 @@ describe("ideas over HTTP", () => {
     const post = async (path: string, body: unknown, token?: string) =>
       (await fetch(base + path, { method: "POST", headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) })).json() as Promise<Record<string, any>>;
     await post("/auth/start", { email: "idea@devloop.test" });
-    const me = await post("/auth/verify", { email: "idea@devloop.test", code: outbox[0], deviceName: "PC" });
+    const me = await post("/auth/verify", { email: "idea@devloop.test", code: outbox[0], deviceName: "PC", acceptTerms: true });
 
     const made = await post("/ideas", { theme: "kites", language: "pt" }, me.accessToken);
     expect(made).toMatchObject({ idea: { title: "Kite Clash" }, total: 75, verdict: "toy_test" });

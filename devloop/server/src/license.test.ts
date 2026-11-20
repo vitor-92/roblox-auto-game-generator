@@ -75,7 +75,7 @@ describe("license tokens", () => {
     expect((await http("POST", "/license")).status).toBe(401);
 
     await http("POST", "/auth/start", undefined, { email: "l@devloop.test" });
-    const me = (await http("POST", "/auth/verify", undefined, { email: "l@devloop.test", code: outbox.at(-1), deviceName: "PC", machine: "b".repeat(64) })).body;
+    const me = (await http("POST", "/auth/verify", undefined, { email: "l@devloop.test", code: outbox.at(-1), deviceName: "PC", acceptTerms: true, machine: "b".repeat(64) })).body;
     const free = (await http("POST", "/license", me.accessToken)).body;
     const payload = verifyLicense(keys, free.token)!;
     expect(payload).toMatchObject({ v: 1, dev: me.deviceId, mach: "b".repeat(64), plan: "free", features: [] });

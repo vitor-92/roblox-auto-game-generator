@@ -10,7 +10,7 @@ import { ApprovalDialog } from "./ApprovalDialog";
 import { projectHref } from "../pages/Projects";
 import { Button, Dot } from "../ui";
 
-export type Route = { page: "projects" } | { page: "project"; path: string } | { page: "key" } | { page: "account" } | { page: "ideas" } | { page: "notifications" } | { page: "dashboard"; path: string };
+export type Route = { page: "projects" } | { page: "project"; path: string } | { page: "key" } | { page: "account" } | { page: "ideas" } | { page: "notifications" } | { page: "dashboard"; path: string } | { page: "legal"; kind: "terms" | "privacy" };
 
 type CoreInfo = { name: string; version: string };
 

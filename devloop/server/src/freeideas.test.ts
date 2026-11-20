@@ -53,7 +53,7 @@ describe("free plan ideas (gap 3)", () => {
     };
     const signIn = async (email: string, machine: string) => {
       await post("/auth/start", { email });
-      return (await post("/auth/verify", { email, code: outbox.at(-1), deviceName: "PC", machine })).body.accessToken as string;
+      return (await post("/auth/verify", { email, code: outbox.at(-1), deviceName: "PC", acceptTerms: true, machine })).body.accessToken as string;
     };
     const HOME = "a".repeat(64);
 

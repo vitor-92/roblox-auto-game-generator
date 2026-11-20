@@ -3,6 +3,7 @@ import { core, type ProjectRow } from "./core";
 import { Shell, type Route } from "./layout/Shell";
 import { Account } from "./pages/Account";
 import { Ideas } from "./pages/Ideas";
+import { Legal } from "./pages/Legal";
 import { Notifications } from "./pages/Notifications";
 import { Dashboard } from "./pages/Dashboard";
 import { KeySettings } from "./pages/KeySettings";
@@ -19,6 +20,8 @@ export function parseRoute(hash: string): Route {
     }
   }
   if (hash.startsWith("#/key")) return { page: "key" };
+  if (hash.startsWith("#/legal/terms")) return { page: "legal", kind: "terms" };
+  if (hash.startsWith("#/legal/privacy")) return { page: "legal", kind: "privacy" };
   if (hash.startsWith("#/account")) return { page: "account" };
   if (hash.startsWith("#/ideas")) return { page: "ideas" };
   if (hash.startsWith("#/notifications")) return { page: "notifications" };
@@ -66,6 +69,8 @@ export function App() {
     page = <Account />;
   } else if (route.page === "ideas") {
     page = <Ideas />;
+  } else if (route.page === "legal") {
+    page = <Legal kind={route.kind} />;
   } else if (route.page === "notifications") {
     page = <Notifications />;
   } else if (route.page === "dashboard") {

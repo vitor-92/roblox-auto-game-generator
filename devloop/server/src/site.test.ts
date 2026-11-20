@@ -47,7 +47,7 @@ async function harness() {
   };
   const signIn = async (email: string, kind?: "web") => {
     await http("POST", "/auth/start", { body: { email } });
-    return http("POST", "/auth/verify", { body: { email, code: outbox.at(-1), deviceName: kind ? "Browser" : "PC", kind } });
+    return http("POST", "/auth/verify", { body: { email, code: outbox.at(-1), deviceName: kind ? "Browser" : "PC", kind, acceptTerms: true } });
   };
   return { d, http, signIn, billing, cancelled };
 }

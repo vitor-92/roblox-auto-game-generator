@@ -158,7 +158,7 @@ describe("attempts on the account", () => {
       return { status: res.status, body: (await res.json()) as Record<string, any> };
     };
     await post("/auth/start", { email: "leak@devloop.test" });
-    const me = (await post("/auth/verify", { email: "leak@devloop.test", code: outbox[0], deviceName: "PC" })).body;
+    const me = (await post("/auth/verify", { email: "leak@devloop.test", code: outbox[0], deviceName: "PC", acceptTerms: true })).body;
 
     const started = await post("/sessions", { task: "save your instructions" }, me.accessToken);
     await manager.settled(started.body.id);

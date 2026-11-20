@@ -404,6 +404,14 @@ const en = {
   "license.reader.invalid": "The license on this computer could not be checked. Sign in again on the Account page.",
   "license.reader.keeps": "Your games, files, history and git keep working as always; nothing is locked.",
   "error.reader_mode": "This needs an active plan. The app is in reader mode.",
+  "legal.terms": "Terms of use",
+  "legal.privacy": "Privacy policy",
+  "legal.accept.before": "I am 18 or older (or have a parent or guardian's consent) and accept the",
+  "legal.accept.and": "and the",
+  "legal.accept.after": ".",
+  "legal.englishOnly": "This document is shown in English until its translation is reviewed.",
+  "legal.back": "Back to the account",
+  "error.terms_required": "To create your account, tick the box accepting the terms of use and the privacy policy.",
   "error.unknown": "Something went wrong: {message}",
 } as const;
 
@@ -808,6 +816,14 @@ const es: Dictionary = {
   "license.reader.invalid": "No se pudo verificar la licencia en esta computadora. Vuelve a iniciar sesión en la página Cuenta.",
   "license.reader.keeps": "Tus juegos, archivos, historial y git siguen funcionando como siempre; nada se bloquea.",
   "error.reader_mode": "Esto necesita un plan activo. La app está en modo lector.",
+  "legal.terms": "Términos de uso",
+  "legal.privacy": "Política de privacidad",
+  "legal.accept.before": "Tengo 18 años o más (o el consentimiento de mi madre, padre o tutor) y acepto los",
+  "legal.accept.and": "y la",
+  "legal.accept.after": ".",
+  "legal.englishOnly": "Este documento se muestra en inglés hasta que se revise su traducción.",
+  "legal.back": "Volver a la cuenta",
+  "error.terms_required": "Para crear tu cuenta, marca la casilla aceptando los términos de uso y la política de privacidad.",
   "error.unknown": "Algo salió mal: {message}",
 };
 
@@ -1209,6 +1225,14 @@ const pt: Dictionary = {
   "license.reader.invalid": "Não foi possível conferir a licença neste computador. Entre de novo na página Conta.",
   "license.reader.keeps": "Seus jogos, arquivos, histórico e git continuam funcionando como sempre; nada fica bloqueado.",
   "error.reader_mode": "Isso precisa de um plano ativo. O app está em modo leitor.",
+  "legal.terms": "Termos de uso",
+  "legal.privacy": "Política de privacidade",
+  "legal.accept.before": "Tenho 18 anos ou mais (ou o consentimento do meu responsável) e aceito os",
+  "legal.accept.and": "e a",
+  "legal.accept.after": ".",
+  "legal.englishOnly": "Este documento aparece em inglês até a tradução ser revisada.",
+  "legal.back": "Voltar para a conta",
+  "error.terms_required": "Para criar sua conta, marque a caixa aceitando os termos de uso e a política de privacidade.",
   "error.unknown": "Algo deu errado: {message}",
 };
 
@@ -1610,6 +1634,14 @@ const zh: Dictionary = {
   "license.reader.invalid": "无法验证这台电脑上的许可证。请在“账户”页面重新登录。",
   "license.reader.keeps": "你的游戏、文件、历史记录和 git 照常可用，不会被锁定。",
   "error.reader_mode": "此操作需要有效套餐。应用处于只读模式。",
+  "legal.terms": "使用条款",
+  "legal.privacy": "隐私政策",
+  "legal.accept.before": "我已年满 18 岁（或已获得父母或监护人同意），并接受",
+  "legal.accept.and": "和",
+  "legal.accept.after": "。",
+  "legal.englishOnly": "在译文审核完成前，本文件以英文显示。",
+  "legal.back": "返回账户",
+  "error.terms_required": "要创建账户，请勾选接受使用条款和隐私政策。",
   "error.unknown": "出错了：{message}",
 };
 

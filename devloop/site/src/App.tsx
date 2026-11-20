@@ -7,14 +7,15 @@ import { useLanguage } from "./language";
 import { Account } from "./pages/Account";
 import { Download } from "./pages/Download";
 import { Home } from "./pages/Home";
+import { Legal } from "./pages/Legal";
 import { Pricing } from "./pages/Pricing";
 import { SignIn } from "./pages/SignIn";
 
-export type Page = "home" | "pricing" | "download" | "signin" | "account";
+export type Page = "home" | "pricing" | "download" | "signin" | "account" | "terms" | "privacy";
 
 export function parsePage(hash: string): Page {
   const name = hash.replace(/^#\/?/, "").split(/[/?]/)[0];
-  return (["pricing", "download", "signin", "account"] as const).find((p) => p === name) ?? "home";
+  return (["pricing", "download", "signin", "account", "terms", "privacy"] as const).find((p) => p === name) ?? "home";
 }
 
 function usePage(): Page {
@@ -71,6 +72,8 @@ export function App() {
         {page === "download" && <Download />}
         {page === "signin" && <SignIn />}
         {page === "account" && <Account />}
+        {page === "terms" && <Legal kind="terms" />}
+        {page === "privacy" && <Legal kind="privacy" />}
       </main>
       <footer className="border-t border-zinc-200 dark:border-zinc-800">
         <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm text-zinc-500 sm:flex-row sm:items-center sm:px-6">
@@ -82,6 +85,12 @@ export function App() {
             ))}
           </div>
           <p className="sm:mr-auto">{t("footer.independent")}</p>
+          <a href="#/terms" className="hover:text-zinc-900 dark:hover:text-zinc-100">
+            {t("legal.terms")}
+          </a>
+          <a href="#/privacy" className="hover:text-zinc-900 dark:hover:text-zinc-100">
+            {t("legal.privacy")}
+          </a>
           <label className="flex items-center gap-2">
             {t("footer.language")}
             <select className="input py-1" value={language} onChange={(e) => setLanguage(e.target.value as Language)}>

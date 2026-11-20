@@ -92,7 +92,7 @@ describe("scheduler", () => {
       return { status: res.status, body: (await res.json()) as Record<string, any> };
     };
     await http("POST", "/auth/start", undefined, { email: "night@devloop.test" });
-    const me = (await http("POST", "/auth/verify", undefined, { email: "night@devloop.test", code: outbox[0], deviceName: "PC" })).body;
+    const me = (await http("POST", "/auth/verify", undefined, { email: "night@devloop.test", code: outbox[0], deviceName: "PC", acceptTerms: true })).body;
 
     const base_ = { projectName: "Bait Buddy", kind: "cycle", hour: 2, minute: 30, timezone: "America/Sao_Paulo" };
     expect((await http("POST", "/schedules", me.accessToken, { ...base_, projectId: "nope" })).body.error).toBe("invalid_schedule");

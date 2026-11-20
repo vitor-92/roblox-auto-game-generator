@@ -67,7 +67,7 @@ async function harness(model: CreateMessage, failures: number[] = [0]) {
     return { status: res.status, body: (await res.json()) as Record<string, any> };
   };
   await http("POST", "/auth/start", undefined, { email: "auto@devloop.test" });
-  const me = (await http("POST", "/auth/verify", undefined, { email: "auto@devloop.test", code: outbox[0], deviceName: "PC" })).body;
+  const me = (await http("POST", "/auth/verify", undefined, { email: "auto@devloop.test", code: outbox[0], deviceName: "PC", acceptTerms: true })).body;
   const run = async (maxCycles: number, projectId = PROJECT) => {
     const started = await http("POST", "/autonomy", me.accessToken, { projectId, projectName: "Fish", maxCycles });
     if (started.status === 201) await autonomy.settled(started.body.id);

@@ -16,6 +16,8 @@ export const MAX_CODES_PER_HOUR = 5;
 export const MAX_DEVICES = 3;
 /** Browsers signed in to the website at once; the oldest is signed out first. */
 export const MAX_WEB_SESSIONS = 3;
+/** The terms and privacy policy in force (same as LEGAL_VERSION in site/src/legal.ts). */
+export const TERMS_VERSION = "2026-11-20";
 
 export class AuthError extends Error {
   constructor(
@@ -26,6 +28,7 @@ export class AuthError extends Error {
       | "device_limit"
       | "invalid_token"
       | "invalid_device_name"
+      | "terms_required"
       | "not_found",
     message: string,
   ) {
@@ -81,7 +84,9 @@ export class Auth {
   }
 
   /** Step 2: the code signs in (creating the account the first time) and registers this device. */
-  async verify(rawEmail: unknown, rawCode: unknown, rawDeviceName: unknown, rawMachine?: unknown, rawKind?: unknown): Promise<Tokens> {
+  async verify(rawEmail: unknown, rawCode: unknown, rawDeviceName: unknown, rawMachine?: unknown, rawKind?: unknown, rawAcceptTerms?: unknown): Promise<Tokens> {
+    // Accepting the terms (18+, credits not refundable...) is required to create an account.
+    const acceptTerms = rawAcceptTerms === true;
     // The website signs in as a "web" device: not one of the 3 computers.
     const web = rawKind === "web";
     // A hash of the computer's own id (from the app), for the free plan's limit per computer.
@@ -105,14 +110,19 @@ export class Auth {
         await tx.query("UPDATE login_codes SET attempts = attempts + 1 WHERE id = $1", [pending.id]);
         return false;
       }
+      // A new account must accept the terms. Checked only after a right code (so it
+      // does not tell who has an account), and the code stays valid for the retry.
+      if (!acceptTerms && (await tx.query("SELECT 1 FROM accounts WHERE email = $1", [email])).length === 0) return "terms" as const;
       await tx.query("UPDATE login_codes SET used_at = $2 WHERE id = $1", [pending.id, now]);
       return true;
     });
+    if (accepted === "terms") throw new AuthError("terms_required", "accept the terms of use and the privacy policy to create an account");
     if (!accepted) throw new AuthError("invalid_code", "the code is wrong or expired; ask for a new one");
 
     return this.db.transaction(async (tx) => {
       await tx.query("INSERT INTO accounts (email) VALUES ($1) ON CONFLICT (email) DO NOTHING", [email]);
       const account = (await tx.query<{ id: string }>("SELECT id FROM accounts WHERE email = $1", [email]))[0];
+      if (acceptTerms) await tx.query("UPDATE accounts SET terms_version = $2, terms_accepted_at = $3 WHERE id = $1", [account.id, TERMS_VERSION, now]);
       if (web) {
         // Keep the newest web sessions: sign out the oldest beyond the limit.
         await tx.query(
@@ -171,13 +181,16 @@ export class Auth {
   }
 
   async me(principal: Principal) {
-    const account = (await this.db.query<{ email: string }>("SELECT email FROM accounts WHERE id = $1", [principal.accountId]))[0];
+    const account = (await this.db.query<{ email: string; terms_version: string | null }>("SELECT email, terms_version FROM accounts WHERE id = $1", [principal.accountId]))[0];
     const devices = await this.db.query<{ id: string; name: string; created_at: Date; last_seen_at: Date; kind: string }>(
       "SELECT id, name, created_at, last_seen_at, kind FROM devices WHERE account_id = $1 AND revoked_at IS NULL ORDER BY created_at",
       [principal.accountId],
     );
     return {
       email: account?.email ?? "",
+      // The terms this account accepted, and the ones in force (ask again when they differ).
+      termsVersion: account?.terms_version ?? null,
+      termsCurrent: TERMS_VERSION,
       deviceId: principal.deviceId,
       // The computers (the app lists these); browsers signed in to the website apart.
       devices: devices.filter((d) => d.kind === "app").map((d) => ({ id: d.id, name: d.name, createdAt: new Date(d.created_at).toISOString(), lastSeenAt: new Date(d.last_seen_at).toISOString() })),

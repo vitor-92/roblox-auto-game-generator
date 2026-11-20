@@ -64,7 +64,7 @@ describe("notices", () => {
       return { status: res.status, body: (await res.json()) as Record<string, any> };
     };
     await call("POST", "/auth/start", undefined, { email: "alerts@devloop.test" });
-    const me = (await call("POST", "/auth/verify", undefined, { email: "alerts@devloop.test", code: outbox[0], deviceName: "PC" })).body;
+    const me = (await call("POST", "/auth/verify", undefined, { email: "alerts@devloop.test", code: outbox[0], deviceName: "PC", acceptTerms: true })).body;
     expect((await call("GET", "/notifications", me.accessToken)).body).toEqual({ unread: 0, notifications: [] });
 
     const [account] = await db.query<{ id: string }>("SELECT id FROM accounts WHERE email = 'alerts@devloop.test'");
@@ -92,7 +92,7 @@ describe("notices", () => {
 
     // Another account sees none of them.
     await call("POST", "/auth/start", undefined, { email: "other@devloop.test" });
-    const other = (await call("POST", "/auth/verify", undefined, { email: "other@devloop.test", code: outbox.at(-1), deviceName: "PC" })).body;
+    const other = (await call("POST", "/auth/verify", undefined, { email: "other@devloop.test", code: outbox.at(-1), deviceName: "PC", acceptTerms: true })).body;
     expect((await call("GET", "/notifications", other.accessToken)).body.notifications).toEqual([]);
   });
 });

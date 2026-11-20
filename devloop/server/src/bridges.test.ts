@@ -50,7 +50,7 @@ async function post(path: string, body: unknown, token?: string) {
 
 async function signIn(email: string) {
   await post("/auth/start", { email });
-  return post("/auth/verify", { email, code: outbox.at(-1), deviceName: "PC" });
+  return post("/auth/verify", { email, code: outbox.at(-1), deviceName: "PC", acceptTerms: true });
 }
 
 /** Runs the Rust bridge with the token in its environment; resolves with its exit code. */

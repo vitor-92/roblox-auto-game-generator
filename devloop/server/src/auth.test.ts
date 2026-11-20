@@ -1,7 +1,9 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { Auth, MAX_DEVICES } from "./auth.js";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { Auth, MAX_DEVICES, TERMS_VERSION } from "./auth.js";
 import { migrate, type Db } from "./db.js";
 import { app } from "./http.js";
 import { testDb } from "./testdb.js";
@@ -42,7 +44,7 @@ async function call(method: string, path: string, body?: unknown, token?: string
 async function signIn(email: string, deviceName = "PC") {
   expect((await call("POST", "/auth/start", { email })).status).toBe(202);
   const code = outbox.at(-1)!.code;
-  return call("POST", "/auth/verify", { email, code, deviceName });
+  return call("POST", "/auth/verify", { email, code, deviceName, acceptTerms: true });
 }
 
 describe("accounts", () => {
@@ -60,22 +62,47 @@ describe("accounts", () => {
     expect(accounts[0].n).toBe(1);
   });
 
+  it("a new account must accept the terms; the code is not spent by the refusal", async () => {
+    await call("POST", "/auth/start", { email: "t@b.co" });
+    const code = outbox.at(-1)!.code;
+    // A wrong code answers "wrong code", not "terms": who has an account stays private.
+    const wrong = code === "000000" ? "111111" : "000000";
+    expect((await call("POST", "/auth/verify", { email: "t@b.co", code: wrong, deviceName: "PC" })).body.error).toBe("invalid_code");
+    expect(await call("POST", "/auth/verify", { email: "t@b.co", code, deviceName: "PC" })).toMatchObject({ status: 400, body: { error: "terms_required" } });
+    expect(await db.query("SELECT 1 FROM accounts WHERE email = 't@b.co'")).toHaveLength(0);
+    const ok = await call("POST", "/auth/verify", { email: "t@b.co", code, deviceName: "PC", acceptTerms: true });
+    expect(ok.status).toBe(200);
+    const [row] = await db.query<{ terms_version: string; terms_accepted_at: Date }>("SELECT terms_version, terms_accepted_at FROM accounts WHERE email = 't@b.co'");
+    expect(row.terms_version).toBe(TERMS_VERSION);
+    expect(row.terms_accepted_at).toBeTruthy();
+    const me = await call("GET", "/me", undefined, ok.body.accessToken);
+    expect(me.body).toMatchObject({ termsVersion: TERMS_VERSION, termsCurrent: TERMS_VERSION });
+    // An existing account signs in again without accepting again.
+    await call("POST", "/auth/start", { email: "t@b.co" });
+    expect((await call("POST", "/auth/verify", { email: "t@b.co", code: outbox.at(-1)!.code, deviceName: "Laptop" })).status).toBe(200);
+  });
+
+  it("the server's terms version is the site's", () => {
+    const legal = readFileSync(join(import.meta.dirname, "../../site/src/legal.ts"), "utf8");
+    expect(legal).toContain(`export const LEGAL_VERSION = "${TERMS_VERSION}";`);
+  });
+
   it("refuses wrong, reused, expired and brute-forced codes", async () => {
     await call("POST", "/auth/start", { email: "a@b.co" });
     const code = outbox[0].code;
     const wrong = code === "000000" ? "111111" : "000000";
-    expect((await call("POST", "/auth/verify", { email: "a@b.co", code: wrong, deviceName: "PC" })).status).toBe(401);
-    expect((await call("POST", "/auth/verify", { email: "a@b.co", code, deviceName: "PC" })).status).toBe(200);
-    expect((await call("POST", "/auth/verify", { email: "a@b.co", code, deviceName: "PC" })).status).toBe(401);
+    expect((await call("POST", "/auth/verify", { email: "a@b.co", code: wrong, deviceName: "PC", acceptTerms: true })).status).toBe(401);
+    expect((await call("POST", "/auth/verify", { email: "a@b.co", code, deviceName: "PC", acceptTerms: true })).status).toBe(200);
+    expect((await call("POST", "/auth/verify", { email: "a@b.co", code, deviceName: "PC", acceptTerms: true })).status).toBe(401);
 
     await call("POST", "/auth/start", { email: "a@b.co" });
     now = new Date(now.getTime() + 11 * 60_000);
-    expect((await call("POST", "/auth/verify", { email: "a@b.co", code: outbox.at(-1)!.code, deviceName: "PC" })).status).toBe(401);
+    expect((await call("POST", "/auth/verify", { email: "a@b.co", code: outbox.at(-1)!.code, deviceName: "PC", acceptTerms: true })).status).toBe(401);
 
     await call("POST", "/auth/start", { email: "a@b.co" });
     const fresh = outbox.at(-1)!.code;
-    for (let i = 0; i < 5; i++) await call("POST", "/auth/verify", { email: "a@b.co", code: fresh === "123456" ? "654321" : "123456", deviceName: "PC" });
-    expect((await call("POST", "/auth/verify", { email: "a@b.co", code: fresh, deviceName: "PC" })).status).toBe(401);
+    for (let i = 0; i < 5; i++) await call("POST", "/auth/verify", { email: "a@b.co", code: fresh === "123456" ? "654321" : "123456", deviceName: "PC", acceptTerms: true });
+    expect((await call("POST", "/auth/verify", { email: "a@b.co", code: fresh, deviceName: "PC", acceptTerms: true })).status).toBe(401);
   });
 
   it("limits codes per hour and checks input", async () => {

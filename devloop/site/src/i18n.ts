@@ -96,6 +96,13 @@ const en = {
   "error.rate_limited": "Too many tries. Wait a minute and try again.",
   "error.not_configured": "This is not open yet.",
   "error.offline": "Could not reach DevLoop. Check your connection.",
+  "legal.terms": "Terms of use",
+  "legal.privacy": "Privacy policy",
+  "legal.accept.before": "I am 18 or older (or have a parent or guardian's consent) and accept the",
+  "legal.accept.and": "and the",
+  "legal.accept.after": ".",
+  "legal.englishOnly": "This document is shown in English until its translation is reviewed.",
+  "error.terms_required": "To create your account, accept the terms of use and the privacy policy.",
   "error.unknown": "Something went wrong: {message}",
 };
 
@@ -195,6 +202,13 @@ const es: Dictionary = {
   "error.rate_limited": "Demasiados intentos. Espera un minuto e inténtalo de nuevo.",
   "error.not_configured": "Esto todavía no está abierto.",
   "error.offline": "No se pudo conectar con DevLoop. Revisa tu conexión.",
+  "legal.terms": "Términos de uso",
+  "legal.privacy": "Política de privacidad",
+  "legal.accept.before": "Tengo 18 años o más (o el consentimiento de mi madre, padre o tutor) y acepto los",
+  "legal.accept.and": "y la",
+  "legal.accept.after": ".",
+  "legal.englishOnly": "Este documento se muestra en inglés hasta que se revise su traducción.",
+  "error.terms_required": "Para crear tu cuenta, acepta los términos de uso y la política de privacidad.",
   "error.unknown": "Algo salió mal: {message}",
 };
 
@@ -291,6 +305,13 @@ const pt: Dictionary = {
   "error.rate_limited": "Tentativas demais. Espere um minuto e tente de novo.",
   "error.not_configured": "Isso ainda não está aberto.",
   "error.offline": "Não foi possível falar com o DevLoop. Confira sua conexão.",
+  "legal.terms": "Termos de uso",
+  "legal.privacy": "Política de privacidade",
+  "legal.accept.before": "Tenho 18 anos ou mais (ou o consentimento do meu responsável) e aceito os",
+  "legal.accept.and": "e a",
+  "legal.accept.after": ".",
+  "legal.englishOnly": "Este documento aparece em inglês até a tradução ser revisada.",
+  "error.terms_required": "Para criar sua conta, aceite os termos de uso e a política de privacidade.",
   "error.unknown": "Algo deu errado: {message}",
 };
 
@@ -387,6 +408,13 @@ const zh: Dictionary = {
   "error.rate_limited": "尝试次数过多。请一分钟后再试。",
   "error.not_configured": "此功能尚未开放。",
   "error.offline": "无法连接 DevLoop，请检查网络。",
+  "legal.terms": "使用条款",
+  "legal.privacy": "隐私政策",
+  "legal.accept.before": "我已年满 18 岁（或已获得父母或监护人同意），并接受",
+  "legal.accept.and": "和",
+  "legal.accept.after": "。",
+  "legal.englishOnly": "在译文审核完成前，本文件以英文显示。",
+  "error.terms_required": "要创建账户，请接受使用条款和隐私政策。",
   "error.unknown": "出错了：{message}",
 };
 

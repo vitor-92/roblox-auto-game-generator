@@ -8,6 +8,7 @@ export function SignIn() {
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState("");
+  const [accept, setAccept] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,7 +52,7 @@ export function SignIn() {
           <form
             className="space-y-3"
             onSubmit={run(async () => {
-              await api.verify(sentTo, code);
+              await api.verify(sentTo, code, accept);
               window.location.hash = "#/account";
             })}
           >
@@ -67,6 +68,20 @@ export function SignIn() {
                 value={code}
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
               />
+            </label>
+            <label className="flex items-start gap-2 text-sm text-zinc-700 dark:text-zinc-300">
+              <input type="checkbox" className="mt-0.5" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
+              <span>
+                {t("legal.accept.before")}{" "}
+                <a href="#/terms" target="_blank" className="text-indigo-600 underline dark:text-indigo-300">
+                  {t("legal.terms")}
+                </a>{" "}
+                {t("legal.accept.and")}{" "}
+                <a href="#/privacy" target="_blank" className="text-indigo-600 underline dark:text-indigo-300">
+                  {t("legal.privacy")}
+                </a>
+                {t("legal.accept.after")}
+              </span>
             </label>
             <div className="flex gap-3">
               <button type="submit" className="btn-primary" disabled={busy || code.length !== 6}>

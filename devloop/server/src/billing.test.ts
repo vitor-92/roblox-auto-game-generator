@@ -108,7 +108,7 @@ describe("subscription states", () => {
       return { status: res.status, body: (await res.json()) as Record<string, any> };
     };
     await call("POST", "/auth/start", {}, JSON.stringify({ email: "web@devloop.test" }));
-    const me = (await call("POST", "/auth/verify", {}, JSON.stringify({ email: "web@devloop.test", code: outbox[0], deviceName: "PC" }))).body;
+    const me = (await call("POST", "/auth/verify", {}, JSON.stringify({ email: "web@devloop.test", code: outbox[0], deviceName: "PC", acceptTerms: true }))).body;
     const [account] = await db.query<{ id: string }>("SELECT id FROM accounts WHERE email = 'web@devloop.test'");
     const auth_ = { authorization: `Bearer ${me.accessToken}` };
 

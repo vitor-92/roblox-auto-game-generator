@@ -88,8 +88,8 @@ export async function authed<T>(method: string, path: string, body?: unknown): P
 export const api = {
   waitlist: (email: string, language: string) => call<{ ok: true }>("POST", "/waitlist", { email, language }),
   startSignIn: (email: string) => call<{ ok: true }>("POST", "/auth/start", { email }),
-  async verify(email: string, code: string) {
-    keep(await call("POST", "/auth/verify", { email, code, deviceName: browserName(), kind: "web" }));
+  async verify(email: string, code: string, acceptTerms: boolean) {
+    keep(await call("POST", "/auth/verify", { email, code, deviceName: browserName(), kind: "web", acceptTerms }));
   },
   async signOut() {
     try {

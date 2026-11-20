@@ -33,7 +33,7 @@ describe("account data lifecycle (LGPD)", () => {
       return { status: res.status, body: (await res.json()) as Record<string, any> };
     };
     await call("POST", "/auth/start", undefined, { email: "life@devloop.test" });
-    const me = (await call("POST", "/auth/verify", undefined, { email: "life@devloop.test", code: outbox[0], deviceName: "PC" })).body;
+    const me = (await call("POST", "/auth/verify", undefined, { email: "life@devloop.test", code: outbox[0], deviceName: "PC", acceptTerms: true })).body;
     const [account] = await db.query<{ id: string }>("SELECT id FROM accounts WHERE email = 'life@devloop.test'");
 
     // Some data in most tables.

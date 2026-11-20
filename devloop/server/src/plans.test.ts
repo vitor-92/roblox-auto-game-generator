@@ -61,7 +61,7 @@ describe("checked on the server, plan by plan", () => {
     };
     const signIn = async (email: string) => {
       await fetch(`${base}/auth/start`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email }) });
-      const res = await fetch(`${base}/auth/verify`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, code: outbox.at(-1), deviceName: "PC" }) });
+      const res = await fetch(`${base}/auth/verify`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, code: outbox.at(-1), deviceName: "PC", acceptTerms: true }) });
       const me = (await res.json()) as { accessToken: string };
       const [account] = await db.query<{ id: string }>("SELECT id FROM accounts WHERE email = $1", [email]);
       return { token: me.accessToken, id: account.id };

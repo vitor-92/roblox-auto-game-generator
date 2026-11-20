@@ -56,7 +56,7 @@ async function harness(model: CreateMessage) {
     return { status: res.status, body: (await res.json()) as Record<string, any> };
   };
   await post("/auth/start", { email: "scope@devloop.test" });
-  const me = (await post("/auth/verify", { email: "scope@devloop.test", code: outbox[0], deviceName: "PC" })).body;
+  const me = (await post("/auth/verify", { email: "scope@devloop.test", code: outbox[0], deviceName: "PC", acceptTerms: true })).body;
   return { post, me, manager, calls, project };
 }
 

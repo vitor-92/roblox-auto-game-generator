@@ -102,7 +102,7 @@ async function harness(options: { script: CreateMessage; queue?: ModelQueue; max
   };
   const signIn = async (email: string) => {
     await http("POST", "/auth/start", undefined, { email });
-    const me = (await http("POST", "/auth/verify", undefined, { email, code: outbox.at(-1), deviceName: "PC" })).body;
+    const me = (await http("POST", "/auth/verify", undefined, { email, code: outbox.at(-1), deviceName: "PC", acceptTerms: true })).body;
     connected.add(me.deviceId);
     return me as { accessToken: string; deviceId: string; accountId?: string };
   };

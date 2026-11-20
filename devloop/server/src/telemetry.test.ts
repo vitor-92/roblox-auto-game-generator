@@ -77,7 +77,7 @@ describe("ingest over HTTP", () => {
     };
     const signIn = async (email: string) => {
       await call("POST", "/auth/start", {}, { email });
-      return (await call("POST", "/auth/verify", {}, { email, code: outbox.at(-1), deviceName: "PC" })).body.accessToken as string;
+      return (await call("POST", "/auth/verify", {}, { email, code: outbox.at(-1), deviceName: "PC", acceptTerms: true })).body.accessToken as string;
     };
     const owner = await signIn("game@devloop.test");
     const made = (await call("POST", "/telemetry", { authorization: `Bearer ${owner}` }, { projectId: PROJECT, name: "Fish" })).body;

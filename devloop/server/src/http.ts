@@ -38,6 +38,7 @@ class HttpError extends Error {
 const AUTH_STATUS: Record<AuthError["code"], number> = {
   invalid_email: 400,
   invalid_device_name: 400,
+  terms_required: 400,
   invalid_code: 401,
   invalid_token: 401,
   too_many_codes: 429,
@@ -189,7 +190,7 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
     }
     if (route === "POST /auth/verify") {
       const body = await readJson(req);
-      return send(res, 200, await auth.verify(body.email, body.code, body.deviceName, body.machine, body.kind));
+      return send(res, 200, await auth.verify(body.email, body.code, body.deviceName, body.machine, body.kind, body.acceptTerms));
     }
     if (route === "POST /auth/refresh") {
       const body = await readJson(req);

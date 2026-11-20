@@ -187,12 +187,13 @@ impl Account {
         email: &str,
         code: &str,
         device_name: &str,
+        accept_terms: bool,
     ) -> Result<AccountStatus, CommandError> {
         let answer = self.call(
             transport,
             Method::Post,
             "/auth/verify",
-            Some(serde_json::json!({ "email": email, "code": code, "deviceName": device_name, "machine": machine_hash() })),
+            Some(serde_json::json!({ "email": email, "code": code, "deviceName": device_name, "machine": machine_hash(), "acceptTerms": accept_terms })),
             None,
         )?;
         let tokens: Tokens = serde_json::from_value(answer).map_err(|_| {
@@ -484,7 +485,7 @@ mod tests {
 
         account.start(&server, "ana@x.io").unwrap();
         let status = account
-            .verify(&server, &vault, "ana@x.io", "123456", "PC")
+            .verify(&server, &vault, "ana@x.io", "123456", "PC", true)
             .unwrap();
         assert!(status.signed_in);
         assert_eq!(status.email.as_deref(), Some("ana@x.io"));
@@ -504,7 +505,7 @@ mod tests {
         let server = FakeServer::new();
         let vault = Vault::new(MemoryStore::default());
         Account::new("https://devloop.test")
-            .verify(&server, &vault, "ana@x.io", "123456", "PC")
+            .verify(&server, &vault, "ana@x.io", "123456", "PC", true)
             .unwrap();
 
         // Fresh Account (app restarted): no access token in memory yet.
@@ -544,7 +545,7 @@ mod tests {
         let vault = Vault::new(MemoryStore::default());
         let account = Account::new("https://devloop.test");
         account
-            .verify(&server, &vault, "ana@x.io", "123456", "PC")
+            .verify(&server, &vault, "ana@x.io", "123456", "PC", true)
             .unwrap();
         assert_eq!(
             account

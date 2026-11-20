@@ -182,7 +182,7 @@ describe("wallet in sessions", () => {
       return { status: res.status, body: (await res.json()) as Record<string, any> };
     };
     await http("POST", "/auth/start", undefined, { email: "s@devloop.test" });
-    const me = (await http("POST", "/auth/verify", undefined, { email: "s@devloop.test", code: outbox.at(-1), deviceName: "PC" })).body;
+    const me = (await http("POST", "/auth/verify", undefined, { email: "s@devloop.test", code: outbox.at(-1), deviceName: "PC", acceptTerms: true })).body;
     connected.add(me.deviceId);
     const [account] = await d.query<{ id: string }>("SELECT id FROM accounts WHERE email = 's@devloop.test'");
 

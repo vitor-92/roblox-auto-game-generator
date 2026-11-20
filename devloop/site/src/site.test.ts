@@ -31,3 +31,22 @@ describe("site", () => {
     for (const plan of PLANS) for (let i = 1; i <= plan.features; i++) expect(MESSAGES.en).toHaveProperty(`pricing.${plan.id}.${i}`);
   });
 });
+
+describe("legal documents", () => {
+  it("terms and privacy in English and Portuguese, other languages fall back to English", async () => {
+    const { legalDoc, LEGAL_VERSION } = await import("./legal");
+    expect(LEGAL_VERSION).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    for (const kind of ["terms", "privacy"] as const) {
+      const en = legalDoc(kind, "en");
+      const pt = legalDoc(kind, "pt");
+      expect(en.fallback).toBe(false);
+      expect(pt.fallback).toBe(false);
+      expect(pt.doc.sections).toHaveLength(en.doc.sections.length);
+      expect(legalDoc(kind, "zh")).toEqual({ doc: en.doc, fallback: true });
+      for (const section of [...en.doc.sections, ...pt.doc.sections]) expect(section.body.join("").length).toBeGreaterThan(20);
+    }
+    // What the product decisions require the terms to say.
+    const terms = JSON.stringify(legalDoc("terms", "en").doc);
+    for (const must of ["18 years", "not refundable", "12 months", "Paddle", "not affiliated", "our AI provider"]) expect(terms).toContain(must);
+  });
+});

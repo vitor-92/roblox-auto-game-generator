@@ -131,8 +131,15 @@ fn sign_in_verify(
     email: String,
     code: String,
     device_name: String,
+    accept_terms: bool,
 ) -> Answer<account::AccountStatus> {
-    app.sign_in_verify(&UreqTransport::new(), &email, &code, &device_name)
+    app.sign_in_verify(
+        &UreqTransport::new(),
+        &email,
+        &code,
+        &device_name,
+        accept_terms,
+    )
 }
 
 #[tauri::command(async)]

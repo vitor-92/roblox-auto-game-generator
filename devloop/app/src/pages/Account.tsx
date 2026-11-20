@@ -23,6 +23,7 @@ export function Account() {
   const [deviceName, setDeviceName] = useState(defaultDeviceName);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [accept, setAccept] = useState(false);
 
   // Signing in or out changes the license (reader mode without a plan).
   useEffect(() => {
@@ -58,7 +59,7 @@ export function Account() {
   const verify = (event: FormEvent) => {
     event.preventDefault();
     void run(async () => {
-      setStatus(await core.signInVerify(sentTo ?? email, code, deviceName));
+      setStatus(await core.signInVerify(sentTo ?? email, code, deviceName, accept));
       setSentTo(null);
     });
   };
@@ -100,6 +101,20 @@ export function Account() {
                 <label className="block">
                   <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t("account.deviceName")}</span>
                   <input className="input mt-1 w-full" maxLength={80} value={deviceName} onChange={(e) => setDeviceName(e.target.value)} />
+                </label>
+                <label className="flex items-start gap-2 text-sm text-zinc-700 dark:text-zinc-300">
+                  <input type="checkbox" className="mt-0.5" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
+                  <span>
+                    {t("legal.accept.before")}{" "}
+                    <a href="#/legal/terms" className="text-indigo-600 underline dark:text-indigo-300">
+                      {t("legal.terms")}
+                    </a>{" "}
+                    {t("legal.accept.and")}{" "}
+                    <a href="#/legal/privacy" className="text-indigo-600 underline dark:text-indigo-300">
+                      {t("legal.privacy")}
+                    </a>
+                    {t("legal.accept.after")}
+                  </span>
                 </label>
                 <div className="flex gap-2">
                   <Button type="submit" variant="primary" disabled={busy || code.length !== 6 || !deviceName.trim()}>

@@ -687,9 +687,16 @@ impl<S: SecretStore> Backend<S> {
         email: &str,
         code: &str,
         device_name: &str,
+        accept_terms: bool,
     ) -> Result<crate::account::AccountStatus> {
-        self.account
-            .verify(transport, &self.vault, email, code, device_name)
+        self.account.verify(
+            transport,
+            &self.vault,
+            email,
+            code,
+            device_name,
+            accept_terms,
+        )
     }
 
     /// Chooses the project the agent's tools act on; it must be in the list.

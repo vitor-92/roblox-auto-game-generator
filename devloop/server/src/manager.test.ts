@@ -67,7 +67,7 @@ async function http(method: string, path: string, token?: string, body?: unknown
 
 async function signIn(email: string) {
   await http("POST", "/auth/start", undefined, { email });
-  return (await http("POST", "/auth/verify", undefined, { email, code: outbox.at(-1), deviceName: "PC" })).body;
+  return (await http("POST", "/auth/verify", undefined, { email, code: outbox.at(-1), deviceName: "PC", acceptTerms: true })).body;
 }
 
 describe("agent sessions over HTTP", () => {
