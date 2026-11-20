@@ -4,7 +4,7 @@ Plano do produto: `platform/DESKTOP.md` (arquitetura, segurança, preço, fases,
 
 ## Foco atual
 
-Fase 0, protótipos. Nada construído ainda. Código do produto fica em `devloop/` (`app/` Tauri, `core/` crates Rust, `server/` TypeScript, `site/`).
+Fase 0, protótipos: feita em 2026-11-20, exceto F0.4b (rodada real do agente, espera a chave da Anthropic e o aval de gasto). Próximo: fase 0.5 (V1 a V3) em paralelo com a fase 1. Código do produto fica em `devloop/` (`app/` Tauri, `core/` crates Rust, `server/` TypeScript, `site/`).
 
 ## Tarefas
 
@@ -21,7 +21,7 @@ Fase 0, protótipos. Nada construído ainda. Código do produto fica em `devloop
 - [ ] F0.4 Loop do agente de ponta a ponta com uma ferramenta: o servidor chama a API do Claude com as ferramentas remotas e completa uma tarefa pequena ("renomeie esta função") num projeto de teste. Pronto: a mudança aparece no arquivo e o custo em tokens é registrado. Precisa da chave de API da Anthropic do usuário no servidor (`ANTHROPIC_API_KEY`, nunca no app). Dividida em 2026-11-20:
   - [x] F0.4a Laço do agente (`server/src/agent.ts`) com modelo simulado e a ponte Rust de verdade. Conferido: um roteiro de modelo lê `src/Score.luau`, renomeia `addPoints` para `awardPoints` (a mudança aparece no arquivo), termina e soma tokens e custo; recusas do núcleo voltam ao modelo como erro; paradas por orçamento, limite de voltas, `max_tokens` e `refusal`; custo de turno servido por modelo de reserva cobrado pelo preço dele. 14 testes no servidor, `tsc` limpo.
   - [ ] F0.4b Rodada real: `npm run agent -- <pasta> "Rename X to Y in <arquivo>" 0.5` em `server/`, com `ANTHROPIC_API_KEY` no ambiente. Pronto: arquivo mudado e uma linha em `server/runs.jsonl` com tokens e custo. Espera a chave e o aval do usuário para gastar (limite padrão US$ 0,50 por rodada).
-- [ ] F0.5 Linux: `cargo tauri build` do F0.1 numa máquina ou contêiner Linux. Pronto: AppImage gerada e aberta (ou a limitação anotada, se só houver Windows para testar).
+- [x] F0.5 Linux: `cargo tauri build` do F0.1 numa máquina ou contêiner Linux. Pronto: AppImage gerada e aberta (ou a limitação anotada, se só houver Windows para testar). Feito em 2026-11-20 (Docker escolhido pelo usuário). Conferido: `linux/Dockerfile` (Debian 12, Rust, Node 22, bibliotecas do Tauri) gerou `DevLoop_0.1.0_amd64.AppImage` (93,7 MB) e `.deb` (2,1 MB) em `build/devloop-linux`; `cargo test -p devloop-core` no Linux passou 10 testes, incluindo o de link simbólico que sai da pasta (só roda no Unix); o AppImage abriu no Ubuntu 26.04 do WSL (WSLg) mostrando a visão geral, "Core 0.1.0" e o tema claro (captura conferida). Não conferido: uma máquina Linux de verdade com GPU, outras distribuições e o `.deb` instalado.
 
 ### Fase 0.5 — validação (2 a 4 ciclos, em paralelo)
 
@@ -86,6 +86,11 @@ Fase 0, protótipos. Nada construído ainda. Código do produto fica em `devloop
   - Paradas: `end_turn` (pronto), `max_tokens`, `refusal`, limite de voltas (20) e orçamento (US$ 1 por padrão, conferido antes de cada chamada, então pode passar do limite em no máximo uma volta).
   - Ferramenta com nome fora da lista não chega ao app; erro da ponte ou do núcleo volta ao modelo como `is_error`.
   - SDK `@anthropic-ai/sdk` 1.11.0 só no `server/`.
+- 2026-11-20, Linux (F0.5):
+  - Build em contêiner: `docker build -f linux/Dockerfile -t devloop-linux .` e `docker run --rm -v "<saída>:/out" devloop-linux` a partir de `devloop/` (cerca de 4 min de compilação de release; imagem de 3,7 GB). O `linuxdeploy` precisa de `APPIMAGE_EXTRACT_AND_RUN=1` porque o contêiner não tem FUSE.
+  - O AppImage não leva tudo: no Ubuntu mínimo do WSL faltou `libasound.so.2` (ALSA). Para o lançamento, ou o pacote passa a incluir a biblioteca, ou a página de download lista as dependências (`libasound2`, `libwebkit2gtk-4.1`); decidir na fase 5. Para testar sem sudo: `apt-get download libasound2t64`, `dpkg -x` numa pasta do usuário e `LD_LIBRARY_PATH`.
+  - Sem GPU (WSL), o WebKitGTK abre a janela em branco; com `WEBKIT_DISABLE_DMABUF_RENDERER=1` e `WEBKIT_DISABLE_COMPOSITING_MODE=1` a interface aparece. O app deve tentar isso sozinho quando o WebKit não conseguir criar a tela por GPU (anotar para a fase 5; muitos usuários de Linux em VM têm o mesmo problema).
+  - Os dados de exemplo e a CSP funcionaram iguais no Linux, sem mudança de código.
 - 2026-11-20, disco: a pasta `target` com debug completo de rojo, lune e tauri chegou a 13,5 GB e encheu o C:. O perfil `dev` agora usa `debug = "line-tables-only"` nos nossos crates e nenhuma informação de debug nas dependências: a mesma build ficou com 3 GB.
 
 ## Bugs
