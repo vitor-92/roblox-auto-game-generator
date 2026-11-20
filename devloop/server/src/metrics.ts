@@ -18,6 +18,8 @@ export type DaySummary = {
   d7: number | null;
 };
 
+export type VersionStats = { version: number; sessions: number; sessionMinutes: number | null; errors: number; errorsPerSession: number | null };
+
 export type Summary = {
   from: string;
   to: string;
@@ -28,6 +30,8 @@ export type Summary = {
   funnels: { name: string; steps: { index: number; step: string; count: number; ofFirst: number | null }[] }[];
   robuxByProduct: { productId: string; robux: number }[];
   errorsByVersion: { version: string; errors: number }[];
+  /** Sessions, playtime and errors per place version (kit counters *_v<version>). */
+  versions: VersionStats[];
   topErrors: { message: string; count: number }[];
   /** Custom events (everything the kit does not count by itself). */
   events: { name: string; count: number }[];
@@ -82,6 +86,8 @@ export function summarize(days: MetricDay[], from: string, to: string): Summary 
     const funnel = /^funnel__([a-z0-9_]+?)__(\d{2})_([a-z0-9_]+)$/.exec(key);
     const product = /^robux_p(\d+)$/.exec(key);
     const version = /^errors_v(\d+)$/.exec(key);
+    const perVersion = /^(sessions|session_seconds)_v(\d+)$/.exec(key);
+    if (perVersion) continue;
     if (funnel) {
       const steps = funnels.get(funnel[1]) ?? [];
       steps.push({ index: Number(funnel[2]), step: funnel[3], count });
@@ -114,7 +120,31 @@ export function summarize(days: MetricDay[], from: string, to: string): Summary 
     }),
     robuxByProduct: robuxByProduct.sort((a, b) => b.robux - a.robux),
     errorsByVersion: errorsByVersion.sort((a, b) => Number(b.version) - Number(a.version)),
+    versions: versionStats(counts),
     topErrors: [...messages].map(([message, count]) => ({ message, count })).sort((a, b) => b.count - a.count).slice(0, 10),
     events: events.sort((a, b) => b.count - a.count),
   };
+}
+
+/** Per-version numbers from the kit's sessions_v<n>, session_seconds_v<n> and errors_v<n>. */
+export function versionStats(counts: Map<string, number>): VersionStats[] {
+  const versions = new Set<number>();
+  for (const key of counts.keys()) {
+    const m = /^(?:sessions|session_seconds|errors)_v(\d+)$/.exec(key);
+    if (m) versions.add(Number(m[1]));
+  }
+  return [...versions]
+    .sort((a, b) => b - a)
+    .map((version) => {
+      const sessions = counts.get(`sessions_v${version}`) ?? 0;
+      const seconds = counts.get(`session_seconds_v${version}`);
+      const errors = counts.get(`errors_v${version}`) ?? 0;
+      return {
+        version,
+        sessions,
+        sessionMinutes: sessions > 0 && seconds !== undefined ? round(seconds / sessions / 60, 1) : null,
+        errors,
+        errorsPerSession: sessions > 0 ? round(errors / sessions) : null,
+      };
+    });
 }

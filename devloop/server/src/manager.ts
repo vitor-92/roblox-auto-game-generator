@@ -15,6 +15,7 @@ import { serverDetector, SessionGuard, stringsOf, type Leak } from "./guard.js";
 import { IdeaStore, languageOf, newIdea } from "./ideas.js";
 import { gameMetrics } from "./gamemetrics.js";
 import type { Notifier } from "./alerts.js";
+import type { LiveWatch } from "./watch.js";
 import { ModelQueue, type QueueHooks } from "./queue.js";
 import { Usage, validateLimits } from "./usage.js";
 import { brief } from "./retention.js";
@@ -55,6 +56,8 @@ export type ManagerOptions = {
   sessionBudgetUsd?: number;
   /** The line for model calls, shared by every session and idea. */
   queue?: ModelQueue;
+  /** Watches a version after a live publish (F3.7). */
+  liveWatch?: LiveWatch;
   /** Sends notices to the creator's channels (F3.6). */
   notifier?: Notifier;
   /** Check that the folder is a Rojo project before a session (tests with fake apps turn it off). */
@@ -171,6 +174,7 @@ export class SessionManager {
         onToolDone: async (tool, output) => {
           if (tool !== "publish_place") return;
           const live = output.live === true;
+          if (live) await this.options.liveWatch?.start(accountId, deviceId, own?.project_id ?? null, Number(output.version_number));
           await this.options.notifier?.notify(accountId, {
             kind: "published",
             title: live ? "Published live" : "Saved version published",

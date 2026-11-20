@@ -15,6 +15,7 @@ export type ToolName =
   | "git_status"
   | "git_commit"
   | "select_project"
+  | "rollback_live"
   | "publish_place"
   | "create_products";
 

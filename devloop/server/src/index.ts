@@ -18,6 +18,7 @@ import { brief, DEFAULT_RETENTION_DAYS, purgeOldSessions } from "./retention.js"
 import { Telemetry } from "./telemetry.js";
 import { AlertWatcher, Notifier } from "./alerts.js";
 import { summarize } from "./metrics.js";
+import { LiveWatch } from "./watch.js";
 
 const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const config = readConfig(process.env);
@@ -49,8 +50,11 @@ const spendCapUsd = Number(process.env.DEVLOOP_SPEND_CAP_USD ?? "10");
 const concurrency = Number(process.env.DEVLOOP_MODEL_CONCURRENCY ?? "4");
 const queue = new ModelQueue({ global: Number.isInteger(concurrency) && concurrency > 0 ? concurrency : 4 });
 const notifier = db ? new Notifier(db) : undefined;
+// After a live publish: compare the new version with the last one; roll back if it is worse (gap 6).
+const liveWatch = db ? new LiveWatch({ db, notifier, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge }) : undefined;
+liveWatch?.startTimer();
 const manager = db
-  ? new SessionManager({ db, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge, createMessage, spendCapUsd: Number.isFinite(spendCapUsd) ? spendCapUsd : 10, queue, notifier })
+  ? new SessionManager({ db, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge, createMessage, spendCapUsd: Number.isFinite(spendCapUsd) ? spendCapUsd : 10, queue, notifier, liveWatch })
   : undefined;
 
 // Autonomous mode: cycles in a row within the creator's limits.

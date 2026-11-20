@@ -153,6 +153,8 @@ function Telemetry.start(cfg: Config)
 	Players.PlayerAdded:Connect(function(player)
 		joinedAt[player] = os.time()
 		Telemetry.event("sessions")
+		-- Per place version too, so DevLoop can compare a new version with the last one.
+		Telemetry.event("sessions_v" .. tostring(game.PlaceVersion))
 		Telemetry.max("players_max", #Players:GetPlayers())
 		task.spawn(countVisit, player)
 	end)
@@ -161,6 +163,7 @@ function Telemetry.start(cfg: Config)
 		joinedAt[player] = nil
 		if start then
 			Telemetry.event("session_seconds", os.time() - start)
+			Telemetry.event("session_seconds_v" .. tostring(game.PlaceVersion), os.time() - start)
 		end
 	end)
 	ScriptContext.Error:Connect(function(message)
@@ -177,6 +180,7 @@ function Telemetry.start(cfg: Config)
 	game:BindToClose(function()
 		for player, start in joinedAt do
 			Telemetry.event("session_seconds", os.time() - start)
+			Telemetry.event("session_seconds_v" .. tostring(game.PlaceVersion), os.time() - start)
 			joinedAt[player] = nil
 		end
 		flush()
