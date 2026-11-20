@@ -249,6 +249,7 @@ export class SessionManager {
     if ((await this.spentUsd()) >= this.options.spendCapUsd) throw new SessionError("spend_cap", "the testing spend cap was reached");
     await this.checkStanding(principal.accountId);
     await this.checkLimits(principal.accountId);
+    const allowance = this.options.entitlements ? await this.options.entitlements.ideaAllowance(principal.accountId, principal.deviceId) : { free: false, machine: null };
     const theme = typeof rawTheme === "string" ? rawTheme : undefined;
     const scored = await newIdea(this.queued(principal.accountId), theme, languageOf(rawLanguage));
     await this.usage.record(principal.accountId, { kind: "idea", model: scored.model, tokens: scored.tokens, costUsd: scored.costUsd });
@@ -256,10 +257,10 @@ export class SessionManager {
     const guard = new SessionGuard(serverDetector([SYSTEM]), (leak) => this.recordLeak(leak, { accountId: principal.accountId }));
     if (await guard.check("idea", stringsOf({ idea: scored.idea, reasons: scored.criteria.map((c) => c.reason) }))) {
       // Kept only for the spend total; never listed.
-      await store.withhold(principal.accountId, scored.costUsd);
+      await store.withhold(principal.accountId, scored.costUsd, allowance);
       throw new SessionError("blocked", "this idea was withheld because it repeated DevLoop's private instructions");
     }
-    const id = await store.save(principal.accountId, scored);
+    const id = await store.save(principal.accountId, scored, allowance);
     const { costUsd: _cost, model: _model, tokens: _tokens, ...shown } = scored;
     void _cost, _model, _tokens;
     return { id, ...shown };

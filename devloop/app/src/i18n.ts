@@ -355,6 +355,7 @@ const en = {
   "error.confirm_email": "Type your account's e-mail exactly to confirm.",
   "error.plan_required": "Your plan does not include this. See the plans on DevLoop's site.",
   "error.game_limit": "Your plan's number of games with telemetry is full. Turn one off or change plan.",
+  "error.idea_limit": "The free plan's ideas are used up (2 per account and per computer). Subscribe for more.",
   "error.unknown": "Something went wrong: {message}",
 } as const;
 
@@ -710,6 +711,7 @@ const es: Dictionary = {
   "error.confirm_email": "Escribe exactamente el correo de tu cuenta para confirmar.",
   "error.plan_required": "Tu plan no incluye esto. Mira los planes en el sitio de DevLoop.",
   "error.game_limit": "Llegaste al número de juegos con telemetría de tu plan. Apaga uno o cambia de plan.",
+  "error.idea_limit": "Se acabaron las ideas del plan gratis (2 por cuenta y por computadora). Suscríbete para tener más.",
   "error.unknown": "Algo salió mal: {message}",
 };
 
@@ -1062,6 +1064,7 @@ const pt: Dictionary = {
   "error.confirm_email": "Digite exatamente o e-mail da sua conta para confirmar.",
   "error.plan_required": "O seu plano não inclui isso. Veja os planos no site do DevLoop.",
   "error.game_limit": "O número de jogos com telemetria do seu plano está cheio. Desligue um ou mude de plano.",
+  "error.idea_limit": "Acabaram as ideias do plano grátis (2 por conta e por computador). Assine para ter mais.",
   "error.unknown": "Algo deu errado: {message}",
 };
 
@@ -1414,6 +1417,7 @@ const zh: Dictionary = {
   "error.confirm_email": "请准确输入账户邮箱以确认。",
   "error.plan_required": "你的套餐不包含此功能。请在 DevLoop 网站查看套餐。",
   "error.game_limit": "你的套餐中开启遥测的游戏数量已满。请关闭一个或更换套餐。",
+  "error.idea_limit": "免费套餐的创意已用完（每个账户和每台电脑各 2 个）。订阅以获取更多。",
   "error.unknown": "出错了：{message}",
 };
 

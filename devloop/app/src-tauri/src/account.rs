@@ -192,7 +192,7 @@ impl Account {
             transport,
             Method::Post,
             "/auth/verify",
-            Some(serde_json::json!({ "email": email, "code": code, "deviceName": device_name })),
+            Some(serde_json::json!({ "email": email, "code": code, "deviceName": device_name, "machine": machine_hash() })),
             None,
         )?;
         let tokens: Tokens = serde_json::from_value(answer).map_err(|_| {
@@ -339,6 +339,52 @@ impl Account {
         vault.forget_secret(SESSION_ENTRY)?;
         Ok(AccountStatus::signed_out())
     }
+}
+
+/// The machine's own id: Windows `MachineGuid`, Linux `/etc/machine-id`.
+/// Never sent as is: only `machine_hash` leaves the computer.
+fn machine_id() -> Option<String> {
+    if cfg!(windows) {
+        let out = std::process::Command::new("reg")
+            .args([
+                "query",
+                r"HKLM\SOFTWARE\Microsoft\Cryptography",
+                "/v",
+                "MachineGuid",
+            ])
+            .output()
+            .ok()?;
+        parse_machine_guid(&String::from_utf8_lossy(&out.stdout))
+    } else {
+        std::fs::read_to_string("/etc/machine-id")
+            .ok()
+            .map(|s| s.trim().to_owned())
+            .filter(|s| !s.is_empty())
+    }
+}
+
+/// The GUID in `reg query ... /v MachineGuid` output. Pure.
+fn parse_machine_guid(output: &str) -> Option<String> {
+    output
+        .lines()
+        .find(|l| l.contains("MachineGuid"))
+        .and_then(|l| l.split_whitespace().last())
+        .filter(|g| g.len() >= 32)
+        .map(str::to_owned)
+}
+
+/// A hash of the machine's id, so the server can tell computers apart (the
+/// free plan's ideas are counted per computer) without knowing the id.
+fn machine_hash() -> Option<String> {
+    machine_id().map(|id| hash_machine(&id))
+}
+
+fn hash_machine(id: &str) -> String {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(format!("devloop-machine-v1:{}", id.to_lowercase()).as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
 }
 
 #[cfg(test)]
@@ -529,5 +575,21 @@ mod tests {
             ("device_limit", "remove one")
         );
         assert_eq!(server_error(502, "<html>").code, "server");
+    }
+
+    #[test]
+    fn the_machine_id_is_read_from_reg_output_and_only_its_hash_is_sent() {
+        let out = "\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Cryptography\r\n    MachineGuid    REG_SZ    3f2504e0-4f89-11d3-9a0c-0305e82c3301\r\n\r\n";
+        assert_eq!(
+            parse_machine_guid(out).as_deref(),
+            Some("3f2504e0-4f89-11d3-9a0c-0305e82c3301")
+        );
+        assert_eq!(parse_machine_guid("ERROR: not found"), None);
+        let hash = hash_machine("3F2504E0-4F89-11D3-9A0C-0305E82C3301");
+        assert_eq!(hash.len(), 64);
+        assert_eq!(hash, hash_machine("3f2504e0-4f89-11d3-9a0c-0305e82c3301"));
+        assert!(!hash.contains("3f2504e0"));
+        // This computer has one (Windows or Linux).
+        assert!(machine_hash().is_some_and(|h| h.len() == 64));
     }
 }

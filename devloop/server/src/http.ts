@@ -149,7 +149,7 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
     }
     if (route === "POST /auth/verify") {
       const body = await readJson(req);
-      return send(res, 200, await auth.verify(body.email, body.code, body.deviceName));
+      return send(res, 200, await auth.verify(body.email, body.code, body.deviceName, body.machine));
     }
     if (route === "POST /auth/refresh") {
       const body = await readJson(req);

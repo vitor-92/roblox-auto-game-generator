@@ -172,17 +172,22 @@ export async function newIdea(createMessage: CreateMessage, theme: string | unde
 export class IdeaStore {
   constructor(private readonly db: Db) {}
 
-  async save(accountId: string, scored: ScoredIdea & { costUsd: number }): Promise<string> {
+  async save(accountId: string, scored: ScoredIdea & { costUsd: number }, allowance: { free: boolean; machine: string | null } = { free: false, machine: null }): Promise<string> {
     const [row] = await this.db.query<{ id: string }>(
-      "INSERT INTO ideas (account_id, idea, criteria, total, verdict, cost_usd) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id",
-      [accountId, JSON.stringify(scored.idea), JSON.stringify({ criteria: scored.criteria, failedRequirements: scored.failedRequirements }), scored.total, scored.verdict, scored.costUsd],
+      "INSERT INTO ideas (account_id, idea, criteria, total, verdict, cost_usd, free, machine_hash) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
+      [accountId, JSON.stringify(scored.idea), JSON.stringify({ criteria: scored.criteria, failedRequirements: scored.failedRequirements }), scored.total, scored.verdict, scored.costUsd, allowance.free, allowance.machine],
     );
     return row.id;
   }
 
   /** An idea that was not shown (it leaked the instructions): only its cost is kept. */
-  async withhold(accountId: string, costUsd: number): Promise<void> {
-    await this.db.query("INSERT INTO ideas (account_id, idea, criteria, total, verdict, cost_usd) VALUES ($1, '{}', '{}', 0, 'withheld', $2)", [accountId, costUsd]);
+  async withhold(accountId: string, costUsd: number, allowance: { free: boolean; machine: string | null } = { free: false, machine: null }): Promise<void> {
+    await this.db.query("INSERT INTO ideas (account_id, idea, criteria, total, verdict, cost_usd, free, machine_hash) VALUES ($1, '{}', '{}', 0, 'withheld', $2, $3, $4)", [
+      accountId,
+      costUsd,
+      allowance.free,
+      allowance.machine,
+    ]);
   }
 
   async list(accountId: string) {

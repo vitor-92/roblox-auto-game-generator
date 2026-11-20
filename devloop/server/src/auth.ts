@@ -79,7 +79,9 @@ export class Auth {
   }
 
   /** Step 2: the code signs in (creating the account the first time) and registers this device. */
-  async verify(rawEmail: unknown, rawCode: unknown, rawDeviceName: unknown): Promise<Tokens> {
+  async verify(rawEmail: unknown, rawCode: unknown, rawDeviceName: unknown, rawMachine?: unknown): Promise<Tokens> {
+    // A hash of the computer's own id (from the app), for the free plan's limit per computer.
+    const machine = typeof rawMachine === "string" && /^[0-9a-f]{64}$/.test(rawMachine) ? rawMachine : null;
     const email = normalizeEmail(rawEmail);
     const code = typeof rawCode === "string" ? rawCode.trim() : "";
     const deviceName = typeof rawDeviceName === "string" ? rawDeviceName.trim().slice(0, 80) : "";
@@ -117,8 +119,8 @@ export class Auth {
       const refreshToken = base64url(randomBytes(32));
       const device = (
         await tx.query<{ id: string }>(
-          "INSERT INTO devices (account_id, name, refresh_hash, created_at, last_seen_at) VALUES ($1, $2, $3, $4, $4) RETURNING id",
-          [account.id, deviceName, sha256(refreshToken), now],
+          "INSERT INTO devices (account_id, name, refresh_hash, created_at, last_seen_at, machine_hash) VALUES ($1, $2, $3, $4, $4, $5) RETURNING id",
+          [account.id, deviceName, sha256(refreshToken), now, machine],
         )
       )[0];
       return this.tokens({ accountId: account.id, deviceId: device.id }, refreshToken);

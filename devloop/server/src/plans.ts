@@ -20,10 +20,13 @@ export function neededPlan(feature: Feature): Plan {
   return ORDER.find((p) => PLAN_TABLE[p].features.includes(feature)) ?? "studio";
 }
 
+/** Ideas with a score on the free plan: per account, in total (decision 13.1), and per computer. */
+export const FREE_IDEAS = 2;
+
 export class PlanError extends Error {
   constructor(
-    readonly code: "plan_required" | "game_limit",
-    readonly feature: Feature | "games",
+    readonly code: "plan_required" | "game_limit" | "idea_limit",
+    readonly feature: Feature | "games" | "ideas",
     readonly needed: Plan,
     message: string,
   ) {
@@ -62,6 +65,25 @@ export class Entitlements {
     if (!PLAN_TABLE[plan].features.includes(feature)) {
       throw new PlanError("plan_required", feature, neededPlan(feature), `this needs the ${neededPlan(feature)} plan or above`);
     }
+  }
+
+  /**
+   * Before a new idea: on the free plan, at most FREE_IDEAS per account and per
+   * computer (a second free account on the same computer gets none). Returns
+   * whether the idea counts as free, and the computer's hash, to store with it.
+   */
+  async ideaAllowance(accountId: string, deviceId: string): Promise<{ free: boolean; machine: string | null }> {
+    const plan = await this.plan(accountId);
+    const [device] = await this.db.query<{ machine_hash: string | null }>("SELECT machine_hash FROM devices WHERE id = $1", [deviceId]);
+    const machine = device?.machine_hash ?? null;
+    if (plan !== "free") return { free: false, machine };
+    const [mine] = await this.db.query<{ n: number }>("SELECT count(*)::int AS n FROM ideas WHERE account_id = $1", [accountId]);
+    if ((mine?.n ?? 0) >= FREE_IDEAS) throw new PlanError("idea_limit", "ideas", "creator", `the free plan has ${FREE_IDEAS} ideas; subscribe for more`);
+    if (machine) {
+      const [here] = await this.db.query<{ n: number }>("SELECT count(*)::int AS n FROM ideas WHERE machine_hash = $1 AND free", [machine]);
+      if ((here?.n ?? 0) >= FREE_IDEAS) throw new PlanError("idea_limit", "ideas", "creator", "this computer already used its free ideas; subscribe for more");
+    }
+    return { free: true, machine };
   }
 
   /** Throws when turning telemetry on for one more game would pass the plan's number of games. */
