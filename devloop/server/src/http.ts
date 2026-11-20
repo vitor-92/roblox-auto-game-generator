@@ -10,6 +10,9 @@ import type { Autonomy } from "./autonomy.js";
 import { TelemetryError, type Telemetry } from "./telemetry.js";
 import { installTelemetry } from "./kit.js";
 import { deleteAccount, exportAccount } from "./lifecycle.js";
+import { BillingError, verifySignature, type Billing, type Checkout, type Plan } from "./billing.js";
+
+export type BillingDeps = { billing: Billing; webhookSecret?: string; checkout: Checkout | null; prices: Record<string, Exclude<Plan, "free">> };
 import type { Notifier } from "./alerts.js";
 import type { Db } from "./db.js";
 import { databaseUp } from "./db.js";
@@ -43,6 +46,18 @@ function send(res: ServerResponse, status: number, body: unknown) {
   res.end(JSON.stringify(body));
 }
 
+/** The body as received (webhook signatures are computed over these exact bytes). */
+async function readRaw(req: IncomingMessage, limit = MAX_BODY): Promise<string> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > limit) throw new HttpError(413, "too_large", "request body too large");
+    chunks.push(chunk as Buffer);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 async function readJson(req: IncomingMessage, limit = MAX_BODY): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
   let size = 0;
@@ -61,7 +76,7 @@ async function readJson(req: IncomingMessage, limit = MAX_BODY): Promise<Record<
   throw new HttpError(400, "bad_json", "the body must be a JSON object");
 }
 
-export type AppDeps = { version: string; db: Db | null; auth: Auth | null; bridges?: BridgeRegistry; manager?: SessionManager; autonomy?: Autonomy; telemetry?: Telemetry; notifier?: Notifier };
+export type AppDeps = { version: string; db: Db | null; auth: Auth | null; bridges?: BridgeRegistry; manager?: SessionManager; autonomy?: Autonomy; telemetry?: Telemetry; notifier?: Notifier; billing?: BillingDeps };
 
 const SESSION_STATUS: Record<SessionError["code"], number> = {
   app_not_connected: 409,
@@ -81,13 +96,14 @@ const SESSION_STATUS: Record<SessionError["code"], number> = {
   not_roblox_project: 422,
 };
 
-export function app({ version, db, auth, bridges, manager, autonomy, telemetry, notifier }: AppDeps): RequestListener {
+export function app({ version, db, auth, bridges, manager, autonomy, telemetry, notifier, billing }: AppDeps): RequestListener {
   return (req, res) => {
     void handle(req, res).catch((error: unknown) => {
       if (error instanceof AuthError) return send(res, AUTH_STATUS[error.code], { error: error.code, message: error.message });
       if (error instanceof SessionError) return send(res, SESSION_STATUS[error.code], { error: error.code, message: error.message });
       if (error instanceof HttpError) return send(res, error.status, { error: error.code, message: error.message });
       if (error instanceof TelemetryError) return send(res, error.status, { error: error.code, message: error.message });
+      if (error instanceof BillingError) return send(res, error.status, { error: error.code, message: error.message });
       console.error("request failed", req.method, req.url, brief(error));
       send(res, 500, { error: "internal", message: "something went wrong" });
     });
@@ -100,6 +116,20 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
     if (route === "GET /health") {
       const body = health(version, db ? ((await databaseUp(db)) ? "ok" : "down") : "not_configured");
       return send(res, healthStatus(body), body);
+    }
+
+    // Paddle's webhooks: verified by signature, not by an account session.
+    if (route === "POST /billing/webhook") {
+      if (!billing?.webhookSecret) throw new BillingError(503, "not_configured", "billing is not configured on this server");
+      const raw = await readRaw(req, 256 * 1024);
+      if (!verifySignature(raw, String(req.headers["paddle-signature"] ?? ""), billing.webhookSecret)) throw new BillingError(401, "bad_signature", "the webhook signature does not match");
+      let event: unknown;
+      try {
+        event = JSON.parse(raw);
+      } catch {
+        throw new BillingError(400, "bad_event", "the webhook body is not JSON");
+      }
+      return send(res, 200, { result: await billing.billing.handle(event as Parameters<Billing["handle"]>[0]) });
     }
 
     // Game servers send telemetry with their game's token, not an account session.
@@ -168,6 +198,16 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
         if (!(await schedules.remove(principal, one[1]))) throw new HttpError(404, "not_found", "no such schedule");
         return send(res, 200, { ok: true });
       }
+    }
+    if (route === "GET /billing" || route === "POST /billing/checkout") {
+      if (!billing) throw new BillingError(503, "not_configured", "billing is not configured on this server");
+      if (route === "GET /billing") return send(res, 200, await billing.billing.access(principal.accountId));
+      const body = await readJson(req);
+      const priceId = Object.entries(billing.prices).find(([, plan]) => plan === body.plan)?.[0];
+      if (!priceId) throw new BillingError(400, "invalid_plan", "choose creator, pro or studio");
+      if (!billing.checkout) throw new BillingError(503, "not_configured", "checkout is not configured on this server");
+      const me = await auth.me(principal);
+      return send(res, 200, await billing.checkout({ accountId: principal.accountId, email: me.email, priceId }));
     }
     if (route === "GET /notifications" || route === "POST /notifications/read") {
       if (!notifier) throw new HttpError(503, "not_configured", "notices are not configured on this server");

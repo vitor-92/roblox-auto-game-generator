@@ -1,0 +1,157 @@
+// Subscriptions through Paddle (F4.1; Paddle is the reseller chosen by the
+// user). The checkout runs on Paddle; its webhooks tell us the subscription's
+// state, which we keep per account:
+//
+//   free      no subscription, or canceled
+//   active    paying (also "trialing")
+//   past_due  a payment failed: the plan keeps working for 3 days, then free
+//   canceled  back to free
+//
+// Webhooks are verified (Paddle-Signature: ts=...;h1=HMAC-SHA256(ts:body)),
+// stored by event id (a repeat does nothing) and applied only if newer than
+// the last event of that subscription (out of order does not undo).
+import { createHmac, timingSafeEqual } from "node:crypto";
+import type { Db } from "./db.js";
+
+export type Plan = "free" | "creator" | "pro" | "studio";
+export const PAID_PLANS = ["creator", "pro", "studio"] as const;
+export const GRACE_DAYS = 3;
+/** Webhooks older than this (by their signed timestamp) are refused: replays. */
+export const SIGNATURE_TOLERANCE_S = 300;
+
+export class BillingError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: "bad_signature" | "bad_event" | "not_configured" | "invalid_plan" | "checkout_failed",
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** Checks a Paddle-Signature header against the raw body. */
+export function verifySignature(rawBody: string, header: string | undefined, secret: string, nowS = Math.floor(Date.now() / 1000)): boolean {
+  if (!header || !secret) return false;
+  const parts = Object.fromEntries(header.split(";").map((p) => p.split("=", 2) as [string, string]));
+  const ts = Number(parts.ts);
+  const h1 = parts.h1;
+  if (!Number.isInteger(ts) || !h1 || !/^[0-9a-f]{64}$/.test(h1)) return false;
+  if (Math.abs(nowS - ts) > SIGNATURE_TOLERANCE_S) return false;
+  const expected = createHmac("sha256", secret).update(`${ts}:${rawBody}`).digest();
+  const given = Buffer.from(h1, "hex");
+  return given.length === expected.length && timingSafeEqual(given, expected);
+}
+
+/** Price id to plan, from DEVLOOP_PADDLE_PRICES (JSON: {"pri_...": "creator", ...}). */
+export function priceMap(raw: string | undefined): Record<string, Exclude<Plan, "free">> {
+  if (!raw) return {};
+  const parsed = JSON.parse(raw) as Record<string, string>;
+  const out: Record<string, Exclude<Plan, "free">> = {};
+  for (const [price, plan] of Object.entries(parsed)) if ((PAID_PLANS as readonly string[]).includes(plan)) out[price] = plan as Exclude<Plan, "free">;
+  return out;
+}
+
+type PaddleEvent = {
+  event_id?: string;
+  event_type?: string;
+  occurred_at?: string;
+  data?: {
+    id?: string;
+    status?: string;
+    customer_id?: string;
+    custom_data?: { accountId?: string } | null;
+    items?: { price?: { id?: string } }[];
+    current_billing_period?: { ends_at?: string } | null;
+  };
+};
+
+const STATUSES = new Set(["active", "trialing", "past_due", "paused", "canceled"]);
+
+export class Billing {
+  constructor(
+    private readonly db: Db,
+    private readonly prices: Record<string, Exclude<Plan, "free">>,
+    private readonly now: () => Date = () => new Date(),
+  ) {}
+
+  /** Applies one verified webhook. Returns what happened, for logs and tests. */
+  async handle(event: PaddleEvent): Promise<"applied" | "repeat" | "stale" | "ignored"> {
+    const { event_id: id, event_type: type, occurred_at: at, data } = event;
+    if (!id || !type || !at || Number.isNaN(Date.parse(at))) throw new BillingError(400, "bad_event", "event_id, event_type and occurred_at are required");
+    if (!type.startsWith("subscription.") || !data?.id) {
+      await this.db.query("INSERT INTO paddle_events (event_id, event_type, occurred_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [id, type, at]);
+      return "ignored";
+    }
+    return this.db.transaction(async (tx) => {
+      const inserted = await tx.query("INSERT INTO paddle_events (event_id, event_type, occurred_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING 1", [id, type, at]);
+      if (inserted.length === 0) return "repeat";
+
+      const [existing] = await tx.query<{ account_id: string; last_event_at: Date; status: string; past_due_since: Date | null }>(
+        "SELECT account_id, last_event_at, status, past_due_since FROM subscriptions WHERE paddle_subscription_id = $1",
+        [data.id],
+      );
+      if (existing && new Date(existing.last_event_at).getTime() >= Date.parse(at)) return "stale";
+
+      const accountId = existing?.account_id ?? data.custom_data?.accountId;
+      if (!accountId || !/^[0-9a-f-]{36}$/.test(accountId)) return "ignored";
+      const [account] = await tx.query("SELECT 1 FROM accounts WHERE id = $1", [accountId]);
+      if (!account) return "ignored";
+
+      const status = data.status && STATUSES.has(data.status) ? data.status : type === "subscription.canceled" ? "canceled" : (existing?.status ?? "active");
+      const price = data.items?.[0]?.price?.id;
+      const plan = (price && this.prices[price]) || undefined;
+      const pastDueSince = status === "past_due" ? (existing?.status === "past_due" && existing.past_due_since ? existing.past_due_since : new Date(at)) : null;
+      await tx.query(
+        `INSERT INTO subscriptions (account_id, paddle_subscription_id, paddle_customer_id, plan, status, past_due_since, current_period_end, last_event_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+         ON CONFLICT (account_id) DO UPDATE SET paddle_subscription_id = $2, paddle_customer_id = COALESCE($3, subscriptions.paddle_customer_id),
+           plan = COALESCE($9, subscriptions.plan), status = $5, past_due_since = $6, current_period_end = COALESCE($7, subscriptions.current_period_end), last_event_at = $8, updated_at = now()`,
+        [accountId, data.id, data.customer_id ?? null, plan ?? "creator", status, pastDueSince, data.current_billing_period?.ends_at ?? null, at, plan ?? null],
+      );
+      return "applied";
+    });
+  }
+
+  /** What the account can use right now. */
+  async access(accountId: string): Promise<{ plan: Plan; status: string; graceUntil: string | null; periodEnd: string | null }> {
+    const [sub] = await this.db.query<{ plan: Exclude<Plan, "free">; status: string; past_due_since: Date | null; current_period_end: Date | null }>(
+      "SELECT plan, status, past_due_since, current_period_end FROM subscriptions WHERE account_id = $1",
+      [accountId],
+    );
+    const periodEnd = sub?.current_period_end ? new Date(sub.current_period_end).toISOString() : null;
+    if (!sub) return { plan: "free", status: "free", graceUntil: null, periodEnd: null };
+    if (sub.status === "active" || sub.status === "trialing") return { plan: sub.plan, status: "active", graceUntil: null, periodEnd };
+    if (sub.status === "past_due" && sub.past_due_since) {
+      const until = new Date(new Date(sub.past_due_since).getTime() + GRACE_DAYS * 86_400_000);
+      if (this.now() < until) return { plan: sub.plan, status: "past_due", graceUntil: until.toISOString(), periodEnd };
+      return { plan: "free", status: "past_due", graceUntil: until.toISOString(), periodEnd };
+    }
+    return { plan: "free", status: sub.status === "paused" ? "paused" : "canceled", graceUntil: null, periodEnd };
+  }
+}
+
+export type Checkout = (input: { accountId: string; email: string; priceId: string }) => Promise<{ url: string }>;
+
+/**
+ * Paddle's API: creates a transaction for the plan's price with the account
+ * in custom_data, and returns Paddle's checkout URL. Sandbox only unless the
+ * operator explicitly allows a live key (never in tests).
+ */
+export function paddleCheckout(apiKey: string | undefined, allowLive = false, send: typeof fetch = fetch): Checkout | null {
+  if (!apiKey) return null;
+  const live = apiKey.startsWith("pdl_live_");
+  if (live && !allowLive) return null;
+  const base = live ? "https://api.paddle.com" : "https://sandbox-api.paddle.com";
+  return async ({ accountId, email, priceId }) => {
+    const res = await send(`${base}/transactions`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
+      body: JSON.stringify({ items: [{ price_id: priceId, quantity: 1 }], custom_data: { accountId }, customer: { email } }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const body = (await res.json().catch(() => ({}))) as { data?: { checkout?: { url?: string } } };
+    const url = body.data?.checkout?.url;
+    if (!res.ok || !url) throw new BillingError(502, "checkout_failed", `Paddle answered ${res.status}`);
+    return { url };
+  };
+}

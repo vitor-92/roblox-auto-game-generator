@@ -20,6 +20,7 @@ import { AlertWatcher, Notifier } from "./alerts.js";
 import { summarize } from "./metrics.js";
 import { LiveWatch } from "./watch.js";
 import { purgeOldMetrics } from "./lifecycle.js";
+import { Billing, paddleCheckout, priceMap } from "./billing.js";
 
 const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const config = readConfig(process.env);
@@ -80,7 +81,12 @@ if (db) {
 const telemetry = db ? new Telemetry(db) : undefined;
 // Every hour: alerts about the games' numbers (errors up, retention down, no data).
 if (db && notifier) new AlertWatcher(db, notifier, summarize).start();
-const server = createServer(app({ version: VERSION, db, auth, bridges, manager, autonomy, telemetry, notifier }));
+// Paddle (sandbox until the operator allows live): prices map, API key and webhook secret from the environment.
+const prices = priceMap(process.env.DEVLOOP_PADDLE_PRICES);
+const billing = db
+  ? { billing: new Billing(db, prices), webhookSecret: process.env.PADDLE_WEBHOOK_SECRET, checkout: paddleCheckout(process.env.PADDLE_SANDBOX_API_KEY), prices }
+  : undefined;
+const server = createServer(app({ version: VERSION, db, auth, bridges, manager, autonomy, telemetry, notifier, billing }));
 
 // Apps connect to /bridge with their access token. Without accounts (no
 // database or AUTH_SECRET), the unauthenticated prototype bridge exists only
