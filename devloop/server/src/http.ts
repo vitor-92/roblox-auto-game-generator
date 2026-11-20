@@ -14,6 +14,7 @@ import { PlanError, type Entitlements } from "./plans.js";
 import type { Wallet } from "./wallet.js";
 import type { Licenses } from "./license.js";
 import { Updates } from "./updates.js";
+import { AdminError, type Admin } from "./admin.js";
 import { TopUpError, type TopUps } from "./topups.js";
 import { BillingError, verifySignature, type Billing, type Checkout, type Plan } from "./billing.js";
 
@@ -98,7 +99,7 @@ async function readJson(req: IncomingMessage, limit = MAX_BODY): Promise<Record<
   throw new HttpError(400, "bad_json", "the body must be a JSON object");
 }
 
-export type AppDeps = { version: string; db: Db | null; auth: Auth | null; bridges?: BridgeRegistry; manager?: SessionManager; autonomy?: Autonomy; telemetry?: Telemetry; notifier?: Notifier; billing?: BillingDeps; entitlements?: Entitlements; wallet?: Wallet; topUps?: TopUps; licenses?: Licenses; siteOrigins?: string[] };
+export type AppDeps = { version: string; db: Db | null; auth: Auth | null; bridges?: BridgeRegistry; manager?: SessionManager; autonomy?: Autonomy; telemetry?: Telemetry; notifier?: Notifier; billing?: BillingDeps; entitlements?: Entitlements; wallet?: Wallet; topUps?: TopUps; licenses?: Licenses; siteOrigins?: string[]; admin?: Admin };
 
 const SESSION_STATUS: Record<SessionError["code"], number> = {
   app_not_connected: 409,
@@ -120,7 +121,7 @@ const SESSION_STATUS: Record<SessionError["code"], number> = {
   not_roblox_project: 422,
 };
 
-export function app({ version, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements, wallet, topUps, licenses, siteOrigins = [] }: AppDeps): RequestListener {
+export function app({ version, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements, wallet, topUps, licenses, siteOrigins = [], admin }: AppDeps): RequestListener {
   const waitlistLimiter = new RateLimiter(5);
   const codeLimiter = new RateLimiter(10);
   const ideaLimiter = new RateLimiter(6);
@@ -146,6 +147,7 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
       if (error instanceof TelemetryError) return send(res, error.status, { error: error.code, message: error.message });
       if (error instanceof BillingError) return send(res, error.status, { error: error.code, message: error.message });
       if (error instanceof TopUpError) return send(res, error.status, { error: error.code, message: error.message });
+      if (error instanceof AdminError) return send(res, error.status, { error: error.code, message: error.message });
       if (error instanceof PlanError) return send(res, 402, { error: error.code, feature: error.feature, needed: error.needed, message: error.message });
       console.error("request failed", req.method, req.url, brief(error));
       send(res, 500, { error: "internal", message: "something went wrong" });
@@ -233,7 +235,14 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
     const principal = await auth.authenticate(req.headers.authorization);
     // The website's sessions manage the account; the agent and its tools belong to the app (F5.11).
     if (principal.kind === "web" && WEB_FORBIDDEN.has(route)) throw new HttpError(403, "app_only", "use the DevLoop app for this");
-    if (route === "GET /me") return send(res, 200, await auth.me(principal));
+    if (route === "GET /me") return send(res, 200, { ...(await auth.me(principal)), admin: admin ? await admin.isAdmin(principal.accountId) : false });
+    // The operator's page (F6.1): totals only, for the e-mails in DEVLOOP_ADMIN_EMAILS.
+    if (route === "GET /admin/overview") {
+      if (!admin) throw new AdminError("this page is for DevLoop's operators");
+      await admin.require(principal.accountId);
+      const days = Number(url.searchParams.get("days") ?? 14);
+      return send(res, 200, await admin.overview(Number.isInteger(days) && days >= 1 && days <= 90 ? days : 14));
+    }
     // LGPD: everything DevLoop keeps about the account, and deleting it all.
     if (route === "GET /account/export") {
       if (!db) throw new HttpError(503, "not_configured", "the database is not configured");

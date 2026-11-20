@@ -149,8 +149,8 @@ Critério da fase: instalação limpa numa máquina sem nada, em Windows e Linux
 
 Critério da fase: alguém paga o segundo mês.
 
-- [ ] F6.1 Preparação: convites a partir da lista de espera, guia de primeiros passos, canal de suporte por e-mail em inglês, painel interno (contas, sessões, custo, margem, erros). Precisa do usuário: escolher os convidados.
-- [ ] F6.2 Limites da Anthropic: pedir aumento do teto da conta com base no uso medido (brecha 17); alarme de gasto diário.
+- [ ] F6.1 Preparação: convites a partir da lista de espera, guia de primeiros passos, canal de suporte por e-mail em inglês, painel interno (contas, sessões, custo, margem, erros). Precisa do usuário: escolher os convidados. Painel interno feito em 2026-11-20 (`server/src/admin.ts`, `GET /admin/overview`, página `#/admin` no site, link na conta para quem é operador): operadores são os e-mails de `DEVLOOP_ADMIN_EMAILS`; mostra contas (total, novas, pagantes, bloqueadas), sessões e falhas, ideias, custo real da IA, quanto a carteira cobrou, margem e o que ficou sem cobertura de saldo, por dia (14 dias), eventos do guarda e as 5 contas de maior custo pelo começo do id; nenhum conteúdo de cliente (tarefa, código, e-mail) aparece. Quatro línguas. Conferido: teste (não operador recebe 403, `admin` no `/me`, totais e margem certos, falha contada, nada do texto da tarefa nem do e-mail no retorno), testes e build do site. Falta: convites, guia de primeiros passos e canal de suporte (precisam do usuário: escolher convidados, e-mail de suporte).
+- [ ] F6.2 Limites da Anthropic: pedir aumento do teto da conta com base no uso medido (brecha 17); alarme de gasto diário. Alarme de gasto diário feito em 2026-11-20: de hora em hora, se o custo real da IA do dia (UTC, todas as contas) passar de `DEVLOOP_DAILY_SPEND_ALARM_USD` (padrão US$ 20), cada operador recebe um aviso na área de Notificações, uma vez por dia, e o log registra; texto do aviso nas quatro línguas do app. Conferido no mesmo teste (abaixo do limite nada; acima, um aviso por operador e só uma vez; cliente comum não recebe). Falta: pedir aumento do teto da conta da Anthropic com base no uso medido (do usuário, no console da Anthropic).
 - [ ] F6.3 Primeiros 5 a 10 criadores: acompanhar cada primeira sessão, registrar onde travam; correções viram tarefas aqui.
 - [ ] F6.4 Preço e margem: comparar custo real por ciclo, uso por plano e recargas com a proposta da seção 12; ajustar.
 - [ ] F6.5 Pendências legais do usuário: advogado (LGPD, COPPA, termos), contador (impostos, empresa), marca e domínio.
@@ -291,6 +291,7 @@ O usuário deixou o loop rodando as fases 2 a 6 sem poder responder. Valem até 
 
 ## Aguardando humano
 
+- (2026-11-20) Operadores (F6.1, F6.2): pôr o seu e-mail em `DEVLOOP_ADMIN_EMAILS` no serviço `server` do Railway (e, se quiser outro valor, `DEVLOOP_DAILY_SPEND_ALARM_USD`) para ver a página de operação e receber o alarme de gasto.
 - (2026-11-20) Lançamento pelo app (F5.5): para a prova com chave verdadeira, dizer em qual jogo de teste o app pode enviar ícone, miniaturas e criar produtos (o Bait Buddy de teste aponta para o universo real do Bait Buddy, e mudar a página dele não está autorizado) e salvar a chave Open Cloud no app.
 - (2026-11-20) Cópia de segurança do banco (F5.11): ligar backups do volume do Postgres no Railway (recurso do plano pago) ou escolher onde guardar um dump diário.
 - (2026-11-20) Linux de verdade (F5.3): instalar o `.deb` ou abrir o AppImage numa máquina (ou VM com desktop) Ubuntu com GNOME ou KDE, entrar na conta e salvar uma chave Open Cloud para conferir o cofre Secret Service. Os pacotes saem de `./tools/release.sh` (ou do Docker, ver o cabeçalho do script).

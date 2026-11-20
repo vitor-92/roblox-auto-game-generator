@@ -127,6 +127,11 @@ export function Account() {
           </ul>
         )}
       </div>
+      {me.admin && (
+        <a href="#/admin" className="btn-secondary">
+          {t("admin.title")}
+        </a>
+      )}
       {message && <p className={message.ok ? "text-emerald-700 dark:text-emerald-300" : "text-red-600 dark:text-red-400"}>{message.text}</p>}
     </section>
   );

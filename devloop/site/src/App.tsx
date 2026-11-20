@@ -7,15 +7,16 @@ import { useLanguage } from "./language";
 import { Account } from "./pages/Account";
 import { Download } from "./pages/Download";
 import { Home } from "./pages/Home";
+import { Admin } from "./pages/Admin";
 import { Legal } from "./pages/Legal";
 import { Pricing } from "./pages/Pricing";
 import { SignIn } from "./pages/SignIn";
 
-export type Page = "home" | "pricing" | "download" | "signin" | "account" | "terms" | "privacy";
+export type Page = "home" | "pricing" | "download" | "signin" | "account" | "terms" | "privacy" | "admin";
 
 export function parsePage(hash: string): Page {
   const name = hash.replace(/^#\/?/, "").split(/[/?]/)[0];
-  return (["pricing", "download", "signin", "account", "terms", "privacy"] as const).find((p) => p === name) ?? "home";
+  return (["pricing", "download", "signin", "account", "terms", "privacy", "admin"] as const).find((p) => p === name) ?? "home";
 }
 
 function usePage(): Page {
@@ -73,6 +74,7 @@ export function App() {
         {page === "signin" && <SignIn />}
         {page === "account" && <Account />}
         {page === "terms" && <Legal kind="terms" />}
+        {page === "admin" && <Admin />}
         {page === "privacy" && <Legal kind="privacy" />}
       </main>
       <footer className="border-t border-zinc-200 dark:border-zinc-800">

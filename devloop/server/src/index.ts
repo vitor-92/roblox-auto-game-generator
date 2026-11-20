@@ -23,6 +23,7 @@ import { purgeOldMetrics } from "./lifecycle.js";
 import { Billing, paddleCancel, paddleCheckout, paddleCredits, priceMap } from "./billing.js";
 import { TopUps } from "./topups.js";
 import { Licenses, licenseKeys } from "./license.js";
+import { Admin, adminEmails, SpendAlarm } from "./admin.js";
 import { Entitlements } from "./plans.js";
 import { Wallet } from "./wallet.js";
 
@@ -105,6 +106,13 @@ if (db) {
 }
 
 const telemetry = db ? new Telemetry(db) : undefined;
+// Operators (F6.1) and the daily AI spend alarm (F6.2).
+const operators = adminEmails(process.env.DEVLOOP_ADMIN_EMAILS);
+const admin = db ? new Admin(db, operators) : undefined;
+if (db && admin && notifier) {
+  const limit = Number(process.env.DEVLOOP_DAILY_SPEND_ALARM_USD ?? "20");
+  new SpendAlarm(admin, db, notifier, operators, Number.isFinite(limit) && limit > 0 ? limit : 20).start();
+}
 // Every hour: alerts about the games' numbers (errors up, retention down, no data).
 if (db && notifier) new AlertWatcher(db, notifier, summarize).start();
 /** The website's origins allowed to call the API from a browser (comma separated, https only, localhost for development). */
@@ -115,7 +123,7 @@ function siteOrigins(raw: string | undefined): string[] {
     .filter((o) => /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o));
 }
 
-const server = createServer(app({ version: VERSION, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements, wallet, topUps, licenses, siteOrigins: siteOrigins(process.env.DEVLOOP_SITE_ORIGINS) }));
+const server = createServer(app({ version: VERSION, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements, wallet, topUps, licenses, siteOrigins: siteOrigins(process.env.DEVLOOP_SITE_ORIGINS), admin }));
 
 // Apps connect to /bridge with their access token. Without accounts (no
 // database or AUTH_SECRET), the unauthenticated prototype bridge exists only

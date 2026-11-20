@@ -98,7 +98,16 @@ export const api = {
       forget();
     }
   },
-  me: () => authed<{ email: string; deviceId: string; devices: { id: string; name: string; lastSeenAt: string }[] }>("GET", "/me"),
+  me: () => authed<{ email: string; deviceId: string; admin?: boolean; devices: { id: string; name: string; lastSeenAt: string }[] }>("GET", "/me"),
+  adminOverview: () =>
+    authed<{
+      days: number;
+      accounts: { total: number; new: number; blocked: number; paying: number };
+      totals: { sessions: number; failed: number; costUsd: number; chargedUsd: number; marginUsd: number; unpaidUsd: number };
+      perDay: { day: string; sessions: number; failed: number; ideas: number; costUsd: number; chargedUsd: number; marginUsd: number }[];
+      guard: { kind: string; n: number }[];
+      topAccounts: { account: string; usd: number }[];
+    }>("GET", "/admin/overview"),
   removeDevice: (id: string) => authed("DELETE", `/devices/${id}`),
   billing: () => authed<{ plan: string; status: string; periodEnd: string | null; enforced?: boolean }>("GET", "/billing"),
   wallet: () => authed<{ enforced: boolean; balanceUsd: number }>("GET", "/wallet"),

@@ -498,6 +498,8 @@ const en = {
   "error.page_failed": "The images could not be sent: {message}",
   "error.products_failed": "The products could not be created: {message}",
   "error.bad_page": "page.json has a problem: {message}",
+  "notice.spend_alarm.title": "Daily AI spend alarm",
+  "notice.spend_alarm.body": "The AI has cost US$ {spent} today (UTC), above the alarm of US$ {limit}. Check the operator page.",
   "error.unknown": "Something went wrong: {message}",
 } as const;
 
@@ -996,6 +998,8 @@ const es: Dictionary = {
   "error.page_failed": "No se pudieron enviar las imágenes: {message}",
   "error.products_failed": "No se pudieron crear los productos: {message}",
   "error.bad_page": "page.json tiene un problema: {message}",
+  "notice.spend_alarm.title": "Alarma de gasto diario en IA",
+  "notice.spend_alarm.body": "La IA costó US$ {spent} hoy (UTC), por encima de la alarma de US$ {limit}. Revisa la página de operadores.",
   "error.unknown": "Algo salió mal: {message}",
 };
 
@@ -1491,6 +1495,8 @@ const pt: Dictionary = {
   "error.page_failed": "Não foi possível enviar as imagens: {message}",
   "error.products_failed": "Não foi possível criar os produtos: {message}",
   "error.bad_page": "O page.json tem um problema: {message}",
+  "notice.spend_alarm.title": "Alarme de gasto diário com IA",
+  "notice.spend_alarm.body": "A IA custou US$ {spent} hoje (UTC), acima do alarme de US$ {limit}. Confira a página de operação.",
   "error.unknown": "Algo deu errado: {message}",
 };
 
@@ -1986,6 +1992,8 @@ const zh: Dictionary = {
   "error.page_failed": "无法发送图片：{message}",
   "error.products_failed": "无法创建商品：{message}",
   "error.bad_page": "page.json 有问题：{message}",
+  "notice.spend_alarm.title": "每日 AI 花费警报",
+  "notice.spend_alarm.body": "今天（UTC）AI 已花费 US$ {spent}，超过警报线 US$ {limit}。请查看运营页面。",
   "error.unknown": "出错了：{message}",
 };
 
