@@ -118,7 +118,7 @@ export function app({ version, db, auth, bridges, manager }: AppDeps): RequestLi
       if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
       if (route === "GET /ideas") return send(res, 200, { ideas: await manager.ideas(principal) });
       const body = await readJson(req);
-      return send(res, 201, await manager.newIdea(principal, body.theme));
+      return send(res, 201, await manager.newIdea(principal, body.theme, body.language));
     }
     if (url.pathname === "/sessions" || url.pathname.startsWith("/sessions/")) {
       if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");

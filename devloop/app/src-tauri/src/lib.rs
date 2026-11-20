@@ -193,8 +193,8 @@ fn start_session(app: App<'_>, task: String) -> Answer<serde_json::Value> {
 }
 
 #[tauri::command(async)]
-fn new_idea(app: App<'_>, theme: String) -> Answer<serde_json::Value> {
-    app.new_idea(&UreqTransport::new(), &theme)
+fn new_idea(app: App<'_>, theme: String, language: String) -> Answer<serde_json::Value> {
+    app.new_idea(&UreqTransport::new(), &theme, &language)
 }
 
 #[tauri::command(async)]

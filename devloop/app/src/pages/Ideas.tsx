@@ -77,7 +77,7 @@ function IdeaDetail({ idea }: { idea: ScoredIdea }) {
 
 /** Game ideas written and scored by DevLoop's server. */
 export function Ideas() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const errorText = useErrorText();
   const [theme, setTheme] = useState("");
   const [ideas, setIdeas] = useState<ScoredIdea[] | null>(null);
@@ -104,7 +104,7 @@ export function Ideas() {
     setBusy(true);
     setError(null);
     try {
-      const made = await core.newIdea(theme);
+      const made = await core.newIdea(theme, language);
       setIdeas((list) => [made, ...(list ?? [])]);
       setSelected(made.id);
     } catch (reason) {

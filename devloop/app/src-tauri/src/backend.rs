@@ -687,8 +687,14 @@ impl<S: SecretStore> Backend<S> {
     }
 
     /// The request body for a new idea: the theme trimmed, empty meaning
-    /// "choose one", and at most 500 characters.
-    pub fn idea_request(theme: &str) -> Result<serde_json::Value> {
+    /// "choose one", and at most 500 characters; the concept comes back in
+    /// `language` (one of the app's, English otherwise).
+    pub fn idea_request(theme: &str, language: &str) -> Result<serde_json::Value> {
+        let language = if ["en", "es", "pt", "zh"].contains(&language) {
+            language
+        } else {
+            "en"
+        };
         let theme = theme.trim();
         if theme.chars().count() > 500 {
             return Err(CommandError::new(
@@ -697,20 +703,25 @@ impl<S: SecretStore> Backend<S> {
             ));
         }
         Ok(if theme.is_empty() {
-            serde_json::json!({})
+            serde_json::json!({ "language": language })
         } else {
-            serde_json::json!({ "theme": theme })
+            serde_json::json!({ "theme": theme, "language": language })
         })
     }
 
     /// Writes and scores a game idea on the server (about a minute).
-    pub fn new_idea(&self, transport: &dyn Transport, theme: &str) -> Result<serde_json::Value> {
+    pub fn new_idea(
+        &self,
+        transport: &dyn Transport,
+        theme: &str,
+        language: &str,
+    ) -> Result<serde_json::Value> {
         self.account.authed(
             transport,
             &self.vault,
             devloop_roblox::http::Method::Post,
             "/ideas",
-            Some(Self::idea_request(theme)?),
+            Some(Self::idea_request(theme, language)?),
         )
     }
 
@@ -1177,19 +1188,22 @@ mod demo {
     #[test]
     fn idea_request_trims_and_limits_the_theme() {
         type B = Backend<MemoryStore>;
-        assert_eq!(B::idea_request("  ").unwrap(), serde_json::json!({}));
         assert_eq!(
-            B::idea_request(" fishing with friends ").unwrap(),
-            serde_json::json!({ "theme": "fishing with friends" })
+            B::idea_request("  ", "pt").unwrap(),
+            serde_json::json!({ "language": "pt" })
         );
         assert_eq!(
-            B::idea_request(&"é".repeat(500)).unwrap()["theme"]
+            B::idea_request(" fishing with friends ", "xx").unwrap(),
+            serde_json::json!({ "theme": "fishing with friends", "language": "en" })
+        );
+        assert_eq!(
+            B::idea_request(&"é".repeat(500), "zh").unwrap()["theme"]
                 .as_str()
                 .map(|s| s.chars().count()),
             Some(500)
         );
         assert_eq!(
-            B::idea_request(&"a".repeat(501)).unwrap_err().code,
+            B::idea_request(&"a".repeat(501), "en").unwrap_err().code,
             "invalid_theme"
         );
     }

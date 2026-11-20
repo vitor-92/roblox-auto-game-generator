@@ -10,7 +10,7 @@ import type { ToolBridge } from "./bridge.js";
 import type { Db } from "./db.js";
 import { PgSessions, type SessionStatus } from "./sessions.js";
 import { commitMessage, loadSkill } from "./skills.js";
-import { IdeaStore, newIdea } from "./ideas.js";
+import { IdeaStore, languageOf, newIdea } from "./ideas.js";
 
 export class SessionError extends Error {
   constructor(
@@ -129,11 +129,11 @@ export class SessionManager {
   }
 
   /** Writes and blind-scores one game idea for the account. */
-  async newIdea(principal: Principal, rawTheme: unknown) {
+  async newIdea(principal: Principal, rawTheme: unknown, rawLanguage?: unknown) {
     if (!this.options.createMessage) throw new SessionError("not_configured", "the agent is not configured on this server");
     if ((await this.spentUsd()) >= this.options.spendCapUsd) throw new SessionError("spend_cap", "the testing spend cap was reached");
     const theme = typeof rawTheme === "string" ? rawTheme : undefined;
-    const scored = await newIdea(this.options.createMessage, theme);
+    const scored = await newIdea(this.options.createMessage, theme, languageOf(rawLanguage));
     const store = new IdeaStore(this.options.db);
     const id = await store.save(principal.accountId, scored);
     const { costUsd: _cost, ...shown } = scored;

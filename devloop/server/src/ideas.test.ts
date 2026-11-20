@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Auth } from "./auth.js";
 import { migrate, type Db } from "./db.js";
 import { app } from "./http.js";
-import { CRITERION_LABELS, evaluate, loadCriteria, type Scores } from "./ideas.js";
+import { CRITERION_LABELS, evaluate, languageOf, loadCriteria, type Scores } from "./ideas.js";
 import { SessionManager } from "./manager.js";
 import { testDb } from "./testdb.js";
 
@@ -72,7 +72,7 @@ describe("ideas over HTTP", () => {
     await post("/auth/start", { email: "idea@devloop.test" });
     const me = await post("/auth/verify", { email: "idea@devloop.test", code: outbox[0], deviceName: "PC" });
 
-    const made = await post("/ideas", { theme: "kites" }, me.accessToken);
+    const made = await post("/ideas", { theme: "kites", language: "pt" }, me.accessToken);
     expect(made).toMatchObject({ idea: { title: "Kite Clash" }, total: 75, verdict: "toy_test" });
     expect(made.criteria[0]).toEqual({ id: "icon", label: CRITERION_LABELS.icon, score: 3, reason: "why icon" });
     expect(made.costUsd).toBeUndefined();
@@ -82,6 +82,10 @@ describe("ideas over HTTP", () => {
     expect(String(requests[1].messages[0].content)).not.toContain("Theme from the creator");
     expect(String(requests[1].system)).toContain("# Blind idea score");
     expect(String(requests[0].messages[0].content)).toContain("kites");
+    // Written in the creator's language; an unknown one falls back to English.
+    expect(String(requests[0].messages[0].content)).toContain("Write every field in Brazilian Portuguese.");
+    expect(String(requests[1].messages[0].content)).toContain("Write the reasons in Brazilian Portuguese.");
+    expect(languageOf("xx")).toBe("English");
 
     // No criteria or market text reaches the creator.
     const sent = JSON.stringify(made);

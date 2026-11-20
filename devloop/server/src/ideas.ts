@@ -115,7 +115,14 @@ function firstJson(message: Anthropic.Beta.BetaMessage): unknown {
 }
 
 /** Writes and scores one idea. Returns it with the cost of both calls. */
-export async function newIdea(createMessage: CreateMessage, theme: string | undefined): Promise<ScoredIdea & { costUsd: number }> {
+/** Languages the app speaks; the concept and the reasons are written in the creator's. */
+export const IDEA_LANGUAGES: Record<string, string> = { en: "English", es: "Spanish", pt: "Brazilian Portuguese", zh: "Simplified Chinese" };
+
+export function languageOf(raw: unknown): string {
+  return typeof raw === "string" && raw in IDEA_LANGUAGES ? IDEA_LANGUAGES[raw] : IDEA_LANGUAGES.en;
+}
+
+export async function newIdea(createMessage: CreateMessage, theme: string | undefined, language = "English"): Promise<ScoredIdea & { costUsd: number }> {
   const criteria = loadCriteria();
   const reference = `## Criteria (criteria.json)\n${read(KNOWLEDGE, "criteria.json")}\n\n## Criteria explained (CRITERIA.md)\n${read(KNOWLEDGE, "CRITERIA.md")}\n\n## Market (MARKET.md)\n${read(KNOWLEDGE, "MARKET.md")}`;
   let cost = 0;
@@ -139,12 +146,12 @@ export async function newIdea(createMessage: CreateMessage, theme: string | unde
 
   const idea = (await call(
     `${read(SKILLS, "idea-new.md")}\n\n${reference}`,
-    theme?.trim() ? `Theme from the creator: ${theme.trim().slice(0, 500)}` : "No theme: choose one.",
+    `${theme?.trim() ? `Theme from the creator: ${theme.trim().slice(0, 500)}` : "No theme: choose one."}\nWrite every field in ${language}.`,
     ideaSchema(),
   )) as Idea;
 
   // Blind: the scorer sees the concept only, never who wrote it or any earlier score.
-  const scores = (await call(`${read(SKILLS, "idea-score.md")}\n\n${reference}`, `Concept to score:\n${JSON.stringify(idea, null, 2)}`, scoreSchema(criteria))) as Scores;
+  const scores = (await call(`${read(SKILLS, "idea-score.md")}\n\n${reference}`, `Concept to score:\n${JSON.stringify(idea, null, 2)}\n\nWrite the reasons in ${language}.`, scoreSchema(criteria))) as Scores;
   const result = evaluate(criteria, scores);
   return {
     idea,
