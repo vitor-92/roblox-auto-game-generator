@@ -58,7 +58,7 @@ export type BridgeState =
 
 export type ApprovalRequest = { id: number; kind: "publish_saved" | "publish_live" | "create_products"; project: string; details: string[]; reason: string };
 
-export type SessionStatus = "running" | "waiting_tool" | "waiting_approval" | "paused" | "done" | "failed" | "stopped";
+export type SessionStatus = "queued" | "running" | "waiting_tool" | "waiting_approval" | "paused" | "done" | "failed" | "stopped";
 export type SessionProgress = {
   id: string;
   task: string;
@@ -67,8 +67,12 @@ export type SessionProgress = {
   costUsd: number;
   steps: { tool: string; path?: string; ok: boolean; code?: string }[];
   finalText: string;
+  stopCode?: "session_limit" | "daily_limit" | "monthly_limit" | "max_iterations";
   createdAt: string;
 };
+
+export type SpendLimits = { sessionUsd: number; dailyUsd: number; monthlyUsd: number };
+export type UsageSummary = { limits: SpendLimits; todayUsd: number; monthUsd: number; ranges: Record<keyof SpendLimits, [number, number]> };
 
 export type IdeaVerdict = "toy_test" | "review" | "revise" | "discard" | "fails_requirement";
 export type GameIdea = {
@@ -131,6 +135,8 @@ export const core = {
   stopSession: (id: string) => invoke<unknown>("stop_session", { id }),
   newIdea: (theme: string, language: string) => invoke<ScoredIdea>("new_idea", { theme, language }),
   listIdeas: () => invoke<{ ideas: ScoredIdea[] }>("list_ideas"),
+  usage: () => invoke<UsageSummary>("usage"),
+  setLimits: (limits: SpendLimits) => invoke<UsageSummary>("set_limits", { limits }),
   setAgentProject: (path: string) => invoke<string>("set_agent_project", { path }),
   accountStatus: () => invoke<AccountStatus>("account_status"),
   signInStart: (email: string) => invoke<void>("sign_in_start", { email }),

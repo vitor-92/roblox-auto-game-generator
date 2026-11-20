@@ -120,7 +120,7 @@ export function app({ version, db, auth, bridges, manager }: AppDeps): RequestLi
       bridges?.disconnect(device[1], "removed from the account");
       return send(res, 200, { ok: true });
     }
-    if (route === "GET /usage" || route === "PUT /limits") {
+    if (route === "GET /usage" || route === "POST /limits") {
       if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
       if (route === "GET /usage") return send(res, 200, await manager.usageSummary(principal));
       return send(res, 200, await manager.setLimits(principal, await readJson(req)));

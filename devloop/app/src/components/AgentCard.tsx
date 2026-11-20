@@ -6,6 +6,7 @@ import { useErrorText, useLanguage } from "../language";
 import { Badge, Button, Card, CardBody, CardHeader, type Tone } from "../ui";
 
 const STATUS_TONE: Record<SessionStatus, Tone> = {
+  queued: "amber",
   running: "blue",
   waiting_tool: "blue",
   waiting_approval: "amber",
@@ -15,7 +16,7 @@ const STATUS_TONE: Record<SessionStatus, Tone> = {
   stopped: "neutral",
 };
 
-const OPEN: SessionStatus[] = ["running", "waiting_tool", "waiting_approval", "paused"];
+const OPEN: SessionStatus[] = ["queued", "running", "waiting_tool", "waiting_approval", "paused"];
 
 /** Ask the agent for something in this project and follow it live. */
 export function AgentCard({ onFinished }: { onFinished: () => void }) {
@@ -121,6 +122,7 @@ export function AgentCard({ onFinished }: { onFinished: () => void }) {
                 ))}
               </ul>
             )}
+            {current.stopCode && <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">{t(`stop.${current.stopCode}`)}</p>}
             {current.finalText && <p className="mt-2 whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">{current.finalText}</p>}
           </div>
         )}

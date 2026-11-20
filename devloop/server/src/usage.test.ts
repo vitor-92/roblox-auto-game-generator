@@ -115,8 +115,8 @@ describe("limits over HTTP", () => {
     const h = await harness({ script: async () => reply("end_turn", [{ type: "text", text: "ok" }]) });
     const me = await h.signIn("caps@devloop.test");
     expect((await h.http("GET", "/usage", me.accessToken)).body).toMatchObject({ limits: DEFAULT_LIMITS, todayUsd: 0, monthUsd: 0 });
-    expect(await h.http("PUT", "/limits", me.accessToken, { sessionUsd: 9, dailyUsd: 2, monthlyUsd: 20 })).toMatchObject({ status: 400, body: { error: "invalid_limits" } });
-    const set = await h.http("PUT", "/limits", me.accessToken, { sessionUsd: 0.2, dailyUsd: 1, monthlyUsd: 10 });
+    expect(await h.http("POST", "/limits", me.accessToken, { sessionUsd: 9, dailyUsd: 2, monthlyUsd: 20 })).toMatchObject({ status: 400, body: { error: "invalid_limits" } });
+    const set = await h.http("POST", "/limits", me.accessToken, { sessionUsd: 0.2, dailyUsd: 1, monthlyUsd: 10 });
     expect(set).toMatchObject({ status: 200, body: { limits: { sessionUsd: 0.2, dailyUsd: 1, monthlyUsd: 10 } } });
   });
 
@@ -125,7 +125,7 @@ describe("limits over HTTP", () => {
     const h = await harness({ script: async () => listTurn(turn++) });
     const me = await h.signIn("daily@devloop.test");
     const account = await h.accountOf("daily@devloop.test");
-    await h.http("PUT", "/limits", me.accessToken, { sessionUsd: 0.1, dailyUsd: 0.1, monthlyUsd: 10 });
+    await h.http("POST", "/limits", me.accessToken, { sessionUsd: 0.1, dailyUsd: 0.1, monthlyUsd: 10 });
     // Already spent today: two more turns cross the daily cap.
     await db.query("INSERT INTO usage_events (account_id, kind, model, cost_usd) VALUES ($1, 'idea', 'claude-opus-5-5', $2)", [account, 0.1 - 1.5 * TURN_USD]);
 
@@ -149,7 +149,7 @@ describe("limits over HTTP", () => {
     // 20 000 input tokens a turn: US$ 0.082.
     const h = await harness({ script: async () => listTurn(turn++, 20_000) });
     const me = await h.signIn("session@devloop.test");
-    await h.http("PUT", "/limits", me.accessToken, { sessionUsd: 0.1, dailyUsd: 5, monthlyUsd: 50 });
+    await h.http("POST", "/limits", me.accessToken, { sessionUsd: 0.1, dailyUsd: 5, monthlyUsd: 50 });
     const started = await h.http("POST", "/sessions", me.accessToken, { task: "work" });
     await h.manager.settled(started.body.id);
     expect((await h.http("GET", `/sessions/${started.body.id}`, me.accessToken)).body).toMatchObject({ status: "stopped", stopCode: "session_limit", iterations: 2 });

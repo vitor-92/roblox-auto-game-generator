@@ -6,7 +6,7 @@ mod tools;
 
 use std::path::PathBuf;
 
-use backend::{Backend, CommandError, KeyStatus, ProjectRow};
+use backend::{Backend, CommandError, KeyStatus, ProjectRow, SpendLimits};
 use devloop_core::CoreInfo;
 use devloop_projects::{CommitDiff, CommitSummary, ProjectInfo, ProjectSettings, WorkingChange};
 use devloop_roblox::{KeyReport, Published, SystemStore, UreqTransport};
@@ -203,6 +203,16 @@ fn list_ideas(app: App<'_>) -> Answer<serde_json::Value> {
 }
 
 #[tauri::command(async)]
+fn usage(app: App<'_>) -> Answer<serde_json::Value> {
+    app.usage(&UreqTransport::new())
+}
+
+#[tauri::command(async)]
+fn set_limits(app: App<'_>, limits: SpendLimits) -> Answer<serde_json::Value> {
+    app.set_limits(&UreqTransport::new(), &limits)
+}
+
+#[tauri::command(async)]
 fn list_sessions(app: App<'_>) -> Answer<serde_json::Value> {
     app.sessions(&UreqTransport::new())
 }
@@ -304,6 +314,8 @@ pub fn run() {
             set_agent_project,
             new_idea,
             list_ideas,
+            usage,
+            set_limits,
             sign_in_start,
             sign_in_verify,
             sign_out,

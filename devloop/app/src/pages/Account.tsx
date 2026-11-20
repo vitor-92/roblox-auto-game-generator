@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { core, type AccountStatus } from "../core";
 import { useErrorText, useLanguage } from "../language";
 import { Badge, Button, Card, CardBody, CardHeader, PageHeader, Skeleton } from "../ui";
+import { LimitsCard } from "../components/LimitsCard";
 
 function defaultDeviceName(): string {
   const platform = navigator.userAgent.includes("Windows") ? "Windows" : navigator.userAgent.includes("Linux") ? "Linux" : "PC";
@@ -138,6 +139,8 @@ export function Account() {
           </CardBody>
         </Card>
       )}
+
+      {status?.signedIn && <LimitsCard />}
     </div>
   );
 }

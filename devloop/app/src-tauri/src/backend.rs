@@ -19,7 +19,16 @@ use devloop_roblox::{
 };
 use devloop_toolchain::checks::{StepReport, check_build, check_format, check_tests};
 use devloop_toolchain::lint::check_lint;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+
+/// The creator's spending caps, in dollars (sent to the server as is).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SpendLimits {
+    pub session_usd: f64,
+    pub daily_usd: f64,
+    pub monthly_usd: f64,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct CommandError {
@@ -735,6 +744,34 @@ impl<S: SecretStore> Backend<S> {
         )
     }
 
+    /// The creator's spending limits and what was spent today and this month.
+    pub fn usage(&self, transport: &dyn Transport) -> Result<serde_json::Value> {
+        self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Get,
+            "/usage",
+            None,
+        )
+    }
+
+    /// Saves the creator's limits (the server checks ranges and order).
+    pub fn set_limits(
+        &self,
+        transport: &dyn Transport,
+        limits: &SpendLimits,
+    ) -> Result<serde_json::Value> {
+        let body = serde_json::to_value(limits)
+            .map_err(|e| CommandError::new("invalid_limits", e.to_string()))?;
+        self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Post,
+            "/limits",
+            Some(body),
+        )
+    }
+
     /// The access token for the bridge; `fresh` renews it first.
     pub fn bridge_token(&self, transport: &dyn Transport, fresh: bool) -> Result<Option<String>> {
         if fresh {
@@ -1206,5 +1243,23 @@ mod demo {
             B::idea_request(&"a".repeat(501), "en").unwrap_err().code,
             "invalid_theme"
         );
+    }
+
+    #[test]
+    fn spend_limits_go_to_the_server_in_camel_case() {
+        let limits = SpendLimits {
+            session_usd: 0.5,
+            daily_usd: 2.0,
+            monthly_usd: 20.0,
+        };
+        assert_eq!(
+            serde_json::to_value(limits).unwrap(),
+            serde_json::json!({ "sessionUsd": 0.5, "dailyUsd": 2.0, "monthlyUsd": 20.0 })
+        );
+        let back: SpendLimits = serde_json::from_value(
+            serde_json::json!({ "sessionUsd": 1, "dailyUsd": 3, "monthlyUsd": 30 }),
+        )
+        .unwrap();
+        assert_eq!(back.monthly_usd, 30.0);
     }
 }
