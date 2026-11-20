@@ -44,6 +44,22 @@ App (Tauri 2)                               Servidor (nosso)
 - Git local (pedido do usuário, 2026-11-19): cada projeto de jogo é um repositório git na máquina do cliente, gerenciado pelo app (biblioteca `git2`/`gix` no núcleo Rust, sem exigir git instalado). Cada ciclo do agente vira um commit com a descrição do que mudou; a tela mostra histórico, diferenças por ciclo e "desfazer este ciclo" (reverter). Remoto opcional: o cliente conecta o próprio GitHub ou GitLab para backup; nada vai para o nosso servidor.
 - Ferramentas Roblox: rojo, lune, selene e stylua são Rust; tentar embutir como bibliotecas, senão distribuir os binários junto (licença MPL permite, com os avisos).
 
+### Modos de operação (pedido do usuário, 2026-11-19)
+
+O cliente escolhe o modo por jogo e pode trocar a qualquer momento:
+
+| Modo | Como funciona | Quem gasta tokens |
+|---|---|---|
+| Manual | O servidor decide a próxima tarefa e gera o prompt; o cliente copia e cola na IA que quiser (Claude Code, outro assistente) e marca como feito. É o fluxo de hoje da plataforma. | O cliente, na ferramenta dele |
+| Agendado | O cliente monta a agenda (por exemplo, um ciclo por noite, análise de dados toda segunda); o agente roda sozinho nesses horários e para nos pontos que pedem aprovação. | Créditos do plano |
+| Autônomo | O agente escolhe e roda os ciclos em sequência (corrigir, medir, evoluir), dentro dos limites que o cliente definiu. | Créditos do plano |
+
+Limites do modo autônomo e do agendado, definidos pelo cliente e conferidos pelo servidor: teto de créditos por dia e por mês; publicar ao vivo sozinho ou só versão salva; teto de gasto em anúncios (padrão zero); número máximo de ciclos seguidos sem um humano olhar; parar se build, testes ou métricas piorarem. Tudo o que foi feito sozinho aparece num resumo diário, com "desfazer" por ciclo (git). Padrão de fábrica: nada que gaste dinheiro ou vá ao vivo sem aprovação.
+
+Onde roda: agendado e autônomo precisam de um executor ligado. No início é o app aberto (ou em segundo plano, na bandeja) num computador do cliente; a agenda fica no servidor, que chama o app na hora. Um executor na nuvem, para rodar com o computador desligado, é fase posterior.
+
+Cuidado no modo manual: o prompt gerado sai do servidor e o cliente o lê. Ele leva só a tarefa (o que fazer neste jogo agora), nunca as skills, os critérios ou as regras. A qualidade no manual é menor que nos outros modos, e isso é dito ao cliente.
+
 ### Anúncios (pedido do usuário, 2026-11-19)
 
 A Ads Manager API do Roblox está na Open Cloud em teste (`apis.roblox.com/ads-management/v1`, escopos `ad.campaign:read`, `ad.campaign:write`, `ad.billing:read`). Pelo app: listar jogos anunciáveis, criar campanha (v1 só objetivo de visitas), subir criativos pela Assets API, pausar, mudar orçamento e ver se está veiculando. Fora da API hoje: adicionar cartão ou créditos (fica no painel do Roblox, copiar e colar) e relatórios de desempenho (prometidos na Analytics API; até lá, medir o efeito pela nossa telemetria: visitas e retenção por dia de campanha). Criar ou aumentar campanha gasta dinheiro: sempre com confirmação e teto definido pelo cliente.
@@ -100,7 +116,7 @@ Camadas no servidor: autenticação por conta; limite de aparelhos por conta (3)
 |---|---|---|---|
 | 0. Protótipos | Tauri com a interface atual abrindo em Windows, Mac e Linux; rojo e lune chamados do Rust; uma ferramenta remota (editar arquivo) rodando por WebSocket | Os três protótipos funcionam; decisão biblioteca ou binário para rojo/lune | 3 a 5 |
 | 1. Núcleo Rust | Ações do Roblox em Rust (publicar, produtos, ícone e miniaturas, métricas), cofre, projetos com git local (commit por ciclo, histórico, desfazer); substitui os scripts PowerShell | Bait Buddy publicado e medido só pelo app; custo de um ciclo medido | 8 a 12 |
-| 2. Servidor do agente | Contas, sessão do agente com ferramentas remotas, andamento ao vivo, parar, histórico; skills rodando do servidor | Um `/cycle` completo num jogo real, do app, sem Claude Code | 10 a 15 |
+| 2. Servidor do agente | Contas, sessão do agente com ferramentas remotas, andamento ao vivo, parar, histórico; skills rodando do servidor; os três modos (manual, agendado, autônomo) com limites | Um `/cycle` completo num jogo real, do app, sem Claude Code | 10 a 15 |
 | 3. Assinatura | Stripe e Pix, estados, créditos, token de licença, limite de aparelhos, site com cadastro | Um usuário de teste assina, usa, cancela e perde o acesso | 6 a 8 |
 | 4. Distribuição | Instaladores assinados (Windows, Mac, Linux), atualização automática, kit de copiar e colar, ponte com o Studio | Instalação limpa numa máquina sem nada | 8 a 12 |
 | 5. Beta fechado | 5 a 10 criadores usando; correções; preços definidos com o custo real | Alguém paga o segundo mês | contínuo |
