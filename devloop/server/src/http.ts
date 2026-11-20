@@ -10,6 +10,7 @@ import type { Autonomy } from "./autonomy.js";
 import type { Db } from "./db.js";
 import { databaseUp } from "./db.js";
 import { health, healthStatus } from "./health.js";
+import { brief } from "./retention.js";
 
 const MAX_BODY = 16 * 1024;
 
@@ -82,7 +83,7 @@ export function app({ version, db, auth, bridges, manager, autonomy }: AppDeps):
       if (error instanceof AuthError) return send(res, AUTH_STATUS[error.code], { error: error.code, message: error.message });
       if (error instanceof SessionError) return send(res, SESSION_STATUS[error.code], { error: error.code, message: error.message });
       if (error instanceof HttpError) return send(res, error.status, { error: error.code, message: error.message });
-      console.error("request failed", req.method, req.url, error instanceof Error ? error.message : error);
+      console.error("request failed", req.method, req.url, brief(error));
       send(res, 500, { error: "internal", message: "something went wrong" });
     });
   };

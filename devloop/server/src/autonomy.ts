@@ -15,6 +15,7 @@ import type { ToolBridge, ToolResult } from "./bridge.js";
 import type { Db } from "./db.js";
 import { SessionError, type SessionManager } from "./manager.js";
 import type { Usage } from "./usage.js";
+import { brief } from "./retention.js";
 
 export const MAX_CYCLES = 10;
 
@@ -77,7 +78,7 @@ export class Autonomy {
     const entry: { deviceId: string; stop: boolean; session?: string; done: Promise<void> } = { deviceId: principal.deviceId, stop: false, done: Promise.resolve() };
     entry.done = this.loop(row.id, principal, input.projectId, input.maxCycles, entry)
       .catch(async (error: unknown) => {
-        console.error(`autonomy ${row.id}:`, error instanceof Error ? error.message : error);
+        console.error(`autonomy ${row.id}:`, brief(error));
         await this.finish(row.id, "error");
       })
       .finally(() => this.live.delete(row.id));

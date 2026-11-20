@@ -14,6 +14,7 @@ import { SessionManager } from "./manager.js";
 import { ModelQueue } from "./queue.js";
 import { Scheduler, ScheduleStore } from "./schedules.js";
 import { Autonomy } from "./autonomy.js";
+import { brief, DEFAULT_RETENTION_DAYS, purgeOldSessions } from "./retention.js";
 
 const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const config = readConfig(process.env);
@@ -53,6 +54,17 @@ const autonomy = db && manager ? new Autonomy({ db, manager, usage: manager.usag
 
 // Scheduled mode: every minute, start the schedules that came due.
 if (db && manager) new Scheduler({ store: new ScheduleStore(db), manager, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge }).start();
+
+// Session contents (the creator's code) are kept only a few days after a session ends.
+if (db) {
+  const days = Number(process.env.DEVLOOP_SESSION_RETENTION_DAYS ?? DEFAULT_RETENTION_DAYS);
+  const purge = () =>
+    void purgeOldSessions(db, Number.isFinite(days) && days >= 1 ? days : DEFAULT_RETENTION_DAYS)
+      .then((n) => (n.messages || n.toolResults) && console.log(`retention: removed ${n.messages} messages and ${n.toolResults} tool results`))
+      .catch((e) => console.error("retention:", brief(e)));
+  purge();
+  setInterval(purge, 6 * 60 * 60 * 1000).unref();
+}
 
 const server = createServer(app({ version: VERSION, db, auth, bridges, manager, autonomy }));
 

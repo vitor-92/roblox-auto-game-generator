@@ -15,6 +15,7 @@ import { serverDetector, SessionGuard, stringsOf, type Leak } from "./guard.js";
 import { IdeaStore, languageOf, newIdea } from "./ideas.js";
 import { ModelQueue, type QueueHooks } from "./queue.js";
 import { Usage, validateLimits } from "./usage.js";
+import { brief } from "./retention.js";
 
 export class SessionError extends Error {
   constructor(
@@ -164,7 +165,7 @@ export class SessionManager {
         return run;
       })
       .catch(async (error: unknown) => {
-        console.error(`session ${id} failed:`, error instanceof Error ? error.message : error);
+        console.error(`session ${id} failed:`, brief(error));
         await this.options.db.query("UPDATE agent_sessions SET status = 'failed', updated_at = now() WHERE id = $1 AND status NOT IN ('done', 'stopped')", [id]);
         return undefined;
       })
@@ -206,7 +207,7 @@ export class SessionManager {
         }
       }
     } catch (error) {
-      console.error(`session ${id}: commit not sent:`, error instanceof Error ? error.message : error);
+      console.error(`session ${id}: commit not sent:`, brief(error));
     }
   }
 

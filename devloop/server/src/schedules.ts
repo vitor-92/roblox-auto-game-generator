@@ -8,6 +8,7 @@ import type { Principal } from "./auth.js";
 import type { ToolBridge } from "./bridge.js";
 import type { Db } from "./db.js";
 import { SessionError, type SessionManager } from "./manager.js";
+import { brief } from "./retention.js";
 
 export type ScheduleKind = "cycle" | "analysis";
 export type Schedule = {
@@ -192,7 +193,7 @@ export class Scheduler {
   constructor(private readonly deps: SchedulerDeps) {}
 
   start(everyMs = 60_000) {
-    this.timer = setInterval(() => void this.tick().catch((e) => console.error("scheduler:", e instanceof Error ? e.message : e)), everyMs);
+    this.timer = setInterval(() => void this.tick().catch((e) => console.error("scheduler:", brief(e))), everyMs);
   }
 
   stop() {
