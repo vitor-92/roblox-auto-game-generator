@@ -31,7 +31,7 @@ Fase 1, núcleo Rust (desde 2026-11-20; fase 0 completa). Fase 0.5 (V1 a V3) and
 
 ### Fase 1 — núcleo Rust (8 a 12 ciclos)
 
-- [ ] F1.1 Projetos: criar, abrir e listar projetos de jogo numa pasta do usuário; git local embutido (iniciar, commit, histórico, diferenças, reverter um commit).
+- [x] F1.1 Projetos: criar, abrir e listar projetos de jogo numa pasta do usuário; git local embutido (iniciar, commit, histórico, diferenças, reverter um commit). Feito em 2026-11-20: crate `core/devloop-projects`. Conferido: 7 testes de integração e 3 unitários (criar a partir do modelo com primeiro commit; nome inválido, pasta existente e pai inexistente; commit de arquivo novo, mudado e apagado, sem commit vazio e sem os `.rbxl` ignorados; histórico; diferenças com contagem de linhas, texto do patch e renomeação; ids ruins recusados; reverter um ciclo mantendo o seguinte; recusa com pasta suja; conflito desfeito sem mudar nada; primeiro commit não se reverte; abrir projeto sem git cria o repositório; projeto dentro de outro repositório recusado sem criar nada; lista de projetos ida e volta, arquivo inválido e versão futura) e o modelo novo construído pelo rojo embutido (teste no `devloop-toolchain`). Não conferido: build do libgit2 no Linux, repositórios grandes (desempenho do histórico e do status) e as telas (F1.9).
 - [ ] F1.2 Cofre: guardar e ler a chave Open Cloud no cofre do sistema (Credential Manager, Secret Service); nunca em arquivo ou log.
 - [ ] F1.3 Checagem da chave: testar os escopos necessários e dizer o que falta, em linguagem simples.
 - [ ] F1.4 Publicar lugar (versão salva e ao vivo, com confirmação) — porta de `scripts/publish.ps1`.
@@ -91,6 +91,14 @@ Fase 1, núcleo Rust (desde 2026-11-20; fase 0 completa). Fase 0.5 (V1 a V3) and
   - O AppImage não leva tudo: no Ubuntu mínimo do WSL faltou `libasound.so.2` (ALSA). Para o lançamento, ou o pacote passa a incluir a biblioteca, ou a página de download lista as dependências (`libasound2`, `libwebkit2gtk-4.1`); decidir na fase 5. Para testar sem sudo: `apt-get download libasound2t64`, `dpkg -x` numa pasta do usuário e `LD_LIBRARY_PATH`.
   - Sem GPU (WSL), o WebKitGTK abre a janela em branco; com `WEBKIT_DISABLE_DMABUF_RENDERER=1` e `WEBKIT_DISABLE_COMPOSITING_MODE=1` a interface aparece. O app deve tentar isso sozinho quando o WebKit não conseguir criar a tela por GPU (anotar para a fase 5; muitos usuários de Linux em VM têm o mesmo problema).
   - Os dados de exemplo e a CSP funcionaram iguais no Linux, sem mudança de código.
+- 2026-11-20, projetos e git (F1.1):
+  - `git2` 0.21 com `vendored-libgit2` e sem os recursos `https` e `ssh`: o libgit2 vai compilado dentro do app, o criador não precisa de git instalado, e não há remoto ainda (backup no GitHub do cliente fica para depois e vai pedir `https`). Escolhido em vez do `gix` porque reverter e o índice completo estão maduros no libgit2.
+  - Projeto = pasta com `default.project.json` e repositório git próprio. A lista de projetos é um JSON (`Registry`, versão 1) na pasta de dados do app, só com nome, caminho e data; gravação por arquivo temporário e `rename`.
+  - Criar usa um modelo mínimo do rojo (servidor, cliente, `Shared`, `.gitignore` com `*.rbxl`, `build/` e `.env`) e faz o commit "Create project". Abrir projeto sem git cria o repositório e faz o commit "Start tracking with DevLoop".
+  - Projeto dentro de outro repositório (como `games/06-bait-buddy` dentro deste repositório) é recusado: o histórico pertence ao repositório de fora, e um repositório aninhado bagunçaria o dele. A F1.10 precisa resolver isso para o Bait Buddy (copiar para uma pasta própria, levando o `shared/` de que ele depende, ou abrir no modo "subpasta de repositório").
+  - Repositórios criados pelo app fixam `core.autocrlf=false` e `core.eol=lf` na configuração local: com o `core.autocrlf=true` global do usuário, o libgit2 trocava LF por CRLF ao reverter (achado pelo teste). Repositórios que já existiam não são mexidos.
+  - Reverter só com a pasta limpa; conflito volta tudo ao estado anterior (`reset --hard` no HEAD e limpeza do estado) e devolve os arquivos em conflito. Commit de merge e o primeiro commit não se revertem. O autor do commit é a identidade git do criador, se houver; senão "DevLoop".
+  - Diferenças por arquivo cortadas em 64 KB (`MAX_PATCH_BYTES`), com aviso de corte; binários só com o tipo de mudança.
 - 2026-11-20, disco: a pasta `target` com debug completo de rojo, lune e tauri chegou a 13,5 GB e encheu o C:. O perfil `dev` agora usa `debug = "line-tables-only"` nos nossos crates e nenhuma informação de debug nas dependências: a mesma build ficou com 3 GB.
 
 ## Bugs

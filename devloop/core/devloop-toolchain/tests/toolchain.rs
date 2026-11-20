@@ -114,3 +114,12 @@ fn kills_a_script_that_never_ends() {
     assert!(matches!(err, ToolchainError::TimedOut(_)));
     assert!(started.elapsed() < Duration::from_secs(10));
 }
+
+#[test]
+fn a_new_project_from_the_template_builds() {
+    let parent = tempfile::TempDir::new().unwrap();
+    let project = devloop_projects::create_project(parent.path(), "Template Check").unwrap();
+    let out = parent.path().join("place.rbxl");
+    build(&project.path, &out).unwrap();
+    assert!(fs::metadata(&out).unwrap().len() > 0);
+}

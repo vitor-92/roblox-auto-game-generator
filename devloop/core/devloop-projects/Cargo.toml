@@ -1,0 +1,21 @@
+[package]
+name = "devloop-projects"
+description = "DevLoop game projects: create, open and list projects, with an embedded local git history"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+# Embedded libgit2: the creator does not need git installed. No https or
+# ssh for now; an optional backup remote comes later.
+git2 = { version = "0.21", default-features = false, features = ["vendored-libgit2"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true
