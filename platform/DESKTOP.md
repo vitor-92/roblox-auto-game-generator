@@ -9,7 +9,8 @@ Estimativas em "ciclos" (um `/cycle` como os do Bait Buddy). São grosseiras; re
 1. **O valor fica no servidor.** O que roda na máquina do cliente pode ser lido e crackeado; nenhuma técnica impede isso. Então o que vale dinheiro (prompts, skills, critérios, regras de decisão, dados de mercado, modelos de jogo) nunca é instalado no cliente.
 2. **Sem servidor, o app não trabalha.** A assinatura é garantida porque o agente só roda no nosso backend, que confere o pagamento a cada execução. Crackear a tela de licença não entrega nada.
 3. **Credenciais do cliente ficam com o cliente.** A chave Open Cloud do Roblox fica no cofre do sistema operacional e nunca vai para o nosso servidor. Nada de cookie de conta em produto para terceiros.
-4. **O criador decide.** Publicar ao vivo, gastar Robux e deixar público sempre pedem confirmação na tela.
+4. **O jogo é do cliente.** Código, projeto e universo ficam na máquina e na conta dele; cancelar a assinatura tira o agente, não o jogo.
+5. **O criador decide.** Publicar ao vivo, gastar Robux e deixar público sempre pedem confirmação na tela.
 
 ## 2. Arquitetura
 
@@ -57,7 +58,8 @@ Android sai quase de graça com o Tauri; fica fora do escopo até alguém pedir.
 O que dá para garantir e o que não dá:
 
 - **Garantido:** ninguém copia prompts, skills, critérios, regras e dados, porque nunca saem do servidor. Sem assinatura ativa, o agente não roda.
-- **Não dá para garantir:** que o binário do app não seja aberto, e que o código de jogo gerado (inclusive os módulos da base comum que vão dentro do projeto do cliente) não seja copiado. Isso é o entregável; protege-se por licença de uso, não por técnica.
+- **Não é problema (decisão do usuário, 2026-11-19):** os jogos são dos clientes. O código gerado, incluindo os módulos da base comum, fica na máquina deles e é deles, mesmo depois de cancelar a assinatura.
+- **Não dá para garantir:** que o binário do app não seja aberto. Por isso nada de valor mora nele.
 - **Vazamento parcial a aceitar:** pelas chamadas de ferramenta o cliente infere o que o agente faz, mas não o texto dos prompts. O agente é instruído a nunca revelar instruções; pedidos desse tipo são registrados.
 
 Camadas no app (atrasam, não impedem): binário Rust compilado sem símbolos; nenhum segredo nosso dentro do app; atualização automática assinada; token de licença assinado pelo servidor (chave pública no app), validade de 7 dias sem internet, preso ao aparelho; atualizações frequentes.
