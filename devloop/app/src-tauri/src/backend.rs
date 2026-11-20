@@ -833,6 +833,9 @@ impl<S: SecretStore> Backend<S> {
                     self.products_with_approval(path, &input, transport, wait, sleep)
                 }))
             }
+            Some("cloud_test") => reply(self.require_full().and_then(|()| {
+                self.cloud_test_with_approval(path, &input, transport, wait, sleep)
+            })),
             Some("rollback_live") => {
                 reply(self.require_full().and_then(|()| {
                     self.rollback_with_approval(path, &input, transport, wait, sleep)
@@ -930,6 +933,66 @@ impl<S: SecretStore> Backend<S> {
         )?;
         let done = self.publish(root, live, live.then_some(place), transport, sleep)?;
         Ok(serde_json::to_value(done).unwrap_or_default())
+    }
+
+    /// Cloud test (F5.9): after the creator approves on screen, publishes a
+    /// saved version (never live) and runs the project's test script on
+    /// Roblox's servers with Open Cloud's Luau Execution, then returns the
+    /// result and the logs. The approval says the script can reach the game's
+    /// DataStores.
+    fn cloud_test_with_approval(
+        &self,
+        root: &Path,
+        input: &serde_json::Value,
+        transport: &dyn Transport,
+        wait: Duration,
+        sleep: &dyn Fn(Duration),
+    ) -> Result<serde_json::Value> {
+        let settings = ProjectSettings::load(root)?;
+        let (Some(universe), Some(place)) = (settings.universe_id, settings.place_id) else {
+            return Err(CommandError::new(
+                "no_ids",
+                "the project has no Roblox experience and place ids yet",
+            ));
+        };
+        let script_path = input
+            .get("script")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("tests/cloud.luau");
+        let project = devloop_core::project::ProjectRoot::new(root)
+            .map_err(|e| CommandError::new("not_listed", e))?;
+        let file = project
+            .resolve_existing(script_path)
+            .map_err(|e| CommandError::new("no_script", e))?;
+        let script = std::fs::read_to_string(&file)
+            .map_err(|e| CommandError::new("no_script", format!("{script_path}: {e}")))?;
+        let key = self
+            .vault
+            .open_cloud_key()?
+            .ok_or_else(|| CommandError::new("no_key", "save an Open Cloud key first"))?;
+        let details = vec![
+            format!("Experience {universe}, place {place}"),
+            "Publishes a saved version (not live for players), built from the project's current files".to_owned(),
+            format!("Runs {script_path} on Roblox's servers; it can read and write this game's DataStores"),
+        ];
+        self.ask("cloud_test", root, details, input, wait)?;
+        let published = self.publish(root, false, None, transport, sleep)?;
+        let run = devloop_roblox::run_cloud_test(
+            transport,
+            &key,
+            universe,
+            place,
+            published.version_number,
+            &script,
+            Duration::from_secs(120),
+            devloop_roblox::Polling {
+                interval: Duration::from_secs(3),
+                attempts: 60,
+            },
+            sleep,
+        )
+        .map_err(|e| CommandError::new("cloud_test_failed", e))?;
+        Ok(serde_json::json!({ "version": published.version_number, "run": run }))
     }
 
     /// The launch screen's view of a listed project (F5.5): ids, products,
@@ -1768,7 +1831,7 @@ mod tests {
         {
             app.set_license(state);
             assert_eq!(blocked(&app), "reader_mode");
-            for tool in ["publish_place", "create_products", "rollback_live"] {
+            for tool in ["publish_place", "create_products", "rollback_live", "cloud_test"] {
                 let call = serde_json::json!({ "id": format!("c{n}-{tool}"), "tool": tool, "input": { "live": false } })
                     .to_string();
                 let reply = app.answer_tool_call_with(&call, &net, Duration::ZERO, &|_| {});

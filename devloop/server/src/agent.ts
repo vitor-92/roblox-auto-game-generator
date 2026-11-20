@@ -144,6 +144,21 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
     input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
   },
   {
+    name: "cloud_test",
+    description:
+      "Run a Luau test script of the project on Roblox's servers (works without Studio, on any computer). Waits for the creator's approval on screen, publishes a SAVED version (never live) and runs the script against it with the place's DataModel; the game's own scripts do not start and physics does not run. Returns whether it passed, the returned values and the log. The script must only require modules and check them, print results, and never read or write DataStores. Up to 5 minutes.",
+    strict: true,
+    input_schema: {
+      type: "object",
+      properties: {
+        script: { type: "string", description: "Path of the test script in the project, e.g. tests/cloud.luau." },
+        reason: { type: "string", description: "One sentence for the creator: what this run checks." },
+      },
+      required: ["script", "reason"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "git_status",
     description: "Files changed since the last saved change, and the last entries of the project's history.",
     strict: true,
@@ -177,7 +192,7 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
 ];
 
 /** Tools that wait for the creator's click in the app: up to 15 minutes. */
-export const APPROVAL_TOOLS = new Set(["publish_place", "create_products"]);
+export const APPROVAL_TOOLS = new Set(["publish_place", "create_products", "cloud_test"]);
 export const APPROVAL_TIMEOUT_MS = 16 * 60 * 1000;
 
 const TOOL_NAMES = new Set<string>(TOOLS.map((tool) => tool.name));

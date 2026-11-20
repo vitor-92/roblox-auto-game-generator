@@ -20,7 +20,8 @@ export type ToolName =
   | "create_products"
   | "studio_state"
   | "studio_play"
-  | "studio_output";
+  | "studio_output"
+  | "cloud_test";
 
 export type ToolResult =
   | { id: string; ok: true; output: Record<string, unknown> }
