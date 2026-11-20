@@ -15,7 +15,7 @@ Fase 0, protótipos. Nada construído ainda. Código do produto fica em `devloop
 
 ### Fase 0 — protótipos (3 a 5 ciclos)
 
-- [ ] F0.1 Tauri abre no Windows mostrando a interface atual de `platform/web` (somente leitura, dados de exemplo). Pronto: janela abre pelo `cargo tauri dev`; captura de tela registrada.
+- [x] F0.1 Tauri abre no Windows mostrando a interface atual de `platform/web` (somente leitura, dados de exemplo). Pronto: janela abre pelo `cargo tauri dev`; captura de tela registrada. Feito em 2026-11-19. Conferido: `tsc`, `npm test` (7 testes), `npm run build`, e no `cargo tauri dev` a visão geral, a página de um jogo (parte com gráficos carregada sob demanda) e a navegação pela barra lateral, em capturas; o usuário também viu o app rodando. Não conferido: a aba Métricas com o gráfico aberto, a página Ideias e o tema claro.
 - [ ] F0.2 Rojo e lune a partir do Rust: tentar como bibliotecas (`librojo`, crates do lune); se não der, chamar os binários embutidos. Pronto: um comando do núcleo constrói `games/06-bait-buddy` e roda `tests/run`; decisão biblioteca ou binário anotada aqui.
 - [ ] F0.3 Ferramenta remota: servidor TypeScript mínimo com WebSocket pede "ler arquivo" e "editar arquivo" e o núcleo Rust executa dentro de uma pasta de projeto, recusando caminhos de fora. Pronto: teste automático cobre leitura, edição e a recusa.
 - [ ] F0.4 Loop do agente de ponta a ponta com uma ferramenta: o servidor chama a API do Claude com as ferramentas remotas e completa uma tarefa pequena ("renomeie esta função") num projeto de teste. Pronto: a mudança aparece no arquivo e o custo em tokens é registrado. Precisa da chave de API da Anthropic do usuário no servidor (`ANTHROPIC_API_KEY`, nunca no app).
@@ -59,6 +59,11 @@ Fase 0, protótipos. Nada construído ainda. Código do produto fica em `devloop
   - Servidor em `server/` com Node puro (`node:http`, `/health`, porta de `PORT` ou 4410), `tsx` e `vitest`; Anthropic SDK e WebSocket entram na F0.3 e F0.4.
   - Ordem de validação a partir de `devloop/`: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`; em `app/` e `server/`: `npx tsc --noEmit` e `npm test`. O `tauri::generate_context!` exige `app/dist`, então rode `npm run build` em `app/` antes do clippy num clone novo.
   - O npm 11 bloqueia o `postinstall` do esbuild no servidor (`allow-scripts`); `tsx` e `vitest` funcionam mesmo assim pelo pacote binário opcional.
+- 2026-11-19, interface no Tauri (F0.1):
+  - A interface de `platform/web` foi copiada para `app/src` (cópia, não link: o produto vai divergir da ferramenta interna). Roda com React 19, Recharts 2.15, lucide-react 1.x, Tailwind 3.4 por PostCSS e Vite 8 sem mudar os componentes. Conclusão: o visual atual serve no Tauri; não precisa de Dioxus ou Slint.
+  - `app/src/api.ts` troca a API local por dados inventados e só leitura. A página "Critérios e mercado" saiu: é exatamente o conteúdo que não pode ir ao cliente. Um teste (`api.test.ts`) falha se o código do app citar nossas skills, critérios ou dados de mercado, ou se um texto de prompt real aparecer nos dados.
+  - A CSP proíbe script inline, então o tema escuro é aplicado em `main.tsx`, antes do primeiro desenho.
+  - Ficou para a F1.9 (telas de verdade): os textos copiados ainda estão em português fixo, fora do `i18n.ts`, e as caixas "Prompt para o Claude Code" e "Marcar feito" ainda aparecem, embora o produto não tenha modo manual (seção 12 do plano). As duas coisas saem quando as telas forem refeitas.
 
 ## Bugs
 

@@ -11,17 +11,26 @@
     "tauri": "tauri"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.1.0",
+    "@tauri-apps/api": "^2",
+    "clsx": "^2.1.1",
+    "lucide-react": "^1.76.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
-    "@tauri-apps/api": "^2"
+    "recharts": "^2.15.4"
   },
   "devDependencies": {
+    "@tailwindcss/typography": "^0.5.15",
+    "@tauri-apps/cli": "^2",
+    "@types/node": "^24.19.2",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^6.0.2",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.5.33",
+    "tailwindcss": "^3.4.14",
     "typescript": "~6.0.3",
     "vite": "^8.0.16",
-    "vitest": "^4",
-    "@tauri-apps/cli": "^2"
+    "vitest": "^4"
   }
 }
