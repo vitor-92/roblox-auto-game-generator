@@ -7,6 +7,7 @@ import type { BridgeRegistry } from "./bridges.js";
 import { SessionError, type SessionManager } from "./manager.js";
 import { ScheduleStore, validateSchedule } from "./schedules.js";
 import type { Autonomy } from "./autonomy.js";
+import { TelemetryError, type Telemetry } from "./telemetry.js";
 import type { Db } from "./db.js";
 import { databaseUp } from "./db.js";
 import { health, healthStatus } from "./health.js";
@@ -39,12 +40,12 @@ function send(res: ServerResponse, status: number, body: unknown) {
   res.end(JSON.stringify(body));
 }
 
-async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+async function readJson(req: IncomingMessage, limit = MAX_BODY): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req) {
     size += (chunk as Buffer).length;
-    if (size > MAX_BODY) throw new HttpError(413, "too_large", "request body too large");
+    if (size > limit) throw new HttpError(413, "too_large", "request body too large");
     chunks.push(chunk as Buffer);
   }
   if (size === 0) return {};
@@ -57,7 +58,7 @@ async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> 
   throw new HttpError(400, "bad_json", "the body must be a JSON object");
 }
 
-export type AppDeps = { version: string; db: Db | null; auth: Auth | null; bridges?: BridgeRegistry; manager?: SessionManager; autonomy?: Autonomy };
+export type AppDeps = { version: string; db: Db | null; auth: Auth | null; bridges?: BridgeRegistry; manager?: SessionManager; autonomy?: Autonomy; telemetry?: Telemetry };
 
 const SESSION_STATUS: Record<SessionError["code"], number> = {
   app_not_connected: 409,
@@ -77,12 +78,13 @@ const SESSION_STATUS: Record<SessionError["code"], number> = {
   not_roblox_project: 422,
 };
 
-export function app({ version, db, auth, bridges, manager, autonomy }: AppDeps): RequestListener {
+export function app({ version, db, auth, bridges, manager, autonomy, telemetry }: AppDeps): RequestListener {
   return (req, res) => {
     void handle(req, res).catch((error: unknown) => {
       if (error instanceof AuthError) return send(res, AUTH_STATUS[error.code], { error: error.code, message: error.message });
       if (error instanceof SessionError) return send(res, SESSION_STATUS[error.code], { error: error.code, message: error.message });
       if (error instanceof HttpError) return send(res, error.status, { error: error.code, message: error.message });
+      if (error instanceof TelemetryError) return send(res, error.status, { error: error.code, message: error.message });
       console.error("request failed", req.method, req.url, brief(error));
       send(res, 500, { error: "internal", message: "something went wrong" });
     });
@@ -95,6 +97,12 @@ export function app({ version, db, auth, bridges, manager, autonomy }: AppDeps):
     if (route === "GET /health") {
       const body = health(version, db ? ((await databaseUp(db)) ? "ok" : "down") : "not_configured");
       return send(res, healthStatus(body), body);
+    }
+
+    // Game servers send telemetry with their game's token, not an account session.
+    if (route === "POST /ingest") {
+      if (!telemetry) throw new HttpError(503, "not_configured", "telemetry is not configured on this server");
+      return send(res, 202, await telemetry.ingest(req.headers.authorization, await readJson(req, 64 * 1024)));
     }
 
     if (!auth) throw new HttpError(503, "not_configured", "accounts are not configured on this server");
@@ -139,6 +147,22 @@ export function app({ version, db, auth, bridges, manager, autonomy }: AppDeps):
       if (one && req.method === "DELETE") {
         if (!(await schedules.remove(principal, one[1]))) throw new HttpError(404, "not_found", "no such schedule");
         return send(res, 200, { ok: true });
+      }
+    }
+    if (url.pathname === "/telemetry" || url.pathname.startsWith("/telemetry/")) {
+      if (!telemetry) throw new HttpError(503, "not_configured", "telemetry is not configured on this server");
+      if (route === "GET /telemetry") return send(res, 200, { games: await telemetry.list(principal) });
+      if (route === "POST /telemetry") return send(res, 201, await telemetry.createToken(principal, await readJson(req)));
+      const one = /^\/telemetry\/([0-9a-f-]{36})(\/days)?$/.exec(url.pathname);
+      if (one && req.method === "DELETE" && !one[2]) {
+        await telemetry.revoke(principal, one[1]);
+        return send(res, 200, { ok: true });
+      }
+      if (one && req.method === "GET" && one[2]) {
+        const to = url.searchParams.get("to") ?? new Date().toISOString().slice(0, 10);
+        const from = url.searchParams.get("from") ?? new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) throw new HttpError(400, "bad_range", "from and to must be YYYY-MM-DD");
+        return send(res, 200, { days: await telemetry.days(principal, one[1], from, to) });
       }
     }
     if (url.pathname === "/autonomy" || url.pathname.startsWith("/autonomy/")) {

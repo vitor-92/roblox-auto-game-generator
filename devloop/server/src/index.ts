@@ -15,6 +15,7 @@ import { ModelQueue } from "./queue.js";
 import { Scheduler, ScheduleStore } from "./schedules.js";
 import { Autonomy } from "./autonomy.js";
 import { brief, DEFAULT_RETENTION_DAYS, purgeOldSessions } from "./retention.js";
+import { Telemetry } from "./telemetry.js";
 
 const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const config = readConfig(process.env);
@@ -66,7 +67,8 @@ if (db) {
   setInterval(purge, 6 * 60 * 60 * 1000).unref();
 }
 
-const server = createServer(app({ version: VERSION, db, auth, bridges, manager, autonomy }));
+const telemetry = db ? new Telemetry(db) : undefined;
+const server = createServer(app({ version: VERSION, db, auth, bridges, manager, autonomy, telemetry }));
 
 // Apps connect to /bridge with their access token. Without accounts (no
 // database or AUTH_SECRET), the unauthenticated prototype bridge exists only
