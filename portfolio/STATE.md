@@ -1,5 +1,7 @@
 # Estado do portfólio
 
+> **Pausado em 2026-11-19 (decisão do usuário):** o trabalho nos jogos do portfólio está parado; o foco é o produto desktop (`platform/DESKTOP.md`). Não rodar `/cycle` em jogos sem o usuário pedir.
+
 ## Foco atual
 
 Bait Buddy (06-bait-buddy): escolhido pelo usuário em 2026-11-19 depois dos dois testes de brinquedo; M1 jogável (dupla no servidor, 3 pontos de pesca, 24 espécies, álbum, revanche, recordes), universo privado 10777877918 criado em 2026-11-19, versão salva 2 publicada. Falta a versão ao vivo e o teste em dois celulares.

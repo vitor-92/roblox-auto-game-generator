@@ -173,17 +173,37 @@ Por ordem de valor sobre esforço:
 8. **Teste automático na nuvem** com robôs (execução de Luau da Open Cloud): cobre o Linux e roda antes de toda publicação.
 9. **Login pelo OAuth do Roblox** em vez de criar chave à mão: menos atrito na entrada; avaliar o que o OAuth cobre.
 
-## 12. Perguntas em aberto para o usuário
+## 12. Decisões do usuário (2026-11-19)
 
-1. Cliente-alvo: criador solo ou estúdio pequeno? Brasil primeiro ou global em inglês?
-2. O produto atende jogo já existente (ideia 1) ou só jogos criados nele?
-3. Teste grátis: com cartão, com poucos créditos ou plano grátis só de ideias?
-4. O modo manual entra em todos os planos ou só no mais barato?
-5. Artes: embutir um provedor de imagem pago por nós (créditos) ou o cliente traz a chave dele?
-6. Executor na nuvem (rodar com o computador desligado): é essencial no lançamento ou pode esperar?
-7. Quem constrói e com que ritmo: só você com o Claude? Quantas horas por semana e qual orçamento para custos fixos?
-8. Já existe empresa (CNPJ) para receber por Stripe e publicar na Apple?
-9. Topa validar antes de construir (lista de espera e 3 a 5 criadores atendidos à mão)?
-10. O portfólio próprio (Bait Buddy, HortiGang) segue em paralelo ou pausa?
-11. Suporte: em que língua e por qual canal (Discord)?
-12. Nome do produto e faixa de preço que quer testar.
+1. **Cliente:** criador solo e também estúdios pequenos; global. Lançar em inglês, espanhol, português e mandarim (interface e material; os jogos gerados seguem a língua que o cliente escolher).
+2. **Jogos:** os dois, novos e importados.
+3. **Entrada:** plano grátis só de ideias, com 2 ideias.
+4. **Modo manual:** em todos os planos, à escolha do cliente.
+5. **Artes:** o cliente traz a própria IA de imagem. Começar só com o Codex (o app chama o Codex instalado e logado na máquina do cliente); outros provedores depois.
+6. **Executor na nuvem:** depois, como parte de um plano mais caro.
+7. **Equipe:** só o usuário com o Claude, com muitas horas.
+8. **Recebimento:** Stripe no CPF para começar; abrir empresa quando houver receita (a Apple aceita conta individual).
+9. **Validar antes:** sim (fase 0.5: lista de espera e 3 a 5 criadores atendidos à mão).
+10. **Portfólio próprio:** pausado; o Claude só volta a ele se o usuário pedir.
+11. **Suporte:** por e-mail, em inglês.
+12. **Nome e preço:** em aberto; proposta abaixo.
+
+### Preço (proposta, a confirmar com o custo medido na fase 1)
+
+O modo manual não nos custa tokens; os modos agendado e autônomo custam. Por isso o preço separa os dois:
+
+| Plano | Preço por mês | O que inclui |
+|---|---|---|
+| Free | 0 | 2 ideias com nota |
+| Creator | US$ 29 | Ideias sem limite prático, modo manual, painéis e métricas, kit de lançamento, anúncios, 1 jogo; poucos créditos para experimentar o agente |
+| Pro | US$ 79 | Tudo do Creator, modos agendado e autônomo com créditos mensais, 3 jogos, comparativos entre jogos |
+| Studio | US$ 199 | 10 jogos, mais créditos, assentos de equipe; executor na nuvem quando existir |
+
+Créditos extras vendidos em pacotes. Regra: o custo de tokens de um plano não passa de 40% do preço; os créditos de cada plano saem dessa conta depois de medir o custo de um ciclo. Desconto anual de dois meses. Preço único em dólar no início.
+
+Observação sobre o mandarim: o Roblox não opera na China continental desde 2021; o público que fala mandarim está em Taiwan, Singapura, Malásia e comunidades no exterior. Vale como quarta língua, não como mercado principal.
+
+### Nome (candidatos; falta conferir domínio e marca)
+
+Greenlight, Foreman, Devloop, Shipyard, Kiln. Sem "Roblox" no nome.
+
