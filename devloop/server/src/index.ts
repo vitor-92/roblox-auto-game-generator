@@ -2,39 +2,37 @@
 // this side; secrets come from environment variables, never from files.
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { Auth, type Mailer } from "./auth.js";
 import { attachBridge } from "./bridge.js";
 import { readConfig } from "./config.js";
-import { databaseUp, migrate, postgres, type Db } from "./db.js";
-import { health, healthStatus } from "./health.js";
+import { migrate, postgres, type Db } from "./db.js";
+import { app } from "./http.js";
 
 const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const config = readConfig(process.env);
 const db: Db | null = config.databaseUrl ? postgres(config.databaseUrl) : null;
 
-const server = createServer((req, res) => {
-  if (req.method === "GET" && req.url === "/health") {
-    void (async () => {
-      const body = health(VERSION, db ? ((await databaseUp(db)) ? "ok" : "down") : "not_configured");
-      res.writeHead(healthStatus(body), { "content-type": "application/json", "cache-control": "no-store" });
-      res.end(JSON.stringify(body));
-    })();
-    return;
-  }
-  res.writeHead(404, { "content-type": "application/json" });
-  res.end(JSON.stringify({ error: "not found" }));
-});
-
-// The prototype bridge has no authentication (that is F2.3), so it only
-// exists when asked for explicitly, and never in production.
-if (config.devBridge) {
-  attachBridge(server, () => console.log("app connected to /bridge"));
-}
+// No e-mail provider yet: codes go to the log only when allowed
+// (operators read it); otherwise sign-in answers that e-mail is not set up.
+const mailer: Mailer = async (email, code) => {
+  if (!config.logLoginCodes) throw new Error("e-mail delivery is not configured");
+  console.log(`login code for ${email}: ${code}`);
+};
+const auth = db && config.authSecret ? new Auth(db, config.authSecret, mailer) : null;
 
 // Migrations run before the port opens: a failure exits, the health check
 // never passes, and Railway keeps the previous deployment serving.
 if (db) {
   const applied = await migrate(db);
   console.log(applied.length ? `migrations applied: ${applied.join(", ")}` : "database up to date");
+}
+
+const server = createServer(app({ version: VERSION, db, auth }));
+
+// The prototype bridge has no authentication (that is F2.3), so it only
+// exists when asked for explicitly, and never in production.
+if (config.devBridge) {
+  attachBridge(server, () => console.log("app connected to /bridge"));
 }
 
 server.listen(config.port, () => {
@@ -44,7 +42,7 @@ server.listen(config.port, () => {
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.once(signal, () => {
     server.close();
-    void db?.close().finally(() => process.exit(0));
-    if (!db) process.exit(0);
+    if (db) void db.close().finally(() => process.exit(0));
+    else process.exit(0);
   });
 }

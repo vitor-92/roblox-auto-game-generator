@@ -52,11 +52,16 @@ describe("health and config", () => {
 
   it("production needs a database and refuses the dev bridge", () => {
     expect(() => readConfig({ NODE_ENV: "production" })).toThrow(/DATABASE_URL/);
-    expect(() => readConfig({ NODE_ENV: "production", DATABASE_URL: "postgres://x", DEVLOOP_DEV_BRIDGE: "1" })).toThrow(/bridge/);
-    expect(readConfig({ NODE_ENV: "production", DATABASE_URL: "postgres://x", PORT: "8080" })).toEqual({
+    const secret = "s".repeat(32);
+    expect(() => readConfig({ NODE_ENV: "production", DATABASE_URL: "postgres://x" })).toThrow(/AUTH_SECRET/);
+    expect(() => readConfig({ AUTH_SECRET: "short" })).toThrow(/32/);
+    expect(() => readConfig({ NODE_ENV: "production", DATABASE_URL: "postgres://x", AUTH_SECRET: secret, DEVLOOP_DEV_BRIDGE: "1" })).toThrow(/bridge/);
+    expect(readConfig({ NODE_ENV: "production", DATABASE_URL: "postgres://x", AUTH_SECRET: secret, PORT: "8080" })).toEqual({
       port: 8080,
       production: true,
       databaseUrl: "postgres://x",
+      authSecret: secret,
+      logLoginCodes: false,
       devBridge: false,
     });
     expect(readConfig({ DEVLOOP_DEV_BRIDGE: "1" }).devBridge).toBe(true);

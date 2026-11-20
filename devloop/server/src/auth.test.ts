@@ -1,0 +1,129 @@
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { Auth, MAX_DEVICES } from "./auth.js";
+import { migrate, type Db } from "./db.js";
+import { app } from "./http.js";
+import { testDb } from "./testdb.js";
+
+const SECRET = "test-secret-0123456789-0123456789-abcdef";
+
+let db: Db;
+let server: Server;
+let base: string;
+let now: Date;
+let outbox: { email: string; code: string }[];
+
+beforeEach(async () => {
+  db = await testDb();
+  await migrate(db);
+  now = new Date("2026-11-20T10:00:00Z");
+  outbox = [];
+  const auth = new Auth(db, SECRET, async (email, code) => void outbox.push({ email, code }), () => now);
+  server = createServer(app({ version: "test", db, auth }));
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+
+afterEach(async () => {
+  await new Promise((done) => server.close(done));
+  await db.close();
+});
+
+async function call(method: string, path: string, body?: unknown, token?: string) {
+  const res = await fetch(base + path, {
+    method,
+    headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: res.status, body: (await res.json()) as Record<string, any> };
+}
+
+async function signIn(email: string, deviceName = "PC") {
+  expect((await call("POST", "/auth/start", { email })).status).toBe(202);
+  const code = outbox.at(-1)!.code;
+  return call("POST", "/auth/verify", { email, code, deviceName });
+}
+
+describe("accounts", () => {
+  it("signs in with an e-mail code, creating the account once", async () => {
+    const first = await signIn(" Ana@Example.com ");
+    expect(first.status).toBe(200);
+    expect(outbox[0].email).toBe("ana@example.com");
+    const me = await call("GET", "/me", undefined, first.body.accessToken);
+    expect(me.body).toMatchObject({ email: "ana@example.com", deviceId: first.body.deviceId });
+    expect(me.body.devices).toHaveLength(1);
+
+    const second = await signIn("ana@example.com", "Laptop");
+    expect(second.status).toBe(200);
+    const accounts = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM accounts");
+    expect(accounts[0].n).toBe(1);
+  });
+
+  it("refuses wrong, reused, expired and brute-forced codes", async () => {
+    await call("POST", "/auth/start", { email: "a@b.co" });
+    const code = outbox[0].code;
+    const wrong = code === "000000" ? "111111" : "000000";
+    expect((await call("POST", "/auth/verify", { email: "a@b.co", code: wrong, deviceName: "PC" })).status).toBe(401);
+    expect((await call("POST", "/auth/verify", { email: "a@b.co", code, deviceName: "PC" })).status).toBe(200);
+    expect((await call("POST", "/auth/verify", { email: "a@b.co", code, deviceName: "PC" })).status).toBe(401);
+
+    await call("POST", "/auth/start", { email: "a@b.co" });
+    now = new Date(now.getTime() + 11 * 60_000);
+    expect((await call("POST", "/auth/verify", { email: "a@b.co", code: outbox.at(-1)!.code, deviceName: "PC" })).status).toBe(401);
+
+    await call("POST", "/auth/start", { email: "a@b.co" });
+    const fresh = outbox.at(-1)!.code;
+    for (let i = 0; i < 5; i++) await call("POST", "/auth/verify", { email: "a@b.co", code: fresh === "123456" ? "654321" : "123456", deviceName: "PC" });
+    expect((await call("POST", "/auth/verify", { email: "a@b.co", code: fresh, deviceName: "PC" })).status).toBe(401);
+  });
+
+  it("limits codes per hour and checks input", async () => {
+    for (let i = 0; i < 5; i++) expect((await call("POST", "/auth/start", { email: "x@y.io" })).status).toBe(202);
+    expect((await call("POST", "/auth/start", { email: "x@y.io" })).body.error).toBe("too_many_codes");
+    expect((await call("POST", "/auth/start", { email: "not-an-email" })).status).toBe(400);
+    const raw = await fetch(base + "/auth/start", { method: "POST", body: "{nope" });
+    expect(raw.status).toBe(400);
+    const big = await fetch(base + "/auth/start", { method: "POST", body: JSON.stringify({ email: "a".repeat(20000) }) });
+    expect(big.status).toBe(413);
+  });
+
+  it(`allows ${MAX_DEVICES} devices, then asks to remove one`, async () => {
+    const devices = [];
+    for (let i = 0; i < MAX_DEVICES; i++) devices.push((await signIn("d@e.fg", `PC ${i}`)).body);
+    const fourth = await signIn("d@e.fg", "PC 4");
+    expect(fourth).toMatchObject({ status: 409, body: { error: "device_limit" } });
+
+    expect((await call("DELETE", `/devices/${devices[0].deviceId}`, undefined, devices[1].accessToken)).status).toBe(200);
+    expect((await call("GET", "/me", undefined, devices[0].accessToken)).status).toBe(401);
+    expect((await signIn("d@e.fg", "PC 4")).status).toBe(200);
+  });
+
+  it("refresh rotates the token; logout and expiry end access", async () => {
+    const signed = (await signIn("r@s.tu")).body;
+    const renewed = await call("POST", "/auth/refresh", { deviceId: signed.deviceId, refreshToken: signed.refreshToken });
+    expect(renewed.status).toBe(200);
+    expect(renewed.body.refreshToken).not.toBe(signed.refreshToken);
+    expect((await call("POST", "/auth/refresh", { deviceId: signed.deviceId, refreshToken: signed.refreshToken })).status).toBe(401);
+
+    now = new Date(now.getTime() + 16 * 60_000);
+    expect((await call("GET", "/me", undefined, renewed.body.accessToken)).body.message).toBe("session expired");
+    const again = await call("POST", "/auth/refresh", { deviceId: signed.deviceId, refreshToken: renewed.body.refreshToken });
+    expect((await call("POST", "/auth/logout", undefined, again.body.accessToken)).status).toBe(200);
+    expect((await call("GET", "/me", undefined, again.body.accessToken)).status).toBe(401);
+    expect((await call("POST", "/auth/refresh", { deviceId: signed.deviceId, refreshToken: again.body.refreshToken })).status).toBe(401);
+  });
+
+  it("rejects tampered tokens and other accounts' devices", async () => {
+    const a = (await signIn("a@a.aa")).body;
+    const b = (await signIn("b@b.bb")).body;
+    const [payload, sig] = a.accessToken.split(".");
+    const forged = Buffer.from(JSON.stringify({ a: "x", d: a.deviceId, e: 9e9 })).toString("base64url");
+    expect((await call("GET", "/me", undefined, `${forged}.${sig}`)).status).toBe(401);
+    expect((await call("GET", "/me", undefined, `${payload}.${sig}x`)).status).toBe(401);
+    expect((await call("GET", "/me")).status).toBe(401);
+    expect((await call("DELETE", `/devices/${b.deviceId}`, undefined, a.accessToken)).status).toBe(404);
+    const stored = await db.query<{ refresh_hash: string }>("SELECT refresh_hash FROM devices");
+    expect(stored.every((d) => d.refresh_hash !== a.refreshToken && d.refresh_hash !== b.refreshToken)).toBe(true);
+  });
+});

@@ -1,0 +1,105 @@
+// HTTP routes. Bodies are JSON, at most 16 KB; errors are {error: code,
+// message}. Nothing here echoes secrets back (codes and tokens are only
+// ever returned to the device that asked for them).
+import type { IncomingMessage, RequestListener, ServerResponse } from "node:http";
+import { Auth, AuthError } from "./auth.js";
+import type { Db } from "./db.js";
+import { databaseUp } from "./db.js";
+import { health, healthStatus } from "./health.js";
+
+const MAX_BODY = 16 * 1024;
+
+class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+const AUTH_STATUS: Record<AuthError["code"], number> = {
+  invalid_email: 400,
+  invalid_device_name: 400,
+  invalid_code: 401,
+  invalid_token: 401,
+  too_many_codes: 429,
+  device_limit: 409,
+  not_found: 404,
+};
+
+function send(res: ServerResponse, status: number, body: unknown) {
+  res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
+  res.end(JSON.stringify(body));
+}
+
+async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > MAX_BODY) throw new HttpError(413, "too_large", "request body too large");
+    chunks.push(chunk as Buffer);
+  }
+  if (size === 0) return {};
+  try {
+    const value: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    if (value && typeof value === "object" && !Array.isArray(value)) return value as Record<string, unknown>;
+  } catch {
+    // fall through
+  }
+  throw new HttpError(400, "bad_json", "the body must be a JSON object");
+}
+
+export type AppDeps = { version: string; db: Db | null; auth: Auth | null };
+
+export function app({ version, db, auth }: AppDeps): RequestListener {
+  return (req, res) => {
+    void handle(req, res).catch((error: unknown) => {
+      if (error instanceof AuthError) return send(res, AUTH_STATUS[error.code], { error: error.code, message: error.message });
+      if (error instanceof HttpError) return send(res, error.status, { error: error.code, message: error.message });
+      console.error("request failed", req.method, req.url, error instanceof Error ? error.message : error);
+      send(res, 500, { error: "internal", message: "something went wrong" });
+    });
+  };
+
+  async function handle(req: IncomingMessage, res: ServerResponse) {
+    const url = new URL(req.url ?? "/", "http://localhost");
+    const route = `${req.method} ${url.pathname}`;
+
+    if (route === "GET /health") {
+      const body = health(version, db ? ((await databaseUp(db)) ? "ok" : "down") : "not_configured");
+      return send(res, healthStatus(body), body);
+    }
+
+    if (!auth) throw new HttpError(503, "not_configured", "accounts are not configured on this server");
+
+    if (route === "POST /auth/start") {
+      const body = await readJson(req);
+      await auth.start(body.email);
+      return send(res, 202, { ok: true });
+    }
+    if (route === "POST /auth/verify") {
+      const body = await readJson(req);
+      return send(res, 200, await auth.verify(body.email, body.code, body.deviceName));
+    }
+    if (route === "POST /auth/refresh") {
+      const body = await readJson(req);
+      return send(res, 200, await auth.refresh(body.deviceId, body.refreshToken));
+    }
+
+    const principal = await auth.authenticate(req.headers.authorization);
+    if (route === "GET /me") return send(res, 200, await auth.me(principal));
+    if (route === "POST /auth/logout") {
+      await auth.revoke(principal, principal.deviceId);
+      return send(res, 200, { ok: true });
+    }
+    const device = /^\/devices\/([0-9a-f-]{36})$/.exec(url.pathname);
+    if (req.method === "DELETE" && device) {
+      await auth.revoke(principal, device[1]);
+      return send(res, 200, { ok: true });
+    }
+    throw new HttpError(404, "not_found", "not found");
+  }
+}
