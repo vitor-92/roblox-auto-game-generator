@@ -161,4 +161,39 @@ function Core.trim(pending: { [string]: Pending })
 	end
 end
 
+-- Players, without sending who they are: the game keeps each player's first
+-- and last day in its own DataStore; only the counts below reach DevLoop.
+export type PlayerMeta = { created: number, lastDay: number }
+
+function Core.dayNumber(time: number): number
+	return math.floor(time / 86400)
+end
+
+-- What a player's visit adds today ("dau", plus "new_players", "d1_return"
+-- or "d7_return") and the meta to save; nothing if already counted today.
+function Core.visit(meta: PlayerMeta?, now: number): ({ string }, PlayerMeta?)
+	local today = Core.dayNumber(now)
+	if meta and meta.lastDay == today then
+		return {}, nil
+	end
+	local created = if meta then meta.created else today
+	local counters = { "dau" }
+	local age = today - created
+	if age == 0 then
+		table.insert(counters, "new_players")
+	elseif age == 1 then
+		table.insert(counters, "d1_return")
+	elseif age == 7 then
+		table.insert(counters, "d7_return")
+	end
+	return counters, { created = created, lastDay = today }
+end
+
+-- The counter name of a funnel step: funnel__<funnel>__<nn>_<step>.
+function Core.funnelKey(funnel: string, index: number, step: string): string
+	local f = (Core.cleanName(funnel) or "funnel"):sub(1, 24)
+	local s = (Core.cleanName(step) or "step"):sub(1, 24)
+	return string.format("funnel__%s__%02d_%s", f, math.clamp(index, 0, 99), s)
+end
+
 return Core

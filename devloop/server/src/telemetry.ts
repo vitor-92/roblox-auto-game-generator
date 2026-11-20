@@ -8,6 +8,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Principal } from "./auth.js";
 import type { Db } from "./db.js";
+import { summarize } from "./metrics.js";
 
 export type Batch = { sums: Record<string, number>; maxes: Record<string, number>; errors: Record<string, number> };
 
@@ -181,6 +182,13 @@ export class Telemetry {
       ]);
       return { day: b.day as string, batches: row.batches + 1 };
     });
+  }
+
+  /** Players, sessions, retention, funnels, Robux and errors over a range (F3.3). */
+  async summary(principal: Principal, id: string, from: string, to: string) {
+    // Seven days before `from` too: D1 and D7 at the start of the range need them.
+    const earlier = new Date(Date.parse(`${from}T00:00:00Z`) - 7 * 86_400_000).toISOString().slice(0, 10);
+    return summarize(await this.days(principal, id, earlier, to), from, to);
   }
 
   /** A game's days (for the aggregations and panels of F3.3 and F3.4). */

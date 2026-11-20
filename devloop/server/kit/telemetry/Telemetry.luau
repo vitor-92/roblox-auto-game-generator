@@ -11,9 +11,14 @@
 --   Telemetry.event("coins_spent", 25)      -- adds 25
 --   Telemetry.max("best_streak", 7)
 --
+--   Telemetry.purchase(productId, robux)    -- in ProcessReceipt
+--   Telemetry.funnelStep("tutorial", 2, "first_catch")
+--
 -- Counted for you: sessions, session_seconds, players_max (most players in
--- one server) and script errors.
+-- one server), players per day (dau, new_players, d1_return, d7_return) and
+-- script errors per place version.
 
+local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -53,6 +58,37 @@ end
 
 function Telemetry.max(name: string, value: number)
 	Core.max(current(), name, value)
+end
+
+-- A developer product sale: total Robux and Robux per product.
+function Telemetry.purchase(productId: number, robux: number)
+	Telemetry.event("robux", robux)
+	Telemetry.event("robux_p" .. tostring(productId), robux)
+end
+
+-- A step of a funnel (for example tutorial 1 "start", 2 "first_catch", 3 "sell").
+function Telemetry.funnelStep(funnel: string, index: number, step: string)
+	Telemetry.event(Core.funnelKey(funnel, index, step))
+end
+
+-- Counts the player for today (players, new players, D1 and D7 returns). The
+-- player's days stay in this game's DataStore; never sent.
+local function countVisit(player: Player)
+	local ok, err = pcall(function()
+		local store = DataStoreService:GetDataStore("DevLoopTelemetry_v1")
+		local counters: { string } = {}
+		store:UpdateAsync(tostring(player.UserId), function(meta: Core.PlayerMeta?)
+			local add, nextMeta = Core.visit(meta, os.time())
+			counters = add
+			return nextMeta
+		end)
+		for _, name in counters do
+			Telemetry.event(name)
+		end
+	end)
+	if not ok then
+		warn("[DevLoop] could not count the player's day:", err)
+	end
 end
 
 local function send(cfg: Config, day: string, batch: Core.Batch): boolean
@@ -118,6 +154,7 @@ function Telemetry.start(cfg: Config)
 		joinedAt[player] = os.time()
 		Telemetry.event("sessions")
 		Telemetry.max("players_max", #Players:GetPlayers())
+		task.spawn(countVisit, player)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
 		local start = joinedAt[player]
@@ -128,6 +165,7 @@ function Telemetry.start(cfg: Config)
 	end)
 	ScriptContext.Error:Connect(function(message)
 		Core.addError(current(), message)
+		Telemetry.event("errors_v" .. tostring(game.PlaceVersion))
 	end)
 
 	task.spawn(function()

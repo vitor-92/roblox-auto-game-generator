@@ -88,6 +88,9 @@ describe("ingest over HTTP", () => {
     expect((await call("POST", "/ingest", game, { day: today(), batch: { sums: { dau: 1 }, maxes: { ccu: 5 }, errors: { boom: 1 } } })).body.batches).toBe(2);
     const days = (await call("GET", `/telemetry/${made.id}/days`, { authorization: `Bearer ${owner}` })).body.days;
     expect(days).toEqual([{ day: today(), sums: { dau: 3, sessions: 3 }, maxes: { ccu: 5 }, errors: { boom: 1 } }]);
+    const summary = (await call("GET", `/telemetry/${made.id}/summary`, { authorization: `Bearer ${owner}` })).body;
+    expect(summary.totals).toMatchObject({ players: 3, sessions: 3 });
+    expect(summary.topErrors).toEqual([{ message: "boom", count: 1 }]);
 
     expect(await call("POST", "/ingest", { authorization: "Bearer dlt_wrongwrongwrongwrongwrong" }, { day: today(), batch: {} })).toMatchObject({ status: 401, body: { error: "invalid_token" } });
     expect(await call("POST", "/ingest", {}, { day: today(), batch: {} })).toMatchObject({ status: 401 });

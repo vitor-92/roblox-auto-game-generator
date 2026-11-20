@@ -154,7 +154,7 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry }
       if (!telemetry) throw new HttpError(503, "not_configured", "telemetry is not configured on this server");
       if (route === "GET /telemetry") return send(res, 200, { games: await telemetry.list(principal) });
       if (route === "POST /telemetry") return send(res, 201, await telemetry.createToken(principal, await readJson(req)));
-      const one = /^\/telemetry\/([0-9a-f-]{36})(\/days)?$/.exec(url.pathname);
+      const one = /^\/telemetry\/([0-9a-f-]{36})(\/days|\/summary)?$/.exec(url.pathname);
       if (one && req.method === "DELETE" && !one[2]) {
         await telemetry.revoke(principal, one[1]);
         return send(res, 200, { ok: true });
@@ -175,6 +175,7 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry }
         const to = url.searchParams.get("to") ?? new Date().toISOString().slice(0, 10);
         const from = url.searchParams.get("from") ?? new Date(Date.now() - 29 * 86_400_000).toISOString().slice(0, 10);
         if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to)) throw new HttpError(400, "bad_range", "from and to must be YYYY-MM-DD");
+        if (one[2] === "/summary") return send(res, 200, await telemetry.summary(principal, one[1], from, to));
         return send(res, 200, { days: await telemetry.days(principal, one[1], from, to) });
       }
     }
