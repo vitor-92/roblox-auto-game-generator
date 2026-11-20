@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::http::{HttpError, Method, Request, Transport};
+use crate::http::{Body, HttpError, Method, Request, Transport};
 use crate::vault::OpenCloudKey;
 
 pub const INTROSPECT_URL: &str = "https://apis.roblox.com/api-keys/v1/introspect";
@@ -181,7 +181,7 @@ pub fn check_key(transport: &dyn Transport, key: &OpenCloudKey) -> Result<KeyRep
         method: Method::Post,
         url: INTROSPECT_URL,
         api_key: None,
-        body: Some(body),
+        body: Body::Json(body),
     })?;
     match response.status {
         200 => {
@@ -286,7 +286,10 @@ mod tests {
             self.seen.borrow_mut().push((
                 request.method,
                 request.url.to_owned(),
-                request.body.clone(),
+                match &request.body {
+                    Body::Json(text) => Some(text.clone()),
+                    _ => None,
+                },
                 request.api_key.is_some(),
             ));
             self.response.clone()

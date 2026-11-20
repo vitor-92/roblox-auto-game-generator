@@ -9,8 +9,7 @@ pub struct Request<'a> {
     pub method: Method,
     pub url: &'a str,
     pub api_key: Option<&'a str>,
-    /// JSON body.
-    pub body: Option<String>,
+    pub body: Body<'a>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -18,6 +17,16 @@ pub enum Method {
     Get,
     Post,
     Patch,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Body<'a> {
+    Empty,
+    Json(String),
+    Bytes {
+        content_type: &'a str,
+        data: &'a [u8],
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,6 +47,23 @@ pub trait Transport {
     fn send(&self, request: &Request<'_>) -> Result<Response, HttpError>;
 }
 
+/// Roblox's error answers look like `{"code": "...", "message": "..."}`
+/// (sometimes `errors: [{message}]`). Returns the message, cut to 300
+/// characters, or the raw body cut the same way.
+pub fn error_message(body: &str) -> String {
+    let parsed: Option<String> = serde_json::from_str::<serde_json::Value>(body)
+        .ok()
+        .and_then(|value| {
+            value
+                .get("message")
+                .and_then(|m| m.as_str())
+                .or_else(|| value.get("errors")?.get(0)?.get("message")?.as_str())
+                .map(str::to_owned)
+        });
+    let text = parsed.unwrap_or_else(|| body.trim().to_owned());
+    text.chars().take(300).collect()
+}
+
 /// The real transport (`ureq`, rustls).
 pub struct UreqTransport {
     agent: ureq::Agent,
@@ -47,7 +73,7 @@ impl UreqTransport {
     pub fn new() -> Self {
         let config = ureq::Agent::config_builder()
             .http_status_as_error(false)
-            .timeout_global(Some(Duration::from_secs(60)))
+            .timeout_global(Some(Duration::from_secs(300)))
             .user_agent(concat!("DevLoop/", env!("CARGO_PKG_VERSION")))
             .build();
         Self {
@@ -66,14 +92,16 @@ impl Transport for UreqTransport {
     fn send(&self, request: &Request<'_>) -> Result<Response, HttpError> {
         // Error text from ureq names the host and the failure, never headers.
         let network = |error: ureq::Error| HttpError::Network(error.to_string());
-        let result = match (request.method, &request.body) {
-            (Method::Get, _) => with_key(self.agent.get(request.url), request.api_key).call(),
-            (Method::Post, body) => with_key(self.agent.post(request.url), request.api_key)
-                .header("content-type", "application/json")
-                .send(body.clone().unwrap_or_default()),
-            (Method::Patch, body) => with_key(self.agent.patch(request.url), request.api_key)
-                .header("content-type", "application/json")
-                .send(body.clone().unwrap_or_default()),
+        let result = match request.method {
+            Method::Get => with_key(self.agent.get(request.url), request.api_key).call(),
+            Method::Post => send_body(
+                with_key(self.agent.post(request.url), request.api_key),
+                &request.body,
+            ),
+            Method::Patch => send_body(
+                with_key(self.agent.patch(request.url), request.api_key),
+                &request.body,
+            ),
         };
         let mut response = result.map_err(network)?;
         let status = response.status().as_u16();
@@ -82,9 +110,43 @@ impl Transport for UreqTransport {
     }
 }
 
+fn send_body(
+    builder: ureq::RequestBuilder<ureq::typestate::WithBody>,
+    body: &Body<'_>,
+) -> Result<ureq::http::Response<ureq::Body>, ureq::Error> {
+    match body {
+        Body::Empty => builder.send_empty(),
+        Body::Json(text) => builder
+            .header("content-type", "application/json")
+            .send(text.as_str()),
+        Body::Bytes { content_type, data } => {
+            builder.header("content-type", *content_type).send(*data)
+        }
+    }
+}
+
 fn with_key<B>(builder: ureq::RequestBuilder<B>, key: Option<&str>) -> ureq::RequestBuilder<B> {
     match key {
         Some(key) => builder.header("x-api-key", key),
         None => builder,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn error_messages_from_roblox_answers() {
+        assert_eq!(
+            error_message(r#"{"code":"FORBIDDEN","message":"Scope not authorized"}"#),
+            "Scope not authorized"
+        );
+        assert_eq!(
+            error_message(r#"{"errors":[{"code":0,"message":"Server is busy"}]}"#),
+            "Server is busy"
+        );
+        assert_eq!(error_message("  plain text\n"), "plain text");
+        assert_eq!(error_message(&"x".repeat(1000)).len(), 300);
     }
 }

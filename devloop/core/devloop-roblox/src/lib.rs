@@ -4,8 +4,12 @@
 
 pub mod http;
 pub mod keycheck;
+pub mod publish;
 pub mod vault;
 
 pub use http::{Transport, UreqTransport};
 pub use keycheck::{Action, KeyReport, Problem, check_key};
+pub use publish::{
+    LiveConfirmation, PlaceTarget, PublishError, PublishMode, Published, publish_place,
+};
 pub use vault::{MemoryStore, OpenCloudKey, SecretStore, SystemStore, Vault, VaultError};

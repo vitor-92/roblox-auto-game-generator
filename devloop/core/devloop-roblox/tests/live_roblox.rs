@@ -40,3 +40,35 @@ fn report_on_a_real_key() {
         "Roblox did not recognise the key"
     );
 }
+
+#[test]
+#[ignore = "calls apis.roblox.com"]
+fn publishing_with_a_made_up_key_is_rejected() {
+    use devloop_roblox::{PlaceTarget, PublishError, PublishMode, publish_place};
+    let dir = tempfile::TempDir::new().unwrap();
+    let file = dir.path().join("empty.rbxl");
+    std::fs::write(&file, [0u8; 16]).unwrap();
+    let key = OpenCloudKey::parse("devloop-made-up-key-0000000000000000").unwrap();
+    let target = PlaceTarget {
+        universe_id: 1,
+        place_id: 1,
+    };
+    let error = publish_place(
+        &UreqTransport::new(),
+        &key,
+        target,
+        PublishMode::Saved,
+        &file,
+        &[],
+        &|_| {},
+    )
+    .unwrap_err();
+    assert!(
+        matches!(
+            error,
+            PublishError::KeyRejected | PublishError::NotAllowed(_)
+        ),
+        "{error:?}"
+    );
+    println!("{error}");
+}
