@@ -99,6 +99,9 @@ export type AutonomyRun = {
   cycles: AutonomyCycle[];
 };
 
+export type TelemetryGame = { id: string; projectId: string; name: string; tokenHint: string; createdAt: string; revoked: boolean; lastDay: string | null };
+export type MetricDay = { day: string; sums: Record<string, number>; maxes: Record<string, number>; errors: Record<string, number> };
+
 export type SpendLimits = { sessionUsd: number; dailyUsd: number; monthlyUsd: number };
 export type UsageSummary = { limits: SpendLimits; todayUsd: number; monthUsd: number; ranges: Record<keyof SpendLimits, [number, number]> };
 
@@ -173,6 +176,11 @@ export const core = {
   autonomyStart: (path: string, maxCycles: number) => invoke<{ id: string }>("autonomy_start", { path, maxCycles }),
   autonomyRuns: () => invoke<{ runs: AutonomyRun[] }>("autonomy_runs"),
   autonomyStop: (id: string) => invoke<unknown>("autonomy_stop", { id }),
+  telemetryList: () => invoke<{ games: TelemetryGame[] }>("telemetry_list"),
+  telemetryCreate: (path: string) => invoke<{ id: string; token: string }>("telemetry_create", { path }),
+  telemetryRevoke: (id: string) => invoke<unknown>("telemetry_revoke", { id }),
+  telemetryInstall: (id: string) => invoke<{ ok: true; files: string[]; commit: string | null }>("telemetry_install", { id }),
+  telemetryDays: (id: string) => invoke<{ days: MetricDay[] }>("telemetry_days", { id }),
   setAgentProject: (path: string) => invoke<string>("set_agent_project", { path }),
   accountStatus: () => invoke<AccountStatus>("account_status"),
   signInStart: (email: string) => invoke<void>("sign_in_start", { email }),

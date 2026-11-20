@@ -229,6 +229,31 @@ fn autonomy_start(app: App<'_>, path: PathBuf, max_cycles: u32) -> Answer<serde_
 }
 
 #[tauri::command(async)]
+fn telemetry_list(app: App<'_>) -> Answer<serde_json::Value> {
+    app.telemetry_list(&UreqTransport::new())
+}
+
+#[tauri::command(async)]
+fn telemetry_create(app: App<'_>, path: PathBuf) -> Answer<serde_json::Value> {
+    app.telemetry_create(&UreqTransport::new(), &path)
+}
+
+#[tauri::command(async)]
+fn telemetry_revoke(app: App<'_>, id: String) -> Answer<serde_json::Value> {
+    app.telemetry_revoke(&UreqTransport::new(), &id)
+}
+
+#[tauri::command(async)]
+fn telemetry_install(app: App<'_>, id: String) -> Answer<serde_json::Value> {
+    app.telemetry_install(&UreqTransport::new(), &id)
+}
+
+#[tauri::command(async)]
+fn telemetry_days(app: App<'_>, id: String) -> Answer<serde_json::Value> {
+    app.telemetry_days(&UreqTransport::new(), &id)
+}
+
+#[tauri::command(async)]
 fn autonomy_runs(app: App<'_>) -> Answer<serde_json::Value> {
     app.autonomy_runs(&UreqTransport::new())
 }
@@ -421,6 +446,11 @@ pub fn run() {
             delete_schedule,
             autonomy_start,
             autonomy_runs,
+            telemetry_list,
+            telemetry_create,
+            telemetry_revoke,
+            telemetry_install,
+            telemetry_days,
             autonomy_stop,
             set_tray_labels,
             sign_in_start,

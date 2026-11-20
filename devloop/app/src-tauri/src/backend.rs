@@ -817,6 +817,85 @@ impl<S: SecretStore> Backend<S> {
         )
     }
 
+    /// The account's telemetry tokens (never the tokens themselves).
+    pub fn telemetry_list(&self, transport: &dyn Transport) -> Result<serde_json::Value> {
+        self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Get,
+            "/telemetry",
+            None,
+        )
+    }
+
+    /// Creates or replaces a registered game's telemetry token; the token comes back once.
+    pub fn telemetry_create(
+        &self,
+        transport: &dyn Transport,
+        path: &Path,
+    ) -> Result<serde_json::Value> {
+        let registry = self.registry()?;
+        let entry = registry
+            .entries()
+            .iter()
+            .find(|e| e.path == path)
+            .ok_or_else(|| CommandError::new("not_listed", "open this project in DevLoop first"))?;
+        self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Post,
+            "/telemetry",
+            Some(serde_json::json!({ "projectId": Self::project_id(&entry.path), "name": entry.name })),
+        )
+    }
+
+    fn telemetry_path(id: &str, suffix: &str) -> Result<String> {
+        if id.len() == 36 && id.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
+            Ok(format!("/telemetry/{id}{suffix}"))
+        } else {
+            Err(CommandError::new("not_found", "no such telemetry token"))
+        }
+    }
+
+    pub fn telemetry_revoke(
+        &self,
+        transport: &dyn Transport,
+        id: &str,
+    ) -> Result<serde_json::Value> {
+        self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Delete,
+            &Self::telemetry_path(id, "")?,
+            None,
+        )
+    }
+
+    /// Writes the telemetry kit into the game (through this computer's bridge) and commits it.
+    pub fn telemetry_install(
+        &self,
+        transport: &dyn Transport,
+        id: &str,
+    ) -> Result<serde_json::Value> {
+        self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Post,
+            &Self::telemetry_path(id, "/install")?,
+            None,
+        )
+    }
+
+    pub fn telemetry_days(&self, transport: &dyn Transport, id: &str) -> Result<serde_json::Value> {
+        self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Get,
+            &Self::telemetry_path(id, "/days")?,
+            None,
+        )
+    }
+
     pub fn autonomy_runs(&self, transport: &dyn Transport) -> Result<serde_json::Value> {
         self.account.authed(
             transport,
