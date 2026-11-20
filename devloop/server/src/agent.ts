@@ -154,6 +154,11 @@ export const SYSTEM = [
   "When the task is done, reply with one short paragraph saying what changed.",
 ].join("\n");
 
+/** Share of the budget after which the agent is told to wrap up. */
+export const WRAP_UP_AT = 0.75;
+export const WRAP_UP =
+  "DevLoop: this run is close to its limit. Wrap up now: finish the change or undo it so the checks pass, update STATE.md with what is left for the next cycle, and reply with your summary. Do not start anything new.";
+
 /** Dollars per million tokens. Cache writes use the 5-minute TTL price. */
 export type Price = { input: number; output: number; cacheWrite: number; cacheRead: number };
 
@@ -206,6 +211,8 @@ export type AgentRun = {
   outcome: "done" | "max_iterations" | "budget" | "limit" | "max_tokens" | "refusal" | "paused" | "stopped" | "other";
   /** The creator's cap that stopped the session (outcome "limit"). */
   limit?: string;
+  /** The wrap-up notice was sent (near the budget or the turn limit). */
+  wrapUp?: boolean;
   stopReason: string | null;
   finalText: string;
   iterations: number;
@@ -318,7 +325,14 @@ export async function runSession(options: SessionOptions): Promise<AgentRun> {
         results.push({ type: "tool_result", tool_use_id: use.id, is_error: !result.ok, content: toolResultContent(result) });
       }
       // All results of one turn go back in a single user message.
-      const message: MessageParam = { role: "user", content: results };
+      const content: Anthropic.Beta.BetaContentBlockParam[] = [...results];
+      // Near the end of the budget or the turn limit, once: finish cleanly
+      // instead of being cut off halfway (a cut-off cycle is not committed).
+      if (!run.wrapUp && (run.costUsd >= budgetUsd * WRAP_UP_AT || run.iterations >= maxIterations - 2)) {
+        run.wrapUp = true;
+        content.push({ type: "text", text: WRAP_UP });
+      }
+      const message: MessageParam = { role: "user", content };
       messages.push(message);
       await store.append(message);
       await save("running");

@@ -10,7 +10,8 @@
     "agent": "tsx src/agent-cli.ts",
     "migrate": "tsx src/migrate.ts",
     "spend": "tsx src/spend.ts",
-    "redteam": "tsx src/redteam.ts"
+    "redteam": "tsx src/redteam.ts",
+    "recent": "tsx src/recent.ts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.17",

@@ -125,6 +125,25 @@ describe("agent loop through the Rust core", () => {
     expect(refused.outcome).toBe("refusal");
   });
 
+  it("asks the model to wrap up once, near the end of the budget, so the cycle can finish", async () => {
+    // US$ 0.008 a turn: the third turn crosses 75% of US$ 0.03.
+    const loop = (i: number) => reply("tool_use", [toolUse(`w${i}`, "read_file", { path: "src/Score.luau" })]);
+    const script = scripted([loop(1), loop(2), loop(3), reply("end_turn", [{ type: "text", text: "Wrapped up." }])]);
+    const run = await runAgent({ task: "x", bridge: live.bridge, createMessage: script.create, budgetUsd: 0.03 });
+    expect(run.outcome).toBe("done");
+    expect(run.wrapUp).toBe(true);
+    const notices = script.requests.map((r) => JSON.stringify(r.messages.at(-1)).includes("close to its limit"));
+    expect(notices).toEqual([false, false, false, true]);
+    // Sent once: only the message after the third turn carries it.
+    const last = script.requests.at(-1)!.messages;
+    expect(last.filter((m) => JSON.stringify(m).includes("close to its limit"))).toHaveLength(1);
+
+    // Two turns before the turn limit too.
+    const near = scripted([loop(5), loop(6), reply("end_turn", [{ type: "text", text: "ok" }])]);
+    await runAgent({ task: "x", bridge: live.bridge, createMessage: near.create, maxIterations: 3 });
+    expect(JSON.stringify(near.requests[1].messages.at(-1))).toContain("close to its limit");
+  });
+
   it("prices a turn served by a fallback model at that model's rate", async () => {
     const model = scripted([reply("end_turn", [{ type: "text", text: "ok" }], "claude-opus-4-8")]);
     const run = await runAgent({ task: "x", bridge: live.bridge, createMessage: model.create });

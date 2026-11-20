@@ -324,11 +324,11 @@ export function Project({ path, name }: { path: string; name: string }) {
       />
       {error && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{error}</p>}
       <AgentCard onFinished={() => void load()} />
+      <SchedulesCard path={path} />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Changes path={path} changes={changes} onSaved={() => void load()} />
         <Checks path={path} />
         <RobloxCard path={path} />
-        <SchedulesCard path={path} />
       </div>
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
         <Card className="xl:col-span-2">

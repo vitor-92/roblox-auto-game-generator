@@ -60,7 +60,7 @@ function ScheduleRowEditor({ path, kind, saved, onSaved }: { path: string; kind:
             ))}
           </select>
         )}
-        <input className="input w-28 py-1" type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label={t("schedule.time")} />
+        <input className="input w-36 py-1" type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label={t("schedule.time")} />
         <Button size="sm" onClick={() => void save()} disabled={busy || !/^\d{2}:\d{2}$/.test(time)}>
           {t("schedule.save")}
         </Button>
