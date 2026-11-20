@@ -10,7 +10,7 @@ Fase 0, protótipos. Nada construído ainda. Código do produto fica em `devloop
 
 ### Preparação
 
-- [ ] P1 Instalar o Rust (rustup, toolchain estável) e os requisitos do Tauri 2 no Windows (WebView2, Build Tools do Visual C++). Pronto: `cargo --version` e `cargo tauri --version` respondem. Instalar programas na máquina pede o aval do usuário.
+- [x] P1 Instalar o Rust (rustup, toolchain estável) e os requisitos do Tauri 2 no Windows (WebView2, Build Tools do Visual C++). Pronto: `cargo --version` e `cargo tauri --version` respondem. Feito em 2026-11-19 com aval do usuário: rustup oficial (`win.rustup.rs`), toolchain `stable-x86_64-pc-windows-msvc`, cargo/rustc 1.100.0, `tauri-cli` 2.12.6 (`cargo install --locked`). Já estavam na máquina: Visual Studio Professional 2022 com C++ e WebView2 157. Terminais abertos antes da instalação precisam ser reabertos para ver `%USERPROFILE%\.cargo\bin` no PATH.
 - [ ] P2 Esqueleto do repositório em `devloop/`: workspace Cargo (`core/`), `app/` (Tauri 2 com React), `server/` (TypeScript), lint e teste de cada parte (`cargo fmt`, `cargo clippy`, `cargo test`, `tsc`, `vitest`). Pronto: os comandos de validação da skill passam num projeto vazio.
 
 ### Fase 0 — protótipos (3 a 5 ciclos)
@@ -58,6 +58,5 @@ Nenhum.
 
 ## Aguardando humano
 
-- Aval para instalar o Rust e os requisitos do Tauri (P1).
 - Chave de API da Anthropic para o servidor de testes (F0.4), com limite de gasto.
 - Conferir domínio e marca de "DevLoop" (V3 levanta os dados; registrar é com o usuário).
