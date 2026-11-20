@@ -8,6 +8,7 @@ import { SessionError, type SessionManager } from "./manager.js";
 import { ScheduleStore, validateSchedule } from "./schedules.js";
 import type { Autonomy } from "./autonomy.js";
 import { TelemetryError, type Telemetry } from "./telemetry.js";
+import { installTelemetry } from "./kit.js";
 import type { Db } from "./db.js";
 import { databaseUp } from "./db.js";
 import { health, healthStatus } from "./health.js";
@@ -157,6 +158,18 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry }
       if (one && req.method === "DELETE" && !one[2]) {
         await telemetry.revoke(principal, one[1]);
         return send(res, 200, { ok: true });
+      }
+      const install = /^\/telemetry\/([0-9a-f-]{36})\/install$/.exec(url.pathname);
+      if (install && req.method === "POST") {
+        const bridge = bridges?.device(principal.deviceId)?.bridge;
+        if (!bridge) throw new HttpError(409, "app_not_connected", "this computer is not connected to DevLoop");
+        const game = (await telemetry.list(principal)).find((g) => g.id === install[1] && !g.revoked);
+        if (!game) throw new HttpError(404, "not_found", "no such telemetry token");
+        const forwarded = String(req.headers["x-forwarded-proto"] ?? "").split(",")[0] || "http";
+        const ingestUrl = process.env.DEVLOOP_PUBLIC_URL ? `${process.env.DEVLOOP_PUBLIC_URL.replace(/\/$/, "")}/ingest` : `${forwarded}://${req.headers.host}/ingest`;
+        const result = await installTelemetry(bridge, game.projectId, ingestUrl);
+        if (!result.ok) throw new HttpError(422, result.code, result.message);
+        return send(res, 200, result);
       }
       if (one && req.method === "GET" && one[2]) {
         const to = url.searchParams.get("to") ?? new Date().toISOString().slice(0, 10);
