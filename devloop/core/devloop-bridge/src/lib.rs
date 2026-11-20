@@ -37,6 +37,7 @@ pub fn serve_with(
     token: Option<&str>,
     mut handler: impl FnMut(&str) -> String,
 ) -> Result<usize, BridgeError> {
+    ensure_crypto_provider();
     let mut request = url.into_client_request()?;
     if let Some(token) = token {
         let value = HeaderValue::from_str(&format!("Bearer {token}"))
@@ -84,6 +85,12 @@ pub fn serve_with(
             answered += 1;
         }
     }
+}
+
+/// Installs ring as rustls' process-wide crypto provider (once; a provider
+/// installed earlier by someone else is kept).
+pub fn ensure_crypto_provider() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
 }
 
 /// Serves tool calls in one project folder (the F0.3 prototype's loop).
