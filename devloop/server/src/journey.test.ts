@@ -117,7 +117,7 @@ describe("phase 4 journey (F4.9a)", () => {
     // 3. Top up US$ 10 through the checkout; credited when Paddle says it is paid.
     const topup = await http("POST", "/wallet/topup", token, { amountUsd: 10 });
     expect(topup).toMatchObject({ status: 201, body: { url: "https://devloop.test/pay?_ptxn=txn_top1" } });
-    await webhook("transaction.completed", { id: "txn_top1", status: "completed", currency_code: "USD", custom_data: { accountId, topupId: topup.body.id }, details: { totals: { subtotal: "1000", currency_code: "USD" } } });
+    await webhook("transaction.completed", { id: "txn_top1", status: "completed", currency_code: "USD", custom_data: { accountId, topupId: topup.body.id }, details: { totals: { subtotal: "1000", discount: "0", tax: "0", total: "1000", currency_code: "USD" } } });
     expect((await http("GET", "/wallet", token)).body.balanceUsd).toBe(15);
 
     // 4. Run a cycle: charged at cost + 30%, ends in a commit in the project; a game with telemetry.

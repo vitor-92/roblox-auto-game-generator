@@ -83,6 +83,7 @@ export class SessionManager {
   private readonly running = new Map<string, { deviceId: string; accountId: string; stop: boolean; done: Promise<AgentRun | undefined> }>();
   readonly usage: Usage;
   readonly queue: ModelQueue;
+  private readonly ideasRunning = new Set<string>();
 
   constructor(private readonly options: ManagerOptions) {
     this.sessions = new PgSessions(options.db);
@@ -271,6 +272,17 @@ export class SessionManager {
   /** Writes and blind-scores one game idea for the account. */
   async newIdea(principal: Principal, rawTheme: unknown, rawLanguage?: unknown) {
     if (!this.options.createMessage) throw new SessionError("not_configured", "the agent is not configured on this server");
+    // One idea at a time per account: parallel requests cannot all pass the free count (F5.11).
+    if (this.ideasRunning.has(principal.accountId)) throw new SessionError("busy", "an idea is already being written for this account");
+    this.ideasRunning.add(principal.accountId);
+    try {
+      return await this.writeIdea(principal, rawTheme, rawLanguage);
+    } finally {
+      this.ideasRunning.delete(principal.accountId);
+    }
+  }
+
+  private async writeIdea(principal: Principal, rawTheme: unknown, rawLanguage?: unknown) {
     if ((await this.spentUsd()) >= this.options.spendCapUsd) throw new SessionError("spend_cap", "the testing spend cap was reached");
     await this.checkStanding(principal.accountId);
     await this.checkLimits(principal.accountId);
@@ -377,7 +389,8 @@ function toProgress(
     status: row.status,
     iterations: run.iterations ?? 0,
     costUsd: Math.round((run.costUsd ?? 0) * 10_000) / 10_000,
-    steps: (run.toolCalls ?? []).map((call, i) => ({ tool: call.name, path: paths[i], ok: call.ok, code: call.code })),
+    // A blocked call's path is not shown: it could carry what the guard stopped (F5.11).
+    steps: (run.toolCalls ?? []).map((call, i) => ({ tool: call.name, path: call.code === "blocked" ? undefined : paths[i], ok: call.ok, code: call.code })),
     finalText: run.finalText ?? "",
     stopCode: stopCodeOf(run),
     chargedUsd: charged ? usd(charged.get(row.id) ?? 0) : null,

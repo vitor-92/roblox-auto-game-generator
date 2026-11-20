@@ -39,11 +39,26 @@ pub struct AutoTopUp {
     pub amount_usd: u32,
 }
 
+/// Where a checkout may open (F5.11: a compromised server must not send the
+/// browser anywhere): Paddle's own pages, and our site once it has a domain
+/// (Paddle opens its checkout on the "default payment link"; add that host
+/// here when the site is published, F4.7b).
+pub const CHECKOUT_HOSTS: &[&str] = &[
+    "checkout.paddle.com",
+    "sandbox-checkout.paddle.com",
+    "buy.paddle.com",
+    "sandbox-buy.paddle.com",
+];
+
 /// Whether a URL from the server is a Paddle checkout we may open in the
-/// browser: https, no spaces or quotes, with a Paddle transaction id.
+/// browser: https on an allowed host, no spaces or quotes, with a Paddle transaction id.
 pub fn checkout_url_ok(url: &str) -> bool {
+    let host = url
+        .strip_prefix("https://")
+        .and_then(|rest| rest.split(['/', '?', '#']).next())
+        .unwrap_or_default();
     url.len() <= 2048
-        && url.starts_with("https://")
+        && CHECKOUT_HOSTS.contains(&host)
         && !url.chars().any(|c| {
             c.is_whitespace() || c.is_control() || matches!(c, '"' | '\'' | '<' | '>' | '\\' | '`')
         })
@@ -1671,10 +1686,15 @@ mod tests {
     fn checkout_urls() {
         use super::checkout_url_ok;
         assert!(checkout_url_ok(
-            "https://devloop.test/pay?_ptxn=txn_01h04vsbhqc62t8hmd4z3b578c"
+            "https://sandbox-checkout.paddle.com/pay?_ptxn=txn_01h04vsbhqc62t8hmd4z3b578c"
         ));
         assert!(checkout_url_ok(
-            "https://devloop.test/pay?lang=pt&_ptxn=txn_01abc"
+            "https://checkout.paddle.com/pay?lang=pt&_ptxn=txn_01abc"
+        ));
+        // Any other host, even a lookalike, is refused.
+        assert!(!checkout_url_ok("https://devloop.test/pay?_ptxn=txn_01abc"));
+        assert!(!checkout_url_ok(
+            "https://checkout.paddle.com.evil.test/pay?_ptxn=txn_01abc"
         ));
         assert!(!checkout_url_ok("http://devloop.test/pay?_ptxn=txn_01abc"));
         assert!(!checkout_url_ok("https://devloop.test/pay"));

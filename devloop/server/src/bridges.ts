@@ -64,6 +64,8 @@ export function attachAuthenticatedBridges(
     if (path !== "/bridge") return refuse(socket, 404, "Not Found");
     auth.authenticate(req.headers.authorization).then(
       (principal) => {
+        // A browser signed in to the website is not a computer: no bridge (F5.11).
+        if (principal.kind === "web") return refuse(socket, 403, "Forbidden");
         wss.handleUpgrade(req, socket, head, (ws) => {
           const entry: Connected = { principal, bridge: new ToolBridge(ws), socket: ws, since: new Date() };
           registry.add(entry);

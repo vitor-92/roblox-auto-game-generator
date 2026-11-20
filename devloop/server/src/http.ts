@@ -47,6 +47,22 @@ const AUTH_STATUS: Record<AuthError["code"], number> = {
   not_found: 404,
 };
 
+/** Routes a website session may not use: the agent, its schedules and tools run from the app. */
+const WEB_FORBIDDEN = new Set(["POST /sessions", "POST /ideas", "POST /autonomy", "POST /schedules"]);
+
+/**
+ * The client's address. Railway's proxy appends the real one to
+ * X-Forwarded-For, so the last entry is trusted, not the first (which the
+ * client can write).
+ */
+export function clientIp(req: IncomingMessage): string {
+  const forwarded = String(req.headers["x-forwarded-for"] ?? "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return forwarded.at(-1) ?? req.socket.remoteAddress ?? "";
+}
+
 function send(res: ServerResponse, status: number, body: unknown) {
   res.writeHead(status, { "content-type": "application/json", "cache-control": "no-store" });
   res.end(JSON.stringify(body));
@@ -106,6 +122,8 @@ const SESSION_STATUS: Record<SessionError["code"], number> = {
 
 export function app({ version, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements, wallet, topUps, licenses, siteOrigins = [] }: AppDeps): RequestListener {
   const waitlistLimiter = new RateLimiter(5);
+  const codeLimiter = new RateLimiter(10);
+  const ideaLimiter = new RateLimiter(6);
   return (req, res) => {
     // The website calls the API from its own origin (bearer token, no cookies).
     const origin = typeof req.headers.origin === "string" ? req.headers.origin : "";
@@ -180,8 +198,7 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
     // The waiting list (V2): public, a few sign-ups a minute per address.
     if (route === "POST /waitlist") {
       if (!db) throw new HttpError(503, "not_configured", "the database is not configured");
-      const ip = String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "").split(",")[0].trim();
-      if (!waitlistLimiter.allow(ip)) throw new HttpError(429, "rate_limited", "too many sign-ups; try again in a minute");
+      if (!waitlistLimiter.allow(clientIp(req))) throw new HttpError(429, "rate_limited", "too many sign-ups; try again in a minute");
       const body = await readJson(req, 2048);
       const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
       if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, "invalid_email", "enter a valid e-mail");
@@ -198,6 +215,8 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
     if (!auth) throw new HttpError(503, "not_configured", "accounts are not configured on this server");
 
     if (route === "POST /auth/start") {
+      // Codes per address are limited in Auth; this limits one client sending codes to many addresses.
+      if (!codeLimiter.allow(clientIp(req))) throw new HttpError(429, "rate_limited", "too many sign-in codes; try again in a minute");
       const body = await readJson(req);
       await auth.start(body.email);
       return send(res, 202, { ok: true });
@@ -212,6 +231,8 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
     }
 
     const principal = await auth.authenticate(req.headers.authorization);
+    // The website's sessions manage the account; the agent and its tools belong to the app (F5.11).
+    if (principal.kind === "web" && WEB_FORBIDDEN.has(route)) throw new HttpError(403, "app_only", "use the DevLoop app for this");
     if (route === "GET /me") return send(res, 200, await auth.me(principal));
     // LGPD: everything DevLoop keeps about the account, and deleting it all.
     if (route === "GET /account/export") {
@@ -269,6 +290,8 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
       if (!billing) throw new BillingError(503, "not_configured", "billing is not configured on this server");
       if (route === "GET /billing") return send(res, 200, { ...(await billing.billing.access(principal.accountId)), ...(entitlements ? await entitlements.features(principal.accountId) : {}) });
       const body = await readJson(req);
+      const current = await billing.billing.access(principal.accountId);
+      if (current.status === "active" || current.status === "past_due") throw new BillingError(409, "invalid_plan", "this account already has a subscription; cancel it first");
       const priceId = Object.entries(billing.prices).find(([, plan]) => plan === body.plan)?.[0];
       if (!priceId) throw new BillingError(400, "invalid_plan", "choose creator, pro or studio");
       if (!billing.checkout) throw new BillingError(503, "not_configured", "checkout is not configured on this server");
@@ -295,6 +318,7 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
       }
       const install = /^\/telemetry\/([0-9a-f-]{36})\/install$/.exec(url.pathname);
       if (install && req.method === "POST") {
+        if (principal.kind === "web") throw new HttpError(403, "app_only", "use the DevLoop app for this");
         await entitlements?.require(principal.accountId, "telemetry");
         const bridge = bridges?.device(principal.deviceId)?.bridge;
         if (!bridge) throw new HttpError(409, "app_not_connected", "this computer is not connected to DevLoop");
@@ -348,6 +372,7 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
       if (route === "GET /usage") return send(res, 200, await manager.usageSummary(principal));
       return send(res, 200, await manager.setLimits(principal, await readJson(req)));
     }
+    if (route === "POST /ideas" && !ideaLimiter.allow(principal.accountId)) throw new HttpError(429, "rate_limited", "too many ideas at once; try again in a minute");
     if (route === "POST /ideas" || route === "GET /ideas") {
       if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
       if (route === "GET /ideas") return send(res, 200, { ideas: await manager.ideas(principal) });

@@ -42,7 +42,7 @@ export type Mailer = (email: string, code: string) => Promise<void>;
 export type Clock = () => Date;
 
 export type Tokens = { accessToken: string; refreshToken: string; deviceId: string; expiresIn: number };
-export type Principal = { accountId: string; deviceId: string };
+export type Principal = { accountId: string; deviceId: string; kind?: "app" | "web" };
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 const base64url = (data: Buffer | string) => Buffer.from(data).toString("base64url");
@@ -172,12 +172,12 @@ export class Auth {
   async authenticate(header: string | undefined): Promise<Principal> {
     const token = header?.startsWith("Bearer ") ? header.slice(7) : "";
     const principal = this.readAccessToken(token);
-    const rows = await this.db.query("SELECT 1 FROM devices WHERE id = $1 AND account_id = $2 AND revoked_at IS NULL", [
+    const rows = await this.db.query<{ kind: "app" | "web" }>("SELECT kind FROM devices WHERE id = $1 AND account_id = $2 AND revoked_at IS NULL", [
       principal.deviceId,
       principal.accountId,
     ]);
     if (rows.length === 0) throw new AuthError("invalid_token", "sign in again");
-    return principal;
+    return { ...principal, kind: rows[0].kind };
   }
 
   async me(principal: Principal) {

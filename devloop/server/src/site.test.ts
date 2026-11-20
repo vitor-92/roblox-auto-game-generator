@@ -107,4 +107,33 @@ describe("website support (F4.7)", () => {
     expect((await h.http("POST", "/billing/cancel", { token: web.accessToken })).status).toBe(202);
     expect(h.cancelled).toEqual(["sub_c1"]);
   });
+
+  it("a website session cannot run the agent or open the bridge (F5.11)", async () => {
+    const h = await harness();
+    const web = (await h.signIn("scope@devloop.test", "web")).body;
+    for (const [method, path] of [["POST", "/sessions"], ["POST", "/ideas"], ["POST", "/autonomy"], ["POST", "/schedules"]]) {
+      expect((await h.http(method, path, { token: web.accessToken, body: {} })).body.error, path).toBe("app_only");
+    }
+    // Account management still works from the website.
+    expect((await h.http("GET", "/me", { token: web.accessToken })).status).toBe(200);
+  });
+
+  it("a second subscription does not overwrite the current one (F5.11)", async () => {
+    const h = await harness();
+    const web = (await h.signIn("two@devloop.test", "web")).body;
+    const [account] = await h.d.query<{ id: string }>("SELECT id FROM accounts WHERE email = 'two@devloop.test'");
+    const event = (id: string, sub: string, status: string, offset: number) => ({ event_id: id, event_type: "subscription.updated", occurred_at: new Date(Date.now() + offset).toISOString(), data: { id: sub, status, custom_data: { accountId: account.id }, items: [{ price: { id: "pri_c" } }] } });
+    expect(await h.billing.handle(event("evt_a", "sub_new", "active", 1000))).toBe("applied");
+    expect(await h.billing.handle(event("evt_b", "sub_old", "canceled", 2000))).toBe("ignored");
+    expect((await h.billing.access(account.id)).status).toBe("active");
+    void web;
+  });
+
+  it("rate limits trust the address the proxy appended, not the first one (F5.11)", async () => {
+    const { clientIp } = await import("./http.js");
+    const req = (forwarded: string | undefined, remote = "10.0.0.1") => ({ headers: forwarded ? { "x-forwarded-for": forwarded } : {}, socket: { remoteAddress: remote } }) as never;
+    expect(clientIp(req("1.2.3.4, 5.6.7.8"))).toBe("5.6.7.8");
+    expect(clientIp(req("9.9.9.9"))).toBe("9.9.9.9");
+    expect(clientIp(req(undefined))).toBe("10.0.0.1");
+  });
 });

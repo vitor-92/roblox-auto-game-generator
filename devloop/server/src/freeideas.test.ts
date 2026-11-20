@@ -76,8 +76,18 @@ describe("free plan ideas (gap 3)", () => {
     for (let i = 0; i < 3; i++) expect((await post("/ideas", { theme: "fish" }, dani)).status).toBe(201);
     expect((await db.query<{ n: number }>("SELECT count(*)::int AS n FROM ideas WHERE free"))[0].n).toBe(FREE_IDEAS + 1);
 
-    // A malformed machine id is not stored.
+    // Parallel requests from one account: one idea runs, the others wait their turn (F5.11).
+    const fia = await signIn("fia@devloop.test", "c".repeat(64));
+    const parallel = await Promise.all([1, 2, 3, 4, 5].map(() => post("/ideas", { theme: "fish" }, fia)));
+    expect(parallel.filter((r) => r.status === 201).length).toBeLessThanOrEqual(FREE_IDEAS);
+    expect(parallel.every((r) => r.status === 201 || r.body.error === "busy" || r.body.error === "idea_limit")).toBe(true);
+    const [fiaIdeas] = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM ideas i JOIN accounts a ON a.id = i.account_id WHERE a.email = 'fia@devloop.test'");
+    expect(fiaIdeas.n).toBeLessThanOrEqual(FREE_IDEAS);
+
+    // A malformed machine id is not stored, and without a computer there are no free ideas.
     await signIn("eva@devloop.test", "not-a-hash");
     expect((await db.query<{ machine_hash: string | null }>("SELECT d.machine_hash FROM devices d JOIN accounts a ON a.id = d.account_id WHERE a.email = 'eva@devloop.test'"))[0].machine_hash).toBeNull();
+    const eva = await signIn("eva2@devloop.test", "not-a-hash");
+    expect(await post("/ideas", { theme: "fish" }, eva)).toMatchObject({ status: 402, body: { error: "idea_limit" } });
   });
 });

@@ -78,7 +78,7 @@ describe("top-ups", () => {
     const webhook = (type: string, data: Record<string, unknown>) =>
       billing.handle({ event_id: `evt_${++seq}`, event_type: type, occurred_at: new Date(Date.now() + seq * 1000).toISOString(), data } as Parameters<Billing["handle"]>[0]);
     const completed = (txnId: string, cents: string, extra: Record<string, unknown> = {}) =>
-      webhook("transaction.completed", { id: txnId, status: "completed", currency_code: "USD", details: { totals: { subtotal: cents, currency_code: "USD" } }, ...extra });
+      webhook("transaction.completed", { id: txnId, status: "completed", currency_code: "USD", details: { totals: { subtotal: cents, discount: "0", tax: "0", total: cents, currency_code: "USD" } }, ...extra });
 
     // Without a plan: no top-ups.
     await expect(topUps.start(id, 10)).rejects.toMatchObject({ code: "plan_required" });
@@ -97,14 +97,19 @@ describe("top-ups", () => {
     expect(await billing.handle({ event_id: `evt_${seq}`, event_type: "transaction.completed", occurred_at: new Date().toISOString(), data: { id: "txn_1" } })).toBe("repeat");
     expect(await wallet.balance(id)).toBe(30 * MICROS);
 
+    // A 100% discount code: the subtotal is full but nothing was paid, so no credit.
+    const free = await topUps.start(id, 10);
+    expect(await webhook("transaction.completed", { id: `txn_${txn}`, status: "completed", currency_code: "USD", custom_data: { accountId: id, topupId: free.id }, details: { totals: { subtotal: "1000", discount: "1000", tax: "0", total: "0", currency_code: "USD" } } })).toBe("ignored");
+    await d.query("UPDATE wallet_topups SET status = 'failed' WHERE id = $1", [free.id]);
+
     // A transaction that paid less than asked, or for another top-up id, is not credit.
     const second = await topUps.start(id, 10);
-    expect(await completed("txn_2", "100", { custom_data: { accountId: id, topupId: second.id } })).toBe("ignored");
+    expect(await completed("txn_3", "100", { custom_data: { accountId: id, topupId: second.id } })).toBe("ignored");
     expect(await completed("txn_99", "1000", { custom_data: { accountId: id, topupId: second.id } })).toBe("ignored");
     expect(await wallet.balance(id)).toBe(30 * MICROS);
     // 25 paid + 10 pending: another 25 would pass US$ 50 in 30 days.
     await expect(topUps.start(id, 25)).rejects.toMatchObject({ code: "topup_limit" });
-    expect(await completed("txn_2", "1000", { custom_data: { accountId: id, topupId: second.id } })).toBe("applied");
+    expect(await completed("txn_3", "1000", { custom_data: { accountId: id, topupId: second.id } })).toBe("applied");
     expect(await wallet.balance(id)).toBe(40 * MICROS);
 
     // Automatic top-up: off by default; the amount must fit the ceiling.
@@ -131,11 +136,14 @@ describe("top-ups", () => {
 
     // A refund takes back what it refunded; a chargeback takes back the rest and blocks the account.
     const third = await topUps.start(id, 100);
-    await completed("txn_3", "10000", { custom_data: { accountId: id, topupId: third.id } });
+    await completed("txn_4", "10000", { custom_data: { accountId: id, topupId: third.id } });
     expect(await wallet.balance(id)).toBe(100 * MICROS);
-    expect(await webhook("adjustment.updated", { id: "adj_1", action: "refund", status: "approved", transaction_id: "txn_3", totals: { subtotal: "4000" } })).toBe("applied");
+    expect(await webhook("adjustment.updated", { id: "adj_1", action: "refund", status: "approved", transaction_id: "txn_4", totals: { subtotal: "4000" } })).toBe("applied");
     expect(await wallet.balance(id)).toBe(60 * MICROS);
-    expect(await webhook("adjustment.created", { id: "adj_2", action: "chargeback", status: "approved", transaction_id: "txn_3" })).toBe("applied");
+    // The same refund arriving again (created and updated both approved) is applied once.
+    expect(await webhook("adjustment.created", { id: "adj_1", action: "refund", status: "approved", transaction_id: "txn_4", totals: { subtotal: "4000" } })).toBe("ignored");
+    expect(await wallet.balance(id)).toBe(60 * MICROS);
+    expect(await webhook("adjustment.created", { id: "adj_2", action: "chargeback", status: "approved", transaction_id: "txn_4" })).toBe("applied");
     expect(await wallet.balance(id)).toBe(0);
     expect(await topUps.blocked(id)).toBe(true);
     await expect(topUps.start(id, 10)).rejects.toMatchObject({ code: "billing_blocked" });

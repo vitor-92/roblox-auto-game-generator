@@ -62,7 +62,7 @@ export type PaddleEvent = {
     origin?: string;
     subscription_id?: string | null;
     currency_code?: string;
-    details?: { totals?: { subtotal?: string; currency_code?: string } } | null;
+    details?: { totals?: { subtotal?: string; discount?: string; tax?: string; total?: string; currency_code?: string } } | null;
     /** Adjustments: what happened to a transaction. */
     action?: string;
     transaction_id?: string;
@@ -118,6 +118,9 @@ export class Billing {
       if (!accountId || !/^[0-9a-f-]{36}$/.test(accountId)) return "ignored";
       const [account] = await tx.query("SELECT 1 FROM accounts WHERE id = $1", [accountId]);
       if (!account) return "ignored";
+      // One subscription per account: a late event of another, older one does not overwrite the current (F5.11).
+      const [current] = await tx.query<{ paddle_subscription_id: string; status: string }>("SELECT paddle_subscription_id, status FROM subscriptions WHERE account_id = $1", [accountId]);
+      if (current && current.paddle_subscription_id !== data.id && current.status !== "canceled") return "ignored";
 
       const status = data.status && STATUSES.has(data.status) ? data.status : type === "subscription.canceled" ? "canceled" : (existing?.status ?? "active");
       const price = data.items?.[0]?.price?.id;

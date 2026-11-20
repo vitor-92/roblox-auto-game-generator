@@ -69,10 +69,11 @@ pub fn decode_base64(text: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// The key this app trusts: the production one, or (only when the app points
-/// at another server for development) `DEVLOOP_LICENSE_PUBLIC_KEY`.
+/// The key this app trusts: the production one, or (only in development
+/// builds pointing at another server) `DEVLOOP_LICENSE_PUBLIC_KEY`. Release
+/// builds ignore the override, so a local user cannot forge a license (F5.11).
 pub fn public_key() -> Vec<u8> {
-    let dev = std::env::var("DEVLOOP_SERVER_URL").is_ok();
+    let dev = cfg!(debug_assertions) && std::env::var("DEVLOOP_SERVER_URL").is_ok();
     let chosen = dev
         .then(|| std::env::var("DEVLOOP_LICENSE_PUBLIC_KEY").ok())
         .flatten()

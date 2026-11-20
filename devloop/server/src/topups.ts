@@ -225,7 +225,11 @@ export class TopUps {
     if (!row) return "ignored";
     // Paid what we asked: dollars, and a subtotal (before tax) of at least the amount.
     const currency = data.currency_code ?? data.details?.totals?.currency_code;
-    const cents = Number(data.details?.totals?.subtotal);
+    // What was paid for the credit itself: after discounts, before tax (F5.11).
+    const totals = data.details?.totals;
+    const total = Number(totals?.total);
+    const tax = Number(totals?.tax ?? 0);
+    const cents = Number.isFinite(total) ? total - (Number.isFinite(tax) ? tax : 0) : Number.NaN;
     const micros = Number(row.amount_micros);
     if (currency !== "USD" || !Number.isFinite(cents) || cents * 10_000 < micros) {
       console.warn(`topups: transaction ${txnId} does not match top-up ${row.id}`);
@@ -253,6 +257,11 @@ export class TopUps {
       return "applied";
     }
     if (data.action === "refund" && data.status === "approved" && topup) {
+      // created and updated can both arrive approved: one reversal per adjustment.
+      if (data.id) {
+        const first = await tx.query("INSERT INTO paddle_adjustments (adjustment_id) VALUES ($1) ON CONFLICT DO NOTHING RETURNING 1", [data.id]);
+        if (first.length === 0) return "ignored";
+      }
       const cents = Number(data.totals?.subtotal);
       const micros = Number.isFinite(cents) && cents > 0 ? cents * 10_000 : Number(topup.amount_micros);
       await this.options.wallet.reverse(topup.account_id, txnId, micros, tx);
