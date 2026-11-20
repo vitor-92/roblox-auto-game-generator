@@ -10,6 +10,13 @@ import { ReaderNotice } from "../components/ReaderNotice";
 import { core, type CommitDiff, type CommitSummary, type StepReport, type WorkingChange } from "../core";
 import { useErrorText, useLanguage } from "../language";
 import { Badge, Button, Card, CardBody, CardHeader, EmptyState, PageHeader, Skeleton, type Tone } from "../ui";
+import { isMessageKey, type MessageKey } from "../i18n";
+
+/** A check's one-line result in the creator's language; the core's English line for codes this app does not know. */
+export function summaryText(step: Pick<StepReport, "summary" | "code" | "params">, t: (key: MessageKey, vars?: Record<string, string | number>) => string): string {
+  const key = `check.summary.${step.code ?? ""}`;
+  return step.code && isMessageKey(key) ? t(key, step.params) : step.summary;
+}
 
 const OUTCOME_TONE: Record<StepReport["outcome"], Tone> = { passed: "green", failed: "red", skipped: "neutral" };
 const OUTCOME_ICON = { passed: CheckCircle2, failed: XCircle, skipped: CircleSlash };
@@ -102,7 +109,7 @@ function Checks({ path }: { path: string }) {
                   <Icon className={clsx("h-4 w-4", step.outcome === "passed" ? "text-emerald-500" : step.outcome === "failed" ? "text-red-500" : "text-zinc-400")} />
                   <span className="font-medium text-zinc-900 dark:text-zinc-100">{t(`check.${step.kind}`)}</span>
                   <Badge tone={OUTCOME_TONE[step.outcome]}>{t(`outcome.${step.outcome}`)}</Badge>
-                  <span className="text-zinc-500 dark:text-zinc-400">{step.summary}</span>
+                  <span className="text-zinc-500 dark:text-zinc-400">{summaryText(step, t)}</span>
                   <span className="ml-auto text-xs text-zinc-400">{(step.millis / 1000).toFixed(1)} s</span>
                 </div>
                 {step.diagnostics.length > 0 && (

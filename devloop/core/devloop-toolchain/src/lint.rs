@@ -12,7 +12,7 @@ use selene_lib::standard_library::StandardLibrary;
 use selene_lib::{Checker, CheckerConfig};
 
 use crate::checks::{
-    Diagnostic, Outcome, Severity, StepKind, StepReport, luau_files, relative, report,
+    Diagnostic, Outcome, Severity, StepKind, StepReport, luau_files, relative, report, said,
 };
 
 const ROBLOX_STD: &str = include_str!("../roblox-std.yml");
@@ -104,7 +104,7 @@ pub fn check_lint(project: &Path) -> StepReport {
                 StepKind::Lint,
                 started,
                 Outcome::Failed,
-                "selene stopped unexpectedly".to_owned(),
+                said("lint_crashed", [], "selene stopped unexpectedly".to_owned()),
             );
             step.diagnostics.push(Diagnostic {
                 severity: Severity::Error,
@@ -127,7 +127,7 @@ fn lint_on_this_thread(project: &Path) -> StepReport {
             StepKind::Lint,
             started,
             Outcome::Failed,
-            "selene could not start".to_owned(),
+            said("lint_no_start", [], "selene could not start".to_owned()),
         );
         step.diagnostics.push(Diagnostic {
             severity: Severity::Error,
@@ -157,7 +157,7 @@ fn lint_on_this_thread(project: &Path) -> StepReport {
             StepKind::Lint,
             started,
             Outcome::Skipped,
-            "no Luau files".to_owned(),
+            said("no_luau_files", [], "no Luau files".to_owned()),
         );
     }
     let mut diagnostics = Vec::new();
@@ -209,9 +209,17 @@ fn lint_on_this_thread(project: &Path) -> StepReport {
     } else {
         Outcome::Failed
     };
-    let summary = format!(
-        "{} files: {errors} errors, {warnings} warnings",
-        files.len()
+    let summary = said(
+        "lint_counts",
+        [
+            ("files", files.len().to_string()),
+            ("errors", errors.to_string()),
+            ("warnings", warnings.to_string()),
+        ],
+        format!(
+            "{} files: {errors} errors, {warnings} warnings",
+            files.len()
+        ),
     );
     let mut step = report(StepKind::Lint, started, outcome, summary);
     step.diagnostics = diagnostics;

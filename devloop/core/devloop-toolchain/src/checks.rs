@@ -3,6 +3,7 @@
 //! format (StyLua, in process), lint (selene, in process, see [`crate::lint`])
 //! and tests (Lune, in a child process).
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -55,24 +56,45 @@ pub struct StepReport {
     pub kind: StepKind,
     pub outcome: Outcome,
     pub millis: u64,
-    /// One line for the screen ("3 files need formatting", "125 passed, 0 failed").
+    /// One line in English ("3 of 9 files need attention", "125 passed, 0 failed"),
+    /// for the agent and logs.
     pub summary: String,
+    /// The same line as a message code and its values, so the app shows it in
+    /// the creator's language (`check.summary.<code>`).
+    pub code: &'static str,
+    pub params: BTreeMap<&'static str, String>,
     pub diagnostics: Vec<Diagnostic>,
     /// End of the console output, cut at [`MAX_OUTPUT_BYTES`].
     pub output: String,
 }
 
-pub(crate) fn report(
-    kind: StepKind,
-    started: Instant,
-    outcome: Outcome,
-    summary: String,
-) -> StepReport {
+/// A summary line: its message code, its values and the English text.
+pub(crate) struct Said {
+    code: &'static str,
+    params: BTreeMap<&'static str, String>,
+    english: String,
+}
+
+pub(crate) fn said<const N: usize>(
+    code: &'static str,
+    params: [(&'static str, String); N],
+    english: String,
+) -> Said {
+    Said {
+        code,
+        params: params.into_iter().collect(),
+        english,
+    }
+}
+
+pub(crate) fn report(kind: StepKind, started: Instant, outcome: Outcome, said: Said) -> StepReport {
     StepReport {
         kind,
         outcome,
         millis: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
-        summary,
+        summary: said.english,
+        code: said.code,
+        params: said.params,
         diagnostics: Vec::new(),
         output: String::new(),
     }
@@ -107,7 +129,11 @@ pub fn check_build(project: &Path, output: &Path) -> StepReport {
                 StepKind::Build,
                 started,
                 Outcome::Passed,
-                format!("place built ({} KB)", size.div_ceil(1024)),
+                said(
+                    "build_ok",
+                    [("kb", size.div_ceil(1024).to_string())],
+                    format!("place built ({} KB)", size.div_ceil(1024)),
+                ),
             )
         }
         Err(error) => {
@@ -115,7 +141,7 @@ pub fn check_build(project: &Path, output: &Path) -> StepReport {
                 StepKind::Build,
                 started,
                 Outcome::Failed,
-                "the build failed".to_owned(),
+                said("build_failed", [], "the build failed".to_owned()),
             );
             step.diagnostics.push(Diagnostic {
                 severity: Severity::Error,
@@ -181,7 +207,11 @@ pub fn check_format(project: &Path, write: bool) -> StepReport {
                 StepKind::Format,
                 started,
                 Outcome::Failed,
-                "the StyLua settings are invalid".to_owned(),
+                said(
+                    "format_settings_invalid",
+                    [],
+                    "the StyLua settings are invalid".to_owned(),
+                ),
             );
             step.diagnostics.push(Diagnostic {
                 severity: Severity::Error,
@@ -198,7 +228,7 @@ pub fn check_format(project: &Path, write: bool) -> StepReport {
             StepKind::Format,
             started,
             Outcome::Skipped,
-            "no Luau files".to_owned(),
+            said("no_luau_files", [], "no Luau files".to_owned()),
         );
     }
 
@@ -240,11 +270,29 @@ pub fn check_format(project: &Path, write: bool) -> StepReport {
 
     let total = files.len();
     let (outcome, summary) = match (diagnostics.len(), rewritten) {
-        (0, 0) => (Outcome::Passed, format!("{total} files formatted")),
-        (0, n) => (Outcome::Passed, format!("{n} of {total} files reformatted")),
+        (0, 0) => (
+            Outcome::Passed,
+            said(
+                "format_ok",
+                [("total", total.to_string())],
+                format!("{total} files formatted"),
+            ),
+        ),
+        (0, n) => (
+            Outcome::Passed,
+            said(
+                "format_rewritten",
+                [("n", n.to_string()), ("total", total.to_string())],
+                format!("{n} of {total} files reformatted"),
+            ),
+        ),
         (bad, _) => (
             Outcome::Failed,
-            format!("{bad} of {total} files need attention"),
+            said(
+                "format_attention",
+                [("bad", bad.to_string()), ("total", total.to_string())],
+                format!("{bad} of {total} files need attention"),
+            ),
         ),
     };
     let mut step = report(StepKind::Format, started, outcome, summary);
@@ -277,7 +325,11 @@ pub fn check_tests(exe: &Path, project: &Path, timeout: Duration) -> StepReport 
             StepKind::Test,
             started,
             Outcome::Skipped,
-            format!("no {TEST_SCRIPT}"),
+            said(
+                "tests_missing",
+                [("script", TEST_SCRIPT.to_owned())],
+                format!("no {TEST_SCRIPT}"),
+            ),
         );
     }
     match run_luau_isolated(exe, &script, project, timeout) {
@@ -290,12 +342,20 @@ pub fn check_tests(exe: &Path, project: &Path, timeout: Duration) -> StepReport 
             let counts = test_counts(&text);
             let passed = output.status.success() && counts.is_none_or(|(_, failed)| failed == 0);
             let summary = match counts {
-                Some((p, f)) => format!("{p} passed, {f} failed"),
-                None if passed => "tests passed".to_owned(),
-                None => format!(
-                    "tests failed (exit code {})",
-                    output.status.code().unwrap_or(-1)
+                Some((p, f)) => said(
+                    "tests_counts",
+                    [("passed", p.to_string()), ("failed", f.to_string())],
+                    format!("{p} passed, {f} failed"),
                 ),
+                None if passed => said("tests_passed", [], "tests passed".to_owned()),
+                None => {
+                    let code = output.status.code().unwrap_or(-1);
+                    said(
+                        "tests_failed_exit",
+                        [("code", code.to_string())],
+                        format!("tests failed (exit code {code})"),
+                    )
+                }
             };
             let mut step = report(
                 StepKind::Test,
@@ -312,10 +372,12 @@ pub fn check_tests(exe: &Path, project: &Path, timeout: Duration) -> StepReport 
         }
         Err(error) => {
             let summary = match error {
-                ToolchainError::TimedOut(limit) => {
-                    format!("tests did not finish within {} s", limit.as_secs())
-                }
-                _ => "tests could not start".to_owned(),
+                ToolchainError::TimedOut(limit) => said(
+                    "tests_timeout",
+                    [("seconds", limit.as_secs().to_string())],
+                    format!("tests did not finish within {} s", limit.as_secs()),
+                ),
+                _ => said("tests_no_start", [], "tests could not start".to_owned()),
             };
             let mut step = report(StepKind::Test, started, Outcome::Failed, summary);
             step.diagnostics.push(Diagnostic {

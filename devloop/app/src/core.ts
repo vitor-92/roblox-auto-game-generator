@@ -42,7 +42,8 @@ export type CommitDiff = { commit: CommitSummary; files: FileChange[] };
 export type StepKind = "build" | "format" | "lint" | "test";
 export type Outcome = "passed" | "failed" | "skipped";
 export type Diagnostic = { severity: "error" | "warning"; file: string | null; line: number | null; message: string };
-export type StepReport = { kind: StepKind; outcome: Outcome; millis: number; summary: string; diagnostics: Diagnostic[]; output: string };
+/** `summary` is the English line; `code` and `params` let the app show it in the creator's language. */
+export type StepReport = { kind: StepKind; outcome: Outcome; millis: number; summary: string; code?: string; params?: Record<string, string>; diagnostics: Diagnostic[]; output: string };
 
 export type ProjectSettings = { universeId: number | null; placeId: number | null };
 export type Published = { version_number: number; live: boolean; attempts: number };
