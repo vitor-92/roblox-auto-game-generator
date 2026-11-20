@@ -12,3 +12,6 @@ dist/
 # Local secrets never go in the repository
 .env
 .env.*
+
+# Agent run log with token costs (F0.4)
+/server/runs.jsonl

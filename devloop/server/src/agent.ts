@@ -1,0 +1,224 @@
+// The agent loop (F0.4 prototype). It runs only on our server: the prompt
+// and the loop never reach the app. Tool calls go to the creator's app
+// through the bridge; the Rust core executes them in the project folder.
+import type Anthropic from "@anthropic-ai/sdk";
+import type { ToolBridge, ToolName, ToolResult } from "./bridge.js";
+
+type MessageParam = Anthropic.Beta.BetaMessageParam;
+type Message = Anthropic.Beta.BetaMessage;
+type CreateParams = Anthropic.Beta.Messages.MessageCreateParamsNonStreaming;
+
+/** One model call. Injected so tests run without an API key. */
+export type CreateMessage = (params: CreateParams) => Promise<Message>;
+
+export const DEFAULT_MODEL = "claude-opus-5-5";
+
+// Remote tools: exactly the operations the Rust core accepts (F0.3).
+// `strict` keeps inputs schema-valid; the core validates them again anyway.
+export const TOOLS: Anthropic.Beta.BetaTool[] = [
+  {
+    name: "read_file",
+    description:
+      "Read a UTF-8 text file from the game project. `path` is relative to the project root, with forward slashes (for example `src/server/Main.server.luau`).",
+    strict: true,
+    input_schema: {
+      type: "object",
+      properties: { path: { type: "string", description: "Path relative to the project root." } },
+      required: ["path"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "edit_file",
+    description:
+      "Replace text in a project file. `old_text` must match the file exactly, including whitespace, and occur once unless `replace_all` is true. Read the file first.",
+    strict: true,
+    input_schema: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "Path relative to the project root." },
+        old_text: { type: "string", description: "Exact text to replace." },
+        new_text: { type: "string", description: "Replacement text." },
+        replace_all: { type: "boolean", description: "Replace every occurrence instead of exactly one." },
+      },
+      required: ["path", "old_text", "new_text", "replace_all"],
+      additionalProperties: false,
+    },
+  },
+];
+
+const TOOL_NAMES = new Set<string>(TOOLS.map((tool) => tool.name));
+
+// Prototype system prompt. The product's real prompts and skills stay in
+// this server package and are never sent to the app.
+const SYSTEM = [
+  "You are DevLoop's coding agent working on a Roblox game project (Luau, Rojo layout).",
+  "You can only read and edit files in the project, through the read_file and edit_file tools.",
+  "Read a file before editing it, make the smallest change that completes the task, and keep the project's style.",
+  "When the task is done, reply with one short paragraph saying what changed.",
+].join("\n");
+
+/** Dollars per million tokens. Cache writes use the 5-minute TTL price. */
+export type Price = { input: number; output: number; cacheWrite: number; cacheRead: number };
+
+// From the claude-api skill's model table (cached 2026-11-03). A refusal
+// fallback can serve a turn with another model, so the cost uses the model
+// that answered (`response.model`).
+export const PRICES: Record<string, Price> = {
+  "claude-opus-5-5": { input: 4, output: 20, cacheWrite: 5, cacheRead: 0.2 },
+  "claude-opus-5": { input: 5, output: 25, cacheWrite: 6.25, cacheRead: 0.5 },
+  "claude-opus-4-8": { input: 5, output: 25, cacheWrite: 6.25, cacheRead: 0.5 },
+  "claude-sonnet-5-5": { input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 },
+  "claude-sonnet-5": { input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.2 },
+};
+
+export type Tokens = { input: number; output: number; cacheWrite: number; cacheRead: number };
+
+export function tokensOf(usage: Anthropic.Beta.BetaUsage): Tokens {
+  return {
+    input: usage.input_tokens,
+    output: usage.output_tokens,
+    cacheWrite: usage.cache_creation_input_tokens ?? 0,
+    cacheRead: usage.cache_read_input_tokens ?? 0,
+  };
+}
+
+/** Cost in dollars of `tokens` at `model`'s price. Throws for an unknown model. */
+export function costUsd(model: string, tokens: Tokens): number {
+  const price = PRICES[model];
+  if (!price) throw new Error(`no price for model ${model}`);
+  return (
+    (tokens.input * price.input + tokens.output * price.output + tokens.cacheWrite * price.cacheWrite + tokens.cacheRead * price.cacheRead) /
+    1_000_000
+  );
+}
+
+export type AgentOptions = {
+  task: string;
+  bridge: Pick<ToolBridge, "call">;
+  createMessage: CreateMessage;
+  model?: string;
+  effort?: "low" | "medium" | "high" | "xhigh" | "max";
+  maxIterations?: number;
+  /** Stop before the next model call once this much was spent. */
+  budgetUsd?: number;
+};
+
+export type AgentRun = {
+  outcome: "done" | "max_iterations" | "budget" | "max_tokens" | "refusal" | "other";
+  stopReason: string | null;
+  finalText: string;
+  iterations: number;
+  toolCalls: { name: string; ok: boolean; code?: string }[];
+  tokens: Tokens;
+  costUsd: number;
+  models: string[];
+};
+
+function addTokens(a: Tokens, b: Tokens): Tokens {
+  return { input: a.input + b.input, output: a.output + b.output, cacheWrite: a.cacheWrite + b.cacheWrite, cacheRead: a.cacheRead + b.cacheRead };
+}
+
+/** The text a tool result carries back to the model. */
+export function toolResultContent(result: ToolResult): string {
+  return result.ok ? JSON.stringify(result.output) : `${result.error.code}: ${result.error.message}`;
+}
+
+/** Runs the agent until it finishes, refuses, runs out of iterations or of budget. */
+export async function runAgent(options: AgentOptions): Promise<AgentRun> {
+  const model = options.model ?? DEFAULT_MODEL;
+  const maxIterations = options.maxIterations ?? 20;
+  const budgetUsd = options.budgetUsd ?? 1;
+  const messages: MessageParam[] = [{ role: "user", content: options.task }];
+  const run: AgentRun = {
+    outcome: "other",
+    stopReason: null,
+    finalText: "",
+    iterations: 0,
+    toolCalls: [],
+    tokens: { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 },
+    costUsd: 0,
+    models: [],
+  };
+
+  while (true) {
+    if (run.iterations >= maxIterations) {
+      run.outcome = "max_iterations";
+      return run;
+    }
+    if (run.costUsd >= budgetUsd) {
+      run.outcome = "budget";
+      return run;
+    }
+
+    const response = await options.createMessage({
+      model,
+      max_tokens: 16000,
+      system: SYSTEM,
+      tools: TOOLS,
+      messages,
+      output_config: { effort: options.effort ?? "medium" },
+      // Caches the growing prefix (system, tools, history) between turns.
+      cache_control: { type: "ephemeral" },
+      // On a refusal the API reruns the turn on a fallback model it picks.
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+    });
+
+    run.iterations += 1;
+    run.stopReason = response.stop_reason;
+    const tokens = tokensOf(response.usage);
+    run.tokens = addTokens(run.tokens, tokens);
+    run.costUsd += costUsd(response.model, tokens);
+    if (!run.models.includes(response.model)) run.models.push(response.model);
+    run.finalText = response.content
+      .filter((block): block is Anthropic.Beta.BetaTextBlock => block.type === "text")
+      .map((block) => block.text)
+      .join("\n");
+
+    // Keep the whole content (thinking blocks included) for the next turn.
+    messages.push({ role: "assistant", content: response.content });
+
+    switch (response.stop_reason) {
+      case "end_turn":
+        run.outcome = "done";
+        return run;
+      case "pause_turn":
+        continue;
+      case "tool_use":
+        break;
+      case "max_tokens":
+        run.outcome = "max_tokens";
+        return run;
+      case "refusal":
+        run.outcome = "refusal";
+        return run;
+      default:
+        run.outcome = "other";
+        return run;
+    }
+
+    const toolUses = response.content.filter((block): block is Anthropic.Beta.BetaToolUseBlock => block.type === "tool_use");
+    const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
+    for (const use of toolUses) {
+      if (!TOOL_NAMES.has(use.name)) {
+        run.toolCalls.push({ name: use.name, ok: false, code: "unknown_tool" });
+        results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: `unknown_tool: ${use.name}` });
+        continue;
+      }
+      let result: ToolResult;
+      try {
+        result = await options.bridge.call(use.name as ToolName, use.input as Record<string, unknown>);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        run.toolCalls.push({ name: use.name, ok: false, code: "bridge" });
+        results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: `bridge: ${message}` });
+        continue;
+      }
+      run.toolCalls.push(result.ok ? { name: use.name, ok: true } : { name: use.name, ok: false, code: result.error.code });
+      results.push({ type: "tool_result", tool_use_id: use.id, is_error: !result.ok, content: toolResultContent(result) });
+    }
+    // All results of one turn go back in a single user message.
+    messages.push({ role: "user", content: results });
+  }
+}
