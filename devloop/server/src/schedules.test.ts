@@ -82,7 +82,7 @@ describe("scheduler", () => {
         tasks.push(String(params.messages[0].content));
         return { id: "m", type: "message", role: "assistant", model: "claude-opus-5-5", stop_reason: "end_turn", content: [{ type: "text", text: "done" }], usage: { input_tokens: 10, output_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } } as unknown as Anthropic.Beta.BetaMessage;
       },
-      spendCapUsd: 10,
+      requireRojo: false, spendCapUsd: 10,
     });
     server = createServer(app({ version: "t", db, auth, manager }));
     await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));

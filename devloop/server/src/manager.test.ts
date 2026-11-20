@@ -40,7 +40,7 @@ async function setup(spendCapUsd = 10) {
     db,
     bridgeFor: (deviceId) => (connected.has(deviceId) ? fakeBridge : undefined),
     createMessage: (params) => model(params),
-    spendCapUsd,
+    requireRojo: false, spendCapUsd,
   });
   server = createServer(app({ version: "t", db, auth, manager }));
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));

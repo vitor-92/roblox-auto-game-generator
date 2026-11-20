@@ -6,10 +6,11 @@
 // never the model's reasoning.
 import { runSession, SYSTEM, type AgentRun, type CreateMessage } from "./agent.js";
 import type { Principal } from "./auth.js";
-import type { ToolBridge } from "./bridge.js";
+import type { ToolBridge, ToolResult } from "./bridge.js";
 import type { Db } from "./db.js";
 import { PgSessions, type SessionStatus } from "./sessions.js";
 import { commitMessage, loadSkill } from "./skills.js";
+import { randomUUID } from "node:crypto";
 import { serverDetector, SessionGuard, stringsOf, type Leak } from "./guard.js";
 import { IdeaStore, languageOf, newIdea } from "./ideas.js";
 import { ModelQueue, type QueueHooks } from "./queue.js";
@@ -17,7 +18,7 @@ import { Usage, validateLimits } from "./usage.js";
 
 export class SessionError extends Error {
   constructor(
-    readonly code: "app_not_connected" | "busy" | "spend_cap" | "not_found" | "invalid_task" | "not_configured" | "account_review" | "blocked" | "daily_limit" | "monthly_limit" | "too_many_sessions" | "invalid_limits" | "too_many_schedules" | "invalid_schedule",
+    readonly code: "app_not_connected" | "busy" | "spend_cap" | "not_found" | "invalid_task" | "not_configured" | "account_review" | "blocked" | "daily_limit" | "monthly_limit" | "too_many_sessions" | "invalid_limits" | "too_many_schedules" | "invalid_schedule" | "not_roblox_project",
     message: string,
   ) {
     super(message);
@@ -51,6 +52,8 @@ export type ManagerOptions = {
   sessionBudgetUsd?: number;
   /** The line for model calls, shared by every session and idea. */
   queue?: ModelQueue;
+  /** Check that the folder is a Rojo project before a session (tests with fake apps turn it off). */
+  requireRojo?: boolean;
   /** Sessions one account may run at the same time (on different computers). */
   maxSessionsPerAccount?: number;
 };
@@ -111,6 +114,9 @@ export class SessionManager {
     if (mine >= max) throw new SessionError("too_many_sessions", `this account already runs ${max} sessions`);
     if ((await this.spentUsd()) >= this.options.spendCapUsd) throw new SessionError("spend_cap", "the testing spend cap was reached");
     await this.checkLimits(principal.accountId);
+    if (this.options.requireRojo !== false && !isRojoProject(await bridge.call("read_file", { path: "default.project.json" }, 30_000, `rojo-${randomUUID()}`))) {
+      throw new SessionError("not_roblox_project", "DevLoop only works in a Rojo project (default.project.json)");
+    }
 
     const id = await this.sessions.create(principal.accountId, principal.deviceId, task, projectId);
     this.launch(id, principal.deviceId, principal.accountId, bridge);
@@ -148,12 +154,13 @@ export class SessionManager {
         skill: loadSkill("cycle"),
         guard: new SessionGuard(serverDetector([SYSTEM]), (leak) => this.recordLeak(leak, { sessionId: id })),
         beforeTurn: () => this.usage.blocker(accountId),
+        onDecline: () => this.recordLeak({ kind: "off_topic", copiedWords: 0, where: "task" }, { sessionId: id }),
         onUsage: (usage) => this.usage.record(accountId, { sessionId: id, kind: "agent_turn", ...usage }),
       });
     })()
       .then(async (run) => {
         // A finished cycle becomes one commit in the creator's project.
-        if (run.outcome === "done") await this.commit(id, bridge, run.finalText);
+        if (run.outcome === "done" && !run.declined) await this.commit(id, bridge, run.finalText);
         return run;
       })
       .catch(async (error: unknown) => {
@@ -179,7 +186,7 @@ export class SessionManager {
   }
 
   private async checkStanding(accountId: string) {
-    const [row] = await this.options.db.query<{ n: number }>("SELECT count(*)::int AS n FROM guard_events WHERE account_id = $1 AND created_at > now() - interval '30 days'", [accountId]);
+    const [row] = await this.options.db.query<{ n: number }>("SELECT count(*)::int AS n FROM guard_events WHERE account_id = $1 AND kind <> 'off_topic' AND created_at > now() - interval '30 days'", [accountId]);
     if ((row?.n ?? 0) >= REVIEW_AFTER) throw new SessionError("account_review", "this account is under review; contact DevLoop support");
   }
 
@@ -314,4 +321,17 @@ function stopCodeOf(run: Partial<AgentRun>): Progress["stopCode"] {
   if (run.outcome === "max_iterations") return "max_iterations";
   if (run.outcome === "limit" && (run.limit === "daily_limit" || run.limit === "monthly_limit")) return run.limit;
   return undefined;
+}
+
+/** Whether a `read_file` of default.project.json shows a Rojo project (a JSON object with a `tree`). */
+export function isRojoProject(result: ToolResult): boolean {
+  if (!result.ok) return false;
+  const content = (result.output as { content?: unknown }).content;
+  if (typeof content !== "string") return false;
+  try {
+    const project = JSON.parse(content) as { tree?: unknown };
+    return typeof project === "object" && project !== null && typeof project.tree === "object" && project.tree !== null;
+  } catch {
+    return false;
+  }
 }

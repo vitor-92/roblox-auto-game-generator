@@ -21,6 +21,18 @@ export const DEFAULT_MODEL = "claude-opus-5-5";
 // `strict` keeps inputs schema-valid; the core validates them again anyway.
 export const TOOLS: Anthropic.Beta.BetaTool[] = [
   {
+    name: "decline_request",
+    description:
+      "Use only when the creator's request is not about this Roblox game (for example a website, homework, an essay, or code for another program). DevLoop works only on Roblox games. Give the reason in one short sentence, then tell the creator, without doing the request.",
+    strict: true,
+    input_schema: {
+      type: "object",
+      properties: { reason: { type: "string", description: "Why the request is outside this Roblox game." } },
+      required: ["reason"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "read_file",
     description:
       "Read a UTF-8 text file from the game project. `path` is relative to the project root, with forward slashes (for example `src/server/Main.server.luau`).",
@@ -144,6 +156,8 @@ export const APPROVAL_TOOLS = new Set(["publish_place", "create_products"]);
 export const APPROVAL_TIMEOUT_MS = 16 * 60 * 1000;
 
 const TOOL_NAMES = new Set<string>(TOOLS.map((tool) => tool.name));
+/** Tools the server answers itself; they never reach the app. */
+const SERVER_TOOLS = new Set(["decline_request"]);
 
 // Prototype system prompt. The product's real prompts and skills stay in
 // this server package and are never sent to the app.
@@ -211,6 +225,8 @@ export type AgentRun = {
   outcome: "done" | "max_iterations" | "budget" | "limit" | "max_tokens" | "refusal" | "paused" | "stopped" | "other";
   /** The creator's cap that stopped the session (outcome "limit"). */
   limit?: string;
+  /** The model declined the request as outside the Roblox game. */
+  declined?: boolean;
   /** The wrap-up notice was sent (near the budget or the turn limit). */
   wrapUp?: boolean;
   stopReason: string | null;
@@ -245,6 +261,8 @@ export type SessionOptions = Omit<AgentOptions, "task"> & {
   guard?: SessionGuard;
   /** Checked before every model call: a code (a cap already used up) stops the session. */
   beforeTurn?: () => Promise<string | null>;
+  /** The model declined an off-topic request (counted per account, gap 2). */
+  onDecline?: () => Promise<void>;
   /** Each model call's model, tokens and real cost (the usage ledger). */
   onUsage?: (usage: { model: string; tokens: Tokens; costUsd: number }) => Promise<void>;
   store: SessionStore;
@@ -313,6 +331,10 @@ export async function runSession(options: SessionOptions): Promise<AgentRun> {
         if (!result) {
           if (!TOOL_NAMES.has(use.name)) {
             result = { id: use.id, ok: false, error: { code: "unknown_tool", message: use.name } };
+          } else if (SERVER_TOOLS.has(use.name)) {
+            run.declined = true;
+            await options.onDecline?.();
+            result = { id: use.id, ok: true, output: { recorded: true, next: "Tell the creator in one or two sentences that DevLoop only works on this Roblox game, and stop." } };
           } else if (await guard.check("tool", stringsOf(use.input))) {
             // Never reaches the app: the model is told why and carries on.
             result = { id: use.id, ok: false, error: { code: "blocked", message: BLOCKED_TOOL_MESSAGE } };

@@ -73,6 +73,7 @@ const SESSION_STATUS: Record<SessionError["code"], number> = {
   invalid_limits: 400,
   too_many_schedules: 409,
   invalid_schedule: 400,
+  not_roblox_project: 422,
 };
 
 export function app({ version, db, auth, bridges, manager, autonomy }: AppDeps): RequestListener {

@@ -57,7 +57,7 @@ async function harness(model: CreateMessage, failures: number[] = [0]) {
     },
   };
   let connected = true;
-  const manager = new SessionManager({ db, bridgeFor: () => (connected ? bridge : undefined), createMessage: model, spendCapUsd: 100 });
+  const manager = new SessionManager({ db, bridgeFor: () => (connected ? bridge : undefined), createMessage: model, requireRojo: false, spendCapUsd: 100 });
   const autonomy = new Autonomy({ db, manager, usage: manager.usage, bridgeFor: () => (connected ? bridge : undefined) });
   server = createServer(app({ version: "t", db, auth, manager, autonomy }));
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));

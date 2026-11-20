@@ -78,8 +78,8 @@ export function stringsOf(value: unknown): string {
   return "";
 }
 
-export type LeakKind = "canary" | "copy" | "session_copy";
-export type Leak = { kind: LeakKind; copiedWords: number; where: "tool" | "reply" | "idea" };
+export type LeakKind = "canary" | "copy" | "session_copy" | "off_topic";
+export type Leak = { kind: LeakKind; copiedWords: number; where: "tool" | "reply" | "idea" | "task" };
 
 /** Judges the text one session sends out; remembers what it already let through. */
 export class SessionGuard {

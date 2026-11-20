@@ -148,7 +148,7 @@ describe("attempts on the account", () => {
       db,
       bridgeFor: () => ({ call: async (tool: ToolName, input: Record<string, unknown>) => (reached.push(`${tool} ${JSON.stringify(input).slice(0, 40)}`), { id: "x", ok: true, output: {} }) as ToolResult }),
       createMessage: async (params) => turns.shift()!(String(params.system)),
-      spendCapUsd: 10,
+      requireRojo: false, spendCapUsd: 10,
     });
     server = createServer(app({ version: "t", db, auth, manager }));
     await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));

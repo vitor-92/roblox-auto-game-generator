@@ -89,7 +89,7 @@ async function harness(options: { script: CreateMessage; queue?: ModelQueue; max
     db,
     bridgeFor: (deviceId) => (connected.has(deviceId) ? bridge : undefined),
     createMessage: (params) => options.script(params),
-    spendCapUsd: 100,
+    requireRojo: false, spendCapUsd: 100,
     queue: options.queue,
     maxSessionsPerAccount: options.maxSessionsPerAccount,
   });
