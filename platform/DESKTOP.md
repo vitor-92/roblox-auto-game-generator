@@ -40,6 +40,7 @@ App (Tauri 2)                               Servidor (nosso)
 **Stack:**
 - App: Tauri 2; núcleo em Rust; interface React (reaproveita `platform/web`). Se o visual não convencer no protótipo, avaliar Dioxus ou Slint.
 - Servidor: TypeScript (a Anthropic tem SDK oficial em TypeScript e não em Rust; reaproveita `platform/server`), Postgres, WebSocket. Modelo padrão `claude-opus-5-5`; modelos mais baratos para tarefas simples, medido antes de adotar.
+- Git local (pedido do usuário, 2026-11-19): cada projeto de jogo é um repositório git na máquina do cliente, gerenciado pelo app (biblioteca `git2`/`gix` no núcleo Rust, sem exigir git instalado). Cada ciclo do agente vira um commit com a descrição do que mudou; a tela mostra histórico, diferenças por ciclo e "desfazer este ciclo" (reverter). Remoto opcional: o cliente conecta o próprio GitHub ou GitLab para backup; nada vai para o nosso servidor.
 - Ferramentas Roblox: rojo, lune, selene e stylua são Rust; tentar embutir como bibliotecas, senão distribuir os binários junto (licença MPL permite, com os avisos).
 
 ## 3. Plataformas
@@ -89,7 +90,7 @@ Camadas no servidor: autenticação por conta; limite de aparelhos por conta (3)
 | Fase | Entrega | Critério de saída | Ciclos |
 |---|---|---|---|
 | 0. Protótipos | Tauri com a interface atual abrindo em Windows, Mac e Linux; rojo e lune chamados do Rust; uma ferramenta remota (editar arquivo) rodando por WebSocket | Os três protótipos funcionam; decisão biblioteca ou binário para rojo/lune | 3 a 5 |
-| 1. Núcleo Rust | Ações do Roblox em Rust (publicar, produtos, ícone e miniaturas, métricas), cofre, projetos; substitui os scripts PowerShell | Bait Buddy publicado e medido só pelo app; custo de um ciclo medido | 8 a 12 |
+| 1. Núcleo Rust | Ações do Roblox em Rust (publicar, produtos, ícone e miniaturas, métricas), cofre, projetos com git local (commit por ciclo, histórico, desfazer); substitui os scripts PowerShell | Bait Buddy publicado e medido só pelo app; custo de um ciclo medido | 8 a 12 |
 | 2. Servidor do agente | Contas, sessão do agente com ferramentas remotas, andamento ao vivo, parar, histórico; skills rodando do servidor | Um `/cycle` completo num jogo real, do app, sem Claude Code | 10 a 15 |
 | 3. Assinatura | Stripe e Pix, estados, créditos, token de licença, limite de aparelhos, site com cadastro | Um usuário de teste assina, usa, cancela e perde o acesso | 6 a 8 |
 | 4. Distribuição | Instaladores assinados (Windows, Mac, Linux), atualização automática, kit de copiar e colar, ponte com o Studio | Instalação limpa numa máquina sem nada | 8 a 12 |
