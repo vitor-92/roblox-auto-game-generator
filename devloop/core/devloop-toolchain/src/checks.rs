@@ -1,0 +1,335 @@
+//! The checks the agent and the interface run on a project, each returning
+//! a structured [`StepReport`] instead of raw console text: build (Rojo),
+//! format (StyLua, in process) and tests (Lune, in a child process).
+
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use serde::Serialize;
+
+use crate::{ToolchainError, build, run_luau_isolated};
+
+/// Console output kept per step, from the end (where failures are).
+pub const MAX_OUTPUT_BYTES: usize = 16 * 1024;
+/// The test entry point a project may have.
+pub const TEST_SCRIPT: &str = "tests/run.luau";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StepKind {
+    Build,
+    Format,
+    Test,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Outcome {
+    Passed,
+    Failed,
+    /// Nothing to do (no tests, no Luau files).
+    Skipped,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Diagnostic {
+    /// Path relative to the project, with `/`.
+    pub file: Option<String>,
+    pub line: Option<u32>,
+    pub message: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct StepReport {
+    pub kind: StepKind,
+    pub outcome: Outcome,
+    pub millis: u64,
+    /// One line for the screen ("3 files need formatting", "125 passed, 0 failed").
+    pub summary: String,
+    pub diagnostics: Vec<Diagnostic>,
+    /// End of the console output, cut at [`MAX_OUTPUT_BYTES`].
+    pub output: String,
+}
+
+fn report(kind: StepKind, started: Instant, outcome: Outcome, summary: String) -> StepReport {
+    StepReport {
+        kind,
+        outcome,
+        millis: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+        summary,
+        diagnostics: Vec::new(),
+        output: String::new(),
+    }
+}
+
+/// The last `max` bytes of `text`, on a character boundary.
+fn tail(text: &str, max: usize) -> String {
+    if text.len() <= max {
+        return text.to_owned();
+    }
+    let mut start = text.len() - max;
+    while !text.is_char_boundary(start) {
+        start += 1;
+    }
+    format!("…{}", &text[start..])
+}
+
+fn relative(project: &Path, file: &Path) -> String {
+    file.strip_prefix(project)
+        .unwrap_or(file)
+        .to_string_lossy()
+        .replace('\\', "/")
+}
+
+/// Builds the project into `output`.
+pub fn check_build(project: &Path, output: &Path) -> StepReport {
+    let started = Instant::now();
+    match build(project, output) {
+        Ok(()) => {
+            let size = fs::metadata(output).map(|m| m.len()).unwrap_or_default();
+            report(
+                StepKind::Build,
+                started,
+                Outcome::Passed,
+                format!("place built ({} KB)", size.div_ceil(1024)),
+            )
+        }
+        Err(error) => {
+            let mut step = report(
+                StepKind::Build,
+                started,
+                Outcome::Failed,
+                "the build failed".to_owned(),
+            );
+            step.diagnostics.push(Diagnostic {
+                file: None,
+                line: None,
+                message: error.to_string(),
+            });
+            step
+        }
+    }
+}
+
+/// Folders never scanned for source files.
+const SKIPPED_DIRS: [&str; 5] = [".git", "build", "node_modules", "Packages", "DevPackages"];
+
+/// Luau and Lua files under `project`, sorted, skipping build output,
+/// dependencies and hidden folders.
+pub fn luau_files(project: &Path) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    let mut pending = vec![project.to_path_buf()];
+    while let Some(dir) = pending.pop() {
+        let Ok(entries) = fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            if kind.is_dir() {
+                if !name.starts_with('.') && !SKIPPED_DIRS.contains(&name.as_str()) {
+                    pending.push(path);
+                }
+            } else if kind.is_file() && (name.ends_with(".luau") || name.ends_with(".lua")) {
+                found.push(path);
+            }
+        }
+    }
+    found.sort();
+    found
+}
+
+/// The project's `stylua.toml` (or `.stylua.toml`), or StyLua's defaults.
+fn stylua_config(project: &Path) -> Result<stylua_lib::Config, String> {
+    for name in ["stylua.toml", ".stylua.toml"] {
+        let path = project.join(name);
+        if let Ok(text) = fs::read_to_string(&path) {
+            return toml::from_str(&text).map_err(|e| format!("{name}: {e}"));
+        }
+    }
+    Ok(stylua_lib::Config::default())
+}
+
+/// Checks formatting with StyLua; with `write`, also rewrites the files
+/// that differ. Files StyLua cannot parse are reported as such.
+pub fn check_format(project: &Path, write: bool) -> StepReport {
+    let started = Instant::now();
+    let config = match stylua_config(project) {
+        Ok(config) => config,
+        Err(message) => {
+            let mut step = report(
+                StepKind::Format,
+                started,
+                Outcome::Failed,
+                "the StyLua settings are invalid".to_owned(),
+            );
+            step.diagnostics.push(Diagnostic {
+                file: None,
+                line: None,
+                message,
+            });
+            return step;
+        }
+    };
+    let files = luau_files(project);
+    if files.is_empty() {
+        return report(
+            StepKind::Format,
+            started,
+            Outcome::Skipped,
+            "no Luau files".to_owned(),
+        );
+    }
+
+    let mut diagnostics = Vec::new();
+    let mut rewritten = 0;
+    for file in &files {
+        let shown = relative(project, file);
+        let Ok(code) = fs::read_to_string(file) else {
+            diagnostics.push(Diagnostic {
+                file: Some(shown),
+                line: None,
+                message: "could not read the file as text".to_owned(),
+            });
+            continue;
+        };
+        match stylua_lib::format_code(&code, config, None, stylua_lib::OutputVerification::None) {
+            Ok(formatted) if formatted == code => {}
+            Ok(formatted) => {
+                if write && fs::write(file, &formatted).is_ok() {
+                    rewritten += 1;
+                } else {
+                    diagnostics.push(Diagnostic {
+                        file: Some(shown),
+                        line: None,
+                        message: "not formatted".to_owned(),
+                    });
+                }
+            }
+            Err(error) => diagnostics.push(Diagnostic {
+                file: Some(shown),
+                line: None,
+                message: format!("could not be parsed: {error}"),
+            }),
+        }
+    }
+
+    let total = files.len();
+    let (outcome, summary) = match (diagnostics.len(), rewritten) {
+        (0, 0) => (Outcome::Passed, format!("{total} files formatted")),
+        (0, n) => (Outcome::Passed, format!("{n} of {total} files reformatted")),
+        (bad, _) => (
+            Outcome::Failed,
+            format!("{bad} of {total} files need attention"),
+        ),
+    };
+    let mut step = report(StepKind::Format, started, outcome, summary);
+    step.diagnostics = diagnostics;
+    step
+}
+
+/// `"N passed, M failed"` from test output, if present (last occurrence).
+pub fn test_counts(output: &str) -> Option<(u32, u32)> {
+    output.lines().rev().find_map(|line| {
+        let words: Vec<&str> = line
+            .split(|c: char| c == ',' || c.is_whitespace())
+            .filter(|w| !w.is_empty())
+            .collect();
+        let at = |word: &str| words.iter().position(|w| *w == word);
+        let (p, f) = (at("passed")?, at("failed")?);
+        let passed = words.get(p.checked_sub(1)?)?.parse().ok()?;
+        let failed = words.get(f.checked_sub(1)?)?.parse().ok()?;
+        Some((passed, failed))
+    })
+}
+
+/// Runs the project's `tests/run.luau` with Lune in a child process of the
+/// toolchain binary `exe`.
+pub fn check_tests(exe: &Path, project: &Path, timeout: Duration) -> StepReport {
+    let started = Instant::now();
+    let script = project.join(TEST_SCRIPT);
+    if !script.is_file() {
+        return report(
+            StepKind::Test,
+            started,
+            Outcome::Skipped,
+            format!("no {TEST_SCRIPT}"),
+        );
+    }
+    match run_luau_isolated(exe, &script, project, timeout) {
+        Ok(output) => {
+            let text = format!(
+                "{}{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            );
+            let counts = test_counts(&text);
+            let passed = output.status.success() && counts.is_none_or(|(_, failed)| failed == 0);
+            let summary = match counts {
+                Some((p, f)) => format!("{p} passed, {f} failed"),
+                None if passed => "tests passed".to_owned(),
+                None => format!(
+                    "tests failed (exit code {})",
+                    output.status.code().unwrap_or(-1)
+                ),
+            };
+            let mut step = report(
+                StepKind::Test,
+                started,
+                if passed {
+                    Outcome::Passed
+                } else {
+                    Outcome::Failed
+                },
+                summary,
+            );
+            step.output = tail(&text, MAX_OUTPUT_BYTES);
+            step
+        }
+        Err(error) => {
+            let summary = match error {
+                ToolchainError::TimedOut(limit) => {
+                    format!("tests did not finish within {} s", limit.as_secs())
+                }
+                _ => "tests could not start".to_owned(),
+            };
+            let mut step = report(StepKind::Test, started, Outcome::Failed, summary);
+            step.diagnostics.push(Diagnostic {
+                file: None,
+                line: None,
+                message: error.to_string(),
+            });
+            step
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn counts_from_test_output() {
+        assert_eq!(test_counts("ok\n125 passed, 0 failed\n"), Some((125, 0)));
+        assert_eq!(
+            test_counts("Tests: 3 passed, 2 failed (in 1s)"),
+            Some((3, 2))
+        );
+        assert_eq!(
+            test_counts("1 passed, 1 failed\n...\n4 passed, 0 failed"),
+            Some((4, 0))
+        );
+        assert_eq!(test_counts("all good"), None);
+        assert_eq!(test_counts("passed, failed"), None);
+    }
+
+    #[test]
+    fn tail_keeps_the_end_on_a_char_boundary() {
+        assert_eq!(tail("abc", 5), "abc");
+        assert_eq!(tail("aéé", 2), "…é");
+    }
+}

@@ -123,3 +123,115 @@ fn a_new_project_from_the_template_builds() {
     build(&project.path, &out).unwrap();
     assert!(fs::metadata(&out).unwrap().len() > 0);
 }
+
+mod checks {
+    use super::*;
+    use devloop_toolchain::checks::{Outcome, StepKind, check_build, check_format, check_tests};
+
+    fn project() -> (tempfile::TempDir, PathBuf) {
+        let parent = tempfile::TempDir::new().unwrap();
+        let root = devloop_projects::create_project(parent.path(), "Checks")
+            .unwrap()
+            .path;
+        (parent, root)
+    }
+
+    #[test]
+    fn build_reports_success_and_failure() {
+        let (parent, root) = project();
+        let ok = check_build(&root, &parent.path().join("out.rbxl"));
+        assert_eq!((ok.kind, ok.outcome), (StepKind::Build, Outcome::Passed));
+        assert!(ok.summary.starts_with("place built"), "{}", ok.summary);
+
+        fs::write(root.join("default.project.json"), "{ broken").unwrap();
+        let bad = check_build(&root, &parent.path().join("bad.rbxl"));
+        assert_eq!(bad.outcome, Outcome::Failed);
+        assert_eq!(bad.diagnostics.len(), 1);
+    }
+
+    #[test]
+    fn format_finds_fixes_and_reports_unparsable_files() {
+        let (_parent, root) = project();
+        let clean = check_format(&root, false);
+        assert_eq!(clean.outcome, Outcome::Passed, "{:?}", clean.diagnostics);
+
+        write(
+            &root.join("src/shared/Messy.luau"),
+            "local   x   =   1\nreturn    x\n",
+        );
+        write(&root.join("build/Ignored.luau"), "local   y=2");
+        let messy = check_format(&root, false);
+        assert_eq!(messy.outcome, Outcome::Failed);
+        assert_eq!(messy.diagnostics.len(), 1);
+        assert_eq!(
+            messy.diagnostics[0].file.as_deref(),
+            Some("src/shared/Messy.luau")
+        );
+
+        let fixed = check_format(&root, true);
+        assert_eq!(fixed.outcome, Outcome::Passed);
+        assert!(fixed.summary.starts_with("1 of"), "{}", fixed.summary);
+        assert_eq!(
+            fs::read_to_string(root.join("src/shared/Messy.luau")).unwrap(),
+            "local x = 1\nreturn x\n"
+        );
+
+        write(&root.join("src/shared/Broken.luau"), "local function (\n");
+        let broken = check_format(&root, true);
+        assert_eq!(broken.outcome, Outcome::Failed);
+        assert!(
+            broken.diagnostics[0]
+                .message
+                .starts_with("could not be parsed")
+        );
+        assert_eq!(
+            fs::read_to_string(root.join("src/shared/Broken.luau")).unwrap(),
+            "local function (\n",
+            "never rewrites what it cannot parse"
+        );
+    }
+
+    #[test]
+    fn tests_report_counts_failures_and_absence() {
+        let (_parent, root) = project();
+        let none = check_tests(&exe(), &root, Duration::from_secs(30));
+        assert_eq!(none.outcome, Outcome::Skipped);
+
+        write(
+            &root.join("tests/run.luau"),
+            "print(\"2 passed, 0 failed\")\n",
+        );
+        let passed = check_tests(&exe(), &root, Duration::from_secs(30));
+        assert_eq!(
+            (passed.outcome, passed.summary.as_str()),
+            (Outcome::Passed, "2 passed, 0 failed")
+        );
+        assert!(passed.output.contains("2 passed"));
+
+        write(
+            &root.join("tests/run.luau"),
+            "print(\"1 passed, 1 failed\")\nprint(\"FAIL: score adds up\")\n",
+        );
+        let failed = check_tests(&exe(), &root, Duration::from_secs(30));
+        assert_eq!(
+            failed.outcome,
+            Outcome::Failed,
+            "a reported failure fails even with exit code 0"
+        );
+        assert!(failed.output.contains("FAIL: score adds up"));
+
+        write(&root.join("tests/run.luau"), "error(\"boom\")\n");
+        let crashed = check_tests(&exe(), &root, Duration::from_secs(30));
+        assert_eq!(crashed.outcome, Outcome::Failed);
+        assert!(crashed.output.contains("boom"));
+
+        write(&root.join("tests/run.luau"), "while true do end\n");
+        let stuck = check_tests(&exe(), &root, Duration::from_secs(2));
+        assert_eq!(stuck.outcome, Outcome::Failed);
+        assert!(
+            stuck.summary.contains("did not finish"),
+            "{}",
+            stuck.summary
+        );
+    }
+}

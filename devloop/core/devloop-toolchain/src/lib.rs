@@ -6,6 +6,8 @@
 //! working directory, so the app runs them through the `devloop-toolchain`
 //! binary in a child process ([`run_luau_isolated`]), never in the app itself.
 
+pub mod checks;
+
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
