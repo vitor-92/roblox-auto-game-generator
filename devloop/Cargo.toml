@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["core/devloop-core", "core/devloop-toolchain", "app/src-tauri"]
+members = ["core/devloop-core", "core/devloop-toolchain", "core/devloop-bridge", "app/src-tauri"]
 
 [workspace.package]
 version = "0.1.0"
@@ -23,6 +23,14 @@ unwrap_used = "deny"
 dbg_macro = "deny"
 
 # Profiles only take effect at the workspace root.
+# Debug builds of rojo, lune and tauri with full debug info took 13.5 GB;
+# keep line tables for our crates and no debug info for dependencies.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 [profile.release]
 codegen-units = 1
 lto = true

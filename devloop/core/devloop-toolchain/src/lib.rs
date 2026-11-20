@@ -6,8 +6,10 @@
 //! working directory, so the app runs them through the `devloop-toolchain`
 //! binary in a child process ([`run_luau_isolated`]), never in the app itself.
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::{Command, Output, Stdio};
+use std::time::{Duration, Instant};
 use thiserror::Error;
 
 #[derive(Debug, Error)]
@@ -22,6 +24,8 @@ pub enum ToolchainError {
     Lune(String),
     #[error("could not start the toolchain process: {0}")]
     Spawn(#[from] std::io::Error),
+    #[error("script stopped after {0:?} without finishing")]
+    TimedOut(Duration),
 }
 
 /// Where Rojo looks for a project: a folder holding `default.project.json`,
@@ -81,12 +85,53 @@ pub fn run_args(script: &Path, cwd: &Path) -> Vec<String> {
 }
 
 /// Runs a Luau script in a child process of the toolchain binary `exe`,
-/// capturing its output.
-pub fn run_luau_isolated(exe: &Path, script: &Path, cwd: &Path) -> Result<Output, ToolchainError> {
+/// capturing its output. The process is killed after `timeout`.
+pub fn run_luau_isolated(
+    exe: &Path,
+    script: &Path,
+    cwd: &Path,
+    timeout: Duration,
+) -> Result<Output, ToolchainError> {
     if !script.is_file() {
         return Err(ToolchainError::ScriptNotFound(script.to_path_buf()));
     }
-    Ok(Command::new(exe).args(run_args(script, cwd)).output()?)
+    let mut child = Command::new(exe)
+        .args(run_args(script, cwd))
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    // Drain both pipes on their own threads so a chatty script cannot block
+    // on a full pipe while we wait for it.
+    let stdout = drain(child.stdout.take());
+    let stderr = drain(child.stderr.take());
+    let started = Instant::now();
+    let status = loop {
+        if let Some(status) = child.try_wait()? {
+            break status;
+        }
+        if started.elapsed() >= timeout {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(ToolchainError::TimedOut(timeout));
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    Ok(Output {
+        status,
+        stdout: stdout.join().unwrap_or_default(),
+        stderr: stderr.join().unwrap_or_default(),
+    })
+}
+
+fn drain<R: Read + Send + 'static>(pipe: Option<R>) -> std::thread::JoinHandle<Vec<u8>> {
+    std::thread::spawn(move || {
+        let mut buffer = Vec::new();
+        if let Some(mut pipe) = pipe {
+            let _ = pipe.read_to_end(&mut buffer);
+        }
+        buffer
+    })
 }
 
 #[cfg(test)]

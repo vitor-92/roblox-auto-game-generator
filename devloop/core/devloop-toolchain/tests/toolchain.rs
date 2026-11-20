@@ -4,6 +4,9 @@
 use devloop_toolchain::{ToolchainError, build, run_luau_isolated};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+const LIMIT: Duration = Duration::from_secs(30);
 
 const PROJECT: &str = r#"{
   "name": "fixture",
@@ -59,7 +62,13 @@ fn runs_luau_in_a_child_process_with_requires_and_exit_status() {
         "local process = require('@lune/process')\nprocess.exit(3)\n",
     );
 
-    let pass = run_luau_isolated(&exe(), &dir.path().join("tests/pass.luau"), dir.path()).unwrap();
+    let pass = run_luau_isolated(
+        &exe(),
+        &dir.path().join("tests/pass.luau"),
+        dir.path(),
+        LIMIT,
+    )
+    .unwrap();
     assert!(
         pass.status.success(),
         "stderr: {}",
@@ -67,17 +76,41 @@ fn runs_luau_in_a_child_process_with_requires_and_exit_status() {
     );
     assert!(String::from_utf8_lossy(&pass.stdout).contains("ok from luau"));
 
-    let fail = run_luau_isolated(&exe(), &dir.path().join("tests/fail.luau"), dir.path()).unwrap();
+    let fail = run_luau_isolated(
+        &exe(),
+        &dir.path().join("tests/fail.luau"),
+        dir.path(),
+        LIMIT,
+    )
+    .unwrap();
     assert!(!fail.status.success());
     assert!(String::from_utf8_lossy(&fail.stderr).contains("boom"));
 
-    let code = run_luau_isolated(&exe(), &dir.path().join("tests/code.luau"), dir.path()).unwrap();
+    let code = run_luau_isolated(
+        &exe(),
+        &dir.path().join("tests/code.luau"),
+        dir.path(),
+        LIMIT,
+    )
+    .unwrap();
     assert_eq!(code.status.code(), Some(3));
 }
 
 #[test]
 fn missing_script_is_an_error_before_spawning() {
     let dir = tempfile::tempdir().unwrap();
-    let err = run_luau_isolated(&exe(), &dir.path().join("nope.luau"), dir.path()).unwrap_err();
+    let err =
+        run_luau_isolated(&exe(), &dir.path().join("nope.luau"), dir.path(), LIMIT).unwrap_err();
     assert!(matches!(err, ToolchainError::ScriptNotFound(_)));
+}
+
+#[test]
+fn kills_a_script_that_never_ends() {
+    let dir = tempfile::tempdir().unwrap();
+    let script = dir.path().join("forever.luau");
+    write(&script, "while true do end\n");
+    let started = std::time::Instant::now();
+    let err = run_luau_isolated(&exe(), &script, dir.path(), Duration::from_secs(2)).unwrap_err();
+    assert!(matches!(err, ToolchainError::TimedOut(_)));
+    assert!(started.elapsed() < Duration::from_secs(10));
 }

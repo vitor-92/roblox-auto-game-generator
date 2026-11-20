@@ -4,6 +4,9 @@
 //! (prompts, skills, criteria, decision rules) may ever live in this crate:
 //! it only executes what the server asks, inside the project folder.
 
+pub mod project;
+pub mod tools;
+
 use serde::Serialize;
 use thiserror::Error;
 
