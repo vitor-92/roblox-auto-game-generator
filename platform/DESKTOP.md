@@ -1,6 +1,6 @@
-# Produto desktop — plano
+# DevLoop — plano do produto desktop
 
-Plano de 2026-11-19 (pedido do usuário) para transformar o sistema deste repositório num produto por assinatura: um app instalado na máquina do criador de jogos Roblox, que escolhe ideias, constrói, publica, lê métricas e evolui jogos. Nome do produto: a definir.
+Plano de 2026-11-19 (pedido do usuário) para transformar o sistema deste repositório num produto por assinatura: um app instalado na máquina do criador de jogos Roblox, que escolhe ideias, constrói, publica, lê métricas e evolui jogos. Nome do produto: DevLoop (decisão do usuário; domínio e marca a conferir).
 
 Estimativas em "ciclos" (um `/cycle` como os do Bait Buddy). São grosseiras; rever ao fim da fase 1.
 
@@ -72,10 +72,10 @@ Para a assinatura valer também nos dados, as métricas não são lidas direto d
 
 | Plataforma | Papel | Observações |
 |---|---|---|
-| Windows | Completo | Studio disponível; instalador assinado (certificado de código). |
-| macOS | Completo | Studio disponível; assinatura e notarização da Apple. |
-| Linux | Completo, sem Studio | Roblox Studio não existe para Linux: teste por `lune` e pela execução de Luau na nuvem (Open Cloud). AppImage e `.deb`. |
-| iOS | Companheiro | Painel, aprovar publicação, disparar e acompanhar ciclos. Sem build local (o iOS não deixa). O ciclo disparado do iOS roda num computador do cliente que esteja ligado, ou num executor na nuvem (fase posterior). |
+| Windows | Completo, no lançamento | Studio disponível; instalador assinado (certificado de código). |
+| macOS | Depois, se o produto der certo | Studio disponível; assinatura e notarização da Apple (conta de US$ 99 por ano). |
+| Linux | Completo, no lançamento, sem Studio | Roblox Studio não existe para Linux: teste por `lune` e pela execução de Luau na nuvem (Open Cloud). AppImage e `.deb`. |
+| iOS | Depois: companheiro | Painel, aprovar publicação, disparar e acompanhar ciclos. Sem build local (o iOS não deixa). O ciclo disparado do iOS roda num computador do cliente que esteja ligado, ou num executor na nuvem (fase posterior). |
 
 Android sai quase de graça com o Tauri; fica fora do escopo até alguém pedir.
 
@@ -116,14 +116,14 @@ Camadas no servidor: autenticação por conta; limite de aparelhos por conta (3)
 | Fase | Entrega | Critério de saída | Ciclos |
 |---|---|---|---|
 | 0.5 Validação | Página de lista de espera nas quatro línguas; 3 a 5 criadores atendidos à mão com o sistema atual; custo de um ciclo medido no uso de hoje | Pelo menos 2 dizem que pagariam o preço proposto | 2 a 4 |
-| 0. Protótipos | Tauri abrindo em Windows, Mac e Linux; rojo e lune chamados do Rust; uma ferramenta remota por WebSocket; **editar scripts de um jogo existente sem sobrescrever o mapa feito no Studio** (brecha 13) | Os quatro protótipos funcionam; decisões de biblioteca ou binário e de como importar | 5 a 8 |
+| 0. Protótipos | Tauri abrindo em Windows e Linux; rojo e lune chamados do Rust; uma ferramenta remota por WebSocket; **editar scripts de um jogo existente sem sobrescrever o mapa feito no Studio** (brecha 13) | Os quatro protótipos funcionam; decisões de biblioteca ou binário e de como importar | 5 a 8 |
 | 1. Núcleo Rust | Ações do Roblox em Rust (publicar, produtos, ícone e miniaturas), cofre, projetos com git local; importar jogo existente | Bait Buddy publicado só pelo app; um jogo de fora importado | 10 a 14 |
 | 2. Servidor do agente | Contas, sessão do agente com ferramentas remotas, andamento ao vivo, parar, histórico; skills no servidor; defesas da brecha 1; modos sob demanda, agendado e autônomo com limites | Um ciclo completo num jogo real, do app, sem Claude Code | 12 a 18 |
 | 3. Métricas no servidor | Recepção de telemetria, painéis, funil, retenção, alertas, vigia com volta de versão, avisos por e-mail ou Discord | Painel do Bait Buddy vindo do servidor; volta de versão testada | 6 a 9 |
-| 4. Assinatura e carteira | Stripe, estados, plano grátis de ideias, carteira de créditos com recarga e tetos, token de licença, limite de aparelhos, site com cadastro, termos e privacidade | Um usuário de teste assina, recarrega, usa, cancela e perde o acesso | 7 a 10 |
-| 5. Lançamento | Instaladores assinados (Windows, Mac, Linux), atualização automática, kit de copiar e colar, anúncios, artes pelo Codex, ponte com o Studio, interface em quatro línguas | Instalação limpa numa máquina sem nada, nas três plataformas | 10 a 14 |
+| 4. Assinatura e carteira | Revendedor oficial (Paddle ou Lemon Squeezy), estados, plano grátis de ideias, carteira de créditos com recarga e tetos, token de licença, limite de aparelhos, site com cadastro, termos e privacidade | Um usuário de teste assina, recarrega, usa, cancela e perde o acesso | 7 a 10 |
+| 5. Lançamento | Instaladores assinados (Windows, Linux), atualização automática, kit de copiar e colar, anúncios, artes pelo Codex, ponte com o Studio, interface em quatro línguas | Instalação limpa numa máquina sem nada, nas duas plataformas | 10 a 14 |
 | 6. Beta fechado | 5 a 10 criadores pagando; correções; ajuste de preço e margem | Alguém paga o segundo mês | contínuo |
-| 7. Depois | iOS companheiro; executor na nuvem; comparativos entre jogos (precisa de volume); Pix | - | - |
+| 7. Depois | macOS; iOS companheiro; executor na nuvem; comparativos entre jogos (precisa de volume); Pix | - | - |
 
 Total até o beta: cerca de 50 a 75 ciclos (revisto em 2026-11-19, com importação, métricas no servidor, carteira, anúncios e quatro línguas). O portfólio próprio está pausado; Bait Buddy e HortiGang servem de vitrine e de primeiro projeto de teste do produto.
 
@@ -232,13 +232,14 @@ Observação sobre o mandarim: o Roblox não opera na China continental desde 20
 
 Greenlight, Foreman, Devloop, Shipyard, Kiln. Sem "Roblox" no nome.
 
-## 13. Perguntas em aberto (segunda revisão)
+## 13. Decisões da segunda revisão (2026-11-19)
 
-1. Plano grátis: 2 ideias no total por conta, ou 2 por mês?
-2. Idade: só maiores de 18, ou menores com responsável?
-3. Validação: você conhece 3 a 5 criadores para atender à mão, ou precisamos achar (Discord, DevForum)?
-4. Orçamento por mês antes de ter receita (servidor, API da Anthropic para testes, certificados, conta Apple)?
-5. Carteira: margem de 30% sobre o custo dos tokens e crédito de boas-vindas de quanto (sugestão: US$ 5)?
-6. Cobrança: Stripe direto no CPF, ou um revendedor oficial que cuida dos impostos de cada país (taxa maior, menos dor de cabeça)?
-7. Bait Buddy e HortiGang podem ser a vitrine pública do produto?
-8. Nome: algum dos cinco candidatos, ou outro estilo?
+1. **Plano grátis:** 2 ideias no total por conta.
+2. **Idade:** só maiores de 18 anos.
+3. **Validação:** o próprio usuário roda 5 contas e testa. Isso valida o funcionamento, não a disposição de pagar; a lista de espera continua sendo a medida de demanda.
+4. **Plataformas no lançamento:** Windows e Linux. macOS e iOS só se o produto der certo (sem conta Apple agora). A ponte com o Studio vale só no Windows, porque não há Studio no Linux.
+5. **Servidor:** Railway (API em TypeScript, Postgres, monitoramento, escala automática). Cuidado: as sessões do agente são WebSockets longos; um deploy ou a troca de instância derruba a conexão, então a sessão precisa ser retomável e o estado fica no Postgres, não na memória.
+6. **Carteira:** margem de 30% e crédito de boas-vindas de US$ 5.
+7. **Cobrança:** revendedor oficial (merchant of record), que recolhe os impostos de cada país. Candidatos: Paddle e Lemon Squeezy. Conferir antes de escolher: aceita vendedor pessoa física no Brasil; permite saldo pré-pago (créditos de IA) além da assinatura; taxas; repasse.
+8. **Vitrine:** Bait Buddy e HortiGang ainda não; esperar projetos melhores.
+9. **Nome:** DevLoop. Já existem empresas de software com nomes iguais ou parecidos (um estúdio de terceirização chamado Devloop, Devloop.Pro, Develoop Software); falta conferir domínio livre e registro de marca antes de imprimir o nome em qualquer coisa.
