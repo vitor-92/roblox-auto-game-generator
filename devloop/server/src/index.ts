@@ -22,6 +22,7 @@ import { LiveWatch } from "./watch.js";
 import { purgeOldMetrics } from "./lifecycle.js";
 import { Billing, paddleCheckout, paddleCredits, priceMap } from "./billing.js";
 import { TopUps } from "./topups.js";
+import { Licenses, licenseKeys } from "./license.js";
 import { Entitlements } from "./plans.js";
 import { Wallet } from "./wallet.js";
 
@@ -74,6 +75,9 @@ if (billing && topUps && wallet) {
   wallet.onCharged = (accountId, balance) => topUps.maybeAuto(accountId, balance);
 }
 const notifier = db ? new Notifier(db) : undefined;
+// License tokens for the app (F4.6): Ed25519, key from DEVLOOP_LICENSE_SEED or derived from AUTH_SECRET.
+const licenseKeyPair = licenseKeys(process.env.DEVLOOP_LICENSE_SEED, config.authSecret ?? undefined);
+const licenses = db && licenseKeyPair ? new Licenses(db, licenseKeyPair, entitlements) : undefined;
 // After a live publish: compare the new version with the last one; roll back if it is worse (gap 6).
 const liveWatch = db ? new LiveWatch({ db, notifier, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge }) : undefined;
 liveWatch?.startTimer();
@@ -103,7 +107,7 @@ if (db) {
 const telemetry = db ? new Telemetry(db) : undefined;
 // Every hour: alerts about the games' numbers (errors up, retention down, no data).
 if (db && notifier) new AlertWatcher(db, notifier, summarize).start();
-const server = createServer(app({ version: VERSION, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements, wallet, topUps }));
+const server = createServer(app({ version: VERSION, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements, wallet, topUps, licenses }));
 
 // Apps connect to /bridge with their access token. Without accounts (no
 // database or AUTH_SECRET), the unauthenticated prototype bridge exists only
