@@ -30,4 +30,4 @@ RUN cd app && npm ci
 CMD set -e; \
     cargo test -p devloop-core; \
     ./tools/release.sh; \
-    cp /src/target/release/bundle/appimage/*.AppImage /src/target/release/bundle/deb/*.deb /out/
+    cp /src/target/release/bundle/appimage/*.AppImage /src/target/release/bundle/appimage/*.sig /src/target/release/bundle/deb/*.deb /out/

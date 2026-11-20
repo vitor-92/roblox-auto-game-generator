@@ -465,6 +465,8 @@ fn toolchain_exe() -> PathBuf {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    #[cfg(target_os = "linux")]
+    software_rendering_if_needed();
     tauri::Builder::default()
         // Folder picker only: the capability allows "dialog:allow-open" and nothing else.
         .plugin(tauri_plugin_dialog::init())
@@ -584,4 +586,70 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running the DevLoop app");
+}
+
+/// Without a GPU (a VM, WSL, some remote desktops) WebKitGTK opens a blank
+/// window; drawing in software fixes it (finding of F0.5). Decided from what
+/// the machine shows; a variable the user already set wins.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn needs_software_rendering(has_render_node: bool, proc_version: &str, user_set: bool) -> bool {
+    if user_set {
+        return false;
+    }
+    !has_render_node || proc_version.to_ascii_lowercase().contains("microsoft")
+}
+
+#[cfg(target_os = "linux")]
+fn software_rendering_if_needed() {
+    let has_render_node = std::fs::read_dir("/dev/dri")
+        .map(|dir| {
+            dir.flatten()
+                .any(|e| e.file_name().to_string_lossy().starts_with("renderD"))
+        })
+        .unwrap_or(false);
+    let proc_version = std::fs::read_to_string("/proc/version").unwrap_or_default();
+    let user_set = std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_some()
+        || std::env::var_os("WEBKIT_DISABLE_COMPOSITING_MODE").is_some();
+    if !needs_software_rendering(has_render_node, &proc_version, user_set) {
+        return;
+    }
+    // The variables must be set before WebKit starts; the app restarts itself
+    // once with them (the child sees them set and does not restart again).
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let status = std::process::Command::new(exe)
+        .args(std::env::args_os().skip(1))
+        .env("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
+        .env("WEBKIT_DISABLE_COMPOSITING_MODE", "1")
+        .status();
+    if let Ok(status) = status {
+        std::process::exit(status.code().unwrap_or(0));
+    }
+}
+
+#[cfg(test)]
+mod rendering_tests {
+    use super::needs_software_rendering;
+
+    #[test]
+    fn software_rendering_without_gpu_or_under_wsl() {
+        assert!(needs_software_rendering(
+            false,
+            "Linux version 6.8.0-45-generic",
+            false
+        ));
+        assert!(needs_software_rendering(
+            true,
+            "Linux version 6.6.87.2-microsoft-standard-WSL2",
+            false
+        ));
+        assert!(!needs_software_rendering(
+            true,
+            "Linux version 6.8.0-45-generic",
+            false
+        ));
+        // The user's own setting wins.
+        assert!(!needs_software_rendering(false, "", true));
+    }
 }
