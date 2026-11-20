@@ -10,7 +10,9 @@ publish.workspace = true
 thiserror.workspace = true
 # Both MPL-2.0: shipping them inside the app is allowed with their notices.
 rojo = "=7.7.1"
-lune = "=0.11.1"
+# Without the CLI and without @lune/net: tests the agent writes must not reach the network.
+# @lune/fs and @lune/process are the confined copies in vendor/ (see vendor/README.md).
+lune = { version = "=0.11.1", default-features = false, features = ["std-datetime", "std-fs", "std-luau", "std-process", "std-regex", "std-roblox", "std-serde", "std-stdio", "std-task"] }
 async-io = "2"
 # StyLua formats in process (MPL-2.0 too), Luau syntax only.
 stylua = { version = "=2.6.0", default-features = false, features = ["luau"] }

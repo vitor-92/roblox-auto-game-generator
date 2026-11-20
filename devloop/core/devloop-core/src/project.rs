@@ -16,6 +16,10 @@ pub enum PathError {
     GitDir(String),
     #[error("path leaves the project folder: {0}")]
     OutsideProject(String),
+    /// `devloop.json` holds the Roblox ids publishing goes to; only the app
+    /// changes it, never a tool the server asks for (F5.11).
+    #[error("{0} is managed by the DevLoop app and cannot be changed by the agent")]
+    Protected(String),
     #[error("file not found: {0}")]
     NotFound(String),
     #[error("project folder not found: {0}")]
@@ -62,6 +66,9 @@ pub fn check_relative(path: &str) -> Result<PathBuf, PathError> {
     Ok(clean)
 }
 
+/// The project's DevLoop settings (Roblox ids): changed by the app only.
+pub const PROTECTED_FILE: &str = "devloop.json";
+
 /// A project folder, canonicalized once.
 #[derive(Debug, Clone)]
 pub struct ProjectRoot {
@@ -83,6 +90,34 @@ impl ProjectRoot {
         &self.root
     }
 
+    /// The real path is inside the project and not in `.git`. Checked after
+    /// resolving, so an 8.3 short name (`GIT~1`) or a link to `.git` is caught.
+    fn check_real(&self, real: &Path, path: &str) -> Result<(), PathError> {
+        let Ok(inside) = real.strip_prefix(&self.root) else {
+            return Err(PathError::OutsideProject(path.into()));
+        };
+        if inside
+            .components()
+            .any(|c| c.as_os_str().eq_ignore_ascii_case(".git"))
+        {
+            return Err(PathError::GitDir(path.into()));
+        }
+        Ok(())
+    }
+
+    /// Refuses files only the app may change (for write, edit and delete tools).
+    pub fn check_writable(&self, real: &Path, path: &str) -> Result<(), PathError> {
+        let protected = real
+            .strip_prefix(&self.root)
+            .map(|inside| inside.as_os_str().eq_ignore_ascii_case(PROTECTED_FILE))
+            .unwrap_or(true);
+        if protected {
+            Err(PathError::Protected(path.into()))
+        } else {
+            Ok(())
+        }
+    }
+
     /// Real path of an existing file inside the project. Symbolic links that
     /// lead outside are refused because the check runs on the canonical path.
     pub fn resolve_existing(&self, path: &str) -> Result<PathBuf, PathError> {
@@ -91,9 +126,7 @@ impl ProjectRoot {
         let real = joined
             .canonicalize()
             .map_err(|_| PathError::NotFound(path.into()))?;
-        if !real.starts_with(&self.root) {
-            return Err(PathError::OutsideProject(path.into()));
-        }
+        self.check_real(&real, path)?;
         Ok(real)
     }
 
@@ -130,8 +163,8 @@ impl ProjectRoot {
         let real_parent = existing
             .canonicalize()
             .map_err(|_| PathError::NotFound(path.into()))?;
-        if !real_parent.starts_with(&self.root) {
-            return Err(PathError::OutsideProject(path.into()));
+        if real_parent != self.root {
+            self.check_real(&real_parent, path)?;
         }
         let mut target = real_parent;
         for name in missing.into_iter().rev() {
@@ -236,5 +269,31 @@ mod tests {
             root.resolve_existing("link"),
             Err(PathError::OutsideProject(_))
         ));
+    }
+
+    #[test]
+    fn git_and_the_settings_file_stay_out_of_reach_after_resolving() {
+        let dir = tempfile::TempDir::new().unwrap();
+        std::fs::create_dir_all(dir.path().join(".git/hooks")).unwrap();
+        std::fs::write(dir.path().join(".git/config"), "[core]").unwrap();
+        std::fs::write(dir.path().join("devloop.json"), "{}").unwrap();
+        std::fs::write(dir.path().join("game.luau"), "return 1").unwrap();
+        let root = ProjectRoot::new(dir.path()).unwrap();
+        // A short or differently cased name that resolves into .git is refused.
+        for name in ["GIT~1/config", ".GIT/config", "Git~1/hooks"] {
+            let result = root.resolve_existing(name);
+            assert!(result.is_err(), "{name} resolved to {result:?}");
+        }
+        assert!(root.resolve_for_write("GIT~1/hooks/pre-commit").is_err());
+        // devloop.json reads fine but is not writable by tools.
+        let settings = root.resolve_existing("devloop.json").unwrap();
+        assert!(matches!(
+            root.check_writable(&settings, "devloop.json"),
+            Err(PathError::Protected(_))
+        ));
+        let other = root.resolve_existing("game.luau").unwrap();
+        assert!(root.check_writable(&other, "game.luau").is_ok());
+        let new_file = root.resolve_for_write("DEVLOOP.JSON").unwrap();
+        assert!(root.check_writable(&new_file, "DEVLOOP.JSON").is_err());
     }
 }

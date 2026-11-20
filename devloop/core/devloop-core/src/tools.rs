@@ -177,6 +177,7 @@ pub fn execute(root: &ProjectRoot, call: ToolCall) -> Result<Value, ToolError> {
             replace_all,
         } => {
             let (real, text) = read_text(root, &path)?;
+            root.check_writable(&real, &path)?;
             let (updated, replacements) = apply_edit(&text, &old_text, &new_text, replace_all)?;
             // Write next to the file, then rename: a crash never leaves half a file.
             let temp = real.with_extension("devloop-tmp");
@@ -290,6 +291,7 @@ pub fn execute(root: &ProjectRoot, call: ToolCall) -> Result<Value, ToolError> {
                 ));
             }
             let target = root.resolve_for_write(&path)?;
+            root.check_writable(&target, &path)?;
             if target.is_dir() {
                 return Err(ToolError::new(
                     ErrorCode::BadRequest,
@@ -312,6 +314,7 @@ pub fn execute(root: &ProjectRoot, call: ToolCall) -> Result<Value, ToolError> {
         }
         ToolCall::DeleteFile { path } => {
             let real = root.resolve_existing(&path)?;
+            root.check_writable(&real, &path)?;
             if !real.is_file() {
                 return Err(ToolError::new(
                     ErrorCode::BadRequest,

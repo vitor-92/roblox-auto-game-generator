@@ -29,6 +29,8 @@ pub enum ToolchainError {
     Spawn(#[from] std::io::Error),
     #[error("script stopped after {0:?} without finishing")]
     TimedOut(Duration),
+    #[error("the Rojo project points outside its folder: {0}")]
+    OutsideProject(String),
 }
 
 /// Where Rojo looks for a project: a folder holding `default.project.json`,
@@ -46,9 +48,15 @@ pub fn project_file(project: &Path) -> Option<PathBuf> {
 
 /// Builds a Rojo project into a place or model file (`.rbxl`, `.rbxlx`, `.rbxm`, `.rbxmx`).
 pub fn build(project: &Path, output: &Path) -> Result<(), ToolchainError> {
-    if project_file(project).is_none() {
+    let Some(file) = project_file(project) else {
         return Err(ToolchainError::ProjectNotFound(project.to_path_buf()));
-    }
+    };
+    let root = file
+        .parent()
+        .unwrap_or(project)
+        .canonicalize()
+        .map_err(ToolchainError::Spawn)?;
+    paths_inside(&file, &root, 0)?;
     librojo::cli::BuildCommand {
         project: project.to_path_buf(),
         output: Some(output.to_path_buf()),
@@ -59,6 +67,67 @@ pub fn build(project: &Path, output: &Path) -> Result<(), ToolchainError> {
     .map_err(|err| ToolchainError::Rojo(format!("{err:#}")))
 }
 
+/// The agent can write `*.project.json`, and a `$path` that leaves the project
+/// would pull outside files into the place that gets published (F5.11). Every
+/// `$path` (nested project files included) must resolve inside `root`.
+fn paths_inside(file: &Path, root: &Path, depth: usize) -> Result<(), ToolchainError> {
+    if depth > 8 {
+        return Err(ToolchainError::OutsideProject(
+            "project files nest too deep".into(),
+        ));
+    }
+    let text = std::fs::read_to_string(file).map_err(ToolchainError::Spawn)?;
+    let json: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))
+        .map_err(|err| ToolchainError::Rojo(format!("{}: {err}", file.display())))?;
+    let dir = file.parent().unwrap_or(root);
+    let mut paths = Vec::new();
+    collect_paths(&json, &mut paths);
+    for value in paths {
+        let written = Path::new(&value);
+        let lexical_escape = written.is_absolute()
+            || written.components().any(|c| {
+                matches!(
+                    c,
+                    std::path::Component::ParentDir | std::path::Component::Prefix(_)
+                )
+            });
+        let real = dir.join(written).canonicalize().ok();
+        let outside = match &real {
+            Some(real) => !real.starts_with(root),
+            None => lexical_escape,
+        };
+        if outside {
+            return Err(ToolchainError::OutsideProject(value));
+        }
+        if let Some(real) = real
+            && real.is_file()
+            && real.to_string_lossy().ends_with(".project.json")
+        {
+            paths_inside(&real, root, depth + 1)?;
+        }
+    }
+    Ok(())
+}
+
+fn collect_paths(value: &serde_json::Value, out: &mut Vec<String>) {
+    match value {
+        serde_json::Value::Object(map) => {
+            for (key, child) in map {
+                match (key.as_str(), child) {
+                    ("$path", serde_json::Value::String(path)) => out.push(path.clone()),
+                    // `{ "optional": "..." }`
+                    ("$path", serde_json::Value::Object(paths)) => {
+                        out.extend(paths.values().filter_map(|p| p.as_str().map(str::to_owned)));
+                    }
+                    _ => collect_paths(child, out),
+                }
+            }
+        }
+        serde_json::Value::Array(items) => items.iter().for_each(|item| collect_paths(item, out)),
+        _ => {}
+    }
+}
+
 /// Runs a Luau script with Lune in this process and returns its exit status
 /// (0 = success). Only for the toolchain binary: see [`run_luau_isolated`].
 pub fn run_luau(script: &Path) -> Result<u8, ToolchainError> {
@@ -66,8 +135,10 @@ pub fn run_luau(script: &Path) -> Result<u8, ToolchainError> {
         return Err(ToolchainError::ScriptNotFound(script.to_path_buf()));
     }
     async_io::block_on(async {
-        let mut runtime =
-            lune::Runtime::new().map_err(|err| ToolchainError::Lune(err.to_string()))?;
+        // No environment for scripts: it can hold the user's secrets.
+        let mut runtime = lune::Runtime::new()
+            .map_err(|err| ToolchainError::Lune(err.to_string()))?
+            .with_env(Vec::<(String, String)>::new());
         let values = runtime
             .run_file(script.to_path_buf())
             .await

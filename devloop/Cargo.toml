@@ -1,5 +1,7 @@
 [workspace]
 resolver = "3"
+# Modified MPL crates (see vendor/README.md); not workspace members.
+exclude = ["vendor"]
 members = ["core/devloop-core", "core/devloop-toolchain", "core/devloop-bridge", "core/devloop-projects", "core/devloop-roblox", "app/src-tauri"]
 
 [workspace.package]
@@ -54,3 +56,9 @@ lto = true
 opt-level = 3
 panic = "abort"
 strip = true
+
+# Lune's file and process libraries confined for tests the agent may write (F5.11).
+[patch.crates-io]
+lune-std = { path = "vendor/lune-std" }
+lune-std-fs = { path = "vendor/lune-std-fs" }
+lune-std-process = { path = "vendor/lune-std-process" }

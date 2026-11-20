@@ -52,7 +52,15 @@ function rustPackages(target) {
   return [...seen]
     .filter((id) => !members.has(id))
     .map((id) => byId.get(id))
-    .map((p) => ({ name: p.name, version: p.version, license: p.license ?? p.license_file ?? "unknown", url: p.repository ?? `https://crates.io/crates/${p.name}`, texts: licenseTexts(dirname(p.manifest_path)) }));
+    .map((p) => ({
+      name: p.name,
+      version: p.version,
+      license: p.license ?? p.license_file ?? "unknown",
+      url: p.repository ?? `https://crates.io/crates/${p.name}`,
+      texts: licenseTexts(dirname(p.manifest_path)),
+      // A path crate outside the workspace members is one of our modified copies in vendor/.
+      modified: p.source === null,
+    }));
 }
 
 /** npm packages bundled into the interface: the app's dependencies, recursively. */
@@ -93,6 +101,12 @@ function render(rust, npm, target) {
   for (const name of MPL_TOOLS) {
     const p = rust.find((r) => r.name === name);
     if (p) lines.push(`  ${p.name} ${p.version}: https://crates.io/crates/${p.name}/${p.version} (repository ${p.url})`);
+  }
+  const modified = rust.filter((p) => p.modified);
+  if (modified.length) {
+    lines.push("", "Modified by DevLoop (MPL-2.0, changed files shipped as source in DevLoop's vendor/ folder; see vendor/README.md):");
+    lines.push("Lune's file and process libraries are confined to the project folder and cannot start programs; the network library is not included.");
+    for (const p of modified) lines.push(`  ${p.name} ${p.version} (original: https://crates.io/crates/${p.name}/${p.version})`);
   }
   lines.push("");
   const all = [...rust.map((p) => ({ ...p, kind: "crate" })), ...npm.map((p) => ({ ...p, kind: "npm" }))].sort((a, b) => a.name.localeCompare(b.name) || a.version.localeCompare(b.version));

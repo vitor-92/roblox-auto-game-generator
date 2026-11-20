@@ -320,3 +320,115 @@ mod lint {
         println!("{} in {} ms", step.summary, step.millis);
     }
 }
+
+/// F5.11: the agent can write the tests DevLoop runs, so a test may not start
+/// programs, reach the network, read the environment or touch files outside the
+/// project (or its `.git`).
+#[test]
+fn tests_cannot_leave_the_project() {
+    let outer = tempfile::tempdir().unwrap();
+    let project = outer.path().join("game");
+    write(&project.join("data.json"), "{\"fish\": 3}");
+    write(&outer.path().join("secret.txt"), "not for tests");
+    fs::create_dir_all(project.join(".git")).unwrap();
+    let secret = outer.path().join("secret.txt");
+    let script = format!(
+        r#"
+local fs = require("@lune/fs")
+local process = require("@lune/process")
+local function refused(label, f)
+    local ok = pcall(f)
+    print(label .. "=" .. (ok and "allowed" or "refused"))
+end
+print("inside=" .. fs.readFile("data.json"))
+refused("parent", function() return fs.readFile("../secret.txt") end)
+refused("absolute", function() return fs.readFile([[{}]]) end)
+refused("git", function() return fs.writeFile(".git/config", "[core]") end)
+refused("exec", function() return process.exec("whoami") end)
+refused("create", function() return process.create("whoami") end)
+refused("net", function() return require("@lune/net") end)
+local count = 0
+for _ in process.env do count += 1 end
+print("env=" .. count)
+fs.writeDir("out")
+fs.writeFile("out/result.txt", "ok")
+print("write-inside=" .. fs.readFile("out/result.txt"))
+"#,
+        secret.display()
+    );
+    write(&project.join("tests/run.luau"), &script);
+    let out = run_luau_isolated(&exe(), &project.join("tests/run.luau"), &project, LIMIT).unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    for line in [
+        "inside={\"fish\": 3}",
+        "parent=refused",
+        "absolute=refused",
+        "git=refused",
+        "exec=refused",
+        "create=refused",
+        "net=refused",
+        "env=0",
+        "write-inside=ok",
+    ] {
+        assert!(stdout.contains(line), "missing {line} in:\n{stdout}");
+    }
+    assert!(!project.join(".git/config").exists());
+}
+
+/// F5.11: a Rojo `$path` (here, or in a nested project file) may not pull in files from outside the project.
+#[test]
+fn rojo_paths_must_stay_in_the_project() {
+    let outer = tempfile::tempdir().unwrap();
+    let project = outer.path().join("game");
+    write(&outer.path().join("secret/key.luau"), "return 'secret'\n");
+    write(&project.join("src/main.luau"), "return 1\n");
+    let project_json = |path: &str| {
+        format!(
+            r#"{{ "name": "G", "tree": {{ "$className": "DataModel", "ReplicatedStorage": {{ "$path": "{path}" }} }} }}"#
+        )
+    };
+
+    write(&project.join("default.project.json"), &project_json("src"));
+    assert!(build(&project, &project.join("out.rbxl")).is_ok());
+
+    write(
+        &project.join("default.project.json"),
+        &project_json("../secret"),
+    );
+    let err = build(&project, &project.join("out.rbxl")).unwrap_err();
+    assert!(matches!(err, ToolchainError::OutsideProject(_)), "{err}");
+
+    let absolute = outer
+        .path()
+        .join("secret")
+        .display()
+        .to_string()
+        .replace('\\', "/");
+    write(
+        &project.join("default.project.json"),
+        &project_json(&absolute),
+    );
+    assert!(matches!(
+        build(&project, &project.join("out.rbxl")).unwrap_err(),
+        ToolchainError::OutsideProject(_)
+    ));
+
+    // Through a nested project file inside the folder.
+    write(
+        &project.join("nested.project.json"),
+        r#"{ "name": "N", "tree": { "$path": "../secret" } }"#,
+    );
+    write(
+        &project.join("default.project.json"),
+        &project_json("nested.project.json"),
+    );
+    assert!(matches!(
+        build(&project, &project.join("out.rbxl")).unwrap_err(),
+        ToolchainError::OutsideProject(_)
+    ));
+}
