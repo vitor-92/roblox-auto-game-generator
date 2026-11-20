@@ -234,6 +234,8 @@ Greenlight, Foreman, Devloop, Shipyard, Kiln. Sem "Roblox" no nome.
 
 ## 13. Decisões da segunda revisão (2026-11-19)
 
+- (2026-11-20, usuário) Avisos ficam só dentro do app, numa área de Notificações; e-mail e Discord saem por agora.
+
 1. **Plano grátis:** 2 ideias no total por conta.
 2. **Idade:** só maiores de 18 anos.
 3. **Validação:** o próprio usuário roda 5 contas e testa. Isso valida o funcionamento, não a disposição de pagar; a lista de espera continua sendo a medida de demanda.

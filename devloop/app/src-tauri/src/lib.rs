@@ -229,6 +229,16 @@ fn autonomy_start(app: App<'_>, path: PathBuf, max_cycles: u32) -> Answer<serde_
 }
 
 #[tauri::command(async)]
+fn notifications(app: App<'_>) -> Answer<serde_json::Value> {
+    app.notifications(&UreqTransport::new())
+}
+
+#[tauri::command(async)]
+fn notifications_read(app: App<'_>) -> Answer<serde_json::Value> {
+    app.notifications_read(&UreqTransport::new())
+}
+
+#[tauri::command(async)]
 fn telemetry_list(app: App<'_>) -> Answer<serde_json::Value> {
     app.telemetry_list(&UreqTransport::new())
 }
@@ -452,6 +462,8 @@ pub fn run() {
             autonomy_start,
             autonomy_runs,
             telemetry_list,
+            notifications,
+            notifications_read,
             telemetry_create,
             telemetry_revoke,
             telemetry_install,

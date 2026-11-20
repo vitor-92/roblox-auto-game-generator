@@ -817,6 +817,27 @@ impl<S: SecretStore> Backend<S> {
         )
     }
 
+    /// The account's notices (approvals waiting, versions published, alerts).
+    pub fn notifications(&self, transport: &dyn Transport) -> Result<serde_json::Value> {
+        self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Get,
+            "/notifications",
+            None,
+        )
+    }
+
+    pub fn notifications_read(&self, transport: &dyn Transport) -> Result<serde_json::Value> {
+        self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Post,
+            "/notifications/read",
+            None,
+        )
+    }
+
     /// The account's telemetry tokens (never the tokens themselves).
     pub fn telemetry_list(&self, transport: &dyn Transport) -> Result<serde_json::Value> {
         self.account.authed(

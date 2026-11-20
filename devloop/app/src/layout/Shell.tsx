@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import clsx from "clsx";
-import { FolderGit2, Gamepad2, KeyRound, Lightbulb, Menu, Moon, Orbit, Sun, UserRound, X, type LucideIcon } from "lucide-react";
+import { Bell, FolderGit2, Gamepad2, KeyRound, Lightbulb, Menu, Moon, Orbit, Sun, UserRound, X, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { core, type BridgeState, type ProjectRow } from "../core";
 import { LANGUAGE_NAMES, LANGUAGES, type Language } from "../i18n";
@@ -9,7 +9,7 @@ import { ApprovalDialog } from "./ApprovalDialog";
 import { projectHref } from "../pages/Projects";
 import { Button, Dot } from "../ui";
 
-export type Route = { page: "projects" } | { page: "project"; path: string } | { page: "key" } | { page: "account" } | { page: "ideas" } | { page: "dashboard"; path: string };
+export type Route = { page: "projects" } | { page: "project"; path: string } | { page: "key" } | { page: "account" } | { page: "ideas" } | { page: "notifications" } | { page: "dashboard"; path: string };
 
 type CoreInfo = { name: string; version: string };
 
@@ -22,6 +22,26 @@ function useCoreVersion(): string | null {
       .catch(() => setVersion(null));
   }, []);
   return version;
+}
+
+/** Unread notices, polled every 30 s while signed in. */
+function useUnread(signedIn: boolean, route: Route): number {
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    if (!signedIn) {
+      setUnread(0);
+      return;
+    }
+    let alive = true;
+    const poll = () => core.notifications().then((n) => alive && setUnread(n.unread), () => undefined);
+    void poll();
+    const timer = setInterval(poll, 30_000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [signedIn, route]);
+  return unread;
 }
 
 /** Connection to DevLoop's server, polled every 3 s. */
@@ -81,6 +101,7 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
   const [theme, toggleTheme] = useTheme();
   const coreVersion = useCoreVersion();
   const bridge = useBridgeState();
+  const unread = useUnread(bridge !== null && bridge.state !== "signed_out", route);
 
   // The tray menu speaks the interface's language.
   useEffect(() => {
@@ -105,6 +126,14 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
         <div className="space-y-0.5">
           <NavItem href="#/" icon={FolderGit2} label={t("nav.projects")} active={route.page === "projects"} onClick={close} />
+          <NavItem
+            href="#/notifications"
+            icon={Bell}
+            label={t("nav.notifications")}
+            active={route.page === "notifications"}
+            onClick={close}
+            trailing={unread > 0 ? <span className="rounded-full bg-amber-500 px-1.5 text-[11px] font-semibold text-zinc-950">{unread}</span> : undefined}
+          />
           <NavItem href="#/ideas" icon={Lightbulb} label={t("nav.ideas")} active={route.page === "ideas"} onClick={close} />
           <NavItem href="#/key" icon={KeyRound} label={t("nav.key")} active={route.page === "key"} onClick={close} />
           <NavItem href="#/account" icon={UserRound} label={t("nav.account")} active={route.page === "account"} onClick={close} />

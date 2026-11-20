@@ -127,6 +127,9 @@ export type MetricsSummary = {
   events: { name: string; count: number }[];
 };
 
+export type Notice = { id: string; kind: string; title: string; body: string; read: boolean; createdAt: string };
+export type Notices = { unread: number; notifications: Notice[] };
+
 export type SpendLimits = { sessionUsd: number; dailyUsd: number; monthlyUsd: number };
 export type UsageSummary = { limits: SpendLimits; todayUsd: number; monthUsd: number; ranges: Record<keyof SpendLimits, [number, number]> };
 
@@ -207,6 +210,8 @@ export const core = {
   telemetryInstall: (id: string) => invoke<{ ok: true; files: string[]; commit: string | null }>("telemetry_install", { id }),
   telemetryDays: (id: string) => invoke<{ days: MetricDay[] }>("telemetry_days", { id }),
   telemetrySummary: (id: string) => invoke<MetricsSummary>("telemetry_summary", { id }),
+  notifications: () => invoke<Notices>("notifications"),
+  notificationsRead: () => invoke<Notices>("notifications_read"),
   setAgentProject: (path: string) => invoke<string>("set_agent_project", { path }),
   accountStatus: () => invoke<AccountStatus>("account_status"),
   signInStart: (email: string) => invoke<void>("sign_in_start", { email }),

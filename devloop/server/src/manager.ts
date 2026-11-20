@@ -14,6 +14,7 @@ import { randomUUID } from "node:crypto";
 import { serverDetector, SessionGuard, stringsOf, type Leak } from "./guard.js";
 import { IdeaStore, languageOf, newIdea } from "./ideas.js";
 import { gameMetrics } from "./gamemetrics.js";
+import type { Notifier } from "./alerts.js";
 import { ModelQueue, type QueueHooks } from "./queue.js";
 import { Usage, validateLimits } from "./usage.js";
 import { brief } from "./retention.js";
@@ -54,6 +55,8 @@ export type ManagerOptions = {
   sessionBudgetUsd?: number;
   /** The line for model calls, shared by every session and idea. */
   queue?: ModelQueue;
+  /** Sends notices to the creator's channels (F3.6). */
+  notifier?: Notifier;
   /** Check that the folder is a Rojo project before a session (tests with fake apps turn it off). */
   requireRojo?: boolean;
   /** Sessions one account may run at the same time (on different computers). */
@@ -157,6 +160,22 @@ export class SessionManager {
         skill: loadSkill("cycle"),
         guard: new SessionGuard(serverDetector([SYSTEM]), (leak) => this.recordLeak(leak, { sessionId: id })),
         beforeTurn: () => this.usage.blocker(accountId),
+        onApprovalWait: async (tool) => {
+          await this.options.notifier?.notify(accountId, {
+            kind: "approval",
+            title: "DevLoop is waiting for your approval",
+            body: `The agent wants to ${tool === "publish_place" ? "publish the game" : "create developer products"}. Open DevLoop on your computer to approve or decline; without an answer in 15 minutes it is declined.`,
+          });
+        },
+        onToolDone: async (tool, output) => {
+          if (tool !== "publish_place") return;
+          const live = output.live === true;
+          await this.options.notifier?.notify(accountId, {
+            kind: "published",
+            title: live ? "Published live" : "Saved version published",
+            body: `Version ${String(output.version_number ?? "?")} was published${live ? " live to players" : " as a saved version (not live)"}.`,
+          });
+        },
         metrics: () => gameMetrics(this.options.db, accountId, own?.project_id ?? null),
         onDecline: () => this.recordLeak({ kind: "off_topic", copiedWords: 0, where: "task" }, { sessionId: id }),
         onUsage: (usage) => this.usage.record(accountId, { sessionId: id, kind: "agent_turn", ...usage }),

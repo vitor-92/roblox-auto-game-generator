@@ -270,6 +270,10 @@ export type SessionOptions = Omit<AgentOptions, "task"> & {
   beforeTurn?: () => Promise<string | null>;
   /** The model declined an off-topic request (counted per account, gap 2). */
   onDecline?: () => Promise<void>;
+  /** A tool that waits for the creator's click was called (notices, F3.6). */
+  onApprovalWait?: (tool: string) => Promise<void>;
+  /** A tool finished with success (notices: "published"). */
+  onToolDone?: (tool: string, output: Record<string, unknown>) => Promise<void>;
   /** The game's metrics summary for the `game_metrics` tool (server side). */
   metrics?: () => Promise<unknown>;
   /** Each model call's model, tokens and real cost (the usage ledger). */
@@ -352,6 +356,7 @@ export async function runSession(options: SessionOptions): Promise<AgentRun> {
             result = { id: use.id, ok: false, error: { code: "blocked", message: BLOCKED_TOOL_MESSAGE } };
           } else {
             await save(APPROVAL_TOOLS.has(use.name) ? "waiting_approval" : "waiting_tool");
+            if (APPROVAL_TOOLS.has(use.name)) void options.onApprovalWait?.(use.name).catch(() => undefined);
             try {
               result = await options.bridge.call(use.name as ToolName, use.input as Record<string, unknown>, APPROVAL_TOOLS.has(use.name) ? APPROVAL_TIMEOUT_MS : undefined, use.id);
             } catch (error) {
@@ -363,6 +368,7 @@ export async function runSession(options: SessionOptions): Promise<AgentRun> {
             }
           }
           await store.saveToolResult(use.id, use.name, result);
+          if (result.ok) void options.onToolDone?.(use.name, result.output).catch(() => undefined);
           run.toolCalls.push(result.ok ? { name: use.name, ok: true } : { name: use.name, ok: false, code: result.error.code });
         }
         results.push({ type: "tool_result", tool_use_id: use.id, is_error: !result.ok, content: toolResultContent(result) });
@@ -449,6 +455,6 @@ export async function runSession(options: SessionOptions): Promise<AgentRun> {
 }
 
 /** Runs one task with its state in memory (the local CLI, tests). */
-export async function runAgent(options: AgentOptions & Pick<SessionOptions, "guard" | "metrics" | "onDecline" | "beforeTurn" | "onUsage">): Promise<AgentRun> {
+export async function runAgent(options: AgentOptions & Pick<SessionOptions, "guard" | "metrics" | "onDecline" | "beforeTurn" | "onUsage" | "onApprovalWait" | "onToolDone">): Promise<AgentRun> {
   return runSession({ ...options, store: new MemoryStore(options.task) });
 }

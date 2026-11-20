@@ -322,6 +322,11 @@ const en = {
   "dashboard.byVersion": "Errors by version",
   "dashboard.version": "Version {v}",
   "dashboard.topErrors": "Most common errors",
+  "nav.notifications": "Notifications",
+  "notifications.title": "Notifications",
+  "notifications.subtitle": "Approvals waiting, versions published and alerts about your games' numbers.",
+  "notifications.none": "No notifications",
+  "notifications.noneHint": "When the agent waits for your approval, publishes, or a game's numbers change a lot, it shows up here.",
   "error.unknown": "Something went wrong: {message}",
 } as const;
 
@@ -644,6 +649,11 @@ const es: Dictionary = {
   "dashboard.byVersion": "Errores por versión",
   "dashboard.version": "Versión {v}",
   "dashboard.topErrors": "Errores más comunes",
+  "nav.notifications": "Notificaciones",
+  "notifications.title": "Notificaciones",
+  "notifications.subtitle": "Aprobaciones pendientes, versiones publicadas y alertas sobre los números de tus juegos.",
+  "notifications.none": "No hay notificaciones",
+  "notifications.noneHint": "Cuando el agente espere tu aprobación, publique, o los números de un juego cambien mucho, aparecerá aquí.",
   "error.unknown": "Algo salió mal: {message}",
 };
 
@@ -963,6 +973,11 @@ const pt: Dictionary = {
   "dashboard.byVersion": "Erros por versão",
   "dashboard.version": "Versão {v}",
   "dashboard.topErrors": "Erros mais comuns",
+  "nav.notifications": "Notificações",
+  "notifications.title": "Notificações",
+  "notifications.subtitle": "Aprovações esperando, versões publicadas e alertas sobre os números dos seus jogos.",
+  "notifications.none": "Nenhuma notificação",
+  "notifications.noneHint": "Quando o agente esperar a sua aprovação, publicar, ou os números de um jogo mudarem muito, aparece aqui.",
   "error.unknown": "Algo deu errado: {message}",
 };
 
@@ -1282,6 +1297,11 @@ const zh: Dictionary = {
   "dashboard.byVersion": "各版本错误",
   "dashboard.version": "版本 {v}",
   "dashboard.topErrors": "最常见的错误",
+  "nav.notifications": "通知",
+  "notifications.title": "通知",
+  "notifications.subtitle": "等待批准的操作、已发布的版本，以及关于游戏数据的提醒。",
+  "notifications.none": "暂无通知",
+  "notifications.noneHint": "当智能体等待你批准、发布版本，或游戏数据大幅变化时，会显示在这里。",
   "error.unknown": "出错了：{message}",
 };
 

@@ -9,6 +9,7 @@ import { ScheduleStore, validateSchedule } from "./schedules.js";
 import type { Autonomy } from "./autonomy.js";
 import { TelemetryError, type Telemetry } from "./telemetry.js";
 import { installTelemetry } from "./kit.js";
+import type { Notifier } from "./alerts.js";
 import type { Db } from "./db.js";
 import { databaseUp } from "./db.js";
 import { health, healthStatus } from "./health.js";
@@ -59,7 +60,7 @@ async function readJson(req: IncomingMessage, limit = MAX_BODY): Promise<Record<
   throw new HttpError(400, "bad_json", "the body must be a JSON object");
 }
 
-export type AppDeps = { version: string; db: Db | null; auth: Auth | null; bridges?: BridgeRegistry; manager?: SessionManager; autonomy?: Autonomy; telemetry?: Telemetry };
+export type AppDeps = { version: string; db: Db | null; auth: Auth | null; bridges?: BridgeRegistry; manager?: SessionManager; autonomy?: Autonomy; telemetry?: Telemetry; notifier?: Notifier };
 
 const SESSION_STATUS: Record<SessionError["code"], number> = {
   app_not_connected: 409,
@@ -79,7 +80,7 @@ const SESSION_STATUS: Record<SessionError["code"], number> = {
   not_roblox_project: 422,
 };
 
-export function app({ version, db, auth, bridges, manager, autonomy, telemetry }: AppDeps): RequestListener {
+export function app({ version, db, auth, bridges, manager, autonomy, telemetry, notifier }: AppDeps): RequestListener {
   return (req, res) => {
     void handle(req, res).catch((error: unknown) => {
       if (error instanceof AuthError) return send(res, AUTH_STATUS[error.code], { error: error.code, message: error.message });
@@ -149,6 +150,11 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry }
         if (!(await schedules.remove(principal, one[1]))) throw new HttpError(404, "not_found", "no such schedule");
         return send(res, 200, { ok: true });
       }
+    }
+    if (route === "GET /notifications" || route === "POST /notifications/read") {
+      if (!notifier) throw new HttpError(503, "not_configured", "notices are not configured on this server");
+      if (route === "POST /notifications/read") await notifier.markRead(principal.accountId);
+      return send(res, 200, await notifier.list(principal.accountId));
     }
     if (url.pathname === "/telemetry" || url.pathname.startsWith("/telemetry/")) {
       if (!telemetry) throw new HttpError(503, "not_configured", "telemetry is not configured on this server");

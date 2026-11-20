@@ -16,6 +16,8 @@ import { Scheduler, ScheduleStore } from "./schedules.js";
 import { Autonomy } from "./autonomy.js";
 import { brief, DEFAULT_RETENTION_DAYS, purgeOldSessions } from "./retention.js";
 import { Telemetry } from "./telemetry.js";
+import { AlertWatcher, Notifier } from "./alerts.js";
+import { summarize } from "./metrics.js";
 
 const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const config = readConfig(process.env);
@@ -46,8 +48,9 @@ const spendCapUsd = Number(process.env.DEVLOOP_SPEND_CAP_USD ?? "10");
 // Model calls in flight at once on our Anthropic account (gap 9); the rest wait in line.
 const concurrency = Number(process.env.DEVLOOP_MODEL_CONCURRENCY ?? "4");
 const queue = new ModelQueue({ global: Number.isInteger(concurrency) && concurrency > 0 ? concurrency : 4 });
+const notifier = db ? new Notifier(db) : undefined;
 const manager = db
-  ? new SessionManager({ db, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge, createMessage, spendCapUsd: Number.isFinite(spendCapUsd) ? spendCapUsd : 10, queue })
+  ? new SessionManager({ db, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge, createMessage, spendCapUsd: Number.isFinite(spendCapUsd) ? spendCapUsd : 10, queue, notifier })
   : undefined;
 
 // Autonomous mode: cycles in a row within the creator's limits.
@@ -68,7 +71,9 @@ if (db) {
 }
 
 const telemetry = db ? new Telemetry(db) : undefined;
-const server = createServer(app({ version: VERSION, db, auth, bridges, manager, autonomy, telemetry }));
+// Every hour: alerts about the games' numbers (errors up, retention down, no data).
+if (db && notifier) new AlertWatcher(db, notifier, summarize).start();
+const server = createServer(app({ version: VERSION, db, auth, bridges, manager, autonomy, telemetry, notifier }));
 
 // Apps connect to /bridge with their access token. Without accounts (no
 // database or AUTH_SECRET), the unauthenticated prototype bridge exists only
