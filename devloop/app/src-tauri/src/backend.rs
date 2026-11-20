@@ -886,6 +886,21 @@ impl<S: SecretStore> Backend<S> {
         )
     }
 
+    /// Players, retention, funnels, Robux and errors over the last 30 days.
+    pub fn telemetry_summary(
+        &self,
+        transport: &dyn Transport,
+        id: &str,
+    ) -> Result<serde_json::Value> {
+        self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Get,
+            &Self::telemetry_path(id, "/summary")?,
+            None,
+        )
+    }
+
     pub fn telemetry_days(&self, transport: &dyn Transport, id: &str) -> Result<serde_json::Value> {
         self.account.authed(
             transport,

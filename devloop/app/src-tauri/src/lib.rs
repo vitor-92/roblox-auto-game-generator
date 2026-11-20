@@ -249,6 +249,11 @@ fn telemetry_install(app: App<'_>, id: String) -> Answer<serde_json::Value> {
 }
 
 #[tauri::command(async)]
+fn telemetry_summary(app: App<'_>, id: String) -> Answer<serde_json::Value> {
+    app.telemetry_summary(&UreqTransport::new(), &id)
+}
+
+#[tauri::command(async)]
 fn telemetry_days(app: App<'_>, id: String) -> Answer<serde_json::Value> {
     app.telemetry_days(&UreqTransport::new(), &id)
 }
@@ -451,6 +456,7 @@ pub fn run() {
             telemetry_revoke,
             telemetry_install,
             telemetry_days,
+            telemetry_summary,
             autonomy_stop,
             set_tray_labels,
             sign_in_start,

@@ -1,4 +1,4 @@
-import { Activity, Copy, Download, KeyRound, Trash2 } from "lucide-react";
+import { Activity, BarChart3, Copy, Download, KeyRound, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { core, type TelemetryGame } from "../core";
 import { useErrorText, useLanguage } from "../language";
@@ -54,6 +54,10 @@ export function TelemetryCard({ path, onChanged }: { path: string; onChanged: ()
             <Badge tone="green">{t("telemetry.on")}</Badge>
             <span className="font-mono text-xs text-zinc-500">{game.tokenHint}</span>
             <span className="text-zinc-600 dark:text-zinc-400">{game.lastDay ? t("telemetry.lastDay", { day: game.lastDay }) : t("telemetry.noData")}</span>
+            <a href={`#/dashboard/${encodeURIComponent(path)}`} className="focus-ring ml-auto inline-flex items-center gap-1 text-sm font-medium text-indigo-600 hover:underline dark:text-indigo-400">
+              <BarChart3 className="h-4 w-4" />
+              {t("telemetry.dashboard")}
+            </a>
           </div>
         ) : (
           <p className="text-sm text-zinc-600 dark:text-zinc-400">{t("telemetry.off")}</p>

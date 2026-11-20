@@ -102,6 +102,31 @@ export type AutonomyRun = {
 export type TelemetryGame = { id: string; projectId: string; name: string; tokenHint: string; createdAt: string; revoked: boolean; lastDay: string | null };
 export type MetricDay = { day: string; sums: Record<string, number>; maxes: Record<string, number>; errors: Record<string, number> };
 
+export type DaySummary = {
+  day: string;
+  players: number;
+  newPlayers: number;
+  sessions: number;
+  sessionMinutes: number | null;
+  playersMax: number;
+  robux: number;
+  errors: number;
+  d1: number | null;
+  d7: number | null;
+};
+export type MetricsSummary = {
+  from: string;
+  to: string;
+  days: DaySummary[];
+  totals: { players: number; newPlayers: number; sessions: number; sessionMinutes: number | null; robux: number; errors: number };
+  retention: { d1: number | null; d7: number | null };
+  funnels: { name: string; steps: { index: number; step: string; count: number; ofFirst: number | null }[] }[];
+  robuxByProduct: { productId: string; robux: number }[];
+  errorsByVersion: { version: string; errors: number }[];
+  topErrors: { message: string; count: number }[];
+  events: { name: string; count: number }[];
+};
+
 export type SpendLimits = { sessionUsd: number; dailyUsd: number; monthlyUsd: number };
 export type UsageSummary = { limits: SpendLimits; todayUsd: number; monthUsd: number; ranges: Record<keyof SpendLimits, [number, number]> };
 
@@ -181,6 +206,7 @@ export const core = {
   telemetryRevoke: (id: string) => invoke<unknown>("telemetry_revoke", { id }),
   telemetryInstall: (id: string) => invoke<{ ok: true; files: string[]; commit: string | null }>("telemetry_install", { id }),
   telemetryDays: (id: string) => invoke<{ days: MetricDay[] }>("telemetry_days", { id }),
+  telemetrySummary: (id: string) => invoke<MetricsSummary>("telemetry_summary", { id }),
   setAgentProject: (path: string) => invoke<string>("set_agent_project", { path }),
   accountStatus: () => invoke<AccountStatus>("account_status"),
   signInStart: (email: string) => invoke<void>("sign_in_start", { email }),
