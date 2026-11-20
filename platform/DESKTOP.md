@@ -50,7 +50,7 @@ O cliente escolhe o modo por jogo e pode trocar a qualquer momento:
 
 | Modo | Como funciona | Quem gasta tokens |
 |---|---|---|
-| Manual | O servidor decide a próxima tarefa e gera o prompt; o cliente copia e cola na IA que quiser (Claude Code, outro assistente) e marca como feito. É o fluxo de hoje da plataforma. | O cliente, na ferramenta dele |
+| Sob demanda | O cliente vê a próxima tarefa sugerida (ou escreve um pedido) e clica em rodar; o agente do servidor executa e ele acompanha ao vivo. | Créditos do plano |
 | Agendado | O cliente monta a agenda (por exemplo, um ciclo por noite, análise de dados toda segunda); o agente roda sozinho nesses horários e para nos pontos que pedem aprovação. | Créditos do plano |
 | Autônomo | O agente escolhe e roda os ciclos em sequência (corrigir, medir, evoluir), dentro dos limites que o cliente definiu. | Créditos do plano |
 
@@ -58,7 +58,7 @@ Limites do modo autônomo e do agendado, definidos pelo cliente e conferidos pel
 
 Onde roda: agendado e autônomo precisam de um executor ligado. No início é o app aberto (ou em segundo plano, na bandeja) num computador do cliente; a agenda fica no servidor, que chama o app na hora. Um executor na nuvem, para rodar com o computador desligado, é fase posterior.
 
-Cuidado no modo manual: o prompt gerado sai do servidor e o cliente o lê. Ele leva só a tarefa (o que fazer neste jogo agora), nunca as skills, os critérios ou as regras. A qualidade no manual é menor que nos outros modos, e isso é dito ao cliente.
+Não existe modo manual nem prompt entregue ao cliente (decisão do usuário, 2026-11-19): todo trabalho de IA é feito pelo agente do servidor, e o cliente só vê a descrição curta da tarefa, o andamento e o resultado.
 
 ### Anúncios (pedido do usuário, 2026-11-19)
 
@@ -117,7 +117,7 @@ Camadas no servidor: autenticação por conta; limite de aparelhos por conta (3)
 |---|---|---|---|
 | 0. Protótipos | Tauri com a interface atual abrindo em Windows, Mac e Linux; rojo e lune chamados do Rust; uma ferramenta remota (editar arquivo) rodando por WebSocket | Os três protótipos funcionam; decisão biblioteca ou binário para rojo/lune | 3 a 5 |
 | 1. Núcleo Rust | Ações do Roblox em Rust (publicar, produtos, ícone e miniaturas, métricas), cofre, projetos com git local (commit por ciclo, histórico, desfazer); substitui os scripts PowerShell | Bait Buddy publicado e medido só pelo app; custo de um ciclo medido | 8 a 12 |
-| 2. Servidor do agente | Contas, sessão do agente com ferramentas remotas, andamento ao vivo, parar, histórico; skills rodando do servidor; os três modos (manual, agendado, autônomo) com limites | Um `/cycle` completo num jogo real, do app, sem Claude Code | 10 a 15 |
+| 2. Servidor do agente | Contas, sessão do agente com ferramentas remotas, andamento ao vivo, parar, histórico; skills rodando do servidor; os três modos (sob demanda, agendado, autônomo) com limites | Um `/cycle` completo num jogo real, do app, sem Claude Code | 10 a 15 |
 | 3. Assinatura | Stripe e Pix, estados, créditos, token de licença, limite de aparelhos, site com cadastro | Um usuário de teste assina, usa, cancela e perde o acesso | 6 a 8 |
 | 4. Distribuição | Instaladores assinados (Windows, Mac, Linux), atualização automática, kit de copiar e colar, ponte com o Studio | Instalação limpa numa máquina sem nada | 8 a 12 |
 | 5. Beta fechado | 5 a 10 criadores usando; correções; preços definidos com o custo real | Alguém paga o segundo mês | contínuo |
@@ -178,7 +178,7 @@ Por ordem de valor sobre esforço:
 1. **Cliente:** criador solo e também estúdios pequenos; global. Lançar em inglês, espanhol, português e mandarim (interface e material; os jogos gerados seguem a língua que o cliente escolher).
 2. **Jogos:** os dois, novos e importados.
 3. **Entrada:** plano grátis só de ideias, com 2 ideias.
-4. **Modo manual:** em todos os planos, à escolha do cliente.
+4. **Modo manual:** não existe (decisão revista no mesmo dia). Nenhum prompt é entregue ao cliente; tudo é feito pelo agente da plataforma.
 5. **Artes:** o cliente traz a própria IA de imagem. Começar só com o Codex (o app chama o Codex instalado e logado na máquina do cliente); outros provedores depois.
 6. **Executor na nuvem:** depois, como parte de um plano mais caro.
 7. **Equipe:** só o usuário com o Claude, com muitas horas.
@@ -187,18 +187,17 @@ Por ordem de valor sobre esforço:
 10. **Portfólio próprio:** pausado; o Claude só volta a ele se o usuário pedir.
 11. **Suporte:** por e-mail, em inglês.
 12. **Nome e preço:** em aberto; proposta abaixo.
-13. **Onde o agente roda:** só no nosso servidor, com tokens nossos repassados em créditos (opção A). Recusadas: acionar o Claude Code da máquina do cliente e usar a chave de API do cliente, porque o usuário não quer entregar prompts, que são o valor do sistema.
-14. **Pendente:** o modo manual (decisão 4) também entrega o prompt da tarefa ao cliente; confirmar com o usuário se continua, se vira só uma descrição curta da tarefa, ou se sai.
+13. **Onde o agente roda:** só no nosso servidor, com tokens nossos repassados em créditos. Recusadas: acionar o Claude Code da máquina do cliente, usar a chave de API do cliente e o modo manual, porque nada nosso (skills, prompts, critérios) pode ser exposto.
 
 ### Preço (proposta, a confirmar com o custo medido na fase 1)
 
-O modo manual não nos custa tokens; os modos agendado e autônomo custam. Por isso o preço separa os dois:
+Todo plano pago gasta tokens nossos, então todo plano tem créditos mensais e o preço sobe com eles:
 
 | Plano | Preço por mês | O que inclui |
 |---|---|---|
 | Free | 0 | 2 ideias com nota |
-| Creator | US$ 29 | Ideias sem limite prático, modo manual, painéis e métricas, kit de lançamento, anúncios, 1 jogo; poucos créditos para experimentar o agente |
-| Pro | US$ 79 | Tudo do Creator, modos agendado e autônomo com créditos mensais, 3 jogos, comparativos entre jogos |
+| Creator | US$ 29 | Agente sob demanda com créditos mensais pequenos, ideias, painéis e métricas, kit de lançamento, anúncios, 1 jogo |
+| Pro | US$ 79 | Tudo do Creator, modos agendado e autônomo, créditos mensais maiores, 3 jogos, comparativos entre jogos |
 | Studio | US$ 199 | 10 jogos, mais créditos, assentos de equipe; executor na nuvem quando existir |
 
 Créditos extras vendidos em pacotes. Regra: o custo de tokens de um plano não passa de 40% do preço; os créditos de cada plano saem dessa conta depois de medir o custo de um ciclo. Desconto anual de dois meses. Preço único em dólar no início.
