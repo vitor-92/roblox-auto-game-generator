@@ -3,6 +3,7 @@
 // through the bridge; the Rust core executes them in the project folder.
 import type Anthropic from "@anthropic-ai/sdk";
 import type { ToolBridge, ToolName, ToolResult } from "./bridge.js";
+import { MemoryStore, type RunSnapshot, type SessionStatus, type SessionStore } from "./sessions.js";
 
 type MessageParam = Anthropic.Beta.BetaMessageParam;
 type Message = Anthropic.Beta.BetaMessage;
@@ -218,32 +219,91 @@ export function toolResultContent(result: ToolResult): string {
   return result.ok ? JSON.stringify(result.output) : `${result.error.code}: ${result.error.message}`;
 }
 
-/** Runs the agent until it finishes, refuses, runs out of iterations or of budget. */
-export async function runAgent(options: AgentOptions): Promise<AgentRun> {
+export type SessionOptions = Omit<AgentOptions, "task"> & {
+  store: SessionStore;
+  /** Called whenever the session's state changes (live progress for the app). */
+  onProgress?: (run: AgentRun, status: SessionStatus) => void;
+};
+
+const OUTCOME_STATUS: Record<AgentRun["outcome"], SessionStatus> = {
+  done: "done",
+  max_iterations: "stopped",
+  budget: "stopped",
+  max_tokens: "stopped",
+  refusal: "stopped",
+  other: "failed",
+};
+
+function emptyRun(): AgentRun {
+  return { outcome: "other", stopReason: null, finalText: "", iterations: 0, toolCalls: [], tokens: { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 }, costUsd: 0, models: [] };
+}
+
+/** Tool calls of an assistant turn that still need results. */
+function pendingToolUses(messages: MessageParam[]): Anthropic.Beta.BetaToolUseBlock[] {
+  const last = messages.at(-1);
+  if (!last || last.role !== "assistant" || typeof last.content === "string") return [];
+  return (last.content as Anthropic.Beta.BetaContentBlock[]).filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
+}
+
+/**
+ * Runs (or resumes) a session until it finishes, refuses, or runs out of
+ * iterations or budget. Every message and tool result is saved as it
+ * happens; a crash resumes from the store, and a tool call that already has
+ * a saved result is not sent to the app again.
+ */
+export async function runSession(options: SessionOptions): Promise<AgentRun> {
+  const { store } = options;
   const model = options.model ?? DEFAULT_MODEL;
   const maxIterations = options.maxIterations ?? 20;
   const budgetUsd = options.budgetUsd ?? 1;
-  const messages: MessageParam[] = [{ role: "user", content: options.task }];
-  const run: AgentRun = {
-    outcome: "other",
-    stopReason: null,
-    finalText: "",
-    iterations: 0,
-    toolCalls: [],
-    tokens: { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 },
-    costUsd: 0,
-    models: [],
+  const run = ((await store.run()) as AgentRun | undefined) ?? emptyRun();
+  const messages = await store.messages();
+
+  const save = async (status: SessionStatus) => {
+    await store.saveRun(run as unknown as RunSnapshot, status);
+    options.onProgress?.(run, status);
+  };
+  const finish = async (outcome: AgentRun["outcome"]) => {
+    run.outcome = outcome;
+    await save(OUTCOME_STATUS[outcome]);
+    return run;
   };
 
   while (true) {
-    if (run.iterations >= maxIterations) {
-      run.outcome = "max_iterations";
+    const toolUses = pendingToolUses(messages);
+    if (toolUses.length > 0) {
+      const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
+      for (const use of toolUses) {
+        let result = await store.toolResult(use.id);
+        if (!result) {
+          if (!TOOL_NAMES.has(use.name)) {
+            result = { id: use.id, ok: false, error: { code: "unknown_tool", message: use.name } };
+          } else {
+            await save(APPROVAL_TOOLS.has(use.name) ? "waiting_approval" : "waiting_tool");
+            try {
+              result = await options.bridge.call(use.name as ToolName, use.input as Record<string, unknown>, APPROVAL_TOOLS.has(use.name) ? APPROVAL_TIMEOUT_MS : undefined);
+            } catch (error) {
+              const message = error instanceof Error ? error.message : String(error);
+              result = { id: use.id, ok: false, error: { code: "bridge", message } };
+            }
+          }
+          await store.saveToolResult(use.id, use.name, result);
+          run.toolCalls.push(result.ok ? { name: use.name, ok: true } : { name: use.name, ok: false, code: result.error.code });
+        }
+        results.push({ type: "tool_result", tool_use_id: use.id, is_error: !result.ok, content: toolResultContent(result) });
+      }
+      // All results of one turn go back in a single user message.
+      const message: MessageParam = { role: "user", content: results };
+      messages.push(message);
+      await store.append(message);
+      await save("running");
+    } else if (messages.at(-1)?.role === "assistant") {
+      // The last turn ended without tool calls: the session is over.
       return run;
     }
-    if (run.costUsd >= budgetUsd) {
-      run.outcome = "budget";
-      return run;
-    }
+
+    if (run.iterations >= maxIterations) return finish("max_iterations");
+    if (run.costUsd >= budgetUsd) return finish("budget");
 
     const response = await options.createMessage({
       model,
@@ -271,48 +331,33 @@ export async function runAgent(options: AgentOptions): Promise<AgentRun> {
       .join("\n");
 
     // Keep the whole content (thinking blocks included) for the next turn.
-    messages.push({ role: "assistant", content: response.content });
+    const message: MessageParam = { role: "assistant", content: response.content };
+    messages.push(message);
+    await store.append(message);
 
     switch (response.stop_reason) {
       case "end_turn":
-        run.outcome = "done";
-        return run;
+        return finish("done");
       case "pause_turn":
+        // Paused server-side turn: the API continues it when it is sent back.
+        messages.push({ role: "user", content: [{ type: "text", text: "Continue." }] });
+        await store.append(messages.at(-1)!);
+        await save("running");
         continue;
       case "tool_use":
-        break;
+        await save("running");
+        continue;
       case "max_tokens":
-        run.outcome = "max_tokens";
-        return run;
+        return finish("max_tokens");
       case "refusal":
-        run.outcome = "refusal";
-        return run;
+        return finish("refusal");
       default:
-        run.outcome = "other";
-        return run;
+        return finish("other");
     }
-
-    const toolUses = response.content.filter((block): block is Anthropic.Beta.BetaToolUseBlock => block.type === "tool_use");
-    const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
-    for (const use of toolUses) {
-      if (!TOOL_NAMES.has(use.name)) {
-        run.toolCalls.push({ name: use.name, ok: false, code: "unknown_tool" });
-        results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: `unknown_tool: ${use.name}` });
-        continue;
-      }
-      let result: ToolResult;
-      try {
-        result = await options.bridge.call(use.name as ToolName, use.input as Record<string, unknown>, APPROVAL_TOOLS.has(use.name) ? APPROVAL_TIMEOUT_MS : undefined);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        run.toolCalls.push({ name: use.name, ok: false, code: "bridge" });
-        results.push({ type: "tool_result", tool_use_id: use.id, is_error: true, content: `bridge: ${message}` });
-        continue;
-      }
-      run.toolCalls.push(result.ok ? { name: use.name, ok: true } : { name: use.name, ok: false, code: result.error.code });
-      results.push({ type: "tool_result", tool_use_id: use.id, is_error: !result.ok, content: toolResultContent(result) });
-    }
-    // All results of one turn go back in a single user message.
-    messages.push({ role: "user", content: results });
   }
+}
+
+/** Runs one task with its state in memory (the local CLI, tests). */
+export async function runAgent(options: AgentOptions): Promise<AgentRun> {
+  return runSession({ ...options, store: new MemoryStore(options.task) });
 }
