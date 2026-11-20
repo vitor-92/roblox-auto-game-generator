@@ -76,15 +76,12 @@ pub fn serve_with(
             }
             Err(err) => return Err(err.into()),
         };
-        match message {
-            Message::Text(text) => {
-                let reply = handler(text.as_str());
-                socket.send(Message::text(reply))?;
-                answered += 1;
-            }
-            // tungstenite answers close and ping frames on the next read;
-            // binary frames are not part of the protocol.
-            _ => {}
+        // tungstenite answers close and ping frames on the next read; binary
+        // frames are not part of the protocol.
+        if let Message::Text(text) = message {
+            let reply = handler(text.as_str());
+            socket.send(Message::text(reply))?;
+            answered += 1;
         }
     }
 }
