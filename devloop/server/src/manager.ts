@@ -184,6 +184,16 @@ export class SessionManager {
     try {
       const result = await bridge.call("git_commit", { message: commitMessage(row?.task ?? "cycle", summary) }, 60_000, `commit-${id}`);
       if (!result.ok) console.error(`session ${id}: commit failed: ${result.error.code}`);
+      else {
+        // The commit's id, so the daily summary can undo this cycle in the app.
+        const commit = (result.output as { commit?: { id?: string; short_id?: string; summary?: string } | null }).commit;
+        if (commit?.id) {
+          await this.options.db.query("UPDATE agent_sessions SET run = run || jsonb_build_object('commit', $2::jsonb) WHERE id = $1", [
+            id,
+            JSON.stringify({ id: commit.id, shortId: commit.short_id ?? commit.id.slice(0, 7), summary: String(commit.summary ?? "").slice(0, 200) }),
+          ]);
+        }
+      }
     } catch (error) {
       console.error(`session ${id}: commit not sent:`, error instanceof Error ? error.message : error);
     }

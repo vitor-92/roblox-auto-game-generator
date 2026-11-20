@@ -6,6 +6,7 @@ import { Auth, AuthError } from "./auth.js";
 import type { BridgeRegistry } from "./bridges.js";
 import { SessionError, type SessionManager } from "./manager.js";
 import { ScheduleStore, validateSchedule } from "./schedules.js";
+import type { Autonomy } from "./autonomy.js";
 import type { Db } from "./db.js";
 import { databaseUp } from "./db.js";
 import { health, healthStatus } from "./health.js";
@@ -55,7 +56,7 @@ async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> 
   throw new HttpError(400, "bad_json", "the body must be a JSON object");
 }
 
-export type AppDeps = { version: string; db: Db | null; auth: Auth | null; bridges?: BridgeRegistry; manager?: SessionManager };
+export type AppDeps = { version: string; db: Db | null; auth: Auth | null; bridges?: BridgeRegistry; manager?: SessionManager; autonomy?: Autonomy };
 
 const SESSION_STATUS: Record<SessionError["code"], number> = {
   app_not_connected: 409,
@@ -74,7 +75,7 @@ const SESSION_STATUS: Record<SessionError["code"], number> = {
   invalid_schedule: 400,
 };
 
-export function app({ version, db, auth, bridges, manager }: AppDeps): RequestListener {
+export function app({ version, db, auth, bridges, manager, autonomy }: AppDeps): RequestListener {
   return (req, res) => {
     void handle(req, res).catch((error: unknown) => {
       if (error instanceof AuthError) return send(res, AUTH_STATUS[error.code], { error: error.code, message: error.message });
@@ -136,6 +137,16 @@ export function app({ version, db, auth, bridges, manager }: AppDeps): RequestLi
       if (one && req.method === "DELETE") {
         if (!(await schedules.remove(principal, one[1]))) throw new HttpError(404, "not_found", "no such schedule");
         return send(res, 200, { ok: true });
+      }
+    }
+    if (url.pathname === "/autonomy" || url.pathname.startsWith("/autonomy/")) {
+      if (!autonomy) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
+      if (route === "GET /autonomy") return send(res, 200, { runs: await autonomy.list(principal) });
+      if (route === "POST /autonomy") return send(res, 201, { id: await autonomy.start(principal, await readJson(req)) });
+      const stop = /^\/autonomy\/([0-9a-f-]{36})\/stop$/.exec(url.pathname);
+      if (stop && req.method === "POST") {
+        await autonomy.stop(principal, stop[1]);
+        return send(res, 202, { ok: true });
       }
     }
     if (route === "GET /usage" || route === "POST /limits") {
