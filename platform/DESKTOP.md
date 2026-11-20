@@ -187,6 +187,8 @@ Por ordem de valor sobre esforço:
 10. **Portfólio próprio:** pausado; o Claude só volta a ele se o usuário pedir.
 11. **Suporte:** por e-mail, em inglês.
 12. **Nome e preço:** em aberto; proposta abaixo.
+13. **Onde o agente roda:** só no nosso servidor, com tokens nossos repassados em créditos (opção A). Recusadas: acionar o Claude Code da máquina do cliente e usar a chave de API do cliente, porque o usuário não quer entregar prompts, que são o valor do sistema.
+14. **Pendente:** o modo manual (decisão 4) também entrega o prompt da tarefa ao cliente; confirmar com o usuário se continua, se vira só uma descrição curta da tarefa, ou se sai.
 
 ### Preço (proposta, a confirmar com o custo medido na fase 1)
 
