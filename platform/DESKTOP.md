@@ -196,9 +196,11 @@ A assinatura libera funcionalidades; a IA é paga à parte, por uso, numa cartei
 | Plano | Preço por mês | Funcionalidades |
 |---|---|---|
 | Free | 0 | 2 ideias com nota (custo de tokens nosso, como marketing) |
-| Creator | US$ 29 | Agente sob demanda, ideias, painéis e métricas, kit de lançamento, anúncios, 1 jogo |
-| Pro | US$ 79 | Tudo do Creator, modos agendado e autônomo, 3 jogos, comparativos entre jogos |
-| Studio | US$ 199 | 10 jogos, assentos de equipe; executor na nuvem quando existir |
+| Creator | US$ 29 | Agente sob demanda, ideias, painéis e métricas, kit de lançamento, anúncios, 3 jogos |
+| Pro | US$ 79 | Tudo do Creator, modos agendado e autônomo, 10 jogos, comparativos entre jogos |
+| Studio | US$ 199 | 30 jogos (mais sob consulta), assentos de equipe; executor na nuvem quando existir |
+
+Jogos por plano: como a IA é paga pelo cliente, o nosso custo por jogo é só guardar e servir as métricas, que é baixo. O limite existe como degrau de valor entre planos, não por custo. "Jogo" conta os ativos (com telemetria ligada); arquivados não contam.
 
 **Carteira de créditos de IA:**
 - Recarga avulsa pelo Stripe (por exemplo US$ 10, 25, 50, 100) e recarga automática opcional quando o saldo baixa de um valor.
