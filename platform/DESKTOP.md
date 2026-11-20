@@ -224,6 +224,8 @@ Jogos por plano: como a IA é paga pelo cliente, o nosso custo por jogo é só g
 - Um crédito de boas-vindas pequeno na primeira assinatura, para o cliente ver o agente trabalhar antes de recarregar.
 - Saldo não é reembolsável e vale 12 meses; cancelar a assinatura congela o saldo (volta se reassinar dentro do prazo). Conferir as regras de saldo pré-pago antes de vender.
 
+**Custo medido (V1, 2026-11-20, Claude Opus 5.5 no servidor):** um ciclo do agente custa US$ 0,04-0,06 num projeto pequeno e US$ 0,30-0,50 ou mais num jogo real como o Bait Buddy (o agente lê o projeto antes de mudar algo; uma execução agendada no Bait Buddy chegou ao teto de US$ 0,50 sem terminar). Uma ideia com nota custa cerca de US$ 0,24-0,28; uma análise dos números do jogo, US$ 0,11. Com a margem de 30%, o criador paga cerca de US$ 0,40-0,65 por ciclo num jogo real: um ciclo por noite fica em torno de US$ 12-20 por mês, além do plano. O teto padrão por execução (US$ 0,50 de custo) é curto para jogos grandes; reduzir o custo (resumo do projeto em cache por jogo, modelo menor para leituras) é o próximo ganho de margem.
+
 Efeito: o risco de o custo de tokens passar do preço do plano deixa de existir; a assinatura vira receita de funcionalidade e os créditos, receita com margem fixa. Desconto anual de dois meses na assinatura. Preço único em dólar no início.
 
 Observação sobre o mandarim: o Roblox não opera na China continental desde 2021; o público que fala mandarim está em Taiwan, Singapura, Malásia e comunidades no exterior. Vale como quarta língua, não como mercado principal.
