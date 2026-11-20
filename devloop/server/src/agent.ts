@@ -13,7 +13,9 @@ export type CreateMessage = (params: CreateParams) => Promise<Message>;
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
 
-// Remote tools: exactly the operations the Rust core accepts (F0.3).
+// Remote tools: exactly the operations the app accepts (core file tools and the
+// app's checks and git status). `git_commit` is not here: the session commits
+// at the end of a cycle, the model never does.
 // `strict` keeps inputs schema-valid; the core validates them again anyway.
 export const TOOLS: Anthropic.Beta.BetaTool[] = [
   {
@@ -45,6 +47,69 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: "list_dir",
+    description: "List a folder of the project: names, file or folder, and file sizes. Use an empty path for the project root.",
+    strict: true,
+    input_schema: {
+      type: "object",
+      properties: { path: { type: "string", description: "Folder relative to the project root; empty for the root." } },
+      required: ["path"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "search_text",
+    description: "Find lines that contain a piece of text (plain text, case sensitive) in the project's files. Build output and hidden folders are skipped.",
+    strict: true,
+    input_schema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Text to look for." },
+        path: { type: "string", description: "Folder to search in; empty for the whole project." },
+        max_results: { type: "integer", description: "At most this many lines (1 to 500)." },
+      },
+      required: ["query", "path", "max_results"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "write_file",
+    description: "Create a file, or replace a file's whole content. Prefer edit_file for small changes to existing files.",
+    strict: true,
+    input_schema: {
+      type: "object",
+      properties: {
+        path: { type: "string", description: "Path relative to the project root." },
+        content: { type: "string", description: "The complete new content." },
+      },
+      required: ["path", "content"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "delete_file",
+    description: "Delete one file of the project (never a folder).",
+    strict: true,
+    input_schema: {
+      type: "object",
+      properties: { path: { type: "string", description: "Path relative to the project root." } },
+      required: ["path"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "run_checks",
+    description: "Build the place, check formatting, lint and run the project's tests on the creator's computer. Returns each step's outcome and problems.",
+    strict: true,
+    input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
+  },
+  {
+    name: "git_status",
+    description: "Files changed since the last saved change, and the last entries of the project's history.",
+    strict: true,
+    input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
+  },
 ];
 
 const TOOL_NAMES = new Set<string>(TOOLS.map((tool) => tool.name));
@@ -53,7 +118,7 @@ const TOOL_NAMES = new Set<string>(TOOLS.map((tool) => tool.name));
 // this server package and are never sent to the app.
 const SYSTEM = [
   "You are DevLoop's coding agent working on a Roblox game project (Luau, Rojo layout).",
-  "You can only read and edit files in the project, through the read_file and edit_file tools.",
+  "You can only work inside the project, through the tools: read, search, list, edit, write and delete files, run the checks, and see the git status.",
   "Read a file before editing it, make the smallest change that completes the task, and keep the project's style.",
   "When the task is done, reply with one short paragraph saying what changed.",
 ].join("\n");

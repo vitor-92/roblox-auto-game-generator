@@ -98,6 +98,8 @@ pub struct KeyStatus {
 
 pub struct Backend<S: SecretStore> {
     account: crate::account::Account,
+    /// The project the agent's tools act on (a listed one), if any.
+    agent_project: std::sync::Mutex<Option<PathBuf>>,
     registry_file: PathBuf,
     vault: Vault<S>,
     /// The `devloop-toolchain` binary that runs Luau tests.
@@ -115,6 +117,7 @@ impl<S: SecretStore> Backend<S> {
     pub fn new(data_dir: &Path, store: S, toolchain_exe: PathBuf) -> Self {
         Self {
             account: crate::account::Account::new(crate::account::server_url()),
+            agent_project: std::sync::Mutex::new(None),
             registry_file: data_dir.join("projects.json"),
             vault: Vault::new(store),
             toolchain_exe,
@@ -371,6 +374,25 @@ impl<S: SecretStore> Backend<S> {
             .verify(transport, &self.vault, email, code, device_name)
     }
 
+    /// Chooses the project the agent's tools act on; it must be in the list.
+    pub fn set_agent_project(&self, path: &Path) -> Result<PathBuf> {
+        let root = self.listed(path)?;
+        *self
+            .agent_project
+            .lock()
+            .map_err(|_| CommandError::new("io", "lock"))? = Some(root.clone());
+        Ok(root)
+    }
+
+    /// Answers one tool call from the server for the agent's project.
+    pub fn answer_tool_call(&self, raw: &str) -> String {
+        let chosen = self.agent_project.lock().ok().and_then(|p| p.clone());
+        match chosen.and_then(|path| devloop_core::project::ProjectRoot::new(&path).ok()) {
+            Some(root) => crate::tools::handle(&root, &self.toolchain_exe, raw),
+            None => crate::supervisor::no_project_reply(raw),
+        }
+    }
+
     /// The access token for the bridge; `fresh` renews it first.
     pub fn bridge_token(&self, transport: &dyn Transport, fresh: bool) -> Result<Option<String>> {
         if fresh {
@@ -621,6 +643,31 @@ mod tests {
         );
         fs::write(made.path.join("default.project.json"), "{ broken").unwrap();
         assert_eq!(publish(false, None).unwrap_err().code, "build_failed");
+    }
+
+    #[test]
+    fn agent_tools_act_only_on_a_listed_project() {
+        let dir = TempDir::new().unwrap();
+        let app = backend(&dir);
+        let call = r#"{"id":"1","tool":"list_dir","input":{"path":""}}"#;
+        let before: serde_json::Value = serde_json::from_str(&app.answer_tool_call(call)).unwrap();
+        assert_eq!(before["error"]["code"], "no_project");
+
+        let stray = devloop_projects::create_project(dir.path(), "Stray").unwrap();
+        assert_eq!(
+            app.set_agent_project(&stray.path).unwrap_err().code,
+            "not_listed"
+        );
+        let made = app.create_project(dir.path(), "Agent").unwrap();
+        app.set_agent_project(&made.path).unwrap();
+        let after: serde_json::Value = serde_json::from_str(&app.answer_tool_call(call)).unwrap();
+        let names: Vec<&str> = after["output"]["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e["name"].as_str().unwrap())
+            .collect();
+        assert!(names.contains(&"default.project.json"), "{names:?}");
     }
 
     #[test]

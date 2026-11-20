@@ -1,6 +1,7 @@
 mod account;
 mod backend;
 mod supervisor;
+mod tools;
 
 use std::path::PathBuf;
 
@@ -158,13 +159,21 @@ impl Link for AppLink {
         on_open: &mut dyn FnMut(),
     ) -> Result<(), devloop_bridge::BridgeError> {
         let url = supervisor::bridge_url(&account::server_url());
-        devloop_bridge::serve_with_events(&url, Some(token), on_open, supervisor::no_project_reply)
-            .map(|_| ())
+        let handle = self.handle.clone();
+        devloop_bridge::serve_with_events(&url, Some(token), on_open, move |raw| {
+            handle.state::<Backend<SystemStore>>().answer_tool_call(raw)
+        })
+        .map(|_| ())
     }
 
     fn sleep(&mut self, duration: Duration) {
         std::thread::sleep(duration);
     }
+}
+
+#[tauri::command(async)]
+fn set_agent_project(app: App<'_>, path: PathBuf) -> Answer<PathBuf> {
+    app.set_agent_project(&path)
 }
 
 #[tauri::command]
@@ -245,6 +254,7 @@ pub fn run() {
             publish,
             account_status,
             bridge_status,
+            set_agent_project,
             sign_in_start,
             sign_in_verify,
             sign_out,

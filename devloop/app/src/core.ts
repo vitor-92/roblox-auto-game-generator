@@ -94,6 +94,7 @@ export const core = {
   saveProjectSettings: (path: string, settings: ProjectSettings) => invoke<ProjectSettings>("save_project_settings", { path, settings }),
   publish: (path: string, live: boolean, confirmedPlace: number | null) => invoke<Published>("publish", { path, live, confirmedPlace }),
   bridgeStatus: () => invoke<BridgeState>("bridge_status"),
+  setAgentProject: (path: string) => invoke<string>("set_agent_project", { path }),
   accountStatus: () => invoke<AccountStatus>("account_status"),
   signInStart: (email: string) => invoke<void>("sign_in_start", { email }),
   signInVerify: (email: string, code: string, deviceName: string) => invoke<AccountStatus>("sign_in_verify", { email, code, deviceName }),

@@ -96,6 +96,49 @@ impl ProjectRoot {
         }
         Ok(real)
     }
+
+    /// A folder inside the project: `""` or `"."` is the project itself.
+    pub fn resolve_dir(&self, path: &str) -> Result<PathBuf, PathError> {
+        let trimmed = path.trim();
+        if trimmed.is_empty() || trimmed == "." || trimmed == "./" {
+            return Ok(self.root.clone());
+        }
+        self.resolve_existing(trimmed)
+    }
+
+    /// Where a file that may not exist yet would go. The deepest existing
+    /// ancestor is resolved on disk (so a link leading outside is refused);
+    /// the missing folders are created inside the project. A file that
+    /// already exists is checked like [`Self::resolve_existing`].
+    pub fn resolve_for_write(&self, path: &str) -> Result<PathBuf, PathError> {
+        let relative = check_relative(path)?;
+        let joined = self.root.join(&relative);
+        if joined.exists() || joined.is_symlink() {
+            return self.resolve_existing(path);
+        }
+        let mut existing = joined.clone();
+        let mut missing = Vec::new();
+        while !existing.exists() {
+            let Some(name) = existing.file_name() else {
+                return Err(PathError::NotRelative(path.into()));
+            };
+            missing.push(name.to_owned());
+            if !existing.pop() {
+                return Err(PathError::NotRelative(path.into()));
+            }
+        }
+        let real_parent = existing
+            .canonicalize()
+            .map_err(|_| PathError::NotFound(path.into()))?;
+        if !real_parent.starts_with(&self.root) {
+            return Err(PathError::OutsideProject(path.into()));
+        }
+        let mut target = real_parent;
+        for name in missing.into_iter().rev() {
+            target.push(name);
+        }
+        Ok(target)
+    }
 }
 
 #[cfg(test)]

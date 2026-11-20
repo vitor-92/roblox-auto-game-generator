@@ -86,7 +86,7 @@ describe("remote tools through the Rust core", () => {
   });
 
   it("refuses tools outside the fixed list", async () => {
-    const result = await bridge.call("delete_file" as never, { path: "src/Greeter.luau" });
+    const result = await bridge.call("run_shell" as never, { command: "rm -rf src" });
     expect(result).toMatchObject({ ok: false, error: { code: "unknown_tool" } });
     expect(existsSync(join(project, "src", "Greeter.luau"))).toBe(true);
   });

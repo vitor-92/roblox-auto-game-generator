@@ -97,13 +97,13 @@ describe("agent loop through the Rust core", () => {
 
   it("passes core refusals back to the model as errors", async () => {
     const model = scripted([
-      reply("tool_use", [toolUse("t1", "read_file", { path: "../outside.txt" }), toolUse("t2", "delete_file", { path: "src/Score.luau" })]),
+      reply("tool_use", [toolUse("t1", "read_file", { path: "../outside.txt" }), toolUse("t2", "run_shell", { command: "rm -rf src" })]),
       reply("end_turn", [{ type: "text", text: "Could not do it." }]),
     ]);
     const run = await runAgent({ task: "x", bridge: live.bridge, createMessage: model.create });
     expect(run.toolCalls).toEqual([
       { name: "read_file", ok: false, code: "invalid_path" },
-      { name: "delete_file", ok: false, code: "unknown_tool" },
+      { name: "run_shell", ok: false, code: "unknown_tool" },
     ]);
     const results = model.requests[1].messages.at(-1)?.content as unknown as Block[];
     expect(results.map((r) => r.is_error)).toEqual([true, true]);
@@ -130,5 +130,21 @@ describe("agent loop through the Rust core", () => {
     const run = await runAgent({ task: "x", bridge: live.bridge, createMessage: model.create });
     expect(run.models).toEqual(["claude-opus-4-8"]);
     expect(run.costUsd).toBeCloseTo((1000 * 5 + 200 * 25) / 1_000_000);
+  });
+  it("uses the new file tools through the Rust core", async () => {
+    const model = scripted([
+      reply("tool_use", [toolUse("s1", "search_text", { query: "awardPoints", path: "", max_results: 10 })]),
+      reply("tool_use", [toolUse("w1", "write_file", { path: "src/Bonus.luau", content: "return 10\n" }), toolUse("l1", "list_dir", { path: "src" })]),
+      reply("end_turn", [{ type: "text", text: "done" }]),
+    ]);
+    const run = await runAgent({ task: "x", bridge: live.bridge, createMessage: model.create });
+    expect(run.toolCalls).toEqual([
+      { name: "search_text", ok: true },
+      { name: "write_file", ok: true },
+      { name: "list_dir", ok: true },
+    ]);
+    expect(readFileSync(join(project, "src", "Bonus.luau"), "utf8")).toBe("return 10\n");
+    const listing = (model.requests[2].messages.at(-1)?.content as unknown as Block[])[1];
+    expect(String(listing.content)).toContain("Bonus.luau");
   });
 });

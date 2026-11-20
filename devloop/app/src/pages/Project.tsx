@@ -284,6 +284,11 @@ export function Project({ path, name }: { path: string; name: string }) {
     void load();
   }, [load]);
 
+  // The agent's tools act on the project the creator has open.
+  useEffect(() => {
+    core.setAgentProject(path).catch(() => undefined);
+  }, [path]);
+
   useEffect(() => {
     if (!selected) return setDiff(null);
     core.commitDiff(path, selected).then(setDiff, (reason) => setError(errorText(reason)));

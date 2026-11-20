@@ -12,6 +12,13 @@ use serde_json::{Value, json};
 
 /// Largest file the agent may read or edit in one call.
 pub const MAX_FILE_BYTES: u64 = 1024 * 1024;
+/// Most entries a folder listing returns.
+pub const MAX_LIST_ENTRIES: usize = 1000;
+/// Most lines a search returns, and how much of each line.
+pub const MAX_SEARCH_RESULTS: usize = 500;
+pub const MAX_SEARCH_LINE: usize = 300;
+/// Folders a search never enters (besides hidden ones).
+const SEARCH_SKIPS: [&str; 5] = ["build", "node_modules", "Packages", "DevPackages", "target"];
 
 #[derive(Debug, Deserialize)]
 #[serde(
@@ -30,6 +37,27 @@ pub enum ToolCall {
         new_text: String,
         #[serde(default)]
         replace_all: bool,
+    },
+    /// Lists a folder (`"` is the project).
+    ListDir {
+        #[serde(default)]
+        path: String,
+    },
+    /// Finds lines containing `query` (plain text, case sensitive).
+    SearchText {
+        query: String,
+        #[serde(default)]
+        path: String,
+        #[serde(default)]
+        max_results: Option<usize>,
+    },
+    /// Creates a file, or replaces its whole content.
+    WriteFile {
+        path: String,
+        content: String,
+    },
+    DeleteFile {
+        path: String,
     },
 }
 
@@ -160,6 +188,140 @@ pub fn execute(root: &ProjectRoot, call: ToolCall) -> Result<Value, ToolError> {
             })?;
             Ok(json!({ "path": path, "replacements": replacements }))
         }
+        ToolCall::ListDir { path } => {
+            let dir = root.resolve_dir(&path)?;
+            if !dir.is_dir() {
+                return Err(ToolError::new(
+                    ErrorCode::NotFound,
+                    format!("not a folder: {path}"),
+                ));
+            }
+            let mut entries = Vec::new();
+            for entry in std::fs::read_dir(&dir)
+                .map_err(|e| ToolError::new(ErrorCode::Io, e.to_string()))?
+                .flatten()
+            {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if name == ".git" {
+                    continue;
+                }
+                let Ok(meta) = entry.metadata() else { continue };
+                let kind = if meta.is_dir() { "dir" } else { "file" };
+                entries.push(json!({ "name": name, "kind": kind, "size": if meta.is_dir() { Value::Null } else { json!(meta.len()) } }));
+            }
+            entries.sort_by(|a, b| {
+                (a["kind"] != "dir", a["name"].as_str())
+                    .cmp(&(b["kind"] != "dir", b["name"].as_str()))
+            });
+            let truncated = entries.len() > MAX_LIST_ENTRIES;
+            entries.truncate(MAX_LIST_ENTRIES);
+            Ok(json!({ "path": path, "entries": entries, "truncated": truncated }))
+        }
+        ToolCall::SearchText {
+            query,
+            path,
+            max_results,
+        } => {
+            if query.is_empty() {
+                return Err(ToolError::new(ErrorCode::BadRequest, "query is empty"));
+            }
+            let start = root.resolve_dir(&path)?;
+            let limit = max_results.unwrap_or(100).clamp(1, MAX_SEARCH_RESULTS);
+            let mut results = Vec::new();
+            let mut truncated = false;
+            let mut pending = vec![start];
+            'walk: while let Some(dir) = pending.pop() {
+                let Ok(read) = std::fs::read_dir(&dir) else {
+                    continue;
+                };
+                let mut entries: Vec<_> = read.flatten().collect();
+                entries.sort_by_key(|e| e.file_name());
+                for entry in entries {
+                    let name = entry.file_name().to_string_lossy().into_owned();
+                    let Ok(kind) = entry.file_type() else {
+                        continue;
+                    };
+                    let full = entry.path();
+                    if kind.is_dir() {
+                        if !name.starts_with('.') && !SEARCH_SKIPS.contains(&name.as_str()) {
+                            pending.push(full);
+                        }
+                        continue;
+                    }
+                    if !kind.is_file()
+                        || entry
+                            .metadata()
+                            .map(|m| m.len() > MAX_FILE_BYTES)
+                            .unwrap_or(true)
+                    {
+                        continue;
+                    }
+                    let Ok(text) = std::fs::read_to_string(&full) else {
+                        continue;
+                    };
+                    let shown = full
+                        .strip_prefix(root.path())
+                        .unwrap_or(&full)
+                        .to_string_lossy()
+                        .replace('\\', "/");
+                    for (number, line) in text.lines().enumerate() {
+                        if line.contains(&query) {
+                            if results.len() == limit {
+                                truncated = true;
+                                break 'walk;
+                            }
+                            let line: String = line.trim().chars().take(MAX_SEARCH_LINE).collect();
+                            results
+                                .push(json!({ "path": shown, "line": number + 1, "text": line }));
+                        }
+                    }
+                }
+            }
+            Ok(json!({ "query": query, "results": results, "truncated": truncated }))
+        }
+        ToolCall::WriteFile { path, content } => {
+            if content.len() as u64 > MAX_FILE_BYTES {
+                return Err(ToolError::new(
+                    ErrorCode::TooLarge,
+                    format!(
+                        "content has {} bytes; the limit is {MAX_FILE_BYTES}",
+                        content.len()
+                    ),
+                ));
+            }
+            let target = root.resolve_for_write(&path)?;
+            if target.is_dir() {
+                return Err(ToolError::new(
+                    ErrorCode::BadRequest,
+                    format!("{path} is a folder"),
+                ));
+            }
+            let created = !target.exists();
+            if let Some(parent) = target.parent() {
+                std::fs::create_dir_all(parent)
+                    .map_err(|e| ToolError::new(ErrorCode::Io, e.to_string()))?;
+            }
+            let temp = target.with_extension("devloop-tmp");
+            std::fs::write(&temp, content.as_bytes())
+                .map_err(|e| ToolError::new(ErrorCode::Io, e.to_string()))?;
+            std::fs::rename(&temp, &target).map_err(|e| {
+                let _ = std::fs::remove_file(&temp);
+                ToolError::new(ErrorCode::Io, e.to_string())
+            })?;
+            Ok(json!({ "path": path, "created": created, "bytes": content.len() }))
+        }
+        ToolCall::DeleteFile { path } => {
+            let real = root.resolve_existing(&path)?;
+            if !real.is_file() {
+                return Err(ToolError::new(
+                    ErrorCode::BadRequest,
+                    format!("{path} is not a file; folders are not deleted"),
+                ));
+            }
+            std::fs::remove_file(&real)
+                .map_err(|e| ToolError::new(ErrorCode::Io, e.to_string()))?;
+            Ok(json!({ "path": path, "deleted": true }))
+        }
     }
 }
 
@@ -284,7 +446,7 @@ mod tests {
                 "not_found",
             ),
             (
-                r#"{"id":"7","tool":"delete_file","input":{"path":"src/a.luau"}}"#,
+                r#"{"id":"7","tool":"run_shell","input":{"command":"rm -rf /"}}"#,
                 "unknown_tool",
             ),
             (
@@ -319,5 +481,162 @@ mod tests {
             r#"{"id":"2","tool":"read_file","input":{"path":"big.txt"}}"#,
         );
         assert_eq!(large["error"]["code"], "too_large");
+    }
+    fn call(root: &ProjectRoot, tool: &str, input: Value) -> Value {
+        reply(
+            root,
+            &json!({ "id": "t", "tool": tool, "input": input }).to_string(),
+        )
+    }
+
+    #[test]
+    fn lists_folders_without_git() {
+        let (_dir, root) = project();
+        std::fs::create_dir_all(root.path().join("src/server")).unwrap();
+        std::fs::create_dir_all(root.path().join(".git")).unwrap();
+        std::fs::write(root.path().join("src/a.luau"), "x").unwrap();
+        let top = call(&root, "list_dir", json!({}));
+        let names: Vec<&str> = top["output"]["entries"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e["name"].as_str().unwrap())
+            .collect();
+        assert!(
+            names.contains(&"src") && !names.contains(&".git"),
+            "{names:?}"
+        );
+        let src = call(&root, "list_dir", json!({ "path": "src" }));
+        let entries = src["output"]["entries"].as_array().unwrap();
+        assert_eq!(
+            (entries[0]["name"].as_str(), entries[0]["kind"].as_str()),
+            (Some("server"), Some("dir")),
+            "folders first"
+        );
+        assert_eq!(
+            (entries[1]["name"].as_str(), entries[1]["size"].as_u64()),
+            (Some("a.luau"), Some(1))
+        );
+        assert_eq!(
+            call(&root, "list_dir", json!({ "path": "../" }))["error"]["code"],
+            "invalid_path"
+        );
+        assert_eq!(
+            call(&root, "list_dir", json!({ "path": "src/a.luau" }))["error"]["code"],
+            "not_found"
+        );
+    }
+
+    #[test]
+    fn searches_text_skipping_build_and_hidden_folders() {
+        let (_dir, root) = project();
+        for (path, text) in [
+            ("src/a.luau", "local addPoints = 1\nreturn addPoints\n"),
+            ("build/x.luau", "addPoints"),
+            (".hidden/y.luau", "addPoints"),
+            ("src/b.luau", "nothing"),
+        ] {
+            let full = root.path().join(path);
+            std::fs::create_dir_all(full.parent().unwrap()).unwrap();
+            std::fs::write(full, text).unwrap();
+        }
+        let found = call(&root, "search_text", json!({ "query": "addPoints" }));
+        let results = found["output"]["results"].as_array().unwrap();
+        assert_eq!(results.len(), 2, "{results:?}");
+        assert_eq!(
+            (results[0]["path"].as_str(), results[0]["line"].as_u64()),
+            (Some("src/a.luau"), Some(1))
+        );
+        let capped = call(
+            &root,
+            "search_text",
+            json!({ "query": "addPoints", "max_results": 1 }),
+        );
+        assert_eq!(capped["output"]["truncated"], true);
+        assert_eq!(
+            call(&root, "search_text", json!({ "query": "" }))["error"]["code"],
+            "bad_request"
+        );
+    }
+
+    #[test]
+    fn writes_new_and_existing_files_inside_only() {
+        let (_dir, root) = project();
+        let made = call(
+            &root,
+            "write_file",
+            json!({ "path": "src/new/Deep.luau", "content": "return 1\n" }),
+        );
+        assert_eq!(made["output"]["created"], true);
+        assert_eq!(
+            std::fs::read_to_string(root.path().join("src/new/Deep.luau")).unwrap(),
+            "return 1\n"
+        );
+        let again = call(
+            &root,
+            "write_file",
+            json!({ "path": "src/new/Deep.luau", "content": "return 2\n" }),
+        );
+        assert_eq!(again["output"]["created"], false);
+        for bad in ["../escape.luau", ".git/config", "C:/x.luau", "/abs.luau"] {
+            let refused = call(&root, "write_file", json!({ "path": bad, "content": "x" }));
+            assert_eq!(refused["ok"], false, "{bad}");
+        }
+        assert_eq!(
+            call(
+                &root,
+                "write_file",
+                json!({ "path": "src", "content": "x" })
+            )["error"]["code"],
+            "bad_request"
+        );
+        let huge = "x".repeat(MAX_FILE_BYTES as usize + 1);
+        assert_eq!(
+            call(
+                &root,
+                "write_file",
+                json!({ "path": "big.txt", "content": huge })
+            )["error"]["code"],
+            "too_large"
+        );
+    }
+
+    #[test]
+    fn deletes_files_but_not_folders() {
+        let (_dir, root) = project();
+        std::fs::create_dir_all(root.path().join("src")).unwrap();
+        std::fs::write(root.path().join("src/old.luau"), "x").unwrap();
+        assert_eq!(
+            call(&root, "delete_file", json!({ "path": "src/old.luau" }))["output"]["deleted"],
+            true
+        );
+        assert!(!root.path().join("src/old.luau").exists());
+        assert_eq!(
+            call(&root, "delete_file", json!({ "path": "src" }))["error"]["code"],
+            "bad_request"
+        );
+        assert_eq!(
+            call(&root, "delete_file", json!({ "path": "src/old.luau" }))["error"]["code"],
+            "not_found"
+        );
+        assert_eq!(
+            call(&root, "delete_file", json!({ "path": "../x" }))["ok"],
+            false
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn writing_through_a_link_that_leaves_is_refused() {
+        let (_dir, root) = project();
+        let outside = tempfile::TempDir::new().unwrap();
+        std::os::unix::fs::symlink(outside.path(), root.path().join("out")).unwrap();
+        let refused = call(
+            &root,
+            "write_file",
+            json!({ "path": "out/evil.txt", "content": "x" }),
+        );
+        assert_eq!(refused["error"]["code"], "outside_project");
+        assert!(!outside.path().join("evil.txt").exists());
     }
 }

@@ -4,7 +4,16 @@
 import type { Server } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
 
-export type ToolName = "read_file" | "edit_file";
+export type ToolName =
+  | "read_file"
+  | "edit_file"
+  | "list_dir"
+  | "search_text"
+  | "write_file"
+  | "delete_file"
+  | "run_checks"
+  | "git_status"
+  | "git_commit";
 
 export type ToolResult =
   | { id: string; ok: true; output: Record<string, unknown> }
