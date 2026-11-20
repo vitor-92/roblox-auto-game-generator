@@ -5,6 +5,7 @@ import type { IncomingMessage, RequestListener, ServerResponse } from "node:http
 import { Auth, AuthError } from "./auth.js";
 import type { BridgeRegistry } from "./bridges.js";
 import { SessionError, type SessionManager } from "./manager.js";
+import { ScheduleStore, validateSchedule } from "./schedules.js";
 import type { Db } from "./db.js";
 import { databaseUp } from "./db.js";
 import { health, healthStatus } from "./health.js";
@@ -69,6 +70,8 @@ const SESSION_STATUS: Record<SessionError["code"], number> = {
   monthly_limit: 402,
   too_many_sessions: 409,
   invalid_limits: 400,
+  too_many_schedules: 409,
+  invalid_schedule: 400,
 };
 
 export function app({ version, db, auth, bridges, manager }: AppDeps): RequestListener {
@@ -119,6 +122,21 @@ export function app({ version, db, auth, bridges, manager }: AppDeps): RequestLi
       await auth.revoke(principal, device[1]);
       bridges?.disconnect(device[1], "removed from the account");
       return send(res, 200, { ok: true });
+    }
+    if (url.pathname === "/schedules" || url.pathname.startsWith("/schedules/")) {
+      if (!db) throw new HttpError(503, "not_configured", "the database is not configured");
+      const schedules = new ScheduleStore(db);
+      if (route === "GET /schedules") return send(res, 200, { schedules: await schedules.list(principal.accountId) });
+      if (route === "POST /schedules") {
+        const input = validateSchedule(await readJson(req));
+        if (typeof input === "string") throw new SessionError("invalid_schedule", input);
+        return send(res, 201, { id: await schedules.save(principal, input) });
+      }
+      const one = /^\/schedules\/([0-9a-f-]{36})$/.exec(url.pathname);
+      if (one && req.method === "DELETE") {
+        if (!(await schedules.remove(principal, one[1]))) throw new HttpError(404, "not_found", "no such schedule");
+        return send(res, 200, { ok: true });
+      }
     }
     if (route === "GET /usage" || route === "POST /limits") {
       if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");

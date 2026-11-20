@@ -14,6 +14,7 @@ export type ToolName =
   | "run_checks"
   | "git_status"
   | "git_commit"
+  | "select_project"
   | "publish_place"
   | "create_products";
 

@@ -12,6 +12,7 @@ import type { CreateMessage } from "./agent.js";
 import { app } from "./http.js";
 import { SessionManager } from "./manager.js";
 import { ModelQueue } from "./queue.js";
+import { Scheduler, ScheduleStore } from "./schedules.js";
 
 const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const config = readConfig(process.env);
@@ -45,6 +46,9 @@ const queue = new ModelQueue({ global: Number.isInteger(concurrency) && concurre
 const manager = db
   ? new SessionManager({ db, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge, createMessage, spendCapUsd: Number.isFinite(spendCapUsd) ? spendCapUsd : 10, queue })
   : undefined;
+
+// Scheduled mode: every minute, start the schedules that came due.
+if (db && manager) new Scheduler({ store: new ScheduleStore(db), manager, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge }).start();
 
 const server = createServer(app({ version: VERSION, db, auth, bridges, manager }));
 

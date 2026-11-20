@@ -17,7 +17,7 @@ import { Usage, validateLimits } from "./usage.js";
 
 export class SessionError extends Error {
   constructor(
-    readonly code: "app_not_connected" | "busy" | "spend_cap" | "not_found" | "invalid_task" | "not_configured" | "account_review" | "blocked" | "daily_limit" | "monthly_limit" | "too_many_sessions" | "invalid_limits",
+    readonly code: "app_not_connected" | "busy" | "spend_cap" | "not_found" | "invalid_task" | "not_configured" | "account_review" | "blocked" | "daily_limit" | "monthly_limit" | "too_many_sessions" | "invalid_limits" | "too_many_schedules" | "invalid_schedule",
     message: string,
   ) {
     super(message);
