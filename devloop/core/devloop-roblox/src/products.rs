@@ -175,6 +175,7 @@ pub fn existing_products(
             url.push_str(&encode(token));
         }
         let response = transport.send(&Request {
+            bearer: None,
             method: Method::Get,
             url: &url,
             api_key: Some(key.expose()),
@@ -252,6 +253,7 @@ pub fn apply_plan(
             .collect();
         let (content_type, data) = multipart(&parts);
         let response = transport.send(&Request {
+            bearer: None,
             method: Method::Post,
             url: &url,
             api_key: Some(key.expose()),

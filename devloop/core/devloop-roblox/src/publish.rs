@@ -139,6 +139,7 @@ pub fn publish_place(
     loop {
         attempt += 1;
         let response = transport.send(&Request {
+            bearer: None,
             method: Method::Post,
             url: &url,
             api_key: Some(key.expose()),

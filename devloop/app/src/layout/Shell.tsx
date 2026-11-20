@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import clsx from "clsx";
-import { FolderGit2, Gamepad2, KeyRound, Menu, Moon, Orbit, Sun, X, type LucideIcon } from "lucide-react";
+import { FolderGit2, Gamepad2, KeyRound, Menu, Moon, Orbit, Sun, UserRound, X, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import type { ProjectRow } from "../core";
 import { LANGUAGE_NAMES, LANGUAGES, type Language } from "../i18n";
@@ -8,7 +8,7 @@ import { useLanguage } from "../language";
 import { projectHref } from "../pages/Projects";
 import { Button, Dot } from "../ui";
 
-export type Route = { page: "projects" } | { page: "project"; path: string } | { page: "key" };
+export type Route = { page: "projects" } | { page: "project"; path: string } | { page: "key" } | { page: "account" };
 
 type CoreInfo = { name: string; version: string };
 
@@ -83,6 +83,7 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
         <div className="space-y-0.5">
           <NavItem href="#/" icon={FolderGit2} label={t("nav.projects")} active={route.page === "projects"} onClick={close} />
           <NavItem href="#/key" icon={KeyRound} label={t("nav.key")} active={route.page === "key"} onClick={close} />
+          <NavItem href="#/account" icon={UserRound} label={t("nav.account")} active={route.page === "account"} onClick={close} />
         </div>
         {projects && projects.length > 0 && (
           <div className="space-y-0.5">

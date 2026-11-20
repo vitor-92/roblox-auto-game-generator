@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { core, type ProjectRow } from "./core";
 import { Shell, type Route } from "./layout/Shell";
+import { Account } from "./pages/Account";
 import { KeySettings } from "./pages/KeySettings";
 import { Project } from "./pages/Project";
 import { Projects } from "./pages/Projects";
@@ -15,6 +16,7 @@ export function parseRoute(hash: string): Route {
     }
   }
   if (hash.startsWith("#/key")) return { page: "key" };
+  if (hash.startsWith("#/account")) return { page: "account" };
   return { page: "projects" };
 }
 
@@ -47,6 +49,8 @@ export function App() {
   let page;
   if (route.page === "key") {
     page = <KeySettings />;
+  } else if (route.page === "account") {
+    page = <Account />;
   } else if (route.page === "project") {
     const row = projects?.find((p) => p.path === route.path);
     page = <Project key={route.path} path={route.path} name={row?.name ?? route.path.split(/[\\/]/).pop() ?? route.path} />;

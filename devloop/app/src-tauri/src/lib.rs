@@ -1,3 +1,4 @@
+mod account;
 mod backend;
 
 use std::path::PathBuf;
@@ -104,6 +105,36 @@ fn publish(
 }
 
 #[tauri::command(async)]
+fn account_status(app: App<'_>) -> Answer<account::AccountStatus> {
+    app.account_status(&UreqTransport::new())
+}
+
+#[tauri::command(async)]
+fn sign_in_start(app: App<'_>, email: String) -> Answer<()> {
+    app.sign_in_start(&UreqTransport::new(), &email)
+}
+
+#[tauri::command(async)]
+fn sign_in_verify(
+    app: App<'_>,
+    email: String,
+    code: String,
+    device_name: String,
+) -> Answer<account::AccountStatus> {
+    app.sign_in_verify(&UreqTransport::new(), &email, &code, &device_name)
+}
+
+#[tauri::command(async)]
+fn sign_out(app: App<'_>) -> Answer<account::AccountStatus> {
+    app.sign_out(&UreqTransport::new())
+}
+
+#[tauri::command(async)]
+fn remove_device(app: App<'_>, device_id: String) -> Answer<account::AccountStatus> {
+    app.remove_device(&UreqTransport::new(), &device_id)
+}
+
+#[tauri::command(async)]
 fn key_status(app: App<'_>) -> Answer<KeyStatus> {
     app.key_status()
 }
@@ -161,6 +192,11 @@ pub fn run() {
             project_settings,
             save_project_settings,
             publish,
+            account_status,
+            sign_in_start,
+            sign_in_verify,
+            sign_out,
+            remove_device,
             key_status,
             save_key,
             forget_key,

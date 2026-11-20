@@ -32,6 +32,7 @@ describe("routes", () => {
     const path = "C:\\Users\\Ana Maria\\games\\fish #1";
     expect(parseRoute(`#/project/${encodeURIComponent(path)}`)).toEqual({ page: "project", path });
     expect(parseRoute("#/key")).toEqual({ page: "key" });
+    expect(parseRoute("#/account")).toEqual({ page: "account" });
     expect(parseRoute("")).toEqual({ page: "projects" });
     expect(parseRoute("#/project/%E0%A4%A")).toEqual({ page: "projects" });
   });

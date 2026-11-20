@@ -151,6 +151,7 @@ struct Client<'a> {
 impl Client<'_> {
     fn send(&self, method: Method, url: &str, body: Body<'_>) -> Result<Response, PageError> {
         Ok(self.transport.send(&Request {
+            bearer: None,
             method,
             url,
             api_key: Some(self.key.expose()),

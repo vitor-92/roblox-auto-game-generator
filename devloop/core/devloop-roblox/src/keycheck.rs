@@ -178,6 +178,7 @@ pub fn evaluate(info: &KeyInfo) -> KeyReport {
 pub fn check_key(transport: &dyn Transport, key: &OpenCloudKey) -> Result<KeyReport, CheckError> {
     let body = serde_json::json!({ "apiKey": key.expose() }).to_string();
     let response = transport.send(&Request {
+        bearer: None,
         method: Method::Post,
         url: INTROSPECT_URL,
         api_key: None,

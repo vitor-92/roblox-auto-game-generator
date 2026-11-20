@@ -199,6 +199,23 @@ impl<S: SecretStore> Vault<S> {
             .and_then(|value| OpenCloudKey::parse(&value).ok()))
     }
 
+    /// Another secret of the app (the DevLoop session), by entry name.
+    /// Entry names other than the Open Cloud key's only.
+    pub fn read_secret(&self, entry: &str) -> Result<Option<Zeroizing<String>>> {
+        debug_assert_ne!(entry, OPEN_CLOUD_ENTRY);
+        self.store.get(entry)
+    }
+
+    pub fn write_secret(&self, entry: &str, value: &str) -> Result<()> {
+        debug_assert_ne!(entry, OPEN_CLOUD_ENTRY);
+        self.store.set(entry, value)
+    }
+
+    pub fn forget_secret(&self, entry: &str) -> Result<bool> {
+        debug_assert_ne!(entry, OPEN_CLOUD_ENTRY);
+        self.store.delete(entry)
+    }
+
     pub fn forget_open_cloud_key(&self) -> Result<bool> {
         self.store.delete(OPEN_CLOUD_ENTRY)
     }

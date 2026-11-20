@@ -23,16 +23,21 @@ use serde::Serialize;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct CommandError {
-    pub code: &'static str,
+    pub code: String,
     pub message: String,
 }
 
 impl CommandError {
-    fn new(code: &'static str, message: impl ToString) -> Self {
+    pub(crate) fn new(code: &'static str, message: impl ToString) -> Self {
         Self {
-            code,
+            code: code.to_owned(),
             message: message.to_string(),
         }
+    }
+
+    /// A code that comes from elsewhere (DevLoop's server).
+    pub(crate) fn owned(code: String, message: String) -> Self {
+        Self { code, message }
     }
 }
 
@@ -92,6 +97,7 @@ pub struct KeyStatus {
 }
 
 pub struct Backend<S: SecretStore> {
+    account: crate::account::Account,
     registry_file: PathBuf,
     vault: Vault<S>,
     /// The `devloop-toolchain` binary that runs Luau tests.
@@ -108,6 +114,7 @@ fn now() -> i64 {
 impl<S: SecretStore> Backend<S> {
     pub fn new(data_dir: &Path, store: S, toolchain_exe: PathBuf) -> Self {
         Self {
+            account: crate::account::Account::new(crate::account::server_url()),
             registry_file: data_dir.join("projects.json"),
             vault: Vault::new(store),
             toolchain_exe,
@@ -340,6 +347,41 @@ impl<S: SecretStore> Backend<S> {
             };
             CommandError::new(code, error)
         })
+    }
+
+    pub fn account_status(
+        &self,
+        transport: &dyn Transport,
+    ) -> Result<crate::account::AccountStatus> {
+        self.account.status(transport, &self.vault)
+    }
+
+    pub fn sign_in_start(&self, transport: &dyn Transport, email: &str) -> Result<()> {
+        self.account.start(transport, email)
+    }
+
+    pub fn sign_in_verify(
+        &self,
+        transport: &dyn Transport,
+        email: &str,
+        code: &str,
+        device_name: &str,
+    ) -> Result<crate::account::AccountStatus> {
+        self.account
+            .verify(transport, &self.vault, email, code, device_name)
+    }
+
+    pub fn sign_out(&self, transport: &dyn Transport) -> Result<crate::account::AccountStatus> {
+        self.account.sign_out(transport, &self.vault)
+    }
+
+    pub fn remove_device(
+        &self,
+        transport: &dyn Transport,
+        device_id: &str,
+    ) -> Result<crate::account::AccountStatus> {
+        self.account
+            .remove_device(transport, &self.vault, device_id)
     }
 
     pub fn key_status(&self) -> Result<KeyStatus> {

@@ -9,6 +9,8 @@ pub struct Request<'a> {
     pub method: Method,
     pub url: &'a str,
     pub api_key: Option<&'a str>,
+    /// `Authorization: Bearer` token, for DevLoop's own server.
+    pub bearer: Option<&'a str>,
     pub body: Body<'a>,
 }
 
@@ -17,6 +19,7 @@ pub enum Method {
     Get,
     Post,
     Patch,
+    Delete,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -148,13 +151,14 @@ impl Transport for UreqTransport {
         // Error text from ureq names the host and the failure, never headers.
         let network = |error: ureq::Error| HttpError::Network(error.to_string());
         let result = match request.method {
-            Method::Get => with_key(self.agent.get(request.url), request.api_key).call(),
+            Method::Get => with_auth(self.agent.get(request.url), request).call(),
+            Method::Delete => with_auth(self.agent.delete(request.url), request).call(),
             Method::Post => send_body(
-                with_key(self.agent.post(request.url), request.api_key),
+                with_auth(self.agent.post(request.url), request),
                 &request.body,
             ),
             Method::Patch => send_body(
-                with_key(self.agent.patch(request.url), request.api_key),
+                with_auth(self.agent.patch(request.url), request),
                 &request.body,
             ),
         };
@@ -180,11 +184,17 @@ fn send_body(
     }
 }
 
-fn with_key<B>(builder: ureq::RequestBuilder<B>, key: Option<&str>) -> ureq::RequestBuilder<B> {
-    match key {
-        Some(key) => builder.header("x-api-key", key),
-        None => builder,
+fn with_auth<B>(
+    mut builder: ureq::RequestBuilder<B>,
+    request: &Request<'_>,
+) -> ureq::RequestBuilder<B> {
+    if let Some(key) = request.api_key {
+        builder = builder.header("x-api-key", key);
     }
+    if let Some(token) = request.bearer {
+        builder = builder.header("authorization", format!("Bearer {token}"));
+    }
+    builder
 }
 
 #[cfg(test)]

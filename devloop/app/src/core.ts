@@ -47,6 +47,9 @@ export type StepReport = { kind: StepKind; outcome: Outcome; millis: number; sum
 export type ProjectSettings = { universeId: number | null; placeId: number | null };
 export type Published = { version_number: number; live: boolean; attempts: number };
 
+export type Device = { id: string; name: string; createdAt: string; lastSeenAt: string };
+export type AccountStatus = { signedIn: boolean; email: string | null; deviceId: string | null; devices: Device[] };
+
 export type KeyStatus = { saved: boolean; hint: string | null };
 export type KeyAction = "publish_place" | "developer_products" | "game_page_images";
 export type KeyProblem =
@@ -84,6 +87,11 @@ export const core = {
   projectSettings: (path: string) => invoke<ProjectSettings>("project_settings", { path }),
   saveProjectSettings: (path: string, settings: ProjectSettings) => invoke<ProjectSettings>("save_project_settings", { path, settings }),
   publish: (path: string, live: boolean, confirmedPlace: number | null) => invoke<Published>("publish", { path, live, confirmedPlace }),
+  accountStatus: () => invoke<AccountStatus>("account_status"),
+  signInStart: (email: string) => invoke<void>("sign_in_start", { email }),
+  signInVerify: (email: string, code: string, deviceName: string) => invoke<AccountStatus>("sign_in_verify", { email, code, deviceName }),
+  signOut: () => invoke<AccountStatus>("sign_out"),
+  removeDevice: (deviceId: string) => invoke<AccountStatus>("remove_device", { deviceId }),
   keyStatus: () => invoke<KeyStatus>("key_status"),
   saveKey: (key: string) => invoke<KeyStatus>("save_key", { key }),
   forgetKey: () => invoke<KeyStatus>("forget_key"),
