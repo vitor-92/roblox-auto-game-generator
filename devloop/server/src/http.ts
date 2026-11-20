@@ -4,6 +4,7 @@
 import type { IncomingMessage, RequestListener, ServerResponse } from "node:http";
 import { Auth, AuthError } from "./auth.js";
 import type { BridgeRegistry } from "./bridges.js";
+import { SessionError, type SessionManager } from "./manager.js";
 import type { Db } from "./db.js";
 import { databaseUp } from "./db.js";
 import { health, healthStatus } from "./health.js";
@@ -53,12 +54,22 @@ async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> 
   throw new HttpError(400, "bad_json", "the body must be a JSON object");
 }
 
-export type AppDeps = { version: string; db: Db | null; auth: Auth | null; bridges?: BridgeRegistry };
+export type AppDeps = { version: string; db: Db | null; auth: Auth | null; bridges?: BridgeRegistry; manager?: SessionManager };
 
-export function app({ version, db, auth, bridges }: AppDeps): RequestListener {
+const SESSION_STATUS: Record<SessionError["code"], number> = {
+  app_not_connected: 409,
+  busy: 409,
+  spend_cap: 402,
+  not_found: 404,
+  invalid_task: 400,
+  not_configured: 503,
+};
+
+export function app({ version, db, auth, bridges, manager }: AppDeps): RequestListener {
   return (req, res) => {
     void handle(req, res).catch((error: unknown) => {
       if (error instanceof AuthError) return send(res, AUTH_STATUS[error.code], { error: error.code, message: error.message });
+      if (error instanceof SessionError) return send(res, SESSION_STATUS[error.code], { error: error.code, message: error.message });
       if (error instanceof HttpError) return send(res, error.status, { error: error.code, message: error.message });
       console.error("request failed", req.method, req.url, error instanceof Error ? error.message : error);
       send(res, 500, { error: "internal", message: "something went wrong" });
@@ -102,6 +113,20 @@ export function app({ version, db, auth, bridges }: AppDeps): RequestListener {
       await auth.revoke(principal, device[1]);
       bridges?.disconnect(device[1], "removed from the account");
       return send(res, 200, { ok: true });
+    }
+    if (url.pathname === "/sessions" || url.pathname.startsWith("/sessions/")) {
+      if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
+      if (route === "POST /sessions") {
+        const body = await readJson(req);
+        return send(res, 201, { id: await manager.start(principal, body.task) });
+      }
+      if (route === "GET /sessions") return send(res, 200, { sessions: await manager.list(principal) });
+      const one = /^\/sessions\/([0-9a-f-]{36})(\/stop)?$/.exec(url.pathname);
+      if (one && req.method === "GET" && !one[2]) return send(res, 200, await manager.progress(principal, one[1]));
+      if (one && req.method === "POST" && one[2]) {
+        await manager.stop(principal, one[1]);
+        return send(res, 202, { ok: true });
+      }
     }
     throw new HttpError(404, "not_found", "not found");
   }

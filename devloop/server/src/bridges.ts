@@ -50,7 +50,13 @@ function refuse(socket: Duplex, status: number, text: string) {
   socket.destroy();
 }
 
-export function attachAuthenticatedBridges(server: Server, auth: Auth, registry: BridgeRegistry, pingMs = PING_INTERVAL_MS): WebSocketServer {
+export function attachAuthenticatedBridges(
+  server: Server,
+  auth: Auth,
+  registry: BridgeRegistry,
+  pingMs = PING_INTERVAL_MS,
+  onConnected?: (principal: Principal) => void,
+): WebSocketServer {
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_REPLY_BYTES });
 
   server.on("upgrade", (req: IncomingMessage, socket: Duplex, head: Buffer) => {
@@ -62,6 +68,7 @@ export function attachAuthenticatedBridges(server: Server, auth: Auth, registry:
           const entry: Connected = { principal, bridge: new ToolBridge(ws), socket: ws, since: new Date() };
           registry.add(entry);
           keepAlive(ws, pingMs);
+          onConnected?.(principal);
         });
       },
       () => refuse(socket, 401, "Unauthorized"),

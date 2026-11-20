@@ -7,7 +7,10 @@ import { attachBridge } from "./bridge.js";
 import { attachAuthenticatedBridges, BridgeRegistry } from "./bridges.js";
 import { readConfig } from "./config.js";
 import { migrate, postgres, type Db } from "./db.js";
+import Anthropic from "@anthropic-ai/sdk";
+import type { CreateMessage } from "./agent.js";
 import { app } from "./http.js";
+import { SessionManager } from "./manager.js";
 
 const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const config = readConfig(process.env);
@@ -29,13 +32,25 @@ if (db) {
 }
 
 const bridges = new BridgeRegistry();
-const server = createServer(app({ version: VERSION, db, auth, bridges }));
+
+// The agent runs only with our Anthropic key (an environment variable on the
+// server); without it, starting a session answers `not_configured`.
+const anthropic = process.env.ANTHROPIC_API_KEY ? new Anthropic() : null;
+const createMessage: CreateMessage | null = anthropic ? (params) => anthropic.beta.messages.create(params) : null;
+const spendCapUsd = Number(process.env.DEVLOOP_SPEND_CAP_USD ?? "10");
+const manager = db
+  ? new SessionManager({ db, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge, createMessage, spendCapUsd: Number.isFinite(spendCapUsd) ? spendCapUsd : 10 })
+  : undefined;
+
+const server = createServer(app({ version: VERSION, db, auth, bridges, manager }));
 
 // Apps connect to /bridge with their access token. Without accounts (no
 // database or AUTH_SECRET), the unauthenticated prototype bridge exists only
 // when asked for explicitly, and never in production.
 if (auth) {
-  attachAuthenticatedBridges(server, auth, bridges);
+  attachAuthenticatedBridges(server, auth, bridges, undefined, (principal) => {
+    void manager?.resumeFor(principal.deviceId).then((n) => n && console.log(`resumed ${n} session(s) for a reconnected device`));
+  });
 } else if (config.devBridge) {
   attachBridge(server, () => console.log("app connected to /bridge"));
 }

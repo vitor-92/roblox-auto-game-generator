@@ -200,7 +200,7 @@ export type AgentOptions = {
 };
 
 export type AgentRun = {
-  outcome: "done" | "max_iterations" | "budget" | "max_tokens" | "refusal" | "paused" | "other";
+  outcome: "done" | "max_iterations" | "budget" | "max_tokens" | "refusal" | "paused" | "stopped" | "other";
   stopReason: string | null;
   finalText: string;
   iterations: number;
@@ -223,6 +223,8 @@ export type SessionOptions = Omit<AgentOptions, "task"> & {
   store: SessionStore;
   /** Called whenever the session's state changes (live progress for the app). */
   onProgress?: (run: AgentRun, status: SessionStatus) => void;
+  /** The creator pressed stop: the session ends before its next step. */
+  shouldStop?: () => boolean;
 };
 
 const OUTCOME_STATUS: Record<AgentRun["outcome"], SessionStatus> = {
@@ -232,6 +234,7 @@ const OUTCOME_STATUS: Record<AgentRun["outcome"], SessionStatus> = {
   max_tokens: "stopped",
   refusal: "stopped",
   paused: "paused",
+  stopped: "stopped",
   other: "failed",
 };
 
@@ -271,6 +274,7 @@ export async function runSession(options: SessionOptions): Promise<AgentRun> {
   };
 
   while (true) {
+    if (options.shouldStop?.()) return finish("stopped");
     const toolUses = pendingToolUses(messages);
     if (toolUses.length > 0) {
       const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
@@ -306,6 +310,7 @@ export async function runSession(options: SessionOptions): Promise<AgentRun> {
       return run;
     }
 
+    if (options.shouldStop?.()) return finish("stopped");
     if (run.iterations >= maxIterations) return finish("max_iterations");
     if (run.costUsd >= budgetUsd) return finish("budget");
 
