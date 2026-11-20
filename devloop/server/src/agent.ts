@@ -227,8 +227,17 @@ function addTokens(a: Tokens, b: Tokens): Tokens {
 }
 
 /** The text a tool result carries back to the model. */
+/**
+ * Most characters of one tool result sent to the model (about 7 500 tokens).
+ * A whole big file or a broad search once cost US$ 0.29 in a single turn;
+ * past this the model gets the start and a note to look closer.
+ */
+export const MAX_RESULT_CHARS = 30_000;
+
 export function toolResultContent(result: ToolResult): string {
-  return result.ok ? JSON.stringify(result.output) : `${result.error.code}: ${result.error.message}`;
+  const text = result.ok ? JSON.stringify(result.output) : `${result.error.code}: ${result.error.message}`;
+  if (text.length <= MAX_RESULT_CHARS) return text;
+  return `${text.slice(0, MAX_RESULT_CHARS)}\n[DevLoop cut this result: ${text.length - MAX_RESULT_CHARS} more characters. Search for what you need, or list and read smaller files.]`;
 }
 
 export type SessionOptions = Omit<AgentOptions, "task"> & {

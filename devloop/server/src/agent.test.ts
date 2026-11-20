@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { costUsd, runAgent, TOOLS, type CreateMessage } from "./agent.js";
+import { costUsd, MAX_RESULT_CHARS, runAgent, toolResultContent, TOOLS, type CreateMessage } from "./agent.js";
 import { startBridge, type LiveBridge } from "./testkit.js";
 
 type Block = Record<string, unknown>;
@@ -36,6 +36,15 @@ describe("cost", () => {
     expect(costUsd("claude-opus-5-5", { input: 1_000_000, output: 0, cacheWrite: 0, cacheRead: 0 })).toBe(4);
     expect(costUsd("claude-opus-5-5", { input: 0, output: 1_000_000, cacheWrite: 1_000_000, cacheRead: 1_000_000 })).toBeCloseTo(25.2);
     expect(() => costUsd("nope", { input: 1, output: 0, cacheWrite: 0, cacheRead: 0 })).toThrow();
+  });
+
+  it("cuts long tool results before they reach the model", () => {
+    const small = toolResultContent({ id: "a", ok: true, output: { text: "x".repeat(100) } });
+    expect(small).toBe(JSON.stringify({ text: "x".repeat(100) }));
+    const big = toolResultContent({ id: "b", ok: true, output: { text: "y".repeat(MAX_RESULT_CHARS * 3) } });
+    expect(big.length).toBeLessThan(MAX_RESULT_CHARS + 200);
+    expect(big).toContain("DevLoop cut this result");
+    expect(toolResultContent({ id: "c", ok: false, error: { code: "not_found", message: "no file" } })).toBe("not_found: no file");
   });
 
   it("tools are strict and closed", () => {
