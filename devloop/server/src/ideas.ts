@@ -126,6 +126,9 @@ export async function newIdea(createMessage: CreateMessage, theme: string | unde
       system,
       messages: [{ role: "user", content: user }],
       output_config: { effort: "medium", format: { type: "json_schema", schema } },
+      // The system prompt (instructions, criteria, market) is the same for
+      // every idea: cached, the next ideas pay about a tenth for it.
+      cache_control: { type: "ephemeral" },
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
     } as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming);
