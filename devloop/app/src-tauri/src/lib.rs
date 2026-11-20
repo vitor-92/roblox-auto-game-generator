@@ -193,6 +193,16 @@ fn start_session(app: App<'_>, task: String) -> Answer<serde_json::Value> {
 }
 
 #[tauri::command(async)]
+fn new_idea(app: App<'_>, theme: String) -> Answer<serde_json::Value> {
+    app.new_idea(&UreqTransport::new(), &theme)
+}
+
+#[tauri::command(async)]
+fn list_ideas(app: App<'_>) -> Answer<serde_json::Value> {
+    app.ideas(&UreqTransport::new())
+}
+
+#[tauri::command(async)]
 fn list_sessions(app: App<'_>) -> Answer<serde_json::Value> {
     app.sessions(&UreqTransport::new())
 }
@@ -292,6 +302,8 @@ pub fn run() {
             pending_approval,
             decide_approval,
             set_agent_project,
+            new_idea,
+            list_ideas,
             sign_in_start,
             sign_in_verify,
             sign_out,

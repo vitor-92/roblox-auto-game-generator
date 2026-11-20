@@ -1,0 +1,169 @@
+import clsx from "clsx";
+import { Lightbulb, Loader2, Sparkles } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { core, type GameIdea, type IdeaVerdict, type ScoredIdea } from "../core";
+import { isMessageKey } from "../i18n";
+import { useErrorText, useLanguage } from "../language";
+import { Badge, Button, Card, CardBody, CardHeader, EmptyState, PageHeader, Skeleton, type Tone } from "../ui";
+
+export const VERDICT_TONE: Record<IdeaVerdict, Tone> = {
+  toy_test: "green",
+  review: "blue",
+  revise: "amber",
+  discard: "neutral",
+  fails_requirement: "red",
+};
+
+const SECTIONS = ["coreAction", "firstMinute", "loop", "comeBack", "social", "monetization", "risks"] as const satisfies readonly (keyof GameIdea)[];
+
+/** Score bar out of 4 (the criteria scale). */
+function ScoreBar({ score }: { score: number }) {
+  return (
+    <span className="flex gap-0.5" aria-label={`${score}/4`}>
+      {[1, 2, 3, 4].map((step) => (
+        <span key={step} className={clsx("h-2 w-4 rounded-sm", step <= score ? (score >= 3 ? "bg-emerald-500" : score === 2 ? "bg-indigo-500" : "bg-amber-500") : "bg-zinc-200 dark:bg-zinc-700")} />
+      ))}
+    </span>
+  );
+}
+
+function IdeaDetail({ idea }: { idea: ScoredIdea }) {
+  const { t } = useLanguage();
+  const label = (id: string, fallback: string) => {
+    const key = `ideas.criterion.${id}`;
+    return isMessageKey(key) ? t(key) : fallback;
+  };
+  return (
+    <Card>
+      <CardHeader
+        title={idea.idea.title}
+        description={idea.idea.pitch}
+        icon={Lightbulb}
+        action={
+          <div className="flex items-center gap-2">
+            <span className="text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">{idea.total}</span>
+            <Badge tone={VERDICT_TONE[idea.verdict]}>{t(`ideas.verdict.${idea.verdict}`)}</Badge>
+          </div>
+        }
+      />
+      <CardBody className="space-y-5">
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">{t(`ideas.verdictHint.${idea.verdict}`)}</p>
+        <dl className="grid gap-4 sm:grid-cols-2">
+          {SECTIONS.map((section) => (
+            <div key={section}>
+              <dt className="text-xs font-medium uppercase tracking-wide text-zinc-500">{t(`ideas.section.${section}`)}</dt>
+              <dd className="mt-1 text-sm text-zinc-800 dark:text-zinc-200">{idea.idea[section]}</dd>
+            </div>
+          ))}
+        </dl>
+        <div>
+          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500">{t("ideas.criteria")}</p>
+          <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            {idea.criteria.map((c) => (
+              <li key={c.id} className="flex flex-col gap-1 py-2 sm:flex-row sm:items-start sm:gap-4">
+                <span className="flex w-56 shrink-0 items-center justify-between gap-2 text-sm font-medium text-zinc-800 dark:text-zinc-200">
+                  {label(c.id, c.label)}
+                  <ScoreBar score={c.score} />
+                </span>
+                <span className="text-sm text-zinc-600 dark:text-zinc-400">{c.reason}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </CardBody>
+    </Card>
+  );
+}
+
+/** Game ideas written and scored by DevLoop's server. */
+export function Ideas() {
+  const { t } = useLanguage();
+  const errorText = useErrorText();
+  const [theme, setTheme] = useState("");
+  const [ideas, setIdeas] = useState<ScoredIdea[] | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    core.listIdeas().then(
+      (list) => {
+        setIdeas(list.ideas);
+        setSelected((s) => s ?? list.ideas[0]?.id ?? null);
+      },
+      (reason) => {
+        setIdeas([]);
+        setError(errorText(reason));
+      },
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const generate = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const made = await core.newIdea(theme);
+      setIdeas((list) => [made, ...(list ?? [])]);
+      setSelected(made.id);
+    } catch (reason) {
+      setError(errorText(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const current = ideas?.find((i) => i.id === selected) ?? null;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader title={t("ideas.title")} description={t("ideas.subtitle")} />
+      <Card>
+        <CardBody>
+          <form className="flex flex-col gap-2 sm:flex-row" onSubmit={generate}>
+            <input className="input flex-1" maxLength={500} placeholder={t("ideas.theme")} value={theme} onChange={(e) => setTheme(e.target.value)} disabled={busy} />
+            <Button type="submit" variant="primary" icon={busy ? Loader2 : Sparkles} disabled={busy}>
+              {busy ? t("ideas.working") : t("ideas.generate")}
+            </Button>
+          </form>
+          {busy && <p className="mt-2 text-sm text-zinc-500">{t("ideas.wait")}</p>}
+          {error && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
+        </CardBody>
+      </Card>
+
+      {ideas === null ? (
+        <Skeleton className="h-40" />
+      ) : ideas.length === 0 ? (
+        <Card>
+          <EmptyState icon={Lightbulb} title={t("ideas.none")}>
+            {t("ideas.noneHint")}
+          </EmptyState>
+        </Card>
+      ) : (
+        <div className="grid gap-6 lg:grid-cols-[18rem_1fr]">
+          <Card className="h-fit">
+            <ul className="p-2">
+              {ideas.map((idea) => (
+                <li key={idea.id}>
+                  <button
+                    className={clsx(
+                      "focus-ring flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm",
+                      idea.id === selected ? "bg-zinc-100 dark:bg-zinc-800" : "hover:bg-zinc-50 dark:hover:bg-zinc-800/50",
+                    )}
+                    onClick={() => setSelected(idea.id)}
+                  >
+                    <span className="min-w-0 flex-1 truncate font-medium text-zinc-800 dark:text-zinc-200">{idea.idea.title}</span>
+                    <span className="tabular-nums text-zinc-500">{idea.total}</span>
+                    <Badge tone={VERDICT_TONE[idea.verdict]}>{t(`ideas.verdict.${idea.verdict}`)}</Badge>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Card>
+          {current && <IdeaDetail idea={current} />}
+        </div>
+      )}
+    </div>
+  );
+}

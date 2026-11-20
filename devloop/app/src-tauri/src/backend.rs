@@ -686,6 +686,44 @@ impl<S: SecretStore> Backend<S> {
         )
     }
 
+    /// The request body for a new idea: the theme trimmed, empty meaning
+    /// "choose one", and at most 500 characters.
+    pub fn idea_request(theme: &str) -> Result<serde_json::Value> {
+        let theme = theme.trim();
+        if theme.chars().count() > 500 {
+            return Err(CommandError::new(
+                "invalid_theme",
+                "the theme has more than 500 characters",
+            ));
+        }
+        Ok(if theme.is_empty() {
+            serde_json::json!({})
+        } else {
+            serde_json::json!({ "theme": theme })
+        })
+    }
+
+    /// Writes and scores a game idea on the server (about a minute).
+    pub fn new_idea(&self, transport: &dyn Transport, theme: &str) -> Result<serde_json::Value> {
+        self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Post,
+            "/ideas",
+            Some(Self::idea_request(theme)?),
+        )
+    }
+
+    pub fn ideas(&self, transport: &dyn Transport) -> Result<serde_json::Value> {
+        self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Get,
+            "/ideas",
+            None,
+        )
+    }
+
     /// The access token for the bridge; `fresh` renews it first.
     pub fn bridge_token(&self, transport: &dyn Transport, fresh: bool) -> Result<Option<String>> {
         if fresh {
@@ -1134,5 +1172,25 @@ mod demo {
             "local Config = {}\n\nConfig.reelSpeed = 3\nConfig.maxFish = 5\n\nreturn Config\n",
         )
         .unwrap();
+    }
+
+    #[test]
+    fn idea_request_trims_and_limits_the_theme() {
+        type B = Backend<MemoryStore>;
+        assert_eq!(B::idea_request("  ").unwrap(), serde_json::json!({}));
+        assert_eq!(
+            B::idea_request(" fishing with friends ").unwrap(),
+            serde_json::json!({ "theme": "fishing with friends" })
+        );
+        assert_eq!(
+            B::idea_request(&"é".repeat(500)).unwrap()["theme"]
+                .as_str()
+                .map(|s| s.chars().count()),
+            Some(500)
+        );
+        assert_eq!(
+            B::idea_request(&"a".repeat(501)).unwrap_err().code,
+            "invalid_theme"
+        );
     }
 }

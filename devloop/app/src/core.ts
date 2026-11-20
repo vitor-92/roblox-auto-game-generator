@@ -70,6 +70,21 @@ export type SessionProgress = {
   createdAt: string;
 };
 
+export type IdeaVerdict = "toy_test" | "review" | "revise" | "discard" | "fails_requirement";
+export type GameIdea = {
+  title: string;
+  pitch: string;
+  coreAction: string;
+  firstMinute: string;
+  loop: string;
+  comeBack: string;
+  social: string;
+  monetization: string;
+  risks: string;
+};
+export type IdeaCriterion = { id: string; label: string; score: number; reason: string };
+export type ScoredIdea = { id: string; idea: GameIdea; total: number; verdict: IdeaVerdict; criteria: IdeaCriterion[]; failedRequirements: string[]; createdAt?: string };
+
 export type KeyStatus = { saved: boolean; hint: string | null };
 export type KeyAction = "publish_place" | "developer_products" | "game_page_images";
 export type KeyProblem =
@@ -114,6 +129,8 @@ export const core = {
   listSessions: () => invoke<{ sessions: SessionProgress[] }>("list_sessions"),
   sessionProgress: (id: string) => invoke<SessionProgress>("session_progress", { id }),
   stopSession: (id: string) => invoke<unknown>("stop_session", { id }),
+  newIdea: (theme: string) => invoke<ScoredIdea>("new_idea", { theme }),
+  listIdeas: () => invoke<{ ideas: ScoredIdea[] }>("list_ideas"),
   setAgentProject: (path: string) => invoke<string>("set_agent_project", { path }),
   accountStatus: () => invoke<AccountStatus>("account_status"),
   signInStart: (email: string) => invoke<void>("sign_in_start", { email }),
