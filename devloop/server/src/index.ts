@@ -20,7 +20,7 @@ import { AlertWatcher, Notifier } from "./alerts.js";
 import { summarize } from "./metrics.js";
 import { LiveWatch } from "./watch.js";
 import { purgeOldMetrics } from "./lifecycle.js";
-import { Billing, paddleCheckout, paddleCredits, priceMap } from "./billing.js";
+import { Billing, paddleCancel, paddleCheckout, paddleCredits, priceMap } from "./billing.js";
 import { TopUps } from "./topups.js";
 import { Licenses, licenseKeys } from "./license.js";
 import { Entitlements } from "./plans.js";
@@ -58,7 +58,7 @@ const queue = new ModelQueue({ global: Number.isInteger(concurrency) && concurre
 // Paddle (sandbox until the operator allows live): prices map, API key and webhook secret from the environment.
 const prices = priceMap(process.env.DEVLOOP_PADDLE_PRICES);
 const billing = db
-  ? { billing: new Billing(db, prices), webhookSecret: process.env.PADDLE_WEBHOOK_SECRET, checkout: paddleCheckout(process.env.PADDLE_SANDBOX_API_KEY), prices }
+  ? { billing: new Billing(db, prices), webhookSecret: process.env.PADDLE_WEBHOOK_SECRET, checkout: paddleCheckout(process.env.PADDLE_SANDBOX_API_KEY), cancel: paddleCancel(process.env.PADDLE_SANDBOX_API_KEY), prices }
   : undefined;
 // Plans are checked only once Paddle is set up (webhook secret); until then the beta runs open.
 const entitlements = db ? new Entitlements(db, billing && billing.webhookSecret ? billing.billing : null) : undefined;
@@ -107,7 +107,15 @@ if (db) {
 const telemetry = db ? new Telemetry(db) : undefined;
 // Every hour: alerts about the games' numbers (errors up, retention down, no data).
 if (db && notifier) new AlertWatcher(db, notifier, summarize).start();
-const server = createServer(app({ version: VERSION, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements, wallet, topUps, licenses }));
+/** The website's origins allowed to call the API from a browser (comma separated, https only, localhost for development). */
+function siteOrigins(raw: string | undefined): string[] {
+  return (raw ?? "")
+    .split(",")
+    .map((o) => o.trim().replace(/\/$/, ""))
+    .filter((o) => /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o));
+}
+
+const server = createServer(app({ version: VERSION, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements, wallet, topUps, licenses, siteOrigins: siteOrigins(process.env.DEVLOOP_SITE_ORIGINS) }));
 
 // Apps connect to /bridge with their access token. Without accounts (no
 // database or AUTH_SECRET), the unauthenticated prototype bridge exists only

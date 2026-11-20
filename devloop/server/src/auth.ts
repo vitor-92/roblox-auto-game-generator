@@ -14,6 +14,8 @@ export const CODE_TTL_SECONDS = 10 * 60;
 export const MAX_CODE_ATTEMPTS = 5;
 export const MAX_CODES_PER_HOUR = 5;
 export const MAX_DEVICES = 3;
+/** Browsers signed in to the website at once; the oldest is signed out first. */
+export const MAX_WEB_SESSIONS = 3;
 
 export class AuthError extends Error {
   constructor(
@@ -79,7 +81,9 @@ export class Auth {
   }
 
   /** Step 2: the code signs in (creating the account the first time) and registers this device. */
-  async verify(rawEmail: unknown, rawCode: unknown, rawDeviceName: unknown, rawMachine?: unknown): Promise<Tokens> {
+  async verify(rawEmail: unknown, rawCode: unknown, rawDeviceName: unknown, rawMachine?: unknown, rawKind?: unknown): Promise<Tokens> {
+    // The website signs in as a "web" device: not one of the 3 computers.
+    const web = rawKind === "web";
     // A hash of the computer's own id (from the app), for the free plan's limit per computer.
     const machine = typeof rawMachine === "string" && /^[0-9a-f]{64}$/.test(rawMachine) ? rawMachine : null;
     const email = normalizeEmail(rawEmail);
@@ -109,18 +113,27 @@ export class Auth {
     return this.db.transaction(async (tx) => {
       await tx.query("INSERT INTO accounts (email) VALUES ($1) ON CONFLICT (email) DO NOTHING", [email]);
       const account = (await tx.query<{ id: string }>("SELECT id FROM accounts WHERE email = $1", [email]))[0];
-      const active = await tx.query<{ n: number }>(
-        "SELECT count(*)::int AS n FROM devices WHERE account_id = $1 AND revoked_at IS NULL",
-        [account.id],
-      );
-      if ((active[0]?.n ?? 0) >= MAX_DEVICES) {
-        throw new AuthError("device_limit", `this account already has ${MAX_DEVICES} computers; remove one first`);
+      if (web) {
+        // Keep the newest web sessions: sign out the oldest beyond the limit.
+        await tx.query(
+          `UPDATE devices SET revoked_at = $2 WHERE id IN (
+             SELECT id FROM devices WHERE account_id = $1 AND kind = 'web' AND revoked_at IS NULL ORDER BY last_seen_at DESC OFFSET $3)`,
+          [account.id, now, MAX_WEB_SESSIONS - 1],
+        );
+      } else {
+        const active = await tx.query<{ n: number }>(
+          "SELECT count(*)::int AS n FROM devices WHERE account_id = $1 AND kind = 'app' AND revoked_at IS NULL",
+          [account.id],
+        );
+        if ((active[0]?.n ?? 0) >= MAX_DEVICES) {
+          throw new AuthError("device_limit", `this account already has ${MAX_DEVICES} computers; remove one first`);
+        }
       }
       const refreshToken = base64url(randomBytes(32));
       const device = (
         await tx.query<{ id: string }>(
-          "INSERT INTO devices (account_id, name, refresh_hash, created_at, last_seen_at, machine_hash) VALUES ($1, $2, $3, $4, $4, $5) RETURNING id",
-          [account.id, deviceName, sha256(refreshToken), now, machine],
+          "INSERT INTO devices (account_id, name, refresh_hash, created_at, last_seen_at, machine_hash, kind) VALUES ($1, $2, $3, $4, $4, $5, $6) RETURNING id",
+          [account.id, deviceName, sha256(refreshToken), now, web ? null : machine, web ? "web" : "app"],
         )
       )[0];
       return this.tokens({ accountId: account.id, deviceId: device.id }, refreshToken);
@@ -159,14 +172,16 @@ export class Auth {
 
   async me(principal: Principal) {
     const account = (await this.db.query<{ email: string }>("SELECT email FROM accounts WHERE id = $1", [principal.accountId]))[0];
-    const devices = await this.db.query<{ id: string; name: string; created_at: Date; last_seen_at: Date }>(
-      "SELECT id, name, created_at, last_seen_at FROM devices WHERE account_id = $1 AND revoked_at IS NULL ORDER BY created_at",
+    const devices = await this.db.query<{ id: string; name: string; created_at: Date; last_seen_at: Date; kind: string }>(
+      "SELECT id, name, created_at, last_seen_at, kind FROM devices WHERE account_id = $1 AND revoked_at IS NULL ORDER BY created_at",
       [principal.accountId],
     );
     return {
       email: account?.email ?? "",
       deviceId: principal.deviceId,
-      devices: devices.map((d) => ({ id: d.id, name: d.name, createdAt: new Date(d.created_at).toISOString(), lastSeenAt: new Date(d.last_seen_at).toISOString() })),
+      // The computers (the app lists these); browsers signed in to the website apart.
+      devices: devices.filter((d) => d.kind === "app").map((d) => ({ id: d.id, name: d.name, createdAt: new Date(d.created_at).toISOString(), lastSeenAt: new Date(d.last_seen_at).toISOString() })),
+      webSessions: devices.filter((d) => d.kind === "web").map((d) => ({ id: d.id, name: d.name, createdAt: new Date(d.created_at).toISOString(), lastSeenAt: new Date(d.last_seen_at).toISOString() })),
     };
   }
 

@@ -7,7 +7,7 @@ import type { BridgeRegistry } from "./bridges.js";
 import { SessionError, type SessionManager } from "./manager.js";
 import { ScheduleStore, validateSchedule } from "./schedules.js";
 import type { Autonomy } from "./autonomy.js";
-import { TelemetryError, type Telemetry } from "./telemetry.js";
+import { TelemetryError, type Telemetry, RateLimiter } from "./telemetry.js";
 import { installTelemetry } from "./kit.js";
 import { deleteAccount, exportAccount } from "./lifecycle.js";
 import { PlanError, type Entitlements } from "./plans.js";
@@ -16,7 +16,7 @@ import type { Licenses } from "./license.js";
 import { TopUpError, type TopUps } from "./topups.js";
 import { BillingError, verifySignature, type Billing, type Checkout, type Plan } from "./billing.js";
 
-export type BillingDeps = { billing: Billing; webhookSecret?: string; checkout: Checkout | null; prices: Record<string, Exclude<Plan, "free">> };
+export type BillingDeps = { billing: Billing; webhookSecret?: string; checkout: Checkout | null; prices: Record<string, Exclude<Plan, "free">>; cancel?: ((subscriptionId: string) => Promise<void>) | null };
 import type { Notifier } from "./alerts.js";
 import type { Db } from "./db.js";
 import { databaseUp } from "./db.js";
@@ -80,7 +80,7 @@ async function readJson(req: IncomingMessage, limit = MAX_BODY): Promise<Record<
   throw new HttpError(400, "bad_json", "the body must be a JSON object");
 }
 
-export type AppDeps = { version: string; db: Db | null; auth: Auth | null; bridges?: BridgeRegistry; manager?: SessionManager; autonomy?: Autonomy; telemetry?: Telemetry; notifier?: Notifier; billing?: BillingDeps; entitlements?: Entitlements; wallet?: Wallet; topUps?: TopUps; licenses?: Licenses };
+export type AppDeps = { version: string; db: Db | null; auth: Auth | null; bridges?: BridgeRegistry; manager?: SessionManager; autonomy?: Autonomy; telemetry?: Telemetry; notifier?: Notifier; billing?: BillingDeps; entitlements?: Entitlements; wallet?: Wallet; topUps?: TopUps; licenses?: Licenses; siteOrigins?: string[] };
 
 const SESSION_STATUS: Record<SessionError["code"], number> = {
   app_not_connected: 409,
@@ -102,8 +102,23 @@ const SESSION_STATUS: Record<SessionError["code"], number> = {
   not_roblox_project: 422,
 };
 
-export function app({ version, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements, wallet, topUps, licenses }: AppDeps): RequestListener {
+export function app({ version, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements, wallet, topUps, licenses, siteOrigins = [] }: AppDeps): RequestListener {
+  const waitlistLimiter = new RateLimiter(5);
   return (req, res) => {
+    // The website calls the API from its own origin (bearer token, no cookies).
+    const origin = typeof req.headers.origin === "string" ? req.headers.origin : "";
+    if (origin && siteOrigins.includes(origin)) {
+      res.setHeader("access-control-allow-origin", origin);
+      res.setHeader("vary", "origin");
+      res.setHeader("access-control-allow-headers", "authorization, content-type");
+      res.setHeader("access-control-allow-methods", "GET, POST, DELETE");
+      res.setHeader("access-control-max-age", "600");
+    }
+    if (req.method === "OPTIONS") {
+      res.writeHead(origin && siteOrigins.includes(origin) ? 204 : 403);
+      res.end();
+      return;
+    }
     void handle(req, res).catch((error: unknown) => {
       if (error instanceof AuthError) return send(res, AUTH_STATUS[error.code], { error: error.code, message: error.message });
       if (error instanceof SessionError) return send(res, SESSION_STATUS[error.code], { error: error.code, message: error.message });
@@ -147,6 +162,19 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
       return send(res, 200, { algorithm: "ed25519", publicKey: licenses.publicKey });
     }
 
+    // The waiting list (V2): public, a few sign-ups a minute per address.
+    if (route === "POST /waitlist") {
+      if (!db) throw new HttpError(503, "not_configured", "the database is not configured");
+      const ip = String(req.headers["x-forwarded-for"] ?? req.socket.remoteAddress ?? "").split(",")[0].trim();
+      if (!waitlistLimiter.allow(ip)) throw new HttpError(429, "rate_limited", "too many sign-ups; try again in a minute");
+      const body = await readJson(req, 2048);
+      const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+      if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, "invalid_email", "enter a valid e-mail");
+      const language = typeof body.language === "string" && ["en", "es", "pt", "zh"].includes(body.language) ? body.language : "en";
+      await db.query("INSERT INTO waitlist (email, language) VALUES ($1, $2) ON CONFLICT (email) DO NOTHING", [email, language]);
+      return send(res, 202, { ok: true });
+    }
+
     if (route === "POST /ingest") {
       if (!telemetry) throw new HttpError(503, "not_configured", "telemetry is not configured on this server");
       return send(res, 202, await telemetry.ingest(req.headers.authorization, await readJson(req, 64 * 1024)));
@@ -161,7 +189,7 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
     }
     if (route === "POST /auth/verify") {
       const body = await readJson(req);
-      return send(res, 200, await auth.verify(body.email, body.code, body.deviceName, body.machine));
+      return send(res, 200, await auth.verify(body.email, body.code, body.deviceName, body.machine, body.kind));
     }
     if (route === "POST /auth/refresh") {
       const body = await readJson(req);
@@ -213,6 +241,14 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
         if (!(await schedules.remove(principal, one[1]))) throw new HttpError(404, "not_found", "no such schedule");
         return send(res, 200, { ok: true });
       }
+    }
+    if (route === "POST /billing/cancel") {
+      if (!billing?.cancel || !db) throw new BillingError(503, "not_configured", "billing is not configured on this server");
+      const [sub] = await db.query<{ paddle_subscription_id: string; status: string }>("SELECT paddle_subscription_id, status FROM subscriptions WHERE account_id = $1", [principal.accountId]);
+      if (!sub || sub.status === "canceled") throw new HttpError(404, "not_found", "this account has no subscription to cancel");
+      // At the end of the paid period; Paddle's webhook then turns the plan off.
+      await billing.cancel(sub.paddle_subscription_id);
+      return send(res, 202, { ok: true });
     }
     if (route === "GET /billing" || route === "POST /billing/checkout") {
       if (!billing) throw new BillingError(503, "not_configured", "billing is not configured on this server");

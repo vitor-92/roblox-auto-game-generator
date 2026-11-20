@@ -49,6 +49,7 @@ export async function deleteAccount(db: Db, accountId: string): Promise<boolean>
     const [account] = await tx.query<{ email: string }>("SELECT email FROM accounts WHERE id = $1", [accountId]);
     if (!account) return false;
     await tx.query("DELETE FROM login_codes WHERE email = $1", [account.email]);
+    await tx.query("DELETE FROM waitlist WHERE email = $1", [account.email]);
     await tx.query("DELETE FROM accounts WHERE id = $1", [accountId]);
     return true;
   });

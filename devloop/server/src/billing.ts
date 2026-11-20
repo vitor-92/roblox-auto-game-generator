@@ -181,6 +181,24 @@ export function paddleCheckout(apiKey: string | undefined, allowLive = false, se
   };
 }
 
+/** Cancels a subscription at the end of its paid period (Paddle's API; sandbox unless live is allowed). */
+export function paddleCancel(apiKey: string | undefined, allowLive = false, send: typeof fetch = fetch): ((subscriptionId: string) => Promise<void>) | null {
+  if (!apiKey) return null;
+  const live = apiKey.startsWith("pdl_live_");
+  if (live && !allowLive) return null;
+  const base = live ? "https://api.paddle.com" : "https://sandbox-api.paddle.com";
+  return async (subscriptionId) => {
+    if (!/^sub_[a-z0-9]+$/.test(subscriptionId)) throw new BillingError(400, "bad_event", "not a Paddle subscription id");
+    const res = await send(`${base}/subscriptions/${subscriptionId}/cancel`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
+      body: JSON.stringify({ effective_from: "next_billing_period" }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) throw new BillingError(502, "checkout_failed", `Paddle answered ${res.status}`);
+  };
+}
+
 export type PaddleCredits = {
   /** A checkout for a top-up: a transaction with a custom price for the credits product. */
   checkout(input: { accountId: string; topupId: string; customerId: string | null; cents: number }): Promise<{ url: string; txnId: string }>;
