@@ -1448,10 +1448,14 @@ name = "devloop-app"
 version = "0.1.0"
 dependencies = [
  "devloop-core",
+ "devloop-projects",
+ "devloop-roblox",
+ "devloop-toolchain",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
+ "tempfile",
 ]
 
 [[package]]

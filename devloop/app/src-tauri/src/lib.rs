@@ -1,4 +1,16 @@
+mod backend;
+
+use std::path::PathBuf;
+
+use backend::{Backend, CommandError, KeyStatus, ProjectRow};
 use devloop_core::CoreInfo;
+use devloop_projects::{CommitDiff, CommitSummary, ProjectInfo, WorkingChange};
+use devloop_roblox::{KeyReport, SystemStore, UreqTransport};
+use devloop_toolchain::checks::StepReport;
+use tauri::{Manager, State};
+
+type App<'a> = State<'a, Backend<SystemStore>>;
+type Answer<T> = Result<T, CommandError>;
 
 /// Name and version of the Rust core, for the app's About line.
 #[tauri::command]
@@ -6,10 +18,117 @@ fn core_info() -> CoreInfo {
     devloop_core::info()
 }
 
+// Commands that touch the disk, git or the network run off the main
+// thread (`async`), so the window never freezes.
+
+#[tauri::command(async)]
+fn list_projects(app: App<'_>) -> Answer<Vec<ProjectRow>> {
+    app.list_projects()
+}
+
+#[tauri::command(async)]
+fn create_project(app: App<'_>, parent: PathBuf, name: String) -> Answer<ProjectInfo> {
+    app.create_project(&parent, &name)
+}
+
+#[tauri::command(async)]
+fn add_project(app: App<'_>, path: PathBuf) -> Answer<ProjectInfo> {
+    app.add_project(&path)
+}
+
+#[tauri::command(async)]
+fn forget_project(app: App<'_>, path: PathBuf) -> Answer<bool> {
+    app.forget_project(&path)
+}
+
+#[tauri::command(async)]
+fn project_history(app: App<'_>, path: PathBuf, limit: usize) -> Answer<Vec<CommitSummary>> {
+    app.history(&path, limit)
+}
+
+#[tauri::command(async)]
+fn commit_diff(app: App<'_>, path: PathBuf, id: String) -> Answer<CommitDiff> {
+    app.commit_diff(&path, &id)
+}
+
+#[tauri::command(async)]
+fn working_changes(app: App<'_>, path: PathBuf) -> Answer<Vec<WorkingChange>> {
+    app.working_changes(&path)
+}
+
+#[tauri::command(async)]
+fn commit_changes(app: App<'_>, path: PathBuf, message: String) -> Answer<Option<CommitSummary>> {
+    app.commit_changes(&path, &message)
+}
+
+#[tauri::command(async)]
+fn revert_commit(app: App<'_>, path: PathBuf, id: String) -> Answer<CommitSummary> {
+    app.revert_commit(&path, &id)
+}
+
+#[tauri::command(async)]
+fn run_checks(app: App<'_>, path: PathBuf) -> Answer<Vec<StepReport>> {
+    app.run_checks(&path)
+}
+
+#[tauri::command(async)]
+fn key_status(app: App<'_>) -> Answer<KeyStatus> {
+    app.key_status()
+}
+
+#[tauri::command(async)]
+fn save_key(app: App<'_>, key: String) -> Answer<KeyStatus> {
+    app.save_key(&key)
+}
+
+#[tauri::command(async)]
+fn forget_key(app: App<'_>) -> Answer<KeyStatus> {
+    app.forget_key()
+}
+
+#[tauri::command(async)]
+fn check_key(app: App<'_>) -> Answer<KeyReport> {
+    app.check_key(&UreqTransport::new())
+}
+
+/// The toolchain binary ships next to the app (in development both are in
+/// `target/<profile>`).
+fn toolchain_exe() -> PathBuf {
+    let name = if cfg!(windows) {
+        "devloop-toolchain.exe"
+    } else {
+        "devloop-toolchain"
+    };
+    std::env::current_exe()
+        .map(|exe| exe.with_file_name(name))
+        .unwrap_or_else(|_| PathBuf::from(name))
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .invoke_handler(tauri::generate_handler![core_info])
+        .setup(|app| {
+            let data_dir = app.path().app_data_dir()?;
+            app.manage(Backend::new(&data_dir, SystemStore::new(), toolchain_exe()));
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            core_info,
+            list_projects,
+            create_project,
+            add_project,
+            forget_project,
+            project_history,
+            commit_diff,
+            working_changes,
+            commit_changes,
+            revert_commit,
+            run_checks,
+            key_status,
+            save_key,
+            forget_key,
+            check_key,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running the DevLoop app");
 }
