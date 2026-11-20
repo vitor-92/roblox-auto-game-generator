@@ -3,6 +3,7 @@ mod approvals;
 mod backend;
 mod launch;
 mod license;
+mod studio;
 mod supervisor;
 mod tools;
 

@@ -1,0 +1,356 @@
+//! Bridge to the creator's open Roblox Studio (F5.8, Windows only): the app
+//! starts Roblox's own `StudioMCP.exe` and speaks MCP (JSON-RPC over stdio)
+//! with it, so the agent can see the Studio state, start and stop a play test
+//! and read the output. Nothing else of Studio is exposed: no running Luau,
+//! no editing the place from here.
+
+use std::io::{BufRead, BufReader, Write};
+use std::path::PathBuf;
+use std::process::{Command, Stdio};
+use std::sync::mpsc;
+use std::time::Duration;
+
+use serde_json::{Value, json};
+
+/// Output kept for the agent (the end of Studio's console).
+const MAX_OUTPUT_CHARS: usize = 20_000;
+const CALL_TIMEOUT: Duration = Duration::from_secs(60);
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StudioError {
+    pub code: &'static str,
+    pub message: String,
+}
+
+impl StudioError {
+    fn new(code: &'static str, message: impl ToString) -> Self {
+        Self {
+            code,
+            message: message.to_string(),
+        }
+    }
+}
+
+fn request(id: u64, method: &str, params: Value) -> String {
+    json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }).to_string()
+}
+
+/// Reads lines until the answer to `id` (notifications and other messages are skipped).
+fn answer<R: BufRead>(reader: &mut R, id: u64) -> Result<Value, StudioError> {
+    let mut line = String::new();
+    loop {
+        line.clear();
+        let read = reader
+            .read_line(&mut line)
+            .map_err(|e| StudioError::new("studio_failed", e))?;
+        if read == 0 {
+            return Err(StudioError::new(
+                "studio_failed",
+                "Studio's MCP server closed",
+            ));
+        }
+        let Ok(message) = serde_json::from_str::<Value>(line.trim()) else {
+            continue;
+        };
+        if message.get("id").and_then(Value::as_u64) != Some(id) {
+            continue;
+        }
+        if let Some(error) = message.get("error") {
+            let text = error
+                .get("message")
+                .and_then(Value::as_str)
+                .unwrap_or("error");
+            return Err(StudioError::new("studio_failed", text));
+        }
+        return Ok(message.get("result").cloned().unwrap_or(Value::Null));
+    }
+}
+
+/// The text of a tool result (`content[].text` joined).
+pub fn result_text(result: &Value) -> String {
+    result
+        .get("content")
+        .and_then(Value::as_array)
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|item| item.get("text").and_then(Value::as_str))
+                .collect::<Vec<_>>()
+                .join("\n")
+        })
+        .unwrap_or_default()
+}
+
+/// One MCP session: initialize, then one `tools/call`. Generic over the
+/// streams so the protocol is tested without Studio.
+pub fn call_tool<R: BufRead, W: Write>(
+    reader: &mut R,
+    writer: &mut W,
+    tool: &str,
+    arguments: Value,
+) -> Result<Value, StudioError> {
+    let io = |e: std::io::Error| StudioError::new("studio_failed", e);
+    let init = request(
+        1,
+        "initialize",
+        json!({
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": { "name": "devloop", "version": env!("CARGO_PKG_VERSION") }
+        }),
+    );
+    writeln!(writer, "{init}").map_err(io)?;
+    writer.flush().map_err(io)?;
+    answer(reader, 1)?;
+    writeln!(
+        writer,
+        "{}",
+        json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })
+    )
+    .map_err(io)?;
+    writeln!(
+        writer,
+        "{}",
+        request(
+            2,
+            "tools/call",
+            json!({ "name": tool, "arguments": arguments })
+        )
+    )
+    .map_err(io)?;
+    writer.flush().map_err(io)?;
+    let result = answer(reader, 2)?;
+    if result.get("isError").and_then(Value::as_bool) == Some(true) {
+        return Err(StudioError::new("studio_failed", result_text(&result)));
+    }
+    Ok(result)
+}
+
+/// Roblox's `StudioMCP.exe`: the newest one under `%LOCALAPPDATA%\Roblox\Versions`.
+fn studio_mcp() -> Result<PathBuf, StudioError> {
+    if !cfg!(windows) {
+        return Err(StudioError::new(
+            "studio_unavailable",
+            "Roblox Studio only runs on Windows; use the cloud test instead",
+        ));
+    }
+    let base = std::env::var_os("LOCALAPPDATA")
+        .map(PathBuf::from)
+        .ok_or_else(|| StudioError::new("studio_unavailable", "LOCALAPPDATA is not set"))?
+        .join("Roblox")
+        .join("Versions");
+    let newest = std::fs::read_dir(&base)
+        .map_err(|_| StudioError::new("studio_unavailable", "Roblox Studio is not installed"))?
+        .flatten()
+        .map(|entry| entry.path().join("StudioMCP.exe"))
+        .filter(|exe| exe.is_file())
+        .max_by_key(|exe| exe.metadata().and_then(|m| m.modified()).ok());
+    newest.ok_or_else(|| {
+        StudioError::new(
+            "studio_unavailable",
+            "Roblox Studio's MCP server was not found; update Roblox Studio",
+        )
+    })
+}
+
+/// Starts Studio's MCP server, runs one tool and stops it.
+fn run(tool: &str, arguments: Value) -> Result<Value, StudioError> {
+    let exe = studio_mcp()?;
+    let mut child = Command::new(exe)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| StudioError::new("studio_unavailable", e))?;
+    let (Some(mut stdin), Some(stdout)) = (child.stdin.take(), child.stdout.take()) else {
+        let _ = child.kill();
+        return Err(StudioError::new("studio_failed", "no pipes to Studio"));
+    };
+    let (sender, receiver) = mpsc::channel();
+    let tool = tool.to_owned();
+    std::thread::spawn(move || {
+        let mut reader = BufReader::new(stdout);
+        let _ = sender.send(call_tool(&mut reader, &mut stdin, &tool, arguments));
+    });
+    let outcome = receiver.recv_timeout(CALL_TIMEOUT).unwrap_or_else(|_| {
+        Err(StudioError::new(
+            "studio_timeout",
+            "Studio did not answer in time",
+        ))
+    });
+    let _ = child.kill();
+    let _ = child.wait();
+    outcome
+}
+
+/// Picks the Studio window of this game: the one whose place id matches, or
+/// the only one open.
+pub fn choose_studio(list: &Value, place_id: Option<u64>) -> Option<String> {
+    let studios = list.get("studios").and_then(Value::as_array)?;
+    let matching = studios.iter().find(|s| {
+        place_id.is_some_and(|id| {
+            s.get("placeId").and_then(Value::as_u64) == Some(id)
+                || s.get("placeId").and_then(Value::as_str) == Some(id.to_string().as_str())
+        })
+    });
+    let chosen = matching.or(if studios.len() == 1 {
+        studios.first()
+    } else {
+        None
+    })?;
+    chosen.get("id").and_then(Value::as_str).map(str::to_owned)
+}
+
+fn studios(place_id: Option<u64>) -> Result<(Value, Option<String>), StudioError> {
+    let listed = run("list_roblox_studios", json!({}))?;
+    let list: Value = serde_json::from_str(&result_text(&listed)).unwrap_or(Value::Null);
+    let chosen = choose_studio(&list, place_id);
+    Ok((list, chosen))
+}
+
+fn chosen_or_error(place_id: Option<u64>) -> Result<String, StudioError> {
+    studios(place_id)?.1.ok_or_else(|| {
+        StudioError::new(
+            "studio_not_open",
+            "open this game in Roblox Studio (with the DevLoop project synced) first",
+        )
+    })
+}
+
+/// The agent's `studio_state`: which Studio windows are open and the state of this game's.
+pub fn state(place_id: Option<u64>) -> Result<Value, StudioError> {
+    let (list, chosen) = studios(place_id)?;
+    let state = match &chosen {
+        Some(id) => Some(result_text(&run(
+            "get_studio_state",
+            json!({ "studio_id": id }),
+        )?)),
+        None => None,
+    };
+    Ok(
+        json!({ "studios": list.get("studios").cloned().unwrap_or(json!([])), "chosen": chosen, "state": state }),
+    )
+}
+
+/// The agent's `studio_play`: start or stop a play test in this game's Studio.
+pub fn play(place_id: Option<u64>, start: bool) -> Result<Value, StudioError> {
+    let id = chosen_or_error(place_id)?;
+    let result = run(
+        "start_stop_play",
+        json!({ "studio_id": id, "is_start": start }),
+    )?;
+    Ok(json!({ "playing": start, "message": result_text(&result) }))
+}
+
+/// The agent's `studio_output`: the end of Studio's output log.
+pub fn output(place_id: Option<u64>) -> Result<Value, StudioError> {
+    let id = chosen_or_error(place_id)?;
+    let text = result_text(&run("get_console_output", json!({ "studio_id": id }))?);
+    let total = text.chars().count();
+    let tail: String = text
+        .chars()
+        .skip(total.saturating_sub(MAX_OUTPUT_CHARS))
+        .collect();
+    Ok(json!({ "output": tail, "truncated": total > MAX_OUTPUT_CHARS }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    #[test]
+    fn speaks_mcp_initialize_then_one_tool_call() {
+        let server = [
+            r#"{"jsonrpc":"2.0","method":"notifications/message","params":{}}"#,
+            r#"{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{}}}"#,
+            r#"{"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"line one"},{"type":"text","text":"line two"}]}}"#,
+        ]
+        .join("\n");
+        let mut reader = Cursor::new(server.into_bytes());
+        let mut sent = Vec::new();
+        let result = call_tool(
+            &mut reader,
+            &mut sent,
+            "get_console_output",
+            json!({ "studio_id": "s1" }),
+        )
+        .unwrap();
+        assert_eq!(result_text(&result), "line one\nline two");
+        let sent = String::from_utf8(sent).unwrap();
+        let lines: Vec<Value> = sent
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
+        assert_eq!(lines[0]["method"], "initialize");
+        assert_eq!(lines[1]["method"], "notifications/initialized");
+        assert_eq!(lines[2]["method"], "tools/call");
+        assert_eq!(lines[2]["params"]["name"], "get_console_output");
+        assert_eq!(lines[2]["params"]["arguments"]["studio_id"], "s1");
+    }
+
+    #[test]
+    fn tool_errors_and_closed_servers_are_errors() {
+        let failing = [
+            r#"{"jsonrpc":"2.0","id":1,"result":{}}"#,
+            r#"{"jsonrpc":"2.0","id":2,"result":{"isError":true,"content":[{"type":"text","text":"no studio"}]}}"#,
+        ]
+        .join("\n");
+        let err = call_tool(
+            &mut Cursor::new(failing.into_bytes()),
+            &mut Vec::new(),
+            "x",
+            json!({}),
+        )
+        .unwrap_err();
+        assert_eq!(err.message, "no studio");
+        let rpc = r#"{"jsonrpc":"2.0","id":1,"error":{"code":-32600,"message":"bad"}}"#;
+        assert_eq!(
+            call_tool(
+                &mut Cursor::new(rpc.as_bytes().to_vec()),
+                &mut Vec::new(),
+                "x",
+                json!({})
+            )
+            .unwrap_err()
+            .message,
+            "bad"
+        );
+        assert_eq!(
+            call_tool(
+                &mut Cursor::new(Vec::new()),
+                &mut Vec::new(),
+                "x",
+                json!({})
+            )
+            .unwrap_err()
+            .code,
+            "studio_failed"
+        );
+    }
+
+    #[test]
+    fn chooses_the_studio_of_this_game() {
+        let two = json!({ "studios": [
+            { "id": "a", "name": "Other", "placeId": 111 },
+            { "id": "b", "name": "Fish Quest", "placeId": "222" }
+        ] });
+        assert_eq!(choose_studio(&two, Some(222)).as_deref(), Some("b"));
+        assert_eq!(choose_studio(&two, Some(111)).as_deref(), Some("a"));
+        // Two open and none matches: no guess.
+        assert_eq!(choose_studio(&two, Some(999)), None);
+        let one = json!({ "studios": [{ "id": "only", "name": "Baseplate" }] });
+        assert_eq!(choose_studio(&one, Some(999)).as_deref(), Some("only"));
+        assert_eq!(choose_studio(&json!({ "studios": [] }), None), None);
+    }
+
+    /// Against Roblox's real `StudioMCP.exe` (Windows with Studio installed):
+    /// `cargo test -p devloop-app studio_live -- --ignored`.
+    #[test]
+    #[ignore = "needs Roblox Studio installed"]
+    fn studio_live_lists_open_windows() {
+        let state = state(None).unwrap();
+        assert!(state["studios"].is_array(), "{state}");
+        println!("{state}");
+    }
+}

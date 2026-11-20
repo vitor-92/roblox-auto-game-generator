@@ -17,7 +17,10 @@ export type ToolName =
   | "select_project"
   | "rollback_live"
   | "publish_place"
-  | "create_products";
+  | "create_products"
+  | "studio_state"
+  | "studio_play"
+  | "studio_output";
 
 export type ToolResult =
   | { id: string; ok: true; output: Record<string, unknown> }

@@ -126,6 +126,24 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
     input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
   },
   {
+    name: "studio_state",
+    description: "Roblox Studio on the creator's computer (Windows): which Studio windows are open and the play state of this game's. Use before testing in Studio; if it is not open, say so and rely on run_checks.",
+    strict: true,
+    input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
+  },
+  {
+    name: "studio_play",
+    description: "Start or stop a play test of this game in the creator's open Roblox Studio (the project is synced to it). Start, wait for the game to load, read studio_output, then stop.",
+    strict: true,
+    input_schema: { type: "object", properties: { action: { type: "string", enum: ["start", "stop"] } }, required: ["action"], additionalProperties: false },
+  },
+  {
+    name: "studio_output",
+    description: "The end of Roblox Studio's output log for this game (prints, warnings and errors from the last play test).",
+    strict: true,
+    input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
+  },
+  {
     name: "git_status",
     description: "Files changed since the last saved change, and the last entries of the project's history.",
     strict: true,

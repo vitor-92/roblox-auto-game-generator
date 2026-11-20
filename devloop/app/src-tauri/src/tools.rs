@@ -32,6 +32,9 @@ pub fn handle(root: &ProjectRoot, toolchain_exe: &Path, raw: &str) -> String {
         Some("run_checks") => run_checks(&id, root, toolchain_exe),
         Some("git_status") => git_status(&id, root),
         Some("git_commit") => git_commit(&id, root, &input),
+        Some(tool @ ("studio_state" | "studio_play" | "studio_output")) => {
+            studio_tool(&id, root, tool, &input)
+        }
         _ => devloop_core::tools::handle_message(root, raw),
     }
 }
@@ -56,6 +59,28 @@ fn run_checks(id: &Value, root: &ProjectRoot, toolchain_exe: &Path) -> String {
         .iter()
         .all(|s| s.outcome != devloop_toolchain::checks::Outcome::Failed);
     ok(id, json!({ "passed": passed, "steps": steps }))
+}
+
+/// Roblox Studio (F5.8): the window of this game, picked by the place id in `devloop.json`.
+fn studio_tool(id: &Value, root: &ProjectRoot, tool: &str, input: &Value) -> String {
+    let place_id = devloop_projects::ProjectSettings::load(root.path())
+        .ok()
+        .and_then(|s| s.place_id);
+    let result = match tool {
+        "studio_state" => crate::studio::state(place_id),
+        "studio_play" => match input.get("action").and_then(Value::as_str) {
+            Some("start") => crate::studio::play(place_id, true),
+            Some("stop") => crate::studio::play(place_id, false),
+            _ => {
+                return error(id, "bad_request", "action must be start or stop");
+            }
+        },
+        _ => crate::studio::output(place_id),
+    };
+    match result {
+        Ok(output) => ok(id, output),
+        Err(e) => error(id, e.code, e.message),
+    }
 }
 
 fn repo(root: &ProjectRoot) -> Result<Repo, String> {

@@ -27,8 +27,9 @@ One task per cycle. If it is too big to finish and check in this cycle, do the f
 ## 4. Check and record
 
 1. Run `run_checks`. Build errors, lint errors and failing tests must be fixed in this cycle; formatting problems too. If a check cannot pass, undo the change and record the problem as a bug in `STATE.md`.
-2. Update `STATE.md` (create it if missing): what was done today, what could not be checked outside Roblox Studio, and the next task.
-3. Do not commit: the cycle's changes are saved together when you finish.
+2. If the change affects what happens when the game runs and `studio_state` shows this game open in Roblox Studio, test it there: `studio_play` start, wait a few seconds, read `studio_output`, then `studio_play` stop. Errors in the output are bugs of this cycle. If Studio is not open, do not ask for it; `run_checks` is enough.
+3. Update `STATE.md` (create it if missing): what was done today, what could not be checked outside Roblox Studio, and the next task.
+4. Do not commit: the cycle's changes are saved together when you finish.
 
 ## Only this Roblox game
 
