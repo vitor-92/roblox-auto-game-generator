@@ -2,6 +2,7 @@
 //! only in the system vault on their machine ([`vault`]); it never goes to
 //! our server, to a file or to a log.
 
+pub mod ads;
 pub mod http;
 pub mod keycheck;
 pub mod kit;
@@ -11,6 +12,7 @@ pub mod products;
 pub mod publish;
 pub mod vault;
 
+pub use ads::{AdsConfirmation, AdsError, Campaign, CampaignDraft};
 pub use http::{Transport, UreqTransport};
 pub use keycheck::{Action, KeyReport, Problem, check_key};
 pub use kit::{CreatorHub, KitItem, PageText, QuestionAnswer, build_kit, questionnaire_from_files};

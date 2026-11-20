@@ -424,6 +424,60 @@ fn launch_images(
 }
 
 #[tauri::command(async)]
+fn ads_overview(app: App<'_>, path: PathBuf) -> Answer<serde_json::Value> {
+    app.ads_overview(&path, &UreqTransport::new())
+}
+
+#[tauri::command(async)]
+fn ads_set_ceiling(app: App<'_>, path: PathBuf, ceiling_usd: f64) -> Answer<f64> {
+    app.ads_set_ceiling(&path, ceiling_usd)
+}
+
+#[tauri::command(async)]
+#[allow(clippy::too_many_arguments)]
+fn ads_create(
+    app: App<'_>,
+    path: PathBuf,
+    name: String,
+    daily_budget_usd: f64,
+    days: u32,
+    creative_asset_ids: Vec<u64>,
+    start_time: String,
+    payment_type: String,
+) -> Answer<devloop_roblox::Campaign> {
+    app.ads_create(
+        &path,
+        &name,
+        daily_budget_usd,
+        days,
+        creative_asset_ids,
+        &start_time,
+        &payment_type,
+        &UreqTransport::new(),
+    )
+}
+
+#[tauri::command(async)]
+fn ads_set_status(
+    app: App<'_>,
+    path: PathBuf,
+    campaign_id: String,
+    active: bool,
+) -> Answer<devloop_roblox::Campaign> {
+    app.ads_set_status(&path, &campaign_id, active, &UreqTransport::new())
+}
+
+#[tauri::command(async)]
+fn ads_set_budget(
+    app: App<'_>,
+    path: PathBuf,
+    campaign_id: String,
+    daily_budget_usd: f64,
+) -> Answer<devloop_roblox::Campaign> {
+    app.ads_set_budget(&path, &campaign_id, daily_budget_usd, &UreqTransport::new())
+}
+
+#[tauri::command(async)]
 fn open_creator_hub(app: App<'_>, url: String) -> Answer<()> {
     app.open_creator_hub(&url)
 }
@@ -600,6 +654,11 @@ pub fn run() {
             launch_products_apply,
             launch_images,
             open_creator_hub,
+            ads_overview,
+            ads_set_ceiling,
+            ads_create,
+            ads_set_status,
+            ads_set_budget,
             install_update,
             wallet_topup,
             set_auto_topup,

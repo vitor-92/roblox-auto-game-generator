@@ -16,6 +16,10 @@ pub const SETTINGS_FILE: &str = "devloop.json";
 pub struct ProjectSettings {
     pub universe_id: Option<u64>,
     pub place_id: Option<u64>,
+    /// The most the creator lets an ad campaign of this game spend a day, in
+    /// US cents (F5.7). Missing means zero: no campaign can be created.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ads_daily_ceiling_cents: Option<u32>,
 }
 
 impl ProjectSettings {
@@ -52,6 +56,7 @@ mod tests {
         let set = ProjectSettings {
             universe_id: Some(10),
             place_id: Some(20),
+            ads_daily_ceiling_cents: None,
         };
         set.save(dir.path()).unwrap();
         assert_eq!(ProjectSettings::load(dir.path()).unwrap(), set);

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { core, type KitItem, type LaunchOverview, type ProductsPlan } from "../core";
 import type { MessageKey } from "../i18n";
 import { useErrorText, useLanguage } from "../language";
+import { AdsCard } from "../components/AdsCard";
 import { Badge, Button, Card, CardBody, CardHeader, PageHeader, Skeleton } from "../ui";
 
 /** Roblox's limits for the page text (what the kit warns about). */
@@ -83,6 +84,7 @@ export function Launch({ path, name }: { path: string; name: string }) {
           <ImagesCard path={path} view={view} />
           <ProductsCard path={path} view={view} onDone={load} />
           <KitCard view={view} />
+          <AdsCard path={path} />
         </>
       )}
     </div>

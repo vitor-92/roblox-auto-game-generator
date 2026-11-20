@@ -156,6 +156,8 @@ export type LaunchOverview = {
   questionnaireAnswers: number;
   kit: KitItem[];
 };
+export type AdCampaign = { id: string; name: string; status: string; delivery_status: string; daily_budget_usd: number };
+export type AdsOverview = { ceilingUsd: number; campaigns: AdCampaign[]; problem: "no_ids" | "no_key" | "forbidden" | null };
 export type ProductsPlan = { create: ProductSpec[]; reuse: { key: string; id: number }[]; token: string };
 export type LicenseStatus = {
   mode: "full" | "reader";
@@ -248,6 +250,10 @@ export const core = {
   launchProductsApply: (path: string, token: string) => invoke<{ created: number; reused: number }>("launch_products_apply", { path, token }),
   launchImages: (path: string, confirmedPlace: number) => invoke<{ icon: number | null; thumbnails: number[] }>("launch_images", { path, confirmedPlace }),
   openCreatorHub: (url: string) => invoke<void>("open_creator_hub", { url }),
+  adsOverview: (path: string) => invoke<AdsOverview>("ads_overview", { path }),
+  adsSetCeiling: (path: string, ceilingUsd: number) => invoke<number>("ads_set_ceiling", { path, ceilingUsd }),
+  adsCreate: (path: string, draft: { name: string; dailyBudgetUsd: number; days: number; creativeAssetIds: number[]; startTime: string; paymentType: string }) => invoke<AdCampaign>("ads_create", { path, ...draft }),
+  adsSetStatus: (path: string, campaignId: string, active: boolean) => invoke<AdCampaign>("ads_set_status", { path, campaignId, active }),
   checkUpdate: () => invoke<{ version: string; notes: string | null } | null>("check_update"),
   installUpdate: () => invoke<void>("install_update"),
   walletTopup: (amountUsd: number) => invoke<string>("wallet_topup", { amountUsd }),

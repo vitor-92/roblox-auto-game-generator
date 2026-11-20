@@ -512,13 +512,160 @@ impl<S: SecretStore> Backend<S> {
         Ok(ProjectSettings::load(&self.listed(path)?)?)
     }
 
+    /// Saves the Roblox ids. The ads ceiling has its own command and is kept
+    /// as it was (the Roblox card sends only the ids).
     pub fn save_project_settings(
         &self,
         path: &Path,
         settings: ProjectSettings,
     ) -> Result<ProjectSettings> {
-        settings.save(&self.listed(path)?)?;
-        Ok(settings)
+        let root = self.listed(path)?;
+        let current = ProjectSettings::load(&root)?;
+        let merged = ProjectSettings {
+            ads_daily_ceiling_cents: current.ads_daily_ceiling_cents,
+            ..settings
+        };
+        merged.save(&root)?;
+        Ok(merged)
+    }
+
+    /// Ads (F5.7): the game's daily ceiling, campaigns and whether the key can advertise it.
+    pub fn ads_overview(
+        &self,
+        path: &Path,
+        transport: &dyn Transport,
+    ) -> Result<serde_json::Value> {
+        let root = self.listed(path)?;
+        self.require_full()?;
+        let settings = ProjectSettings::load(&root)?;
+        let ceiling = f64::from(settings.ads_daily_ceiling_cents.unwrap_or(0)) / 100.0;
+        let Some(universe) = settings.universe_id else {
+            return Ok(
+                serde_json::json!({ "ceilingUsd": ceiling, "campaigns": [], "problem": "no_ids" }),
+            );
+        };
+        let Some(key) = self.vault.open_cloud_key()? else {
+            return Ok(
+                serde_json::json!({ "ceilingUsd": ceiling, "campaigns": [], "problem": "no_key" }),
+            );
+        };
+        match devloop_roblox::ads::list_campaigns(transport, &key, universe) {
+            Ok(campaigns) => Ok(
+                serde_json::json!({ "ceilingUsd": ceiling, "campaigns": campaigns, "problem": null }),
+            ),
+            Err(devloop_roblox::AdsError::Forbidden) => Ok(
+                serde_json::json!({ "ceilingUsd": ceiling, "campaigns": [], "problem": "forbidden" }),
+            ),
+            Err(e) => Err(CommandError::new("ads_failed", e)),
+        }
+    }
+
+    /// The most a campaign of this game may spend a day (the creator's choice, in dollars).
+    pub fn ads_set_ceiling(&self, path: &Path, ceiling_usd: f64) -> Result<f64> {
+        let root = self.listed(path)?;
+        if !(0.0..=10_000.0).contains(&ceiling_usd) {
+            return Err(CommandError::new(
+                "bad_ceiling",
+                "choose between 0 and 10000 dollars a day",
+            ));
+        }
+        let mut settings = ProjectSettings::load(&root)?;
+        settings.ads_daily_ceiling_cents = Some((ceiling_usd * 100.0).round() as u32);
+        settings.save(&root)?;
+        Ok(f64::from(settings.ads_daily_ceiling_cents.unwrap_or(0)) / 100.0)
+    }
+
+    fn ads_context(&self, path: &Path) -> Result<(u64, f64, devloop_roblox::OpenCloudKey)> {
+        let root = self.listed(path)?;
+        self.require_full()?;
+        let settings = ProjectSettings::load(&root)?;
+        let universe = settings
+            .universe_id
+            .ok_or_else(|| CommandError::new("no_ids", "set the experience id first"))?;
+        let key = self
+            .vault
+            .open_cloud_key()?
+            .ok_or_else(|| CommandError::new("no_key", "save an Open Cloud key first"))?;
+        Ok((
+            universe,
+            f64::from(settings.ads_daily_ceiling_cents.unwrap_or(0)) / 100.0,
+            key,
+        ))
+    }
+
+    /// Creates a campaign the creator confirmed on screen, paused, within the ceiling.
+    #[allow(clippy::too_many_arguments)]
+    pub fn ads_create(
+        &self,
+        path: &Path,
+        name: &str,
+        daily_budget_usd: f64,
+        days: u32,
+        creative_asset_ids: Vec<u64>,
+        start_time: &str,
+        payment_type: &str,
+        transport: &dyn Transport,
+    ) -> Result<devloop_roblox::Campaign> {
+        let (universe, ceiling, key) = self.ads_context(path)?;
+        if !matches!(payment_type, "ADS_CREDIT" | "CREDIT_CARD") {
+            return Err(CommandError::new(
+                "bad_campaign",
+                "pay with ad credit or card",
+            ));
+        }
+        let draft = devloop_roblox::CampaignDraft {
+            universe_id: universe,
+            name: name.trim().chars().take(100).collect(),
+            daily_budget_usd,
+            days: days.clamp(1, 365),
+            creative_asset_ids,
+            start_time: start_time.to_owned(),
+            payment_type: payment_type.to_owned(),
+        };
+        let confirmation = devloop_roblox::AdsConfirmation::confirmed_for(&draft);
+        let idempotency = format!("devloop-{}-{}", universe, now());
+        devloop_roblox::ads::create_campaign(
+            transport,
+            &key,
+            &draft,
+            &confirmation,
+            ceiling,
+            &idempotency,
+            true,
+        )
+        .map_err(|e| CommandError::new("ads_failed", e))
+    }
+
+    /// Pauses or resumes one of the game's campaigns.
+    pub fn ads_set_status(
+        &self,
+        path: &Path,
+        campaign_id: &str,
+        active: bool,
+        transport: &dyn Transport,
+    ) -> Result<devloop_roblox::Campaign> {
+        let (_, _, key) = self.ads_context(path)?;
+        devloop_roblox::ads::set_status(transport, &key, campaign_id, active)
+            .map_err(|e| CommandError::new("ads_failed", e))
+    }
+
+    /// Changes a campaign's daily budget, within the ceiling.
+    pub fn ads_set_budget(
+        &self,
+        path: &Path,
+        campaign_id: &str,
+        daily_budget_usd: f64,
+        transport: &dyn Transport,
+    ) -> Result<devloop_roblox::Campaign> {
+        let (_, ceiling, key) = self.ads_context(path)?;
+        devloop_roblox::ads::set_daily_budget(
+            transport,
+            &key,
+            campaign_id,
+            daily_budget_usd,
+            ceiling,
+        )
+        .map_err(|e| CommandError::new("ads_failed", e))
     }
 
     /// Builds the place and publishes it. A live version needs
@@ -1831,7 +1978,12 @@ mod tests {
         {
             app.set_license(state);
             assert_eq!(blocked(&app), "reader_mode");
-            for tool in ["publish_place", "create_products", "rollback_live", "cloud_test"] {
+            for tool in [
+                "publish_place",
+                "create_products",
+                "rollback_live",
+                "cloud_test",
+            ] {
                 let call = serde_json::json!({ "id": format!("c{n}-{tool}"), "tool": tool, "input": { "live": false } })
                     .to_string();
                 let reply = app.answer_tool_call_with(&call, &net, Duration::ZERO, &|_| {});
@@ -1848,6 +2000,54 @@ mod tests {
         // With the agent, publish goes on to its own checks.
         app.set_license(Some(license(&["agent"], u64::MAX)));
         assert_eq!(blocked(&app), "no_ids");
+    }
+
+    #[test]
+    fn ads_ceiling_is_kept_and_nothing_is_created_without_a_key() {
+        let dir = TempDir::new().unwrap();
+        let app = backend(&dir);
+        let project = app.create_project(dir.path(), "Ads Game").unwrap().path;
+        assert_eq!(app.ads_set_ceiling(&project, 12.345).unwrap(), 12.35);
+        assert!(app.ads_set_ceiling(&project, -1.0).is_err());
+        // Saving the ids from the Roblox card keeps the ceiling.
+        app.save_project_settings(
+            &project,
+            ProjectSettings {
+                universe_id: Some(111),
+                place_id: Some(222),
+                ads_daily_ceiling_cents: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(
+            ProjectSettings::load(&project)
+                .unwrap()
+                .ads_daily_ceiling_cents,
+            Some(1235)
+        );
+        let net = OneAnswer(500, "{}", std::cell::RefCell::new(Vec::new()));
+        let refused = app
+            .ads_create(
+                &project,
+                "Launch",
+                5.0,
+                7,
+                vec![1],
+                "2026-12-01T00:00:00Z",
+                "ADS_CREDIT",
+                &net,
+            )
+            .unwrap_err();
+        assert_eq!(refused.code, "no_key");
+        assert!(net.2.borrow().is_empty());
+        // Reader mode: no ads at all.
+        app.set_license(None);
+        assert_eq!(
+            app.ads_set_status(&project, "c-1", false, &net)
+                .unwrap_err()
+                .code,
+            "reader_mode"
+        );
     }
 
     #[test]
@@ -1992,6 +2192,7 @@ mod tests {
         let ids = ProjectSettings {
             universe_id: Some(111),
             place_id: Some(222),
+            ads_daily_ceiling_cents: None,
         };
         assert_eq!(app.save_project_settings(&made.path, ids).unwrap(), ids);
         assert_eq!(app.project_settings(&made.path).unwrap(), ids);
@@ -2075,6 +2276,7 @@ mod tests {
             ProjectSettings {
                 universe_id: Some(111),
                 place_id: Some(222),
+                ads_daily_ceiling_cents: None,
             },
         )
         .unwrap();
@@ -2239,6 +2441,7 @@ mod tests {
             ProjectSettings {
                 universe_id: Some(111),
                 place_id: Some(222),
+                ads_daily_ceiling_cents: None,
             },
         )
         .unwrap();
