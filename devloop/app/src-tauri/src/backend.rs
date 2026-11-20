@@ -420,3 +420,45 @@ mod tests {
         );
     }
 }
+
+/// Fills a data folder with a demo project for screenshots of the app:
+/// `DEVLOOP_DEMO_DATA_DIR=<app data> DEVLOOP_DEMO_PARENT=<folder> cargo test -p devloop-app seed_demo -- --ignored`
+#[cfg(test)]
+mod demo {
+    use std::fs;
+
+    use devloop_roblox::MemoryStore;
+
+    use super::*;
+
+    #[test]
+    #[ignore = "writes into the folders named by DEVLOOP_DEMO_DATA_DIR and DEVLOOP_DEMO_PARENT"]
+    fn seed_demo() {
+        let (Ok(data), Ok(parent)) = (
+            std::env::var("DEVLOOP_DEMO_DATA_DIR"),
+            std::env::var("DEVLOOP_DEMO_PARENT"),
+        ) else {
+            return;
+        };
+        let app = Backend::new(Path::new(&data), MemoryStore::default(), PathBuf::new());
+        let made = app
+            .create_project(Path::new(&parent), "Fish Quest")
+            .unwrap();
+        let config = made.path.join("src/shared/Config.luau");
+        fs::write(
+            &config,
+            "local Config = {}\n\nConfig.reelSpeed = 2\nConfig.maxFish = 5\n\nreturn Config\n",
+        )
+        .unwrap();
+        app.commit_changes(&made.path, "Cycle 1: faster reeling")
+            .unwrap();
+        fs::write(made.path.join("src/server/Fishing.server.luau"), "local Config = require(game.ReplicatedStorage.Shared.Config)\nprint(\"fishing ready\", Config.maxFish)\n").unwrap();
+        app.commit_changes(&made.path, "Cycle 2: fishing server script")
+            .unwrap();
+        fs::write(
+            &config,
+            "local Config = {}\n\nConfig.reelSpeed = 3\nConfig.maxFish = 5\n\nreturn Config\n",
+        )
+        .unwrap();
+    }
+}

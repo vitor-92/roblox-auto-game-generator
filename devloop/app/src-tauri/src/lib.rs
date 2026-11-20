@@ -107,6 +107,8 @@ fn toolchain_exe() -> PathBuf {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        // Folder picker only: the capability allows "dialog:allow-open" and nothing else.
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             app.manage(Backend::new(&data_dir, SystemStore::new(), toolchain_exe()));

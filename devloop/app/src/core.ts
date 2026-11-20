@@ -1,0 +1,85 @@
+// Typed calls to the Rust core (app/src-tauri/src/lib.rs). The core owns
+// files, git, the vault and Roblox; this file only names the commands.
+import { invoke } from "@tauri-apps/api/core";
+import { isMessageKey, type MessageKey } from "./i18n";
+
+export type CommitSummary = {
+  id: string;
+  short_id: string;
+  summary: string;
+  message: string;
+  author: string;
+  time: number;
+  parents: number;
+};
+
+export type ChangeKind = "added" | "modified" | "deleted" | "renamed";
+
+export type ProjectRow = {
+  name: string;
+  path: string;
+  exists: boolean;
+  last_commit: CommitSummary | null;
+  uncommitted: number;
+};
+
+export type ProjectInfo = { name: string; path: string; last_commit: CommitSummary | null; uncommitted: number };
+export type WorkingChange = { path: string; kind: ChangeKind };
+
+export type FileChange = {
+  path: string;
+  old_path: string | null;
+  kind: ChangeKind;
+  additions: number;
+  deletions: number;
+  binary: boolean;
+  patch: string;
+  truncated: boolean;
+};
+
+export type CommitDiff = { commit: CommitSummary; files: FileChange[] };
+
+export type StepKind = "build" | "format" | "lint" | "test";
+export type Outcome = "passed" | "failed" | "skipped";
+export type Diagnostic = { severity: "error" | "warning"; file: string | null; line: number | null; message: string };
+export type StepReport = { kind: StepKind; outcome: Outcome; millis: number; summary: string; diagnostics: Diagnostic[]; output: string };
+
+export type KeyStatus = { saved: boolean; hint: string | null };
+export type KeyAction = "publish_place" | "developer_products" | "game_page_images";
+export type KeyProblem =
+  | { code: "rejected" | "disabled" | "expired" }
+  | { code: "missing"; action: KeyAction; scope: string; operations: string[]; message: string };
+export type KeyReport = { name: string | null; expiration_time: string | null; problems: KeyProblem[] };
+
+/** An error from the core: `{code, message}`, or anything else thrown. */
+export type CoreError = { code: string; message: string };
+
+export function asCoreError(reason: unknown): CoreError {
+  if (reason && typeof reason === "object" && "code" in reason && "message" in reason) {
+    return { code: String(reason.code), message: String(reason.message) };
+  }
+  return { code: "unknown", message: reason instanceof Error ? reason.message : String(reason) };
+}
+
+/** The message key for an error code, `error.unknown` when there is none. */
+export function errorKey(error: CoreError): MessageKey {
+  const key = `error.${error.code}`;
+  return isMessageKey(key) ? key : "error.unknown";
+}
+
+export const core = {
+  listProjects: () => invoke<ProjectRow[]>("list_projects"),
+  createProject: (parent: string, name: string) => invoke<ProjectInfo>("create_project", { parent, name }),
+  addProject: (path: string) => invoke<ProjectInfo>("add_project", { path }),
+  forgetProject: (path: string) => invoke<boolean>("forget_project", { path }),
+  history: (path: string, limit = 100) => invoke<CommitSummary[]>("project_history", { path, limit }),
+  commitDiff: (path: string, id: string) => invoke<CommitDiff>("commit_diff", { path, id }),
+  workingChanges: (path: string) => invoke<WorkingChange[]>("working_changes", { path }),
+  commitChanges: (path: string, message: string) => invoke<CommitSummary | null>("commit_changes", { path, message }),
+  revertCommit: (path: string, id: string) => invoke<CommitSummary>("revert_commit", { path, id }),
+  runChecks: (path: string) => invoke<StepReport[]>("run_checks", { path }),
+  keyStatus: () => invoke<KeyStatus>("key_status"),
+  saveKey: (key: string) => invoke<KeyStatus>("save_key", { key }),
+  forgetKey: () => invoke<KeyStatus>("forget_key"),
+  checkKey: () => invoke<KeyReport>("check_key"),
+};

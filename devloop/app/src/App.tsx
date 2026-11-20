@@ -1,20 +1,21 @@
-import { AlertTriangle } from "lucide-react";
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import type { PortfolioOverview } from "./types";
-import { api } from "./api";
+import { useCallback, useEffect, useState } from "react";
+import { core, type ProjectRow } from "./core";
 import { Shell, type Route } from "./layout/Shell";
-import { Ideas } from "./pages/Ideas";
-import { Overview } from "./pages/Overview";
-import { Card, EmptyState, Skeleton } from "./ui";
+import { KeySettings } from "./pages/KeySettings";
+import { Project } from "./pages/Project";
+import { Projects } from "./pages/Projects";
 
-// Charts are heavy; load the game page only when it is opened.
-const GameDetail = lazy(() => import("./pages/GameDetail").then((module) => ({ default: module.GameDetail })));
-
-function parseRoute(hash: string): Route {
-  const game = /^#\/game\/([\w-]+)/.exec(hash);
-  if (game) return { page: "game", slot: game[1] };
-  if (hash.startsWith("#/ideas")) return { page: "ideas" };
-  return { page: "overview" };
+export function parseRoute(hash: string): Route {
+  const project = /^#\/project\/(.+)$/.exec(hash);
+  if (project) {
+    try {
+      return { page: "project", path: decodeURIComponent(project[1]) };
+    } catch {
+      return { page: "projects" };
+    }
+  }
+  if (hash.startsWith("#/key")) return { page: "key" };
+  return { page: "projects" };
 }
 
 function useRoute(): Route {
@@ -32,64 +33,29 @@ function useRoute(): Route {
 
 export function App() {
   const route = useRoute();
-  const [data, setData] = useState<PortfolioOverview | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [version, setVersion] = useState(0);
+  const [projects, setProjects] = useState<ProjectRow[] | null>(null);
 
-  const load = useCallback(async (fresh: boolean) => {
-    setLoading(true);
-    setError(null);
-    try {
-      if (fresh) await api.refresh();
-      setData(await api.portfolio());
-      setVersion((value) => value + 1);
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      setLoading(false);
-    }
+  // The sidebar list; pages refresh it after creating, adding or removing.
+  const refresh = useCallback(() => {
+    core.listProjects().then(setProjects, () => setProjects(null));
   }, []);
 
   useEffect(() => {
-    void load(false);
-  }, [load]);
+    refresh();
+  }, [refresh, route]);
 
   let page;
-  if (error && !data) {
-    page = (
-      <Card>
-        <EmptyState icon={AlertTriangle} title="Dados indisponíveis">
-          {error}
-        </EmptyState>
-      </Card>
-    );
-  } else if (route.page === "game") {
-    page = (
-      <Suspense fallback={<Skeleton className="h-96" />}>
-        <GameDetail key={`${route.slot}-${version}`} slot={route.slot} />
-      </Suspense>
-    );
-  } else if (route.page === "ideas") {
-    page = <Ideas key={version} />;
-  } else if (data) {
-    page = <Overview data={data} />;
+  if (route.page === "key") {
+    page = <KeySettings />;
+  } else if (route.page === "project") {
+    const row = projects?.find((p) => p.path === route.path);
+    page = <Project key={route.path} path={route.path} name={row?.name ?? route.path.split(/[\\/]/).pop() ?? route.path} />;
   } else {
-    page = (
-      <div className="space-y-6">
-        <Skeleton className="h-10 w-56" />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => (
-            <Skeleton key={i} className="h-28" />
-          ))}
-        </div>
-        <Skeleton className="h-48" />
-      </div>
-    );
+    page = <Projects onChanged={refresh} />;
   }
 
   return (
-    <Shell route={route} data={data} loading={loading} onRefresh={() => void load(true)}>
+    <Shell route={route} projects={projects}>
       {page}
     </Shell>
   );
