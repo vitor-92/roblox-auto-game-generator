@@ -141,6 +141,10 @@ const en = {
   "error.signed_out": "Sign in first.",
   "error.offline": "Could not reach DevLoop's server: {message}",
   "error.server": "DevLoop's server had a problem. Try again in a minute.",
+  "bridge.signed_out": "Not signed in",
+  "bridge.connecting": "Connecting…",
+  "bridge.connected": "Connected to DevLoop",
+  "bridge.retrying": "Reconnecting in {seconds} s",
   "error.unknown": "Something went wrong: {message}",
 } as const;
 
@@ -282,6 +286,10 @@ const es: Dictionary = {
   "error.signed_out": "Inicia sesión primero.",
   "error.offline": "No se pudo conectar con el servidor de DevLoop: {message}",
   "error.server": "El servidor de DevLoop tuvo un problema. Inténtalo en un minuto.",
+  "bridge.signed_out": "Sin iniciar sesión",
+  "bridge.connecting": "Conectando…",
+  "bridge.connected": "Conectado a DevLoop",
+  "bridge.retrying": "Reconectando en {seconds} s",
   "error.unknown": "Algo salió mal: {message}",
 };
 
@@ -420,6 +428,10 @@ const pt: Dictionary = {
   "error.signed_out": "Entre primeiro.",
   "error.offline": "Não foi possível falar com o servidor do DevLoop: {message}",
   "error.server": "O servidor do DevLoop teve um problema. Tente em um minuto.",
+  "bridge.signed_out": "Não conectado à conta",
+  "bridge.connecting": "Conectando…",
+  "bridge.connected": "Conectado ao DevLoop",
+  "bridge.retrying": "Reconectando em {seconds} s",
   "error.unknown": "Algo deu errado: {message}",
 };
 
@@ -558,6 +570,10 @@ const zh: Dictionary = {
   "error.signed_out": "请先登录。",
   "error.offline": "无法连接 DevLoop 服务器：{message}",
   "error.server": "DevLoop 服务器出现问题。请一分钟后再试。",
+  "bridge.signed_out": "未登录",
+  "bridge.connecting": "连接中…",
+  "bridge.connected": "已连接 DevLoop",
+  "bridge.retrying": "{seconds} 秒后重新连接",
   "error.unknown": "出错了：{message}",
 };
 

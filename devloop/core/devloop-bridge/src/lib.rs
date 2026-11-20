@@ -35,6 +35,16 @@ pub fn retry_delay(attempt: u32) -> Duration {
 pub fn serve_with(
     url: &str,
     token: Option<&str>,
+    handler: impl FnMut(&str) -> String,
+) -> Result<usize, BridgeError> {
+    serve_with_events(url, token, || {}, handler)
+}
+
+/// Like [`serve_with`], calling `on_open` once the WebSocket is open.
+pub fn serve_with_events(
+    url: &str,
+    token: Option<&str>,
+    on_open: impl FnOnce(),
     mut handler: impl FnMut(&str) -> String,
 ) -> Result<usize, BridgeError> {
     ensure_crypto_provider();
@@ -59,6 +69,7 @@ pub fn serve_with(
         _ => Ok(()),
     }
     .map_err(tungstenite::Error::Io)?;
+    on_open();
 
     let mut answered = 0;
     loop {

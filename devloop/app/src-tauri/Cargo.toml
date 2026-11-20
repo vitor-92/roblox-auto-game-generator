@@ -19,6 +19,7 @@ devloop-core.workspace = true
 devloop-projects.workspace = true
 devloop-roblox.workspace = true
 devloop-toolchain.workspace = true
+devloop-bridge = { path = "../../core/devloop-bridge" }
 tauri = { version = "2", features = [] }
 serde.workspace = true
 serde_json.workspace = true

@@ -371,6 +371,17 @@ impl<S: SecretStore> Backend<S> {
             .verify(transport, &self.vault, email, code, device_name)
     }
 
+    /// The access token for the bridge; `fresh` renews it first.
+    pub fn bridge_token(&self, transport: &dyn Transport, fresh: bool) -> Result<Option<String>> {
+        if fresh {
+            self.account.forget_access();
+        }
+        Ok(self
+            .account
+            .access_token(transport, &self.vault)?
+            .map(|t| t.as_str().to_owned()))
+    }
+
     pub fn sign_out(&self, transport: &dyn Transport) -> Result<crate::account::AccountStatus> {
         self.account.sign_out(transport, &self.vault)
     }

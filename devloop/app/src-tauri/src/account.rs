@@ -301,6 +301,13 @@ impl Account {
         self.status(transport, vault)
     }
 
+    /// Drops the access token kept in memory, so the next one is renewed.
+    pub fn forget_access(&self) {
+        if let Ok(mut access) = self.access.lock() {
+            *access = None;
+        }
+    }
+
     /// Signs this computer out on the server (if reachable) and forgets the session.
     pub fn sign_out<S: SecretStore>(
         &self,

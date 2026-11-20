@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import clsx from "clsx";
 import { FolderGit2, Gamepad2, KeyRound, Menu, Moon, Orbit, Sun, UserRound, X, type LucideIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import type { ProjectRow } from "../core";
+import { core, type BridgeState, type ProjectRow } from "../core";
 import { LANGUAGE_NAMES, LANGUAGES, type Language } from "../i18n";
 import { useLanguage } from "../language";
 import { projectHref } from "../pages/Projects";
@@ -21,6 +21,22 @@ function useCoreVersion(): string | null {
       .catch(() => setVersion(null));
   }, []);
   return version;
+}
+
+/** Connection to DevLoop's server, polled every 3 s. */
+function useBridgeState(): BridgeState | null {
+  const [state, setState] = useState<BridgeState | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const poll = () => core.bridgeStatus().then((s) => alive && setState(s), () => alive && setState(null));
+    void poll();
+    const timer = setInterval(poll, 3000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, []);
+  return state;
 }
 
 type Theme = "light" | "dark";
@@ -63,6 +79,7 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
   const { t, language, setLanguage } = useLanguage();
   const [theme, toggleTheme] = useTheme();
   const coreVersion = useCoreVersion();
+  const bridge = useBridgeState();
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
 
@@ -102,6 +119,12 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
         )}
       </nav>
       <div className="space-y-2 border-t border-zinc-200 p-3 dark:border-zinc-800">
+        {bridge && (
+          <a href="#/account" className="focus-ring flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm text-zinc-600 dark:text-zinc-400">
+            <Dot tone={bridge.state === "connected" ? "green" : bridge.state === "signed_out" ? "neutral" : "amber"} />
+            {bridge.state === "retrying" ? t("bridge.retrying", { seconds: bridge.wait_seconds }) : t(`bridge.${bridge.state}`)}
+          </a>
+        )}
         <label className="flex items-center justify-between gap-2 px-2.5 text-sm text-zinc-600 dark:text-zinc-400">
           {t("app.language")}
           <select className="input py-1" value={language} onChange={(e) => setLanguage(e.target.value as Language)}>

@@ -50,6 +50,12 @@ export type Published = { version_number: number; live: boolean; attempts: numbe
 export type Device = { id: string; name: string; createdAt: string; lastSeenAt: string };
 export type AccountStatus = { signedIn: boolean; email: string | null; deviceId: string | null; devices: Device[] };
 
+export type BridgeState =
+  | { state: "signed_out" }
+  | { state: "connecting" }
+  | { state: "connected"; since: number }
+  | { state: "retrying"; attempt: number; wait_seconds: number; reason: string };
+
 export type KeyStatus = { saved: boolean; hint: string | null };
 export type KeyAction = "publish_place" | "developer_products" | "game_page_images";
 export type KeyProblem =
@@ -87,6 +93,7 @@ export const core = {
   projectSettings: (path: string) => invoke<ProjectSettings>("project_settings", { path }),
   saveProjectSettings: (path: string, settings: ProjectSettings) => invoke<ProjectSettings>("save_project_settings", { path, settings }),
   publish: (path: string, live: boolean, confirmedPlace: number | null) => invoke<Published>("publish", { path, live, confirmedPlace }),
+  bridgeStatus: () => invoke<BridgeState>("bridge_status"),
   accountStatus: () => invoke<AccountStatus>("account_status"),
   signInStart: (email: string) => invoke<void>("sign_in_start", { email }),
   signInVerify: (email: string, code: string, deviceName: string) => invoke<AccountStatus>("sign_in_verify", { email, code, deviceName }),

@@ -80,7 +80,7 @@ export function Account() {
                 <label className="block">
                   <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t("account.code")}</span>
                   <input
-                    className="input mt-1 w-40 font-mono tracking-widest"
+                    className="input mt-1 block w-40 font-mono tracking-widest"
                     inputMode="numeric"
                     autoComplete="one-time-code"
                     maxLength={6}

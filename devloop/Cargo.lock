@@ -1447,6 +1447,7 @@ dependencies = [
 name = "devloop-app"
 version = "0.1.0"
 dependencies = [
+ "devloop-bridge",
  "devloop-core",
  "devloop-projects",
  "devloop-roblox",

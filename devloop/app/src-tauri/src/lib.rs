@@ -1,5 +1,6 @@
 mod account;
 mod backend;
+mod supervisor;
 
 use std::path::PathBuf;
 
@@ -8,7 +9,12 @@ use devloop_core::CoreInfo;
 use devloop_projects::{CommitDiff, CommitSummary, ProjectInfo, ProjectSettings, WorkingChange};
 use devloop_roblox::{KeyReport, Published, SystemStore, UreqTransport};
 use devloop_toolchain::checks::StepReport;
-use tauri::{Manager, State};
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use supervisor::{BridgeState, Link, SharedState};
+use tauri::{AppHandle, Manager, State};
 
 type App<'a> = State<'a, Backend<SystemStore>>;
 type Answer<T> = Result<T, CommandError>;
@@ -134,6 +140,41 @@ fn remove_device(app: App<'_>, device_id: String) -> Answer<account::AccountStat
     app.remove_device(&UreqTransport::new(), &device_id)
 }
 
+/// The real link: tokens from the account, the bridge from devloop-bridge.
+struct AppLink {
+    handle: AppHandle,
+}
+
+impl Link for AppLink {
+    fn token(&mut self, fresh: bool) -> Result<Option<String>, String> {
+        let app = self.handle.state::<Backend<SystemStore>>();
+        app.bridge_token(&UreqTransport::new(), fresh)
+            .map_err(|e| e.message)
+    }
+
+    fn serve(
+        &mut self,
+        token: &str,
+        on_open: &mut dyn FnMut(),
+    ) -> Result<(), devloop_bridge::BridgeError> {
+        let url = supervisor::bridge_url(&account::server_url());
+        devloop_bridge::serve_with_events(&url, Some(token), on_open, supervisor::no_project_reply)
+            .map(|_| ())
+    }
+
+    fn sleep(&mut self, duration: Duration) {
+        std::thread::sleep(duration);
+    }
+}
+
+#[tauri::command]
+fn bridge_status(state: State<'_, SharedState>) -> BridgeState {
+    state
+        .lock()
+        .map(|s| s.clone())
+        .unwrap_or(BridgeState::SignedOut)
+}
+
 #[tauri::command(async)]
 fn key_status(app: App<'_>) -> Answer<KeyStatus> {
     app.key_status()
@@ -175,6 +216,16 @@ pub fn run() {
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             app.manage(Backend::new(&data_dir, SystemStore::new(), toolchain_exe()));
+            let state: SharedState = Arc::new(Mutex::new(BridgeState::SignedOut));
+            app.manage(state.clone());
+            let mut link = AppLink {
+                handle: app.handle().clone(),
+            };
+            std::thread::Builder::new()
+                .name("bridge".into())
+                .spawn(move || {
+                    supervisor::run(&mut link, &state, &AtomicBool::new(false));
+                })?;
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -193,6 +244,7 @@ pub fn run() {
             save_project_settings,
             publish,
             account_status,
+            bridge_status,
             sign_in_start,
             sign_in_verify,
             sign_out,
