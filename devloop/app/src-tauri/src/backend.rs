@@ -794,6 +794,56 @@ impl<S: SecretStore> Backend<S> {
         )
     }
 
+    /// Starts cycles in a row on a registered project (the server stops them
+    /// at the creator's limits).
+    pub fn autonomy_start(
+        &self,
+        transport: &dyn Transport,
+        path: &Path,
+        max_cycles: u32,
+    ) -> Result<serde_json::Value> {
+        let registry = self.registry()?;
+        let entry = registry
+            .entries()
+            .iter()
+            .find(|e| e.path == path)
+            .ok_or_else(|| CommandError::new("not_listed", "open this project in DevLoop first"))?;
+        self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Post,
+            "/autonomy",
+            Some(serde_json::json!({
+                "projectId": Self::project_id(&entry.path),
+                "projectName": entry.name,
+                "maxCycles": max_cycles,
+            })),
+        )
+    }
+
+    pub fn autonomy_runs(&self, transport: &dyn Transport) -> Result<serde_json::Value> {
+        self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Get,
+            "/autonomy",
+            None,
+        )
+    }
+
+    pub fn autonomy_stop(&self, transport: &dyn Transport, id: &str) -> Result<serde_json::Value> {
+        if !(id.len() == 36 && id.chars().all(|c| c.is_ascii_hexdigit() || c == '-')) {
+            return Err(CommandError::new("not_found", "no such run"));
+        }
+        self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Post,
+            &format!("/autonomy/{id}/stop"),
+            None,
+        )
+    }
+
     pub fn delete_schedule(
         &self,
         transport: &dyn Transport,

@@ -224,6 +224,21 @@ fn save_schedule(
 }
 
 #[tauri::command(async)]
+fn autonomy_start(app: App<'_>, path: PathBuf, max_cycles: u32) -> Answer<serde_json::Value> {
+    app.autonomy_start(&UreqTransport::new(), &path, max_cycles)
+}
+
+#[tauri::command(async)]
+fn autonomy_runs(app: App<'_>) -> Answer<serde_json::Value> {
+    app.autonomy_runs(&UreqTransport::new())
+}
+
+#[tauri::command(async)]
+fn autonomy_stop(app: App<'_>, id: String) -> Answer<serde_json::Value> {
+    app.autonomy_stop(&UreqTransport::new(), &id)
+}
+
+#[tauri::command(async)]
 fn delete_schedule(app: App<'_>, id: String) -> Answer<serde_json::Value> {
     app.delete_schedule(&UreqTransport::new(), &id)
 }
@@ -404,6 +419,9 @@ pub fn run() {
             schedules,
             save_schedule,
             delete_schedule,
+            autonomy_start,
+            autonomy_runs,
+            autonomy_stop,
             set_tray_labels,
             sign_in_start,
             sign_in_verify,

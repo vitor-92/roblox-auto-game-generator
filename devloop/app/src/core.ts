@@ -86,6 +86,18 @@ export type ScheduleRow = {
 };
 export type ScheduleInput = { kind: ScheduleKind; hour: number; minute: number; weekday: number | null; timezone: string; enabled: boolean };
 
+export type AutonomyCycle = { seq: number; sessionId: string | null; outcome: string | null; summary: string; costUsd: number; commit: { id: string; shortId: string; summary: string } | null };
+export type AutonomyRun = {
+  id: string;
+  projectId: string;
+  projectName: string;
+  maxCycles: number;
+  status: "running" | "done" | "stopped";
+  stopReason: string | null;
+  createdAt: string;
+  cycles: AutonomyCycle[];
+};
+
 export type SpendLimits = { sessionUsd: number; dailyUsd: number; monthlyUsd: number };
 export type UsageSummary = { limits: SpendLimits; todayUsd: number; monthUsd: number; ranges: Record<keyof SpendLimits, [number, number]> };
 
@@ -157,6 +169,9 @@ export const core = {
   saveSchedule: (path: string, schedule: ScheduleInput) => invoke<{ id: string }>("save_schedule", { path, schedule }),
   deleteSchedule: (id: string) => invoke<unknown>("delete_schedule", { id }),
   setTrayLabels: (open: string, quit: string) => invoke<void>("set_tray_labels", { open, quit }),
+  autonomyStart: (path: string, maxCycles: number) => invoke<{ id: string }>("autonomy_start", { path, maxCycles }),
+  autonomyRuns: () => invoke<{ runs: AutonomyRun[] }>("autonomy_runs"),
+  autonomyStop: (id: string) => invoke<unknown>("autonomy_stop", { id }),
   setAgentProject: (path: string) => invoke<string>("set_agent_project", { path }),
   accountStatus: () => invoke<AccountStatus>("account_status"),
   signInStart: (email: string) => invoke<void>("sign_in_start", { email }),
