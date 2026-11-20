@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["core/devloop-core", "core/devloop-toolchain", "core/devloop-bridge", "core/devloop-projects", "app/src-tauri"]
+members = ["core/devloop-core", "core/devloop-toolchain", "core/devloop-bridge", "core/devloop-projects", "core/devloop-roblox", "app/src-tauri"]
 
 [workspace.package]
 version = "0.1.0"

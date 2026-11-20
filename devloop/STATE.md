@@ -32,7 +32,7 @@ Fase 1, núcleo Rust (desde 2026-11-20; fase 0 completa). Fase 0.5 (V1 a V3) and
 ### Fase 1 — núcleo Rust (8 a 12 ciclos)
 
 - [x] F1.1 Projetos: criar, abrir e listar projetos de jogo numa pasta do usuário; git local embutido (iniciar, commit, histórico, diferenças, reverter um commit). Feito em 2026-11-20: crate `core/devloop-projects`. Conferido: 7 testes de integração e 3 unitários (criar a partir do modelo com primeiro commit; nome inválido, pasta existente e pai inexistente; commit de arquivo novo, mudado e apagado, sem commit vazio e sem os `.rbxl` ignorados; histórico; diferenças com contagem de linhas, texto do patch e renomeação; ids ruins recusados; reverter um ciclo mantendo o seguinte; recusa com pasta suja; conflito desfeito sem mudar nada; primeiro commit não se reverte; abrir projeto sem git cria o repositório; projeto dentro de outro repositório recusado sem criar nada; lista de projetos ida e volta, arquivo inválido e versão futura) e o modelo novo construído pelo rojo embutido (teste no `devloop-toolchain`). Não conferido: build do libgit2 no Linux, repositórios grandes (desempenho do histórico e do status) e as telas (F1.9).
-- [ ] F1.2 Cofre: guardar e ler a chave Open Cloud no cofre do sistema (Credential Manager, Secret Service); nunca em arquivo ou log.
+- [x] F1.2 Cofre: guardar e ler a chave Open Cloud no cofre do sistema (Credential Manager, Secret Service); nunca em arquivo ou log. Feito em 2026-11-20: crate `core/devloop-roblox`, módulo `vault`. Conferido: 4 testes (formato da chave aceito e recusado; a chave não aparece no `Debug` nem dentro de `Option`; salvar, ler, trocar e esquecer; erro do cofre não carrega o conteúdo lido) e, rodado à mão com `--ignored`, o teste no Credential Manager do Windows de verdade com um serviço descartável: gravou, outra instância leu, apagou, nada sobrou. Não conferido: Secret Service no Linux (o contêiner não tem cofre; testar numa máquina Linux com GNOME ou KDE) e Keychain no macOS (fora do escopo, seção 3).
 - [ ] F1.3 Checagem da chave: testar os escopos necessários e dizer o que falta, em linguagem simples.
 - [ ] F1.4 Publicar lugar (versão salva e ao vivo, com confirmação) — porta de `scripts/publish.ps1`.
 - [ ] F1.5 Produtos de desenvolvedor — porta de `scripts/create-products.ps1`.
@@ -99,6 +99,11 @@ Fase 1, núcleo Rust (desde 2026-11-20; fase 0 completa). Fase 0.5 (V1 a V3) and
   - Repositórios criados pelo app fixam `core.autocrlf=false` e `core.eol=lf` na configuração local: com o `core.autocrlf=true` global do usuário, o libgit2 trocava LF por CRLF ao reverter (achado pelo teste). Repositórios que já existiam não são mexidos.
   - Reverter só com a pasta limpa; conflito volta tudo ao estado anterior (`reset --hard` no HEAD e limpeza do estado) e devolve os arquivos em conflito. Commit de merge e o primeiro commit não se revertem. O autor do commit é a identidade git do criador, se houver; senão "DevLoop".
   - Diferenças por arquivo cortadas em 64 KB (`MAX_PATCH_BYTES`), com aviso de corte; binários só com o tipo de mudança.
+- 2026-11-20, cofre (F1.2):
+  - `keyring` 3.6 sem os recursos padrão, com `windows-native`, `apple-native` e Secret Service pelo `zbus` (`async-secret-service`, `async-io`, `crypto-rust`): tudo Rust no Linux, sem `libdbus` para compilar. A versão 4 (keyring-core) mudou a API; trocar só se a 3 der problema.
+  - Entrada `DevLoop` / `roblox-open-cloud-key`. A chave anda num `OpenCloudKey` (`Zeroizing<String>`, sem `Display` nem `Serialize`, `Debug` escondido, `hint()` com os 4 últimos caracteres para a tela). Formato aceito: 20 a 4096 caracteres ASCII visíveis, sem espaço; se funciona é a F1.3.
+  - Erros do `keyring` são traduzidos sem o conteúdo (o `BadEncoding` traz os bytes lidos e seria vazamento).
+  - Uma chave por instalação por enquanto; chave por projeto só se aparecer criador com várias contas.
 - 2026-11-20, disco: a pasta `target` com debug completo de rojo, lune e tauri chegou a 13,5 GB e encheu o C:. O perfil `dev` agora usa `debug = "line-tables-only"` nos nossos crates e nenhuma informação de debug nas dependências: a mesma build ficou com 3 GB.
 
 ## Bugs

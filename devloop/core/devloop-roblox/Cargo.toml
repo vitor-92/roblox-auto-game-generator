@@ -1,0 +1,23 @@
+[package]
+name = "devloop-roblox"
+description = "DevLoop Roblox side: the creator's Open Cloud key in the system vault and Open Cloud actions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+zeroize = "1"
+# System vault: Credential Manager on Windows, Keychain on macOS, Secret
+# Service over zbus (pure Rust, no libdbus) on Linux.
+keyring = { version = "3.6", default-features = false, features = [
+    "windows-native",
+    "apple-native",
+    "async-secret-service",
+    "async-io",
+    "crypto-rust",
+] }
+
+[lints]
+workspace = true
