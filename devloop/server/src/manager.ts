@@ -165,6 +165,7 @@ export class SessionManager {
             kind: "approval",
             title: "DevLoop is waiting for your approval",
             body: `The agent wants to ${tool === "publish_place" ? "publish the game" : "create developer products"}. Open DevLoop on your computer to approve or decline; without an answer in 15 minutes it is declined.`,
+            params: { action: tool === "publish_place" ? "publish" : "products" },
           });
         },
         onToolDone: async (tool, output) => {
@@ -174,6 +175,7 @@ export class SessionManager {
             kind: "published",
             title: live ? "Published live" : "Saved version published",
             body: `Version ${String(output.version_number ?? "?")} was published${live ? " live to players" : " as a saved version (not live)"}.`,
+            params: { version: String(output.version_number ?? "?"), live },
           });
         },
         metrics: () => gameMetrics(this.options.db, accountId, own?.project_id ?? null),

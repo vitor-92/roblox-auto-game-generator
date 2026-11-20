@@ -2,7 +2,9 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseRoute } from "./App";
-import { asCoreError, errorKey } from "./core";
+import { asCoreError, errorKey, type Notice } from "./core";
+import { isMessageKey, translate } from "./i18n";
+import { noticeKey } from "./pages/Notifications";
 
 // Principle 1 of DESKTOP.md: nothing of value in the app. A cheap tripwire
 // against copying our skills, criteria, market notes or prompts into the
@@ -46,5 +48,27 @@ describe("core errors", () => {
     expect(errorKey(asCoreError({ code: "brand_new_code", message: "x" }))).toBe("error.unknown");
     expect(asCoreError(new Error("boom"))).toEqual({ code: "unknown", message: "boom" });
     expect(asCoreError("plain")).toEqual({ code: "unknown", message: "plain" });
+  });
+});
+
+describe("notices", () => {
+  it("every kind the server sends has its text in the app, with its values filled in", () => {
+    const kinds: Pick<Notice, "kind" | "params">[] = [
+      { kind: "approval", params: { action: "publish" } },
+      { kind: "approval", params: { action: "products" } },
+      { kind: "published", params: { version: "24", live: false } },
+      { kind: "published", params: { version: "24", live: true } },
+      { kind: "errors_rising", params: { game: "Fish", errors: 20, sessions: 50, day: "2026-11-20", rate: "0.40", usual: "0.02" } },
+      { kind: "retention_falling", params: { game: "Fish", d1: "10%", average: "35%", day: "2026-11-20" } },
+      { kind: "no_data", params: { game: "Fish", hours: 8 } },
+    ];
+    for (const n of kinds) {
+      const key = noticeKey(n);
+      expect(isMessageKey(`${key}.title`), key).toBe(true);
+      expect(isMessageKey(`${key}.body`), key).toBe(true);
+    }
+    const body = translate("pt", "notice.errors_rising.body" as never, { errors: 20, sessions: 50, day: "2026-11-20", rate: "0.40", usual: "0.02" });
+    expect(body).toBe("20 erros de script em 50 sessões em 2026-11-20 (0.40 por sessão; o normal é 0.02).");
+    expect(noticeKey({ kind: "published", params: { live: true } })).toBe("notice.published_live");
   });
 });

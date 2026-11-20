@@ -83,6 +83,8 @@ describe("notices", () => {
     expect(listed.unread).toBe(2);
     expect(listed.notifications.map((n: { title: string }) => n.title)).toEqual(["Fish: script errors are going up", "Saved version published"]);
     expect(listed.notifications[0].body).toContain("20 script errors in 50 sessions");
+    // The values go along, so the app writes the text in the creator's language.
+    expect(listed.notifications[0].params).toMatchObject({ game: "Fish", errors: 20, sessions: 50, day: "2026-11-20" });
 
     const read = (await call("POST", "/notifications/read", me.accessToken)).body;
     expect(read.unread).toBe(0);

@@ -6,7 +6,7 @@ import type { Db } from "./db.js";
 import type { Summary } from "./metrics.js";
 
 export type AlertKind = "errors_rising" | "retention_falling" | "no_data";
-export type Alert = { kind: AlertKind; detail: string };
+export type Alert = { kind: AlertKind; detail: string; params: Record<string, string | number> };
 
 export const ALERT_RULES = {
   /** Errors per session today above this many times the earlier average (and above the floor). */
@@ -34,24 +34,32 @@ export function evaluateAlerts(summary: Summary, lastBatchAt: Date | null, now: 
     const today = rate(latest.errors, latest.sessions);
     const usual = rate(before, beforeSessions);
     if (latest.sessions >= 10 && today > rules.errorsFloor && today > usual * rules.errorsFactor) {
-      alerts.push({ kind: "errors_rising", detail: `${latest.errors} script errors in ${latest.sessions} sessions on ${latest.day} (${today.toFixed(2)} per session, usually ${usual.toFixed(2)})` });
+      alerts.push({
+        kind: "errors_rising",
+        detail: `${latest.errors} script errors in ${latest.sessions} sessions on ${latest.day} (${today.toFixed(2)} per session, usually ${usual.toFixed(2)})`,
+        params: { errors: latest.errors, sessions: latest.sessions, day: latest.day, rate: today.toFixed(2), usual: usual.toFixed(2) },
+      });
     }
     const withD1 = earlier.filter((d) => d.d1 !== null);
     if (latest.d1 !== null && withD1.length >= 2) {
       const average = withD1.reduce((s, d) => s + (d.d1 ?? 0), 0) / withD1.length;
       if (average > 0 && latest.d1 < average * rules.retentionDrop) {
-        alerts.push({ kind: "retention_falling", detail: `day-1 retention was ${pct(latest.d1)} on ${latest.day}, against ${pct(average)} on the days before` });
+        alerts.push({
+          kind: "retention_falling",
+          detail: `day-1 retention was ${pct(latest.d1)} on ${latest.day}, against ${pct(average)} on the days before`,
+          params: { d1: pct(latest.d1), average: pct(average), day: latest.day },
+        });
       }
     }
   }
   if (lastBatchAt && now.getTime() - lastBatchAt.getTime() > rules.silentHours * 3_600_000) {
     const hours = Math.floor((now.getTime() - lastBatchAt.getTime()) / 3_600_000);
-    alerts.push({ kind: "no_data", detail: `no telemetry for ${hours} hours: the game may be down or the token may have changed` });
+    alerts.push({ kind: "no_data", detail: `no telemetry for ${hours} hours: the game may be down or the token may have changed`, params: { hours } });
   }
   return alerts;
 }
 
-export type Notice = { kind: string; title: string; body: string; dedupeKey?: string };
+export type Notice = { kind: string; title: string; body: string; dedupeKey?: string; params?: Record<string, string | number | boolean> };
 
 /** Notices live in DevLoop only: the app shows them in its Notifications area. */
 export class Notifier {
@@ -60,22 +68,22 @@ export class Notifier {
   /** Stores a notice; false when the same dedupe key was already stored. */
   async notify(accountId: string, notice: Notice): Promise<boolean> {
     const rows = await this.db.query(
-      "INSERT INTO notifications (account_id, kind, title, body, dedupe_key) VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING id",
-      [accountId, notice.kind, notice.title.slice(0, 200), notice.body.slice(0, 2000), notice.dedupeKey ?? null],
+      "INSERT INTO notifications (account_id, kind, title, body, dedupe_key, params) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING RETURNING id",
+      [accountId, notice.kind, notice.title.slice(0, 200), notice.body.slice(0, 2000), notice.dedupeKey ?? null, JSON.stringify(notice.params ?? {})],
     );
     return rows.length > 0;
   }
 
   /** The latest notices and how many are unread. */
   async list(accountId: string) {
-    const rows = await this.db.query<{ id: string; kind: string; title: string; body: string; read_at: Date | null; created_at: Date }>(
-      "SELECT id::text, kind, title, body, read_at, created_at FROM notifications WHERE account_id = $1 ORDER BY created_at DESC, id DESC LIMIT 50",
+    const rows = await this.db.query<{ id: string; kind: string; title: string; body: string; params: Record<string, string | number | boolean>; read_at: Date | null; created_at: Date }>(
+      "SELECT id::text, kind, title, body, params, read_at, created_at FROM notifications WHERE account_id = $1 ORDER BY created_at DESC, id DESC LIMIT 50",
       [accountId],
     );
     const [unread] = await this.db.query<{ n: number }>("SELECT count(*)::int AS n FROM notifications WHERE account_id = $1 AND read_at IS NULL", [accountId]);
     return {
       unread: unread?.n ?? 0,
-      notifications: rows.map((r) => ({ id: r.id, kind: r.kind, title: r.title, body: r.body, read: r.read_at !== null, createdAt: new Date(r.created_at).toISOString() })),
+      notifications: rows.map((r) => ({ id: r.id, kind: r.kind, title: r.title, body: r.body, params: r.params ?? {}, read: r.read_at !== null, createdAt: new Date(r.created_at).toISOString() })),
     };
   }
 
@@ -119,6 +127,7 @@ export class AlertWatcher {
           title: `${game.name}: ${TITLES[alert.kind]}`,
           body: alert.detail,
           dedupeKey: `${alert.kind}:${game.id}:${today}`,
+          params: { game: game.name, ...alert.params },
         });
         results.push({ game: game.name, kind: alert.kind, sent });
       }

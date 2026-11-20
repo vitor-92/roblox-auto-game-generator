@@ -1,7 +1,8 @@
 import clsx from "clsx";
 import { AlertTriangle, Bell, CheckCheck, Rocket, ShieldQuestion } from "lucide-react";
 import { useEffect, useState } from "react";
-import { core, type Notices } from "../core";
+import { core, type Notice, type Notices } from "../core";
+import { isMessageKey, type MessageKey } from "../i18n";
 import { useErrorText, useLanguage } from "../language";
 import { Card, EmptyState, PageHeader, Skeleton } from "../ui";
 
@@ -13,10 +14,31 @@ const ICONS: Record<string, typeof Bell> = {
   no_data: AlertTriangle,
 };
 
+/** The translation key of a notice: its kind, plus the variant some kinds have. */
+export function noticeKey(notice: Pick<Notice, "kind" | "params">): string {
+  if (notice.kind === "approval") return `notice.approval_${notice.params.action === "products" ? "products" : "publish"}`;
+  if (notice.kind === "published") return `notice.published_${notice.params.live === true ? "live" : "saved"}`;
+  return `notice.${notice.kind}`;
+}
+
+/** Title and text in the creator's language; the server's English text when the kind is new to this app. */
+function useNoticeText() {
+  const { t } = useLanguage();
+  return (notice: Notice) => {
+    const key = noticeKey(notice);
+    const vars = Object.fromEntries(Object.entries(notice.params).map(([k, v]) => [k, typeof v === "boolean" ? String(v) : v]));
+    const title = `${key}.title`;
+    const body = `${key}.body`;
+    if (!isMessageKey(title) || !isMessageKey(body)) return { title: notice.title, body: notice.body };
+    return { title: t(title as MessageKey, vars), body: t(body as MessageKey, vars) };
+  };
+}
+
 /** Notices from DevLoop: approvals waiting, versions published, alerts about a game's numbers. */
 export function Notifications() {
   const { t, language } = useLanguage();
   const errorText = useErrorText();
+  const text = useNoticeText();
   const [notices, setNotices] = useState<Notices | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,15 +72,16 @@ export function Notifications() {
             {notices.notifications.map((notice) => {
               const Icon = ICONS[notice.kind] ?? Bell;
               const alert = notice.kind === "errors_rising" || notice.kind === "retention_falling" || notice.kind === "no_data";
+              const { title, body } = text(notice);
               return (
                 <li key={notice.id} className={clsx("flex gap-3 px-5 py-4", !notice.read && "bg-amber-50/60 dark:bg-amber-500/5")}>
                   <Icon className={clsx("mt-0.5 h-5 w-5 shrink-0", alert ? "text-amber-500" : "text-indigo-500")} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{notice.title}</p>
+                      <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{title}</p>
                       <span className="text-xs text-zinc-500">{new Date(notice.createdAt).toLocaleString(language, { dateStyle: "short", timeStyle: "short" })}</span>
                     </div>
-                    <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{notice.body}</p>
+                    <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{body}</p>
                   </div>
                 </li>
               );

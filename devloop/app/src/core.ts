@@ -127,7 +127,7 @@ export type MetricsSummary = {
   events: { name: string; count: number }[];
 };
 
-export type Notice = { id: string; kind: string; title: string; body: string; read: boolean; createdAt: string };
+export type Notice = { id: string; kind: string; title: string; body: string; params: Record<string, string | number | boolean>; read: boolean; createdAt: string };
 export type Notices = { unread: number; notifications: Notice[] };
 
 export type SpendLimits = { sessionUsd: number; dailyUsd: number; monthlyUsd: number };
