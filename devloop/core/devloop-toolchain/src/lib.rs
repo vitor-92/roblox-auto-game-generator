@@ -1,0 +1,116 @@
+//! The Roblox toolchain, embedded: Rojo builds places in-process; Lune runs
+//! Luau scripts (a project's tests). The app never needs rojo or lune
+//! installed on the creator's machine.
+//!
+//! Lune scripts are the creator's own code and may block, loop or change the
+//! working directory, so the app runs them through the `devloop-toolchain`
+//! binary in a child process ([`run_luau_isolated`]), never in the app itself.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+use thiserror::Error;
+
+#[derive(Debug, Error)]
+pub enum ToolchainError {
+    #[error("project not found: {0}")]
+    ProjectNotFound(PathBuf),
+    #[error("script not found: {0}")]
+    ScriptNotFound(PathBuf),
+    #[error("rojo build failed: {0}")]
+    Rojo(String),
+    #[error("lune failed to run the script: {0}")]
+    Lune(String),
+    #[error("could not start the toolchain process: {0}")]
+    Spawn(#[from] std::io::Error),
+}
+
+/// Where Rojo looks for a project: a folder holding `default.project.json`,
+/// or a `*.project.json` file.
+pub fn project_file(project: &Path) -> Option<PathBuf> {
+    if project.is_file() {
+        let name = project.file_name()?.to_string_lossy();
+        return name
+            .ends_with(".project.json")
+            .then(|| project.to_path_buf());
+    }
+    let default = project.join("default.project.json");
+    default.is_file().then_some(default)
+}
+
+/// Builds a Rojo project into a place or model file (`.rbxl`, `.rbxlx`, `.rbxm`, `.rbxmx`).
+pub fn build(project: &Path, output: &Path) -> Result<(), ToolchainError> {
+    if project_file(project).is_none() {
+        return Err(ToolchainError::ProjectNotFound(project.to_path_buf()));
+    }
+    librojo::cli::BuildCommand {
+        project: project.to_path_buf(),
+        output: Some(output.to_path_buf()),
+        plugin: None,
+        watch: false,
+    }
+    .run()
+    .map_err(|err| ToolchainError::Rojo(format!("{err:#}")))
+}
+
+/// Runs a Luau script with Lune in this process and returns its exit status
+/// (0 = success). Only for the toolchain binary: see [`run_luau_isolated`].
+pub fn run_luau(script: &Path) -> Result<u8, ToolchainError> {
+    if !script.is_file() {
+        return Err(ToolchainError::ScriptNotFound(script.to_path_buf()));
+    }
+    async_io::block_on(async {
+        let mut runtime =
+            lune::Runtime::new().map_err(|err| ToolchainError::Lune(err.to_string()))?;
+        let values = runtime
+            .run_file(script.to_path_buf())
+            .await
+            .map_err(|err| ToolchainError::Lune(err.to_string()))?;
+        Ok(values.status())
+    })
+}
+
+/// Arguments for the toolchain binary to run `script` with `cwd` as its
+/// working directory. Pure, so the protocol between app and binary is tested.
+pub fn run_args(script: &Path, cwd: &Path) -> Vec<String> {
+    vec![
+        "run".into(),
+        script.to_string_lossy().into_owned(),
+        "--cwd".into(),
+        cwd.to_string_lossy().into_owned(),
+    ]
+}
+
+/// Runs a Luau script in a child process of the toolchain binary `exe`,
+/// capturing its output.
+pub fn run_luau_isolated(exe: &Path, script: &Path, cwd: &Path) -> Result<Output, ToolchainError> {
+    if !script.is_file() {
+        return Err(ToolchainError::ScriptNotFound(script.to_path_buf()));
+    }
+    Ok(Command::new(exe).args(run_args(script, cwd)).output()?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_project_files() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(project_file(dir.path()), None);
+        std::fs::write(dir.path().join("default.project.json"), "{}").unwrap();
+        assert_eq!(
+            project_file(dir.path()),
+            Some(dir.path().join("default.project.json"))
+        );
+        let named = dir.path().join("game.project.json");
+        std::fs::write(&named, "{}").unwrap();
+        assert_eq!(project_file(&named), Some(named.clone()));
+        assert_eq!(project_file(&dir.path().join("readme.md")), None);
+    }
+
+    #[test]
+    fn run_args_carry_script_and_cwd() {
+        let args = run_args(Path::new("tests/run.luau"), Path::new("/repo"));
+        assert_eq!(args, ["run", "tests/run.luau", "--cwd", "/repo"]);
+    }
+}

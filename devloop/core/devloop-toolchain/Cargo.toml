@@ -1,0 +1,20 @@
+[package]
+name = "devloop-toolchain"
+description = "Roblox toolchain embedded as libraries: Rojo builds and Lune scripts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+# Both MPL-2.0: shipping them inside the app is allowed with their notices.
+rojo = "=7.7.1"
+lune = "=0.11.1"
+async-io = "2"
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true
