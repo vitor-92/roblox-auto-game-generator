@@ -17,7 +17,7 @@ use crate::backend::CommandError;
 
 const SESSION_ENTRY: &str = "pilotblox-session";
 /// Our server; `DEVLOOP_SERVER_URL` points the app elsewhere (a local server).
-const DEFAULT_SERVER: &str = "https://server-production-be27fc0b.up.railway.app";
+const DEFAULT_SERVER: &str = "https://api.pilotblox.com";
 
 pub fn server_url() -> String {
     std::env::var("DEVLOOP_SERVER_URL")
