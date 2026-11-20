@@ -10,6 +10,7 @@ import type { ToolBridge } from "./bridge.js";
 import type { Db } from "./db.js";
 import { PgSessions, type SessionStatus } from "./sessions.js";
 import { commitMessage, loadSkill } from "./skills.js";
+import { IdeaStore, newIdea } from "./ideas.js";
 
 export class SessionError extends Error {
   constructor(
@@ -54,7 +55,9 @@ export class SessionManager {
   }
 
   async spentUsd(): Promise<number> {
-    const rows = await this.options.db.query<{ total: number | null }>("SELECT sum((run->>'costUsd')::float8) AS total FROM agent_sessions");
+    const rows = await this.options.db.query<{ total: number | null }>(
+      "SELECT coalesce((SELECT sum((run->>'costUsd')::float8) FROM agent_sessions), 0) + coalesce((SELECT sum(cost_usd) FROM ideas), 0) AS total",
+    );
     return Number(rows[0]?.total ?? 0);
   }
 
@@ -123,6 +126,23 @@ export class SessionManager {
     } catch (error) {
       console.error(`session ${id}: commit not sent:`, error instanceof Error ? error.message : error);
     }
+  }
+
+  /** Writes and blind-scores one game idea for the account. */
+  async newIdea(principal: Principal, rawTheme: unknown) {
+    if (!this.options.createMessage) throw new SessionError("not_configured", "the agent is not configured on this server");
+    if ((await this.spentUsd()) >= this.options.spendCapUsd) throw new SessionError("spend_cap", "the testing spend cap was reached");
+    const theme = typeof rawTheme === "string" ? rawTheme : undefined;
+    const scored = await newIdea(this.options.createMessage, theme);
+    const store = new IdeaStore(this.options.db);
+    const id = await store.save(principal.accountId, scored);
+    const { costUsd: _cost, ...shown } = scored;
+    void _cost;
+    return { id, ...shown };
+  }
+
+  async ideas(principal: Principal) {
+    return new IdeaStore(this.options.db).list(principal.accountId);
   }
 
   /** Waits for a running session to end (tests, shutdown). */
