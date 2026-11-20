@@ -44,6 +44,9 @@ export type Outcome = "passed" | "failed" | "skipped";
 export type Diagnostic = { severity: "error" | "warning"; file: string | null; line: number | null; message: string };
 export type StepReport = { kind: StepKind; outcome: Outcome; millis: number; summary: string; diagnostics: Diagnostic[]; output: string };
 
+export type ProjectSettings = { universeId: number | null; placeId: number | null };
+export type Published = { version_number: number; live: boolean; attempts: number };
+
 export type KeyStatus = { saved: boolean; hint: string | null };
 export type KeyAction = "publish_place" | "developer_products" | "game_page_images";
 export type KeyProblem =
@@ -78,6 +81,9 @@ export const core = {
   commitChanges: (path: string, message: string) => invoke<CommitSummary | null>("commit_changes", { path, message }),
   revertCommit: (path: string, id: string) => invoke<CommitSummary>("revert_commit", { path, id }),
   runChecks: (path: string) => invoke<StepReport[]>("run_checks", { path }),
+  projectSettings: (path: string) => invoke<ProjectSettings>("project_settings", { path }),
+  saveProjectSettings: (path: string, settings: ProjectSettings) => invoke<ProjectSettings>("save_project_settings", { path, settings }),
+  publish: (path: string, live: boolean, confirmedPlace: number | null) => invoke<Published>("publish", { path, live, confirmedPlace }),
   keyStatus: () => invoke<KeyStatus>("key_status"),
   saveKey: (key: string) => invoke<KeyStatus>("save_key", { key }),
   forgetKey: () => invoke<KeyStatus>("forget_key"),

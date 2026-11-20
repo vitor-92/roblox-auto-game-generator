@@ -28,6 +28,8 @@ pub enum ProjectError {
     RevertConflict(Vec<String>),
     #[error("the repository has no commits yet")]
     EmptyHistory,
+    #[error("devloop.json is invalid: {0}")]
+    BadSettings(String),
     #[error("project list file is invalid: {0}")]
     BadRegistry(String),
     #[error("git: {0}")]

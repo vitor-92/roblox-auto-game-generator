@@ -10,10 +10,13 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use devloop_projects::{
-    CommitDiff, CommitSummary, ProjectError, ProjectInfo, Registry, RegistryEntry, Repo,
-    WorkingChange,
+    CommitDiff, CommitSummary, ProjectError, ProjectInfo, ProjectSettings, Registry, RegistryEntry,
+    Repo, WorkingChange,
 };
-use devloop_roblox::{KeyReport, SecretStore, Transport, Vault, VaultError, check_key};
+use devloop_roblox::{
+    KeyReport, LiveConfirmation, PlaceTarget, PublishError, PublishMode, Published, SecretStore,
+    Transport, Vault, VaultError, check_key, publish_place,
+};
 use devloop_toolchain::checks::{StepReport, check_build, check_format, check_tests};
 use devloop_toolchain::lint::check_lint;
 use serde::Serialize;
@@ -48,6 +51,7 @@ impl From<ProjectError> for CommandError {
             ProjectError::RevertConflict(_) => "revert_conflict",
             ProjectError::EmptyHistory => "empty_history",
             ProjectError::BadRegistry(_) => "bad_registry",
+            ProjectError::BadSettings(_) => "bad_settings",
             ProjectError::Git(_) => "git",
             ProjectError::Io(_) => "io",
         };
@@ -244,6 +248,100 @@ impl<S: SecretStore> Backend<S> {
         ])
     }
 
+    pub fn project_settings(&self, path: &Path) -> Result<ProjectSettings> {
+        Ok(ProjectSettings::load(&self.listed(path)?)?)
+    }
+
+    pub fn save_project_settings(
+        &self,
+        path: &Path,
+        settings: ProjectSettings,
+    ) -> Result<ProjectSettings> {
+        settings.save(&self.listed(path)?)?;
+        Ok(settings)
+    }
+
+    /// Builds the place and publishes it. A live version needs
+    /// `confirmed_place` equal to the project's place id: the confirmation
+    /// screen sends the id it showed the creator.
+    pub fn publish(
+        &self,
+        path: &Path,
+        live: bool,
+        confirmed_place: Option<u64>,
+        transport: &dyn Transport,
+        sleep: &dyn Fn(Duration),
+    ) -> Result<Published> {
+        let root = self.listed(path)?;
+        let settings = ProjectSettings::load(&root)?;
+        let (Some(universe_id), Some(place_id)) = (settings.universe_id, settings.place_id) else {
+            return Err(CommandError::new(
+                "no_ids",
+                "set the experience and place ids first",
+            ));
+        };
+        let mode = match (live, confirmed_place) {
+            (false, _) => PublishMode::Saved,
+            (true, Some(confirmed)) => {
+                PublishMode::Live(LiveConfirmation::confirmed_for(confirmed))
+            }
+            (true, None) => {
+                return Err(CommandError::new(
+                    "not_confirmed",
+                    "publishing live needs your confirmation",
+                ));
+            }
+        };
+        let key = self
+            .vault
+            .open_cloud_key()?
+            .ok_or_else(|| CommandError::new("no_key", "save an Open Cloud key first"))?;
+
+        let folder = root
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "place".to_owned());
+        let place = root.join("build").join(format!("{folder}.rbxl"));
+        if let Some(dir) = place.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| CommandError::new("io", e))?;
+        }
+        let built = check_build(&root, &place);
+        if built.outcome != devloop_toolchain::checks::Outcome::Passed {
+            let detail = built
+                .diagnostics
+                .first()
+                .map(|d| d.message.clone())
+                .unwrap_or_default();
+            return Err(CommandError::new("build_failed", detail));
+        }
+        let target = PlaceTarget {
+            universe_id,
+            place_id,
+        };
+        publish_place(
+            transport,
+            &key,
+            target,
+            mode,
+            &place,
+            &devloop_roblox::publish::RETRY_WAITS,
+            sleep,
+        )
+        .map_err(|error| {
+            let code = match &error {
+                PublishError::ConfirmationMismatch => "not_confirmed",
+                PublishError::KeyRejected => "key_rejected",
+                PublishError::NotAllowed(_) => "publish_not_allowed",
+                PublishError::NotFound => "publish_not_found",
+                PublishError::Busy(_) => "publish_busy",
+                PublishError::Unavailable { .. } => "publish_unavailable",
+                PublishError::Http(_) => "network",
+                _ => "publish_refused",
+            };
+            CommandError::new(code, error)
+        })
+    }
+
     pub fn key_status(&self) -> Result<KeyStatus> {
         let key = self.vault.open_cloud_key()?;
         Ok(KeyStatus {
@@ -394,6 +492,82 @@ mod tests {
         let json = serde_json::to_string(&app.key_status().unwrap()).unwrap();
         assert!(!json.contains("abcdefghij"), "{json}");
         assert!(!app.forget_key().unwrap().saved);
+    }
+
+    /// Answers every request with one scripted response and records URLs.
+    struct OneAnswer(u16, &'static str, std::cell::RefCell<Vec<String>>);
+
+    impl Transport for OneAnswer {
+        fn send(
+            &self,
+            request: &devloop_roblox::http::Request<'_>,
+        ) -> std::result::Result<devloop_roblox::http::Response, devloop_roblox::http::HttpError>
+        {
+            self.2.borrow_mut().push(request.url.to_owned());
+            Ok(devloop_roblox::http::Response {
+                status: self.0,
+                body: self.1.to_owned(),
+            })
+        }
+    }
+
+    #[test]
+    fn publish_needs_ids_key_and_confirmation_then_builds_and_sends() {
+        let dir = TempDir::new().unwrap();
+        let app = backend(&dir);
+        let made = app.create_project(dir.path(), "Pub").unwrap();
+        let roblox = OneAnswer(200, r#"{"versionNumber": 9}"#, Default::default());
+        let publish = |live, confirmed| app.publish(&made.path, live, confirmed, &roblox, &|_| {});
+
+        assert_eq!(publish(false, None).unwrap_err().code, "no_ids");
+        let ids = ProjectSettings {
+            universe_id: Some(111),
+            place_id: Some(222),
+        };
+        assert_eq!(app.save_project_settings(&made.path, ids).unwrap(), ids);
+        assert_eq!(app.project_settings(&made.path).unwrap(), ids);
+        assert_eq!(publish(false, None).unwrap_err().code, "no_key");
+        app.save_key("abcdefghij0123456789-WXYZ").unwrap();
+
+        let saved = publish(false, None).unwrap();
+        assert_eq!((saved.version_number, saved.live), (9, false));
+        assert!(made.path.join("build/pub.rbxl").is_file());
+        let first = roblox.2.borrow()[0].clone();
+        assert!(
+            first.ends_with("/universes/v1/111/places/222/versions?versionType=Saved"),
+            "{first}"
+        );
+
+        assert_eq!(publish(true, None).unwrap_err().code, "not_confirmed");
+        assert_eq!(publish(true, Some(999)).unwrap_err().code, "not_confirmed");
+        assert!(publish(true, Some(222)).unwrap().live);
+        assert!(
+            roblox
+                .2
+                .borrow()
+                .last()
+                .unwrap()
+                .ends_with("versionType=Published")
+        );
+        assert_eq!(
+            roblox.2.borrow().len(),
+            2,
+            "refused attempts never reach Roblox"
+        );
+
+        let forbidden = OneAnswer(
+            403,
+            r#"{"message":"Scope not authorized"}"#,
+            Default::default(),
+        );
+        assert_eq!(
+            app.publish(&made.path, false, None, &forbidden, &|_| {})
+                .unwrap_err()
+                .code,
+            "publish_not_allowed"
+        );
+        fs::write(made.path.join("default.project.json"), "{ broken").unwrap();
+        assert_eq!(publish(false, None).unwrap_err().code, "build_failed");
     }
 
     #[test]

@@ -12,6 +12,7 @@ mod error;
 mod project;
 mod registry;
 mod repo;
+mod settings;
 mod template;
 
 pub use error::{ProjectError, Result};
@@ -20,4 +21,5 @@ pub use registry::{Registry, RegistryEntry};
 pub use repo::{
     ChangeKind, CommitDiff, CommitSummary, FileChange, MAX_PATCH_BYTES, Repo, WorkingChange,
 };
+pub use settings::{ProjectSettings, SETTINGS_FILE};
 pub use template::TEMPLATE_FILES;

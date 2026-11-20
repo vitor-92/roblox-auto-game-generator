@@ -4,8 +4,8 @@ use std::path::PathBuf;
 
 use backend::{Backend, CommandError, KeyStatus, ProjectRow};
 use devloop_core::CoreInfo;
-use devloop_projects::{CommitDiff, CommitSummary, ProjectInfo, WorkingChange};
-use devloop_roblox::{KeyReport, SystemStore, UreqTransport};
+use devloop_projects::{CommitDiff, CommitSummary, ProjectInfo, ProjectSettings, WorkingChange};
+use devloop_roblox::{KeyReport, Published, SystemStore, UreqTransport};
 use devloop_toolchain::checks::StepReport;
 use tauri::{Manager, State};
 
@@ -72,6 +72,38 @@ fn run_checks(app: App<'_>, path: PathBuf) -> Answer<Vec<StepReport>> {
 }
 
 #[tauri::command(async)]
+fn project_settings(app: App<'_>, path: PathBuf) -> Answer<ProjectSettings> {
+    app.project_settings(&path)
+}
+
+#[tauri::command(async)]
+fn save_project_settings(
+    app: App<'_>,
+    path: PathBuf,
+    settings: ProjectSettings,
+) -> Answer<ProjectSettings> {
+    app.save_project_settings(&path, settings)
+}
+
+/// Builds and publishes. Live only with `confirmed_place`, the place id the
+/// confirmation dialog showed the creator. Retries wait on this worker thread.
+#[tauri::command(async)]
+fn publish(
+    app: App<'_>,
+    path: PathBuf,
+    live: bool,
+    confirmed_place: Option<u64>,
+) -> Answer<Published> {
+    app.publish(
+        &path,
+        live,
+        confirmed_place,
+        &UreqTransport::new(),
+        &std::thread::sleep,
+    )
+}
+
+#[tauri::command(async)]
 fn key_status(app: App<'_>) -> Answer<KeyStatus> {
     app.key_status()
 }
@@ -126,6 +158,9 @@ pub fn run() {
             commit_changes,
             revert_commit,
             run_checks,
+            project_settings,
+            save_project_settings,
+            publish,
             key_status,
             save_key,
             forget_key,

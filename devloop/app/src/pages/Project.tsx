@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { ArrowLeft, CheckCircle2, CircleSlash, FileDiff, History, Play, Save, Undo2, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, CircleSlash, FileDiff, History, Play, Rocket, Save, Undo2, XCircle } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { core, type CommitDiff, type CommitSummary, type StepReport, type WorkingChange } from "../core";
 import { useErrorText, useLanguage } from "../language";
@@ -169,6 +169,96 @@ function Changes({ path, changes, onSaved }: { path: string; changes: WorkingCha
   );
 }
 
+function idText(value: number | null): string {
+  return value === null ? "" : String(value);
+}
+
+function parseId(text: string): number | null {
+  const trimmed = text.trim();
+  return /^\d{1,19}$/.test(trimmed) ? Number(trimmed) : null;
+}
+
+function RobloxCard({ path }: { path: string }) {
+  const { t } = useLanguage();
+  const errorText = useErrorText();
+  const [universe, setUniverse] = useState("");
+  const [place, setPlace] = useState("");
+  const [saved, setSaved] = useState<{ universeId: number | null; placeId: number | null } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => {
+    core.projectSettings(path).then(
+      (settings) => {
+        setSaved(settings);
+        setUniverse(idText(settings.universeId));
+        setPlace(idText(settings.placeId));
+      },
+      (reason) => setNotice({ ok: false, text: errorText(reason) }),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path]);
+
+  const dirty = idText(saved?.universeId ?? null) !== universe.trim() || idText(saved?.placeId ?? null) !== place.trim();
+  const valid = parseId(universe) !== null && parseId(place) !== null;
+
+  const saveIds = async () => {
+    setNotice(null);
+    try {
+      setSaved(await core.saveProjectSettings(path, { universeId: parseId(universe), placeId: parseId(place) }));
+    } catch (reason) {
+      setNotice({ ok: false, text: errorText(reason) });
+    }
+  };
+
+  const publish = async (live: boolean) => {
+    const placeId = saved?.placeId ?? null;
+    if (live && (placeId === null || !window.confirm(t("roblox.liveConfirm", { place: placeId })))) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const done = await core.publish(path, live, live ? placeId : null);
+      setNotice({ ok: true, text: t(done.live ? "roblox.publishedLive" : "roblox.published", { version: done.version_number }) });
+    } catch (reason) {
+      setNotice({ ok: false, text: errorText(reason) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader title={t("roblox.title")} description={t("roblox.hint")} icon={Rocket} />
+      <CardBody className="space-y-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="block">
+            <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t("roblox.universe")}</span>
+            <input className="input mt-1 w-full font-mono" inputMode="numeric" value={universe} onChange={(e) => setUniverse(e.target.value)} />
+          </label>
+          <label className="block">
+            <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t("roblox.place")}</span>
+            <input className="input mt-1 w-full font-mono" inputMode="numeric" value={place} onChange={(e) => setPlace(e.target.value)} />
+          </label>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {dirty && (
+            <Button onClick={() => void saveIds()} disabled={!valid}>
+              {t("roblox.saveIds")}
+            </Button>
+          )}
+          <Button variant="primary" icon={Rocket} onClick={() => void publish(false)} disabled={busy || dirty || !valid}>
+            {busy ? t("roblox.publishing") : t("roblox.publishSaved")}
+          </Button>
+          <Button variant="ghost" onClick={() => void publish(true)} disabled={busy || dirty || !valid}>
+            {t("roblox.publishLive")}
+          </Button>
+        </div>
+        {notice && <p className={clsx("text-sm", notice.ok ? "text-emerald-700 dark:text-emerald-400" : "text-red-600 dark:text-red-400")}>{notice.text}</p>}
+      </CardBody>
+    </Card>
+  );
+}
+
 export function Project({ path, name }: { path: string; name: string }) {
   const { t, language } = useLanguage();
   const errorText = useErrorText();
@@ -229,6 +319,7 @@ export function Project({ path, name }: { path: string; name: string }) {
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Changes path={path} changes={changes} onSaved={() => void load()} />
         <Checks path={path} />
+        <RobloxCard path={path} />
       </div>
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
         <Card className="xl:col-span-2">
