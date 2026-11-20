@@ -81,6 +81,11 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
   const [theme, toggleTheme] = useTheme();
   const coreVersion = useCoreVersion();
   const bridge = useBridgeState();
+
+  // The tray menu speaks the interface's language.
+  useEffect(() => {
+    core.setTrayLabels(t("tray.open"), t("tray.quit")).catch(() => undefined);
+  }, [language, t]);
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
 

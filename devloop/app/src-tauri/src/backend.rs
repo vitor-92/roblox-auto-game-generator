@@ -421,6 +421,23 @@ impl<S: SecretStore> Backend<S> {
         wait: Duration,
         sleep: &dyn Fn(Duration),
     ) -> String {
+        // A scheduled run opens its game first, before any project is chosen.
+        let request: serde_json::Value = serde_json::from_str(raw).unwrap_or_default();
+        if request.get("tool").and_then(serde_json::Value::as_str) == Some("select_project") {
+            let id = request
+                .get("id")
+                .cloned()
+                .unwrap_or(serde_json::Value::Null);
+            let input = request
+                .get("input")
+                .cloned()
+                .unwrap_or(serde_json::Value::Null);
+            return match self.select_project(&input) {
+                Ok(output) => serde_json::json!({ "id": id, "ok": true, "output": output }),
+                Err(e) => serde_json::json!({ "id": id, "ok": false, "error": { "code": e.code, "message": e.message } }),
+            }
+            .to_string();
+        }
         let chosen = self.agent_project.lock().ok().and_then(|p| p.clone());
         let Some(path) = chosen else {
             return crate::supervisor::no_project_reply(raw);
@@ -691,6 +708,105 @@ impl<S: SecretStore> Backend<S> {
             &self.vault,
             devloop_roblox::http::Method::Post,
             &path,
+            None,
+        )
+    }
+
+    /// The id the server knows a project by: the first 16 bytes of the
+    /// SHA-256 of its path (lowercase on Windows). The path never leaves
+    /// this computer.
+    pub fn project_id(path: &Path) -> String {
+        use sha2::{Digest, Sha256};
+        let text = path.to_string_lossy();
+        let text = if cfg!(windows) {
+            text.to_lowercase()
+        } else {
+            text.into_owned()
+        };
+        Sha256::digest(text.as_bytes())
+            .iter()
+            .take(16)
+            .map(|b| format!("{b:02x}"))
+            .collect()
+    }
+
+    /// Makes the registered project with this id the agent's project.
+    pub fn select_project(&self, input: &serde_json::Value) -> Result<serde_json::Value> {
+        let wanted = input
+            .get("projectId")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default();
+        let registry = self.registry()?;
+        let entry = registry
+            .entries()
+            .iter()
+            .find(|e| Self::project_id(&e.path) == wanted)
+            .ok_or_else(|| {
+                CommandError::new(
+                    "unknown_project",
+                    "this computer has no project with that id",
+                )
+            })?;
+        if !entry.path.is_dir() {
+            return Err(CommandError::new(
+                "project_missing",
+                "the project folder was moved or deleted",
+            ));
+        }
+        self.set_agent_project(&entry.path)?;
+        Ok(serde_json::json!({ "name": entry.name }))
+    }
+
+    pub fn schedules(&self, transport: &dyn Transport) -> Result<serde_json::Value> {
+        self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Get,
+            "/schedules",
+            None,
+        )
+    }
+
+    /// Saves a schedule for a registered project (the server checks the rest).
+    pub fn save_schedule(
+        &self,
+        transport: &dyn Transport,
+        path: &Path,
+        mut schedule: serde_json::Value,
+    ) -> Result<serde_json::Value> {
+        let registry = self.registry()?;
+        let entry = registry
+            .entries()
+            .iter()
+            .find(|e| e.path == path)
+            .ok_or_else(|| CommandError::new("not_listed", "open this project in DevLoop first"))?;
+        let Some(fields) = schedule.as_object_mut() else {
+            return Err(CommandError::new("invalid_schedule", "send a schedule"));
+        };
+        fields.insert("projectId".into(), Self::project_id(&entry.path).into());
+        fields.insert("projectName".into(), entry.name.clone().into());
+        self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Post,
+            "/schedules",
+            Some(schedule),
+        )
+    }
+
+    pub fn delete_schedule(
+        &self,
+        transport: &dyn Transport,
+        id: &str,
+    ) -> Result<serde_json::Value> {
+        if !(id.len() == 36 && id.chars().all(|c| c.is_ascii_hexdigit() || c == '-')) {
+            return Err(CommandError::new("not_found", "no such schedule"));
+        }
+        self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Delete,
+            &format!("/schedules/{id}"),
             None,
         )
     }
@@ -1179,6 +1295,86 @@ mod tests {
             "the built place is ignored by git"
         );
     }
+
+    #[test]
+    fn idea_request_trims_and_limits_the_theme() {
+        type B = Backend<MemoryStore>;
+        assert_eq!(
+            B::idea_request("  ", "pt").unwrap(),
+            serde_json::json!({ "language": "pt" })
+        );
+        assert_eq!(
+            B::idea_request(" fishing with friends ", "xx").unwrap(),
+            serde_json::json!({ "theme": "fishing with friends", "language": "en" })
+        );
+        assert_eq!(
+            B::idea_request(&"é".repeat(500), "zh").unwrap()["theme"]
+                .as_str()
+                .map(|s| s.chars().count()),
+            Some(500)
+        );
+        assert_eq!(
+            B::idea_request(&"a".repeat(501), "en").unwrap_err().code,
+            "invalid_theme"
+        );
+    }
+
+    #[test]
+    fn spend_limits_go_to_the_server_in_camel_case() {
+        let limits = SpendLimits {
+            session_usd: 0.5,
+            daily_usd: 2.0,
+            monthly_usd: 20.0,
+        };
+        assert_eq!(
+            serde_json::to_value(limits).unwrap(),
+            serde_json::json!({ "sessionUsd": 0.5, "dailyUsd": 2.0, "monthlyUsd": 20.0 })
+        );
+        let back: SpendLimits = serde_json::from_value(
+            serde_json::json!({ "sessionUsd": 1, "dailyUsd": 3, "monthlyUsd": 30 }),
+        )
+        .unwrap();
+        assert_eq!(back.monthly_usd, 30.0);
+    }
+
+    #[test]
+    fn a_scheduled_run_opens_its_game_by_id_without_a_project_chosen() {
+        let dir = TempDir::new().unwrap();
+        let app = backend(&dir);
+        let games = dir.path().join("games");
+        fs::create_dir_all(&games).unwrap();
+        let made = app.create_project(&games, "Night Fish").unwrap();
+        let id = Backend::<MemoryStore>::project_id(&made.path);
+        assert_eq!(id.len(), 32);
+        assert!(id.chars().all(|c| c.is_ascii_hexdigit()));
+        assert_eq!(id, Backend::<MemoryStore>::project_id(&made.path));
+        let net = OneAnswer(500, "{}", Default::default());
+        let ask = |project: &str| -> serde_json::Value {
+            let raw = serde_json::json!({ "id": "s", "tool": "select_project", "input": { "projectId": project } });
+            serde_json::from_str(&app.answer_tool_call_with(
+                &raw.to_string(),
+                &net,
+                Duration::ZERO,
+                &|_| {},
+            ))
+            .unwrap()
+        };
+
+        assert_eq!(ask(&"0".repeat(32))["error"]["code"], "unknown_project");
+        let opened = ask(&id);
+        assert_eq!(opened["ok"], true);
+        assert_eq!(opened["output"]["name"], "Night Fish");
+        // The agent now works in that game.
+        let listed: serde_json::Value = serde_json::from_str(&app.answer_tool_call_with(
+            r#"{"id":"l","tool":"list_dir","input":{"path":""}}"#,
+            &net,
+            Duration::ZERO,
+            &|_| {},
+        ))
+        .unwrap();
+        assert_eq!(listed["ok"], true);
+        assert!(net.2.borrow().is_empty(), "no network for local tools");
+    }
 }
 
 /// Fills a data folder with a demo project for screenshots of the app:
@@ -1220,46 +1416,5 @@ mod demo {
             "local Config = {}\n\nConfig.reelSpeed = 3\nConfig.maxFish = 5\n\nreturn Config\n",
         )
         .unwrap();
-    }
-
-    #[test]
-    fn idea_request_trims_and_limits_the_theme() {
-        type B = Backend<MemoryStore>;
-        assert_eq!(
-            B::idea_request("  ", "pt").unwrap(),
-            serde_json::json!({ "language": "pt" })
-        );
-        assert_eq!(
-            B::idea_request(" fishing with friends ", "xx").unwrap(),
-            serde_json::json!({ "theme": "fishing with friends", "language": "en" })
-        );
-        assert_eq!(
-            B::idea_request(&"é".repeat(500), "zh").unwrap()["theme"]
-                .as_str()
-                .map(|s| s.chars().count()),
-            Some(500)
-        );
-        assert_eq!(
-            B::idea_request(&"a".repeat(501), "en").unwrap_err().code,
-            "invalid_theme"
-        );
-    }
-
-    #[test]
-    fn spend_limits_go_to_the_server_in_camel_case() {
-        let limits = SpendLimits {
-            session_usd: 0.5,
-            daily_usd: 2.0,
-            monthly_usd: 20.0,
-        };
-        assert_eq!(
-            serde_json::to_value(limits).unwrap(),
-            serde_json::json!({ "sessionUsd": 0.5, "dailyUsd": 2.0, "monthlyUsd": 20.0 })
-        );
-        let back: SpendLimits = serde_json::from_value(
-            serde_json::json!({ "sessionUsd": 1, "dailyUsd": 3, "monthlyUsd": 30 }),
-        )
-        .unwrap();
-        assert_eq!(back.monthly_usd, 30.0);
     }
 }

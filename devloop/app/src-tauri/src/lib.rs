@@ -16,7 +16,9 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use supervisor::{BridgeState, Link, SharedState};
-use tauri::{AppHandle, Manager, State};
+use tauri::menu::{Menu, MenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Manager, State, WindowEvent};
 
 type App<'a> = State<'a, Backend<SystemStore>>;
 type Answer<T> = Result<T, CommandError>;
@@ -202,6 +204,52 @@ fn list_ideas(app: App<'_>) -> Answer<serde_json::Value> {
     app.ideas(&UreqTransport::new())
 }
 
+#[tauri::command]
+fn project_id(path: PathBuf) -> String {
+    Backend::<SystemStore>::project_id(&path)
+}
+
+#[tauri::command(async)]
+fn schedules(app: App<'_>) -> Answer<serde_json::Value> {
+    app.schedules(&UreqTransport::new())
+}
+
+#[tauri::command(async)]
+fn save_schedule(
+    app: App<'_>,
+    path: PathBuf,
+    schedule: serde_json::Value,
+) -> Answer<serde_json::Value> {
+    app.save_schedule(&UreqTransport::new(), &path, schedule)
+}
+
+#[tauri::command(async)]
+fn delete_schedule(app: App<'_>, id: String) -> Answer<serde_json::Value> {
+    app.delete_schedule(&UreqTransport::new(), &id)
+}
+
+/// The tray menu's two items, renamed by the interface when its language changes.
+struct TrayItems {
+    open: MenuItem<tauri::Wry>,
+    quit: MenuItem<tauri::Wry>,
+}
+
+#[tauri::command]
+fn set_tray_labels(items: State<'_, TrayItems>, open: String, quit: String) -> Answer<()> {
+    let fail = |e: tauri::Error| CommandError::owned("tray".to_owned(), e.to_string());
+    items.open.set_text(open).map_err(fail)?;
+    items.quit.set_text(quit).map_err(fail)?;
+    Ok(())
+}
+
+fn show_main(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
 #[tauri::command(async)]
 fn usage(app: App<'_>) -> Answer<serde_json::Value> {
     app.usage(&UreqTransport::new())
@@ -286,7 +334,43 @@ pub fn run() {
                 .spawn(move || {
                     supervisor::run(&mut link, &state, &AtomicBool::new(false));
                 })?;
+
+            // In the tray, so scheduled runs keep working with the window closed.
+            let open = MenuItem::with_id(app, "open", "Open DevLoop", true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&open, &quit])?;
+            let mut tray = TrayIconBuilder::with_id("devloop")
+                .tooltip("DevLoop")
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "open" => show_main(app),
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        show_main(tray.app_handle());
+                    }
+                });
+            if let Some(icon) = app.default_window_icon() {
+                tray = tray.icon(icon.clone());
+            }
+            tray.build(app)?;
+            app.manage(TrayItems { open, quit });
             Ok(())
+        })
+        // Closing the window keeps DevLoop running in the tray; "Quit" ends it.
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
         })
         .invoke_handler(tauri::generate_handler![
             core_info,
@@ -316,6 +400,11 @@ pub fn run() {
             list_ideas,
             usage,
             set_limits,
+            project_id,
+            schedules,
+            save_schedule,
+            delete_schedule,
+            set_tray_labels,
             sign_in_start,
             sign_in_verify,
             sign_out,

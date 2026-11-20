@@ -20,10 +20,11 @@ devloop-projects.workspace = true
 devloop-roblox.workspace = true
 devloop-toolchain.workspace = true
 devloop-bridge = { path = "../../core/devloop-bridge" }
-tauri = { version = "2", features = [] }
+tauri = { version = "2", features = ["tray-icon"] }
 serde.workspace = true
 serde_json.workspace = true
 zeroize = "1"
+sha2 = "0.10"
 tauri-plugin-dialog = "2"
 
 [dev-dependencies]

@@ -71,6 +71,21 @@ export type SessionProgress = {
   createdAt: string;
 };
 
+export type ScheduleKind = "cycle" | "analysis";
+export type ScheduleRow = {
+  id: string;
+  projectId: string;
+  projectName: string;
+  kind: ScheduleKind;
+  weekday: number | null;
+  hour: number;
+  minute: number;
+  timezone: string;
+  enabled: boolean;
+  lastRun: { at: string; status: "started" | "missed" | "refused"; code: string | null; sessionId: string | null } | null;
+};
+export type ScheduleInput = { kind: ScheduleKind; hour: number; minute: number; weekday: number | null; timezone: string; enabled: boolean };
+
 export type SpendLimits = { sessionUsd: number; dailyUsd: number; monthlyUsd: number };
 export type UsageSummary = { limits: SpendLimits; todayUsd: number; monthUsd: number; ranges: Record<keyof SpendLimits, [number, number]> };
 
@@ -137,6 +152,11 @@ export const core = {
   listIdeas: () => invoke<{ ideas: ScoredIdea[] }>("list_ideas"),
   usage: () => invoke<UsageSummary>("usage"),
   setLimits: (limits: SpendLimits) => invoke<UsageSummary>("set_limits", { limits }),
+  projectId: (path: string) => invoke<string>("project_id", { path }),
+  schedules: () => invoke<{ schedules: ScheduleRow[] }>("schedules"),
+  saveSchedule: (path: string, schedule: ScheduleInput) => invoke<{ id: string }>("save_schedule", { path, schedule }),
+  deleteSchedule: (id: string) => invoke<unknown>("delete_schedule", { id }),
+  setTrayLabels: (open: string, quit: string) => invoke<void>("set_tray_labels", { open, quit }),
   setAgentProject: (path: string) => invoke<string>("set_agent_project", { path }),
   accountStatus: () => invoke<AccountStatus>("account_status"),
   signInStart: (email: string) => invoke<void>("sign_in_start", { email }),
