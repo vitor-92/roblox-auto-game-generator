@@ -1,6 +1,7 @@
 import { BarChart3, Bot, Lightbulb, ShieldCheck, type LucideIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import logo from "../assets/logo.png";
+import logoOnDark from "../assets/logo-on-dark.png";
 import { api } from "../api";
 import type { MessageKey } from "../i18n";
 import { useErrorText, useLanguage } from "../language";
@@ -30,7 +31,8 @@ export function Home() {
             </a>
           </div>
         </div>
-        <img src={logo} alt="PilotBlox" className="mx-auto w-64 rounded-[2.5rem] bg-white p-6 shadow-xl ring-1 ring-zinc-200 sm:w-80 dark:ring-0" />
+        <img src={logo} alt="PilotBlox" className="mx-auto w-56 sm:w-72 dark:hidden" />
+        <img src={logoOnDark} alt="PilotBlox" className="mx-auto hidden w-56 sm:w-72 dark:block" />
       </section>
 
       <section className="border-y border-zinc-200 bg-white py-16 dark:border-zinc-800 dark:bg-zinc-900/40">

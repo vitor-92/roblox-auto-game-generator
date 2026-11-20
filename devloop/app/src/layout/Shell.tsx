@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import clsx from "clsx";
 import { Bell, Check, Download, Gamepad2, Home, Lightbulb, Menu, Moon, Plus, Settings, Sun, X, type LucideIcon } from "lucide-react";
 import logo from "../assets/logo.png";
+import logoOnDark from "../assets/logo-on-dark.png";
 import { useEffect, useState, type ReactNode } from "react";
 import { core, type BridgeState, type ProjectRow } from "../core";
 import { useErrorText, useLanguage } from "../language";
@@ -172,7 +173,7 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
   const sidebar = (
     <div className="flex h-full flex-col bg-indigo-950 text-white">
       <a href="#/" onClick={close} className="focus-ring flex h-16 items-center gap-3 px-4">
-        <img src={logo} alt="" className="h-9 w-9 shrink-0 rounded-lg bg-white p-0.5" draggable={false} />
+        <img src={logoOnDark} alt="" className="h-9 w-9 shrink-0" draggable={false} />
         <span className="text-base font-semibold tracking-tight">PilotBlox</span>
       </a>
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-3">
@@ -258,7 +259,8 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
           <button className="focus-ring rounded-lg p-1.5 text-zinc-600 dark:text-zinc-300" onClick={() => setOpen(true)} aria-label={t("menu.open")}>
             <Menu className="h-5 w-5" />
           </button>
-          <img src={logo} alt="" className="h-7 w-7 rounded-md bg-white p-0.5" draggable={false} />
+          <img src={logo} alt="" className="h-7 w-7 dark:hidden" draggable={false} />
+          <img src={logoOnDark} alt="" className="hidden h-7 w-7 dark:block" draggable={false} />
           <span className="text-sm font-semibold">PilotBlox</span>
         </header>
         <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-10">{children}</main>
