@@ -15,3 +15,6 @@ dist/
 
 # Agent run log with token costs (F0.4)
 /server/runs.jsonl
+
+# Release sidecar copied by tools/release.* (built, not versioned)
+/app/src-tauri/binaries/

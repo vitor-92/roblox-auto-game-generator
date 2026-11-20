@@ -29,5 +29,5 @@ RUN cd app && npm ci
 
 CMD set -e; \
     cargo test -p devloop-core; \
-    cd app && npx tauri build --bundles appimage deb; \
+    ./tools/release.sh; \
     cp /src/target/release/bundle/appimage/*.AppImage /src/target/release/bundle/deb/*.deb /out/

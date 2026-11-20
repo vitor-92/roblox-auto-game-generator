@@ -33,6 +33,24 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "publisher": "DevLoop",
+    "copyright": "© 2026 DevLoop",
+    "category": "DeveloperTool",
+    "shortDescription": "An AI agent that builds, measures and improves your Roblox game.",
+    "longDescription": "DevLoop runs an AI agent on your Rojo project: it writes the code, runs the checks, reads your game's numbers and proposes the next step. Your files and your Roblox key stay on your computer, and nothing goes live without your confirmation.",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    },
+    "linux": {
+      "deb": {
+        "depends": [
+          "libwebkit2gtk-4.1-0",
+          "libgtk-3-0"
+        ]
+      }
+    }
   }
 }
