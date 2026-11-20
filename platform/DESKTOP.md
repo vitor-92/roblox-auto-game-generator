@@ -34,7 +34,8 @@ App (Tauri 2)                               Servidor (nosso)
 | Interface, projetos, arquivos do jogo | Prompts de sistema, skills (`cycle`, `idea-new`, `idea-review`) |
 | Chave Roblox (cofre do SO) | Critérios (`CRITERIA.md`), calibração, avaliação às cegas |
 | Execução de build, lint, teste, publicação | Dados de mercado (`MARKET.md`) e regras de decisão (`rules.json`) |
-| Painel de métricas (lê direto do Roblox) | Chave Anthropic, medição de tokens, créditos |
+| Envio de telemetria do jogo para o servidor | Métricas, painéis e análise (param ao cancelar) |
+| Campanhas de anúncio (Open Cloud, com a chave do cliente) | Chave Anthropic, medição de tokens, créditos |
 | Token de licença (assinado, curta validade) | Contas, cobrança, limite de máquinas |
 
 **Stack:**
@@ -42,6 +43,14 @@ App (Tauri 2)                               Servidor (nosso)
 - Servidor: TypeScript (a Anthropic tem SDK oficial em TypeScript e não em Rust; reaproveita `platform/server`), Postgres, WebSocket. Modelo padrão `claude-opus-5-5`; modelos mais baratos para tarefas simples, medido antes de adotar.
 - Git local (pedido do usuário, 2026-11-19): cada projeto de jogo é um repositório git na máquina do cliente, gerenciado pelo app (biblioteca `git2`/`gix` no núcleo Rust, sem exigir git instalado). Cada ciclo do agente vira um commit com a descrição do que mudou; a tela mostra histórico, diferenças por ciclo e "desfazer este ciclo" (reverter). Remoto opcional: o cliente conecta o próprio GitHub ou GitLab para backup; nada vai para o nosso servidor.
 - Ferramentas Roblox: rojo, lune, selene e stylua são Rust; tentar embutir como bibliotecas, senão distribuir os binários junto (licença MPL permite, com os avisos).
+
+### Anúncios (pedido do usuário, 2026-11-19)
+
+A Ads Manager API do Roblox está na Open Cloud em teste (`apis.roblox.com/ads-management/v1`, escopos `ad.campaign:read`, `ad.campaign:write`, `ad.billing:read`). Pelo app: listar jogos anunciáveis, criar campanha (v1 só objetivo de visitas), subir criativos pela Assets API, pausar, mudar orçamento e ver se está veiculando. Fora da API hoje: adicionar cartão ou créditos (fica no painel do Roblox, copiar e colar) e relatórios de desempenho (prometidos na Analytics API; até lá, medir o efeito pela nossa telemetria: visitas e retenção por dia de campanha). Criar ou aumentar campanha gasta dinheiro: sempre com confirmação e teto definido pelo cliente.
+
+### Métricas pelo backend (pedido do usuário, 2026-11-19)
+
+Para a assinatura valer também nos dados, as métricas não são lidas direto do Roblox pelo app. O módulo `Telemetry` do jogo envia eventos agregados por `HttpService` para o nosso servidor, com um token do projeto; painéis, funil, retenção, alertas e a análise do agente saem do servidor. Cancelou: o painel e a análise param, e os dados ficam guardados por 90 dias para quem voltar (com exportação a pedido, LGPD). O que o cliente nunca perde: o jogo, o código e a análise nativa do Creator Hub, que é do Roblox. Cuidados: só dados agregados, sem identificador de jogador; lotes para respeitar o limite do `HttpService`; o jogo continua funcionando se o nosso servidor cair (envio com descarte, nunca bloqueia). O token do projeto é revogado ao cancelar, para o servidor parar de aceitar eventos.
 
 ## 3. Plataformas
 
@@ -70,7 +79,7 @@ Camadas no servidor: autenticação por conta; limite de aparelhos por conta (3)
 ## 5. Assinatura e cobrança
 
 - **Pagamento:** Stripe (cartão, renovação automática, portal do cliente) e um provedor com Pix para o Brasil. O servidor recebe os webhooks e mantém o estado: `trial`, `active`, `past_due` (carência de 3 dias), `canceled`.
-- **Controle:** toda sessão do agente confere o estado no servidor. Recursos locais (painel, métricas, publicar manualmente) conferem o token de licença.
+- **Controle:** toda sessão do agente confere o estado no servidor. Métricas e painéis vêm do servidor e param ao cancelar. Recursos locais (publicar manualmente, git) conferem o token de licença.
 - **Tokens do Claude:** nós pagamos e o plano traz créditos por mês; créditos extras vendidos à parte. Cada execução mostra a estimativa antes e o gasto depois. Preço dos planos só depois de medir o custo real de um ciclo (fase 1).
 - **Planos (rascunho):** Solo (1 jogo ativo, poucos créditos), Estúdio (5 jogos, mais créditos, 3 aparelhos), Equipe (ilimitado, cobrança por assento).
 - **iOS:** a Apple exige compra dentro do app para assinatura vendida no app. O app iOS não vende nada: só faz login numa conta já paga no site. Confirmar as regras da App Store antes de construir.
