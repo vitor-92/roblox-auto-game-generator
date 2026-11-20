@@ -11,7 +11,7 @@ Fase 0, protótipos. Nada construído ainda. Código do produto fica em `devloop
 ### Preparação
 
 - [x] P1 Instalar o Rust (rustup, toolchain estável) e os requisitos do Tauri 2 no Windows (WebView2, Build Tools do Visual C++). Pronto: `cargo --version` e `cargo tauri --version` respondem. Feito em 2026-11-19 com aval do usuário: rustup oficial (`win.rustup.rs`), toolchain `stable-x86_64-pc-windows-msvc`, cargo/rustc 1.100.0, `tauri-cli` 2.12.6 (`cargo install --locked`). Já estavam na máquina: Visual Studio Professional 2022 com C++ e WebView2 157. Terminais abertos antes da instalação precisam ser reabertos para ver `%USERPROFILE%\.cargo\bin` no PATH.
-- [ ] P2 Esqueleto do repositório em `devloop/`: workspace Cargo (`core/`), `app/` (Tauri 2 com React), `server/` (TypeScript), lint e teste de cada parte (`cargo fmt`, `cargo clippy`, `cargo test`, `tsc`, `vitest`). Pronto: os comandos de validação da skill passam num projeto vazio.
+- [x] P2 Esqueleto do repositório em `devloop/`: workspace Cargo (`core/`), `app/` (Tauri 2 com React), `server/` (TypeScript), lint e teste de cada parte (`cargo fmt`, `cargo clippy`, `cargo test`, `tsc`, `vitest`). Pronto: os comandos de validação da skill passam num projeto vazio. Feito em 2026-11-19. Conferido: `cargo fmt --check`, `cargo clippy --workspace --all-targets -D warnings`, `cargo test --workspace` (2 testes), em `app/` e `server/` `tsc --noEmit` e `npm test` (3 e 2 testes), `npm run build` do app, e `cargo tauri dev` abriu a janela "DevLoop" mostrando "Core 0.1.0" vindo do Rust (captura conferida). Não conferido: `cargo tauri build` (instalador) e o servidor rodando de fato (`npm start`), só os testes dele.
 
 ### Fase 0 — protótipos (3 a 5 ciclos)
 
@@ -51,6 +51,14 @@ Fase 0, protótipos. Nada construído ainda. Código do produto fica em `devloop
 ## Decisões técnicas
 
 (Preencher conforme os protótipos: biblioteca ou binário para rojo e lune, formato das mensagens do WebSocket, modelo do banco.)
+
+- 2026-11-19, esqueleto (P2):
+  - Workspace Cargo na raiz de `devloop/` com `core/devloop-core` (biblioteca do núcleo) e `app/src-tauri` (`devloop-app`); `target/` único em `devloop/target`. Perfil de release e lints ficam na raiz: `unsafe_code` proibido, `unwrap_used` e `dbg_macro` negados fora de teste (`clippy.toml`).
+  - App gerado pelo `create-tauri-app` (React 19, Vite 8, TypeScript 6), sem o plugin `opener`: a janela só tem `core:default`. CSP restrita em `tauri.conf.json` (só `self`, `ipc:` e `asset:`); comandos novos entram por `invoke_handler` e cada plugin novo pede permissão explícita em `capabilities/default.json`.
+  - Tradução própria e pequena em `app/src/i18n.ts` (en base, es, pt, zh); o teste falha se uma língua tiver chave a mais, a menos ou vazia. Trocar por biblioteca só se o texto crescer muito.
+  - Servidor em `server/` com Node puro (`node:http`, `/health`, porta de `PORT` ou 4410), `tsx` e `vitest`; Anthropic SDK e WebSocket entram na F0.3 e F0.4.
+  - Ordem de validação a partir de `devloop/`: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`; em `app/` e `server/`: `npx tsc --noEmit` e `npm test`. O `tauri::generate_context!` exige `app/dist`, então rode `npm run build` em `app/` antes do clippy num clone novo.
+  - O npm 11 bloqueia o `postinstall` do esbuild no servidor (`allow-scripts`); `tsx` e `vitest` funcionam mesmo assim pelo pacote binário opcional.
 
 ## Bugs
 

@@ -1,0 +1,14 @@
+# Rust build output for the whole workspace
+/target/
+
+# Tauri generated capability schemas
+/app/src-tauri/gen/schemas
+
+# Node
+node_modules/
+dist/
+*.log
+
+# Local secrets never go in the repository
+.env
+.env.*
