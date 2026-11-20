@@ -155,7 +155,7 @@ export const SYSTEM = [
 ].join("\n");
 
 /** Share of the budget after which the agent is told to wrap up. */
-export const WRAP_UP_AT = 0.75;
+export const WRAP_UP_AT = 0.6;
 export const WRAP_UP =
   "DevLoop: this run is close to its limit. Wrap up now: finish the change or undo it so the checks pass, update STATE.md with what is left for the next cycle, and reply with your summary. Do not start anything new.";
 
