@@ -345,6 +345,14 @@ const en = {
   "notice.version_worse.body": "{reason}. Open DevLoop to decide whether to put version {previous} back live.",
   "notice.rolled_back.title": "{game}: back to version {previous}",
   "notice.rolled_back.body": "Version {version} was worse ({reason}), so the build of version {previous} is live again.",
+  "data.title": "Your data",
+  "data.hint": "Download everything DevLoop keeps about your account, or delete it. Your games and files on this computer are not touched.",
+  "data.export": "Download my data",
+  "data.exported": "Saved to {file}",
+  "data.delete": "Delete my DevLoop account",
+  "data.deleteHint": "This deletes your account, run history, ideas, schedules, telemetry and notices for good. Type {email} to confirm.",
+  "data.deleteConfirm": "Delete account",
+  "error.confirm_email": "Type your account's e-mail exactly to confirm.",
   "error.unknown": "Something went wrong: {message}",
 } as const;
 
@@ -690,6 +698,14 @@ const es: Dictionary = {
   "notice.version_worse.body": "{reason}. Abre DevLoop para decidir si vuelves a poner en vivo la versión {previous}.",
   "notice.rolled_back.title": "{game}: de vuelta a la versión {previous}",
   "notice.rolled_back.body": "La versión {version} era peor ({reason}), así que el build de la versión {previous} está en vivo de nuevo.",
+  "data.title": "Tus datos",
+  "data.hint": "Descarga todo lo que DevLoop guarda de tu cuenta, o elimínala. Tus juegos y archivos en esta computadora no se tocan.",
+  "data.export": "Descargar mis datos",
+  "data.exported": "Guardado en {file}",
+  "data.delete": "Eliminar mi cuenta de DevLoop",
+  "data.deleteHint": "Esto elimina para siempre tu cuenta, el historial de ejecuciones, ideas, agendas, telemetría y avisos. Escribe {email} para confirmar.",
+  "data.deleteConfirm": "Eliminar cuenta",
+  "error.confirm_email": "Escribe exactamente el correo de tu cuenta para confirmar.",
   "error.unknown": "Algo salió mal: {message}",
 };
 
@@ -1032,6 +1048,14 @@ const pt: Dictionary = {
   "notice.version_worse.body": "{reason}. Abra o DevLoop para decidir se a versão {previous} volta ao ar.",
   "notice.rolled_back.title": "{game}: de volta à versão {previous}",
   "notice.rolled_back.body": "A versão {version} estava pior ({reason}), então o build da versão {previous} voltou ao ar.",
+  "data.title": "Seus dados",
+  "data.hint": "Baixe tudo o que o DevLoop guarda da sua conta, ou apague a conta. Seus jogos e arquivos neste computador não são tocados.",
+  "data.export": "Baixar meus dados",
+  "data.exported": "Salvo em {file}",
+  "data.delete": "Apagar minha conta do DevLoop",
+  "data.deleteHint": "Isso apaga para sempre a sua conta, o histórico de execuções, ideias, agendas, telemetria e avisos. Digite {email} para confirmar.",
+  "data.deleteConfirm": "Apagar conta",
+  "error.confirm_email": "Digite exatamente o e-mail da sua conta para confirmar.",
   "error.unknown": "Algo deu errado: {message}",
 };
 
@@ -1374,6 +1398,14 @@ const zh: Dictionary = {
   "notice.version_worse.body": "{reason}。打开 DevLoop 决定是否让版本 {previous} 重新上线。",
   "notice.rolled_back.title": "{game}：已回到版本 {previous}",
   "notice.rolled_back.body": "版本 {version} 更差（{reason}），因此版本 {previous} 的构建已重新上线。",
+  "data.title": "你的数据",
+  "data.hint": "下载 DevLoop 保存的所有账户数据，或删除账户。这台电脑上的游戏和文件不受影响。",
+  "data.export": "下载我的数据",
+  "data.exported": "已保存到 {file}",
+  "data.delete": "删除我的 DevLoop 账户",
+  "data.deleteHint": "这将永久删除你的账户、运行记录、创意、定时任务、遥测和通知。输入 {email} 以确认。",
+  "data.deleteConfirm": "删除账户",
+  "error.confirm_email": "请准确输入账户邮箱以确认。",
   "error.unknown": "出错了：{message}",
 };
 

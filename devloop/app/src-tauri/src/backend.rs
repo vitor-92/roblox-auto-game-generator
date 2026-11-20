@@ -925,6 +925,40 @@ impl<S: SecretStore> Backend<S> {
         )
     }
 
+    /// Everything DevLoop keeps about the account, saved as JSON in `folder`
+    /// (the Downloads folder in the app). Returns the file written.
+    pub fn export_account(&self, transport: &dyn Transport, folder: &Path) -> Result<PathBuf> {
+        let data = self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Get,
+            "/account/export",
+            None,
+        )?;
+        std::fs::create_dir_all(folder).map_err(|e| CommandError::new("io", e))?;
+        let file = folder.join(format!("devloop-account-{}.json", now()));
+        let text = serde_json::to_string_pretty(&data).map_err(|e| CommandError::new("io", e))?;
+        std::fs::write(&file, text).map_err(|e| CommandError::new("io", e))?;
+        Ok(file)
+    }
+
+    /// Deletes the DevLoop account (the server asks for the e-mail typed) and
+    /// forgets the session here. Projects and files on this computer stay.
+    pub fn delete_account(
+        &self,
+        transport: &dyn Transport,
+        confirm_email: &str,
+    ) -> Result<crate::account::AccountStatus> {
+        self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Post,
+            "/account/delete",
+            Some(serde_json::json!({ "confirmEmail": confirm_email })),
+        )?;
+        self.account.sign_out(transport, &self.vault)
+    }
+
     /// The account's notices (approvals waiting, versions published, alerts).
     pub fn notifications(&self, transport: &dyn Transport) -> Result<serde_json::Value> {
         self.account.authed(

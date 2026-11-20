@@ -9,6 +9,7 @@ import { ScheduleStore, validateSchedule } from "./schedules.js";
 import type { Autonomy } from "./autonomy.js";
 import { TelemetryError, type Telemetry } from "./telemetry.js";
 import { installTelemetry } from "./kit.js";
+import { deleteAccount, exportAccount } from "./lifecycle.js";
 import type { Notifier } from "./alerts.js";
 import type { Db } from "./db.js";
 import { databaseUp } from "./db.js";
@@ -125,6 +126,23 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
 
     const principal = await auth.authenticate(req.headers.authorization);
     if (route === "GET /me") return send(res, 200, await auth.me(principal));
+    // LGPD: everything DevLoop keeps about the account, and deleting it all.
+    if (route === "GET /account/export") {
+      if (!db) throw new HttpError(503, "not_configured", "the database is not configured");
+      return send(res, 200, await exportAccount(db, principal.accountId));
+    }
+    if (route === "POST /account/delete") {
+      if (!db) throw new HttpError(503, "not_configured", "the database is not configured");
+      const body = await readJson(req);
+      const me = await auth.me(principal);
+      if (typeof body.confirmEmail !== "string" || body.confirmEmail.trim().toLowerCase() !== me.email.toLowerCase()) {
+        throw new HttpError(400, "confirm_email", "type the account's e-mail to confirm");
+      }
+      const devices = await db.query<{ id: string }>("SELECT id FROM devices WHERE account_id = $1", [principal.accountId]);
+      await deleteAccount(db, principal.accountId);
+      for (const device of devices) bridges?.disconnect(device.id, "account deleted");
+      return send(res, 200, { deleted: true });
+    }
     if (route === "POST /auth/logout") {
       await auth.revoke(principal, principal.deviceId);
       bridges?.disconnect(principal.deviceId, "signed out");

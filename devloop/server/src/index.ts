@@ -19,6 +19,7 @@ import { Telemetry } from "./telemetry.js";
 import { AlertWatcher, Notifier } from "./alerts.js";
 import { summarize } from "./metrics.js";
 import { LiveWatch } from "./watch.js";
+import { purgeOldMetrics } from "./lifecycle.js";
 
 const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const config = readConfig(process.env);
@@ -67,7 +68,9 @@ if (db && manager) new Scheduler({ store: new ScheduleStore(db), manager, bridge
 if (db) {
   const days = Number(process.env.DEVLOOP_SESSION_RETENTION_DAYS ?? DEFAULT_RETENTION_DAYS);
   const purge = () =>
-    void purgeOldSessions(db, Number.isFinite(days) && days >= 1 ? days : DEFAULT_RETENTION_DAYS)
+    void purgeOldMetrics(db)
+      .then((n) => n && console.log(`retention: removed ${n} telemetry days older than 90 days`))
+      .then(() => purgeOldSessions(db, Number.isFinite(days) && days >= 1 ? days : DEFAULT_RETENTION_DAYS))
       .then((n) => (n.messages || n.toolResults) && console.log(`retention: removed ${n.messages} messages and ${n.toolResults} tool results`))
       .catch((e) => console.error("retention:", brief(e)));
   purge();

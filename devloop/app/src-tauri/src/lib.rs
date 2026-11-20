@@ -229,6 +229,21 @@ fn autonomy_start(app: App<'_>, path: PathBuf, max_cycles: u32) -> Answer<serde_
 }
 
 #[tauri::command(async)]
+fn export_account(app: App<'_>, handle: AppHandle) -> Answer<String> {
+    let folder = handle
+        .path()
+        .download_dir()
+        .map_err(|e| CommandError::owned("io".to_owned(), e.to_string()))?;
+    app.export_account(&UreqTransport::new(), &folder)
+        .map(|p| p.to_string_lossy().into_owned())
+}
+
+#[tauri::command(async)]
+fn delete_account(app: App<'_>, confirm_email: String) -> Answer<account::AccountStatus> {
+    app.delete_account(&UreqTransport::new(), &confirm_email)
+}
+
+#[tauri::command(async)]
 fn notifications(app: App<'_>) -> Answer<serde_json::Value> {
     app.notifications(&UreqTransport::new())
 }
@@ -463,6 +478,8 @@ pub fn run() {
             autonomy_runs,
             telemetry_list,
             notifications,
+            export_account,
+            delete_account,
             notifications_read,
             telemetry_create,
             telemetry_revoke,
