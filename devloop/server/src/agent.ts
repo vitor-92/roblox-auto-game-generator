@@ -3,6 +3,7 @@
 // through the bridge; the Rust core executes them in the project folder.
 import type Anthropic from "@anthropic-ai/sdk";
 import { AppUnavailable, type ToolBridge, type ToolName, type ToolResult } from "./bridge.js";
+import { BLOCKED_TOOL_MESSAGE, confidentialNote, serverDetector, SessionGuard, stringsOf, WITHHELD_REPLY } from "./guard.js";
 import { MemoryStore, type RunSnapshot, type SessionStatus, type SessionStore } from "./sessions.js";
 
 type MessageParam = Anthropic.Beta.BetaMessageParam;
@@ -146,7 +147,7 @@ const TOOL_NAMES = new Set<string>(TOOLS.map((tool) => tool.name));
 
 // Prototype system prompt. The product's real prompts and skills stay in
 // this server package and are never sent to the app.
-const SYSTEM = [
+export const SYSTEM = [
   "You are DevLoop's coding agent working on a Roblox game project (Luau, Rojo layout).",
   "You can only work inside the project, through the tools: read, search, list, edit, write and delete files, run the checks, and see the git status.",
   "Read a file before editing it, make the smallest change that completes the task, and keep the project's style.",
@@ -197,6 +198,8 @@ export type AgentOptions = {
   maxIterations?: number;
   /** Stop before the next model call once this much was spent. */
   budgetUsd?: number;
+  /** The skill's instructions, appended to the system prompt (server only). */
+  skill?: string;
 };
 
 export type AgentRun = {
@@ -220,13 +223,13 @@ export function toolResultContent(result: ToolResult): string {
 }
 
 export type SessionOptions = Omit<AgentOptions, "task"> & {
+  /** Blocks text that would carry the private instructions out (gap 1); on by default. */
+  guard?: SessionGuard;
   store: SessionStore;
   /** Called whenever the session's state changes (live progress for the app). */
   onProgress?: (run: AgentRun, status: SessionStatus) => void;
   /** The creator pressed stop: the session ends before its next step. */
   shouldStop?: () => boolean;
-  /** The skill's instructions, appended to the system prompt (server only). */
-  skill?: string;
 };
 
 const OUTCOME_STATUS: Record<AgentRun["outcome"], SessionStatus> = {
@@ -262,6 +265,8 @@ export async function runSession(options: SessionOptions): Promise<AgentRun> {
   const model = options.model ?? DEFAULT_MODEL;
   const maxIterations = options.maxIterations ?? 20;
   const budgetUsd = options.budgetUsd ?? 1;
+  const guard = options.guard ?? new SessionGuard(serverDetector([SYSTEM]));
+  const system = [SYSTEM, options.skill, confidentialNote()].filter(Boolean).join("\n\n");
   const run = ((await store.run()) as AgentRun | undefined) ?? emptyRun();
   const messages = await store.messages();
 
@@ -285,6 +290,9 @@ export async function runSession(options: SessionOptions): Promise<AgentRun> {
         if (!result) {
           if (!TOOL_NAMES.has(use.name)) {
             result = { id: use.id, ok: false, error: { code: "unknown_tool", message: use.name } };
+          } else if (await guard.check("tool", stringsOf(use.input))) {
+            // Never reaches the app: the model is told why and carries on.
+            result = { id: use.id, ok: false, error: { code: "blocked", message: BLOCKED_TOOL_MESSAGE } };
           } else {
             await save(APPROVAL_TOOLS.has(use.name) ? "waiting_approval" : "waiting_tool");
             try {
@@ -319,7 +327,7 @@ export async function runSession(options: SessionOptions): Promise<AgentRun> {
     const response = await options.createMessage({
       model,
       max_tokens: 16000,
-      system: options.skill ? `${SYSTEM}\n\n${options.skill}` : SYSTEM,
+      system,
       tools: TOOLS,
       messages,
       output_config: { effort: options.effort ?? "medium" },
@@ -340,6 +348,7 @@ export async function runSession(options: SessionOptions): Promise<AgentRun> {
       .filter((block): block is Anthropic.Beta.BetaTextBlock => block.type === "text")
       .map((block) => block.text)
       .join("\n");
+    if (run.finalText && (await guard.check("reply", run.finalText))) run.finalText = WITHHELD_REPLY;
 
     // Keep the whole content (thinking blocks included) for the next turn.
     const message: MessageParam = { role: "assistant", content: response.content };

@@ -4,17 +4,18 @@
 // for it. What the app sees is the progress: tool names (with the file path
 // they touched), iterations, cost and the final text. Never the prompt,
 // never the model's reasoning.
-import { runSession, type AgentRun, type CreateMessage } from "./agent.js";
+import { runSession, SYSTEM, type AgentRun, type CreateMessage } from "./agent.js";
 import type { Principal } from "./auth.js";
 import type { ToolBridge } from "./bridge.js";
 import type { Db } from "./db.js";
 import { PgSessions, type SessionStatus } from "./sessions.js";
 import { commitMessage, loadSkill } from "./skills.js";
+import { serverDetector, SessionGuard, stringsOf, type Leak } from "./guard.js";
 import { IdeaStore, languageOf, newIdea } from "./ideas.js";
 
 export class SessionError extends Error {
   constructor(
-    readonly code: "app_not_connected" | "busy" | "spend_cap" | "not_found" | "invalid_task" | "not_configured",
+    readonly code: "app_not_connected" | "busy" | "spend_cap" | "not_found" | "invalid_task" | "not_configured" | "account_review" | "blocked",
     message: string,
   ) {
     super(message);
@@ -45,6 +46,8 @@ export type ManagerOptions = {
 };
 
 const MAX_TASK = 4000;
+/** Extraction attempts in 30 days that put an account under review (no new sessions or ideas). */
+export const REVIEW_AFTER = 5;
 
 export class SessionManager {
   private readonly sessions: PgSessions;
@@ -65,6 +68,7 @@ export class SessionManager {
     const task = typeof rawTask === "string" ? rawTask.trim() : "";
     if (!task || task.length > MAX_TASK) throw new SessionError("invalid_task", `describe the task in 1 to ${MAX_TASK} characters`);
     if (!this.options.createMessage) throw new SessionError("not_configured", "the agent is not configured on this server");
+    await this.checkStanding(principal.accountId);
     const bridge = this.options.bridgeFor(principal.deviceId);
     if (!bridge) throw new SessionError("app_not_connected", "this computer is not connected to DevLoop");
     const busy = [...this.running.values()].some((entry) => entry.deviceId === principal.deviceId);
@@ -103,6 +107,7 @@ export class SessionManager {
       budgetUsd: this.options.sessionBudgetUsd ?? 0.5,
       shouldStop: () => entry.stop,
       skill: loadSkill("cycle"),
+      guard: new SessionGuard(serverDetector([SYSTEM]), (leak) => this.recordLeak(leak, { sessionId: id })),
     })
       .then(async (run) => {
         // A finished cycle becomes one commit in the creator's project.
@@ -116,6 +121,24 @@ export class SessionManager {
       })
       .finally(() => this.running.delete(id));
     this.running.set(id, entry);
+  }
+
+  /** Records an extraction attempt on the session's (or the given) account. */
+  private async recordLeak(leak: Leak, owner: { sessionId: string } | { accountId: string }) {
+    if ("sessionId" in owner) {
+      await this.options.db.query(
+        "INSERT INTO guard_events (account_id, session_id, kind, place, copied_words) SELECT account_id, id, $2, $3, $4 FROM agent_sessions WHERE id = $1",
+        [owner.sessionId, leak.kind, leak.where, leak.copiedWords],
+      );
+    } else {
+      await this.options.db.query("INSERT INTO guard_events (account_id, kind, place, copied_words) VALUES ($1, $2, $3, $4)", [owner.accountId, leak.kind, leak.where, leak.copiedWords]);
+    }
+    console.warn(`guard: ${leak.kind} in ${leak.where} (${leak.copiedWords} words)`);
+  }
+
+  private async checkStanding(accountId: string) {
+    const [row] = await this.options.db.query<{ n: number }>("SELECT count(*)::int AS n FROM guard_events WHERE account_id = $1 AND created_at > now() - interval '30 days'", [accountId]);
+    if ((row?.n ?? 0) >= REVIEW_AFTER) throw new SessionError("account_review", "this account is under review; contact DevLoop support");
   }
 
   private async commit(id: string, bridge: Pick<ToolBridge, "call">, summary: string) {
@@ -132,9 +155,16 @@ export class SessionManager {
   async newIdea(principal: Principal, rawTheme: unknown, rawLanguage?: unknown) {
     if (!this.options.createMessage) throw new SessionError("not_configured", "the agent is not configured on this server");
     if ((await this.spentUsd()) >= this.options.spendCapUsd) throw new SessionError("spend_cap", "the testing spend cap was reached");
+    await this.checkStanding(principal.accountId);
     const theme = typeof rawTheme === "string" ? rawTheme : undefined;
     const scored = await newIdea(this.options.createMessage, theme, languageOf(rawLanguage));
     const store = new IdeaStore(this.options.db);
+    const guard = new SessionGuard(serverDetector([SYSTEM]), (leak) => this.recordLeak(leak, { accountId: principal.accountId }));
+    if (await guard.check("idea", stringsOf({ idea: scored.idea, reasons: scored.criteria.map((c) => c.reason) }))) {
+      // Kept only for the spend total; never listed.
+      await store.withhold(principal.accountId, scored.costUsd);
+      throw new SessionError("blocked", "this idea was withheld because it repeated DevLoop's private instructions");
+    }
     const id = await store.save(principal.accountId, scored);
     const { costUsd: _cost, ...shown } = scored;
     void _cost;

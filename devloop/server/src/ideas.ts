@@ -8,6 +8,7 @@ import { resolve } from "node:path";
 import type Anthropic from "@anthropic-ai/sdk";
 import { costUsd, tokensOf, type CreateMessage, DEFAULT_MODEL } from "./agent.js";
 import type { Db } from "./db.js";
+import { confidentialNote } from "./guard.js";
 
 const KNOWLEDGE = resolve(import.meta.dirname, "../knowledge");
 const SKILLS = resolve(import.meta.dirname, "../skills");
@@ -145,13 +146,13 @@ export async function newIdea(createMessage: CreateMessage, theme: string | unde
   };
 
   const idea = (await call(
-    `${read(SKILLS, "idea-new.md")}\n\n${reference}`,
+    `${read(SKILLS, "idea-new.md")}\n\n${reference}\n\n${confidentialNote()}`,
     `${theme?.trim() ? `Theme from the creator: ${theme.trim().slice(0, 500)}` : "No theme: choose one."}\nWrite every field in ${language}.`,
     ideaSchema(),
   )) as Idea;
 
   // Blind: the scorer sees the concept only, never who wrote it or any earlier score.
-  const scores = (await call(`${read(SKILLS, "idea-score.md")}\n\n${reference}`, `Concept to score:\n${JSON.stringify(idea, null, 2)}\n\nWrite the reasons in ${language}.`, scoreSchema(criteria))) as Scores;
+  const scores = (await call(`${read(SKILLS, "idea-score.md")}\n\n${reference}\n\n${confidentialNote()}`, `Concept to score:\n${JSON.stringify(idea, null, 2)}\n\nWrite the reasons in ${language}.`, scoreSchema(criteria))) as Scores;
   const result = evaluate(criteria, scores);
   return {
     idea,
@@ -172,9 +173,14 @@ export class IdeaStore {
     return row.id;
   }
 
+  /** An idea that was not shown (it leaked the instructions): only its cost is kept. */
+  async withhold(accountId: string, costUsd: number): Promise<void> {
+    await this.db.query("INSERT INTO ideas (account_id, idea, criteria, total, verdict, cost_usd) VALUES ($1, '{}', '{}', 0, 'withheld', $2)", [accountId, costUsd]);
+  }
+
   async list(accountId: string) {
     const rows = await this.db.query<{ id: string; idea: Idea; criteria: { criteria: ScoredIdea["criteria"]; failedRequirements: string[] }; total: number; verdict: Verdict; created_at: Date }>(
-      "SELECT id, idea, criteria, total, verdict, created_at FROM ideas WHERE account_id = $1 ORDER BY created_at DESC LIMIT 50",
+      "SELECT id, idea, criteria, total, verdict, created_at FROM ideas WHERE account_id = $1 AND verdict <> 'withheld' ORDER BY created_at DESC LIMIT 50",
       [accountId],
     );
     return rows.map((r) => ({ id: r.id, idea: r.idea, total: r.total, verdict: r.verdict, ...r.criteria, createdAt: new Date(r.created_at).toISOString() }));

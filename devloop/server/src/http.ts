@@ -63,6 +63,8 @@ const SESSION_STATUS: Record<SessionError["code"], number> = {
   not_found: 404,
   invalid_task: 400,
   not_configured: 503,
+  account_review: 403,
+  blocked: 422,
 };
 
 export function app({ version, db, auth, bridges, manager }: AppDeps): RequestListener {

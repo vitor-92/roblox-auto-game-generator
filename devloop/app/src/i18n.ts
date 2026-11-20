@@ -211,6 +211,8 @@ const en = {
   "ideas.criterion.spend": "Fair ways to spend",
   "ideas.criterion.execution": "Buildable by a small team",
   "error.invalid_theme": "Keep the theme under 500 characters.",
+  "error.account_review": "This account is under review. Contact DevLoop support.",
+  "error.blocked": "DevLoop withheld this result because it repeated the agent's private instructions.",
   "error.unknown": "Something went wrong: {message}",
 } as const;
 
@@ -422,6 +424,8 @@ const es: Dictionary = {
   "ideas.criterion.spend": "Formas justas de gastar",
   "ideas.criterion.execution": "Factible para un equipo pequeño",
   "error.invalid_theme": "Usa menos de 500 caracteres en el tema.",
+  "error.account_review": "Esta cuenta está en revisión. Contacta al soporte de DevLoop.",
+  "error.blocked": "DevLoop retuvo este resultado porque repetía las instrucciones privadas del agente.",
   "error.unknown": "Algo salió mal: {message}",
 };
 
@@ -630,6 +634,8 @@ const pt: Dictionary = {
   "ideas.criterion.spend": "Formas justas de gastar",
   "ideas.criterion.execution": "Viável para equipe pequena",
   "error.invalid_theme": "Use menos de 500 caracteres no tema.",
+  "error.account_review": "Esta conta está em revisão. Fale com o suporte do DevLoop.",
+  "error.blocked": "O DevLoop reteve este resultado porque ele repetia as instruções privadas do agente.",
   "error.unknown": "Algo deu errado: {message}",
 };
 
@@ -838,6 +844,8 @@ const zh: Dictionary = {
   "ideas.criterion.spend": "公平的付费方式",
   "ideas.criterion.execution": "小团队可完成",
   "error.invalid_theme": "主题请少于 500 个字符。",
+  "error.account_review": "此账户正在审核中。请联系 DevLoop 支持。",
+  "error.blocked": "该结果重复了智能体的私有指令，DevLoop 已将其扣留。",
   "error.unknown": "出错了：{message}",
 };
 
