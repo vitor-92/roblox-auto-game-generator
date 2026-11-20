@@ -1,0 +1,149 @@
+import clsx from "clsx";
+import { Bot, CheckCircle2, Loader2, Square, XCircle } from "lucide-react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { core, type SessionProgress, type SessionStatus } from "../core";
+import { useErrorText, useLanguage } from "../language";
+import { Badge, Button, Card, CardBody, CardHeader, type Tone } from "../ui";
+
+const STATUS_TONE: Record<SessionStatus, Tone> = {
+  running: "blue",
+  waiting_tool: "blue",
+  waiting_approval: "amber",
+  paused: "amber",
+  done: "green",
+  failed: "red",
+  stopped: "neutral",
+};
+
+const OPEN: SessionStatus[] = ["running", "waiting_tool", "waiting_approval", "paused"];
+
+/** Ask the agent for something in this project and follow it live. */
+export function AgentCard({ onFinished }: { onFinished: () => void }) {
+  const { t } = useLanguage();
+  const errorText = useErrorText();
+  const [task, setTask] = useState("");
+  const [current, setCurrent] = useState<SessionProgress | null>(null);
+  const [history, setHistory] = useState<SessionProgress[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const loadHistory = useCallback(() => {
+    core.listSessions().then(
+      (list) => {
+        setHistory(list.sessions);
+        const open = list.sessions.find((s) => OPEN.includes(s.status));
+        if (open) setCurrent((c) => c ?? open);
+      },
+      () => undefined,
+    );
+  }, []);
+
+  useEffect(loadHistory, [loadHistory]);
+
+  // Live progress every 2 s while a session is open.
+  useEffect(() => {
+    if (!current || !OPEN.includes(current.status)) return;
+    const timer = setInterval(() => {
+      core.sessionProgress(current.id).then(
+        (next) => {
+          setCurrent(next);
+          if (!OPEN.includes(next.status)) {
+            loadHistory();
+            onFinished();
+          }
+        },
+        (reason) => setError(errorText(reason)),
+      );
+    }, 2000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current?.id, current?.status]);
+
+  const run = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const { id } = await core.startSession(task);
+      setCurrent(await core.sessionProgress(id));
+      setTask("");
+    } catch (reason) {
+      setError(errorText(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const open = current && OPEN.includes(current.status);
+
+  return (
+    <Card>
+      <CardHeader title={t("agent.title")} description={t("agent.hint")} icon={Bot} />
+      <CardBody className="space-y-4">
+        <form className="space-y-2" onSubmit={run}>
+          <textarea
+            className="input min-h-20 w-full"
+            placeholder={t("agent.task")}
+            maxLength={4000}
+            value={task}
+            onChange={(e) => setTask(e.target.value)}
+            disabled={Boolean(open)}
+          />
+          <Button type="submit" variant="primary" icon={Bot} disabled={busy || Boolean(open) || !task.trim()}>
+            {t("agent.run")}
+          </Button>
+        </form>
+        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+
+        {current && (
+          <div className="rounded-lg border border-zinc-100 p-3 dark:border-zinc-800">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              {open ? <Loader2 className="h-4 w-4 animate-spin text-indigo-500" /> : current.status === "done" ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : <XCircle className="h-4 w-4 text-zinc-400" />}
+              <span className="font-medium text-zinc-900 dark:text-zinc-100">{current.task}</span>
+              <Badge tone={STATUS_TONE[current.status]}>{t(`status.${current.status}`)}</Badge>
+              <span className="ml-auto text-xs text-zinc-500">
+                {t("agent.steps", { n: current.steps.length })} · {t("agent.cost", { cost: current.costUsd.toFixed(4) })}
+              </span>
+              {open && (
+                <Button size="sm" icon={Square} onClick={() => void core.stopSession(current.id).catch((r) => setError(errorText(r)))}>
+                  {t("agent.stop")}
+                </Button>
+              )}
+            </div>
+            {current.steps.length > 0 && (
+              <ul className="mt-2 space-y-0.5 font-mono text-xs">
+                {current.steps.map((step, i) => (
+                  <li key={i} className={clsx(step.ok ? "text-zinc-600 dark:text-zinc-400" : "text-red-600 dark:text-red-400")}>
+                    {step.ok ? "✓" : "✗"} {step.tool}
+                    {step.path ? ` ${step.path}` : ""}
+                    {step.code ? ` (${step.code})` : ""}
+                  </li>
+                ))}
+              </ul>
+            )}
+            {current.finalText && <p className="mt-2 whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">{current.finalText}</p>}
+          </div>
+        )}
+
+        <div>
+          <p className="mb-1 text-xs font-medium uppercase tracking-wide text-zinc-500">{t("agent.history")}</p>
+          {history.length === 0 ? (
+            <p className="text-sm text-zinc-500">{t("agent.none")}</p>
+          ) : (
+            <ul className="space-y-1 text-sm">
+              {history.slice(0, 10).map((s) => (
+                <li key={s.id}>
+                  <button className="focus-ring flex w-full items-center gap-2 rounded px-1 text-left hover:bg-zinc-50 dark:hover:bg-zinc-800/40" onClick={() => setCurrent(s)}>
+                    <Badge tone={STATUS_TONE[s.status]}>{t(`status.${s.status}`)}</Badge>
+                    <span className="truncate">{s.task}</span>
+                    <span className="ml-auto shrink-0 text-xs text-zinc-500">{t("agent.cost", { cost: s.costUsd.toFixed(4) })}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </CardBody>
+    </Card>
+  );
+}

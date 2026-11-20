@@ -187,6 +187,26 @@ fn decide_approval(app: App<'_>, id: u64, approve: bool) -> bool {
     app.decide_approval(id, approve)
 }
 
+#[tauri::command(async)]
+fn start_session(app: App<'_>, task: String) -> Answer<serde_json::Value> {
+    app.start_session(&UreqTransport::new(), &task)
+}
+
+#[tauri::command(async)]
+fn list_sessions(app: App<'_>) -> Answer<serde_json::Value> {
+    app.sessions(&UreqTransport::new())
+}
+
+#[tauri::command(async)]
+fn session_progress(app: App<'_>, id: String) -> Answer<serde_json::Value> {
+    app.session(&UreqTransport::new(), &id)
+}
+
+#[tauri::command(async)]
+fn stop_session(app: App<'_>, id: String) -> Answer<serde_json::Value> {
+    app.stop_session(&UreqTransport::new(), &id)
+}
+
 #[tauri::command]
 fn bridge_status(state: State<'_, SharedState>) -> BridgeState {
     state
@@ -265,6 +285,10 @@ pub fn run() {
             publish,
             account_status,
             bridge_status,
+            start_session,
+            list_sessions,
+            session_progress,
+            stop_session,
             pending_approval,
             decide_approval,
             set_agent_project,

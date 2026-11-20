@@ -623,6 +623,69 @@ impl<S: SecretStore> Backend<S> {
         )
     }
 
+    fn session_path(id: &str) -> Result<String> {
+        if id.len() == 36 && id.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
+            Ok(format!("/sessions/{id}"))
+        } else {
+            Err(CommandError::new("not_found", "no such session"))
+        }
+    }
+
+    /// Asks the agent to work on `task` in the open project.
+    pub fn start_session(
+        &self,
+        transport: &dyn Transport,
+        task: &str,
+    ) -> Result<serde_json::Value> {
+        if self
+            .agent_project
+            .lock()
+            .ok()
+            .and_then(|p| p.clone())
+            .is_none()
+        {
+            return Err(CommandError::new("no_project", "open a project first"));
+        }
+        self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Post,
+            "/sessions",
+            Some(serde_json::json!({ "task": task })),
+        )
+    }
+
+    pub fn sessions(&self, transport: &dyn Transport) -> Result<serde_json::Value> {
+        self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Get,
+            "/sessions",
+            None,
+        )
+    }
+
+    pub fn session(&self, transport: &dyn Transport, id: &str) -> Result<serde_json::Value> {
+        self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Get,
+            &Self::session_path(id)?,
+            None,
+        )
+    }
+
+    pub fn stop_session(&self, transport: &dyn Transport, id: &str) -> Result<serde_json::Value> {
+        let path = format!("{}/stop", Self::session_path(id)?);
+        self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Post,
+            &path,
+            None,
+        )
+    }
+
     /// The access token for the bridge; `fresh` renews it first.
     pub fn bridge_token(&self, transport: &dyn Transport, fresh: bool) -> Result<Option<String>> {
         if fresh {

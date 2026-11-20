@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { ArrowLeft, CheckCircle2, CircleSlash, FileDiff, History, Play, Rocket, Save, Undo2, XCircle } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { AgentCard } from "../components/AgentCard";
 import { core, type CommitDiff, type CommitSummary, type StepReport, type WorkingChange } from "../core";
 import { useErrorText, useLanguage } from "../language";
 import { Badge, Button, Card, CardBody, CardHeader, EmptyState, PageHeader, Skeleton, type Tone } from "../ui";
@@ -321,6 +322,7 @@ export function Project({ path, name }: { path: string; name: string }) {
         description={<span className="font-mono text-xs">{path}</span>}
       />
       {error && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{error}</p>}
+      <AgentCard onFinished={() => void load()} />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Changes path={path} changes={changes} onSaved={() => void load()} />
         <Checks path={path} />

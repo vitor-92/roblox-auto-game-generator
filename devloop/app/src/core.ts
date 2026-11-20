@@ -58,6 +58,18 @@ export type BridgeState =
 
 export type ApprovalRequest = { id: number; kind: "publish_saved" | "publish_live" | "create_products"; project: string; details: string[]; reason: string };
 
+export type SessionStatus = "running" | "waiting_tool" | "waiting_approval" | "paused" | "done" | "failed" | "stopped";
+export type SessionProgress = {
+  id: string;
+  task: string;
+  status: SessionStatus;
+  iterations: number;
+  costUsd: number;
+  steps: { tool: string; path?: string; ok: boolean; code?: string }[];
+  finalText: string;
+  createdAt: string;
+};
+
 export type KeyStatus = { saved: boolean; hint: string | null };
 export type KeyAction = "publish_place" | "developer_products" | "game_page_images";
 export type KeyProblem =
@@ -98,6 +110,10 @@ export const core = {
   bridgeStatus: () => invoke<BridgeState>("bridge_status"),
   pendingApproval: () => invoke<ApprovalRequest | null>("pending_approval"),
   decideApproval: (id: number, approve: boolean) => invoke<boolean>("decide_approval", { id, approve }),
+  startSession: (task: string) => invoke<{ id: string }>("start_session", { task }),
+  listSessions: () => invoke<{ sessions: SessionProgress[] }>("list_sessions"),
+  sessionProgress: (id: string) => invoke<SessionProgress>("session_progress", { id }),
+  stopSession: (id: string) => invoke<unknown>("stop_session", { id }),
   setAgentProject: (path: string) => invoke<string>("set_agent_project", { path }),
   accountStatus: () => invoke<AccountStatus>("account_status"),
   signInStart: (email: string) => invoke<void>("sign_in_start", { email }),

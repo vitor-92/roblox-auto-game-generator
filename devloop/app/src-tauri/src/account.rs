@@ -301,6 +301,21 @@ impl Account {
         self.status(transport, vault)
     }
 
+    /// A call to DevLoop's server as this computer's account.
+    pub fn authed<S: SecretStore>(
+        &self,
+        transport: &dyn Transport,
+        vault: &Vault<S>,
+        method: Method,
+        path: &str,
+        body: Option<serde_json::Value>,
+    ) -> Result<serde_json::Value, CommandError> {
+        let token = self.access_token(transport, vault)?.ok_or_else(|| {
+            CommandError::owned("signed_out".to_owned(), "sign in first".to_owned())
+        })?;
+        self.call(transport, method, path, body, Some(&token))
+    }
+
     /// Drops the access token kept in memory, so the next one is renewed.
     pub fn forget_access(&self) {
         if let Ok(mut access) = self.access.lock() {
