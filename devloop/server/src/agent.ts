@@ -203,7 +203,9 @@ export type AgentOptions = {
 };
 
 export type AgentRun = {
-  outcome: "done" | "max_iterations" | "budget" | "max_tokens" | "refusal" | "paused" | "stopped" | "other";
+  outcome: "done" | "max_iterations" | "budget" | "limit" | "max_tokens" | "refusal" | "paused" | "stopped" | "other";
+  /** The creator's cap that stopped the session (outcome "limit"). */
+  limit?: string;
   stopReason: string | null;
   finalText: string;
   iterations: number;
@@ -225,6 +227,10 @@ export function toolResultContent(result: ToolResult): string {
 export type SessionOptions = Omit<AgentOptions, "task"> & {
   /** Blocks text that would carry the private instructions out (gap 1); on by default. */
   guard?: SessionGuard;
+  /** Checked before every model call: a code (a cap already used up) stops the session. */
+  beforeTurn?: () => Promise<string | null>;
+  /** Each model call's model, tokens and real cost (the usage ledger). */
+  onUsage?: (usage: { model: string; tokens: Tokens; costUsd: number }) => Promise<void>;
   store: SessionStore;
   /** Called whenever the session's state changes (live progress for the app). */
   onProgress?: (run: AgentRun, status: SessionStatus) => void;
@@ -235,6 +241,7 @@ export type SessionOptions = Omit<AgentOptions, "task"> & {
 const OUTCOME_STATUS: Record<AgentRun["outcome"], SessionStatus> = {
   done: "done",
   max_iterations: "stopped",
+  limit: "stopped",
   budget: "stopped",
   max_tokens: "stopped",
   refusal: "stopped",
@@ -323,6 +330,11 @@ export async function runSession(options: SessionOptions): Promise<AgentRun> {
     if (options.shouldStop?.()) return finish("stopped");
     if (run.iterations >= maxIterations) return finish("max_iterations");
     if (run.costUsd >= budgetUsd) return finish("budget");
+    const limit = await options.beforeTurn?.();
+    if (limit) {
+      run.limit = limit;
+      return finish("limit");
+    }
 
     const response = await options.createMessage({
       model,
@@ -342,7 +354,9 @@ export async function runSession(options: SessionOptions): Promise<AgentRun> {
     run.stopReason = response.stop_reason;
     const tokens = tokensOf(response.usage);
     run.tokens = addTokens(run.tokens, tokens);
-    run.costUsd += costUsd(response.model, tokens);
+    const turnCost = costUsd(response.model, tokens);
+    run.costUsd += turnCost;
+    await options.onUsage?.({ model: response.model, tokens, costUsd: turnCost });
     if (!run.models.includes(response.model)) run.models.push(response.model);
     run.finalText = response.content
       .filter((block): block is Anthropic.Beta.BetaTextBlock => block.type === "text")

@@ -7,7 +7,7 @@ import type { Db } from "./db.js";
 
 export type MessageParam = Anthropic.Beta.BetaMessageParam;
 
-export type SessionStatus = "running" | "waiting_tool" | "waiting_approval" | "paused" | "done" | "failed" | "stopped";
+export type SessionStatus = "queued" | "running" | "waiting_tool" | "waiting_approval" | "paused" | "done" | "failed" | "stopped";
 
 /** Running totals of a session (the `AgentRun` of agent.ts). */
 export type RunSnapshot = Record<string, unknown>;
@@ -118,7 +118,7 @@ export class PgSessions {
   /** Sessions a restart must pick up again. */
   async unfinished(): Promise<{ id: string; accountId: string; deviceId: string | null }[]> {
     const rows = await this.db.query<{ id: string; account_id: string; device_id: string | null }>(
-      "SELECT id, account_id, device_id FROM agent_sessions WHERE status IN ('running', 'waiting_tool', 'waiting_approval') ORDER BY created_at",
+      "SELECT id, account_id, device_id FROM agent_sessions WHERE status IN ('queued', 'running', 'waiting_tool', 'waiting_approval') ORDER BY created_at",
     );
     return rows.map((r) => ({ id: r.id, accountId: r.account_id, deviceId: r.device_id }));
   }

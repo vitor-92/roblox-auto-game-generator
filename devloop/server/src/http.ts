@@ -65,6 +65,10 @@ const SESSION_STATUS: Record<SessionError["code"], number> = {
   not_configured: 503,
   account_review: 403,
   blocked: 422,
+  daily_limit: 402,
+  monthly_limit: 402,
+  too_many_sessions: 409,
+  invalid_limits: 400,
 };
 
 export function app({ version, db, auth, bridges, manager }: AppDeps): RequestListener {
@@ -115,6 +119,11 @@ export function app({ version, db, auth, bridges, manager }: AppDeps): RequestLi
       await auth.revoke(principal, device[1]);
       bridges?.disconnect(device[1], "removed from the account");
       return send(res, 200, { ok: true });
+    }
+    if (route === "GET /usage" || route === "PUT /limits") {
+      if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
+      if (route === "GET /usage") return send(res, 200, await manager.usageSummary(principal));
+      return send(res, 200, await manager.setLimits(principal, await readJson(req)));
     }
     if (route === "POST /ideas" || route === "GET /ideas") {
       if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");

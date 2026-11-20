@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type Anthropic from "@anthropic-ai/sdk";
-import { costUsd, tokensOf, type CreateMessage, DEFAULT_MODEL } from "./agent.js";
+import { costUsd, tokensOf, type CreateMessage, DEFAULT_MODEL, type Tokens } from "./agent.js";
 import type { Db } from "./db.js";
 import { confidentialNote } from "./guard.js";
 
@@ -123,10 +123,12 @@ export function languageOf(raw: unknown): string {
   return typeof raw === "string" && raw in IDEA_LANGUAGES ? IDEA_LANGUAGES[raw] : IDEA_LANGUAGES.en;
 }
 
-export async function newIdea(createMessage: CreateMessage, theme: string | undefined, language = "English"): Promise<ScoredIdea & { costUsd: number }> {
+export async function newIdea(createMessage: CreateMessage, theme: string | undefined, language = "English"): Promise<ScoredIdea & { costUsd: number; model: string; tokens: Tokens }> {
   const criteria = loadCriteria();
   const reference = `## Criteria (criteria.json)\n${read(KNOWLEDGE, "criteria.json")}\n\n## Criteria explained (CRITERIA.md)\n${read(KNOWLEDGE, "CRITERIA.md")}\n\n## Market (MARKET.md)\n${read(KNOWLEDGE, "MARKET.md")}`;
   let cost = 0;
+  let model: string = DEFAULT_MODEL;
+  const tokens: Tokens = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };
   const call = async (system: string, user: string, schema: Record<string, unknown>) => {
     const response = await createMessage({
       model: DEFAULT_MODEL,
@@ -140,7 +142,10 @@ export async function newIdea(createMessage: CreateMessage, theme: string | unde
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
     } as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming);
-    cost += costUsd(response.model, tokensOf(response.usage));
+    const used = tokensOf(response.usage);
+    cost += costUsd(response.model, used);
+    model = response.model;
+    for (const key of Object.keys(tokens) as (keyof Tokens)[]) tokens[key] += used[key];
     if (response.stop_reason === "refusal") throw new Error("the model declined this request");
     return firstJson(response);
   };
@@ -159,6 +164,8 @@ export async function newIdea(createMessage: CreateMessage, theme: string | unde
     ...result,
     criteria: criteria.criteria.map((c) => ({ id: c.id, label: CRITERION_LABELS[c.id] ?? c.id, score: scores.scores[c.id] ?? 0, reason: scores.reasons[c.id] ?? "" })),
     costUsd: cost,
+    model,
+    tokens,
   };
 }
 

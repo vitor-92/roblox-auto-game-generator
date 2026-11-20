@@ -11,6 +11,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { CreateMessage } from "./agent.js";
 import { app } from "./http.js";
 import { SessionManager } from "./manager.js";
+import { ModelQueue } from "./queue.js";
 
 const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const config = readConfig(process.env);
@@ -38,8 +39,11 @@ const bridges = new BridgeRegistry();
 const anthropic = process.env.ANTHROPIC_API_KEY ? new Anthropic() : null;
 const createMessage: CreateMessage | null = anthropic ? (params) => anthropic.beta.messages.create(params) : null;
 const spendCapUsd = Number(process.env.DEVLOOP_SPEND_CAP_USD ?? "10");
+// Model calls in flight at once on our Anthropic account (gap 9); the rest wait in line.
+const concurrency = Number(process.env.DEVLOOP_MODEL_CONCURRENCY ?? "4");
+const queue = new ModelQueue({ global: Number.isInteger(concurrency) && concurrency > 0 ? concurrency : 4 });
 const manager = db
-  ? new SessionManager({ db, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge, createMessage, spendCapUsd: Number.isFinite(spendCapUsd) ? spendCapUsd : 10 })
+  ? new SessionManager({ db, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge, createMessage, spendCapUsd: Number.isFinite(spendCapUsd) ? spendCapUsd : 10, queue })
   : undefined;
 
 const server = createServer(app({ version: VERSION, db, auth, bridges, manager }));

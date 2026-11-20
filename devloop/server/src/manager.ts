@@ -12,10 +12,12 @@ import { PgSessions, type SessionStatus } from "./sessions.js";
 import { commitMessage, loadSkill } from "./skills.js";
 import { serverDetector, SessionGuard, stringsOf, type Leak } from "./guard.js";
 import { IdeaStore, languageOf, newIdea } from "./ideas.js";
+import { ModelQueue, type QueueHooks } from "./queue.js";
+import { Usage, validateLimits } from "./usage.js";
 
 export class SessionError extends Error {
   constructor(
-    readonly code: "app_not_connected" | "busy" | "spend_cap" | "not_found" | "invalid_task" | "not_configured" | "account_review" | "blocked",
+    readonly code: "app_not_connected" | "busy" | "spend_cap" | "not_found" | "invalid_task" | "not_configured" | "account_review" | "blocked" | "daily_limit" | "monthly_limit" | "too_many_sessions" | "invalid_limits",
     message: string,
   ) {
     super(message);
@@ -30,6 +32,8 @@ export type Progress = {
   costUsd: number;
   steps: { tool: string; path?: string; ok: boolean; code?: string }[];
   finalText: string;
+  /** Why a stopped session stopped: a cap or the turn limit. */
+  stopCode?: "session_limit" | "daily_limit" | "monthly_limit" | "max_iterations";
   createdAt: string;
 };
 
@@ -41,8 +45,12 @@ export type ManagerOptions = {
   createMessage: CreateMessage | null;
   /** Total spend allowed across all sessions (testing guard), in dollars. */
   spendCapUsd: number;
-  /** Per-session budget, in dollars. */
+  /** Per-session budget, in dollars (tests); otherwise the creator's session limit. */
   sessionBudgetUsd?: number;
+  /** The line for model calls, shared by every session and idea. */
+  queue?: ModelQueue;
+  /** Sessions one account may run at the same time (on different computers). */
+  maxSessionsPerAccount?: number;
 };
 
 const MAX_TASK = 4000;
@@ -51,10 +59,31 @@ export const REVIEW_AFTER = 5;
 
 export class SessionManager {
   private readonly sessions: PgSessions;
-  private readonly running = new Map<string, { deviceId: string; stop: boolean; done: Promise<AgentRun | undefined> }>();
+  private readonly running = new Map<string, { deviceId: string; accountId: string; stop: boolean; done: Promise<AgentRun | undefined> }>();
+  readonly usage: Usage;
+  readonly queue: ModelQueue;
 
   constructor(private readonly options: ManagerOptions) {
     this.sessions = new PgSessions(options.db);
+    this.usage = new Usage(options.db);
+    this.queue = options.queue ?? new ModelQueue();
+  }
+
+  /** Model calls for one account, through the shared queue. */
+  private queued(accountId: string, hooks: QueueHooks = {}): CreateMessage {
+    const createMessage = this.options.createMessage!;
+    return (params) => this.queue.run(accountId, () => createMessage(params), hooks);
+  }
+
+  /** Refuses to start when one of the creator's caps is used up. */
+  private async checkLimits(accountId: string) {
+    const blocker = await this.usage.blocker(accountId);
+    if (blocker === "daily_limit") throw new SessionError("daily_limit", "today's spending limit was reached");
+    if (blocker === "monthly_limit") throw new SessionError("monthly_limit", "this month's spending limit was reached");
+  }
+
+  private async setStatus(id: string, status: SessionStatus) {
+    await this.options.db.query("UPDATE agent_sessions SET status = $2, updated_at = now() WHERE id = $1 AND status NOT IN ('done', 'failed', 'stopped')", [id, status]);
   }
 
   async spentUsd(): Promise<number> {
@@ -73,42 +102,51 @@ export class SessionManager {
     if (!bridge) throw new SessionError("app_not_connected", "this computer is not connected to DevLoop");
     const busy = [...this.running.values()].some((entry) => entry.deviceId === principal.deviceId);
     if (busy) throw new SessionError("busy", "an agent session is already running on this computer");
+    const mine = [...this.running.values()].filter((entry) => entry.accountId === principal.accountId).length;
+    const max = this.options.maxSessionsPerAccount ?? 2;
+    if (mine >= max) throw new SessionError("too_many_sessions", `this account already runs ${max} sessions`);
     if ((await this.spentUsd()) >= this.options.spendCapUsd) throw new SessionError("spend_cap", "the testing spend cap was reached");
+    await this.checkLimits(principal.accountId);
 
     const id = await this.sessions.create(principal.accountId, principal.deviceId, task);
-    this.launch(id, principal.deviceId, bridge);
+    this.launch(id, principal.deviceId, principal.accountId, bridge);
     return id;
   }
 
   /** Resumes a session after a restart or when its device reconnects. */
-  resume(id: string, deviceId: string): boolean {
+  resume(id: string, deviceId: string, accountId: string): boolean {
     if (this.running.has(id) || !this.options.createMessage) return false;
     const bridge = this.options.bridgeFor(deviceId);
     if (!bridge) return false;
-    this.launch(id, deviceId, bridge);
+    this.launch(id, deviceId, accountId, bridge);
     return true;
   }
 
   /** Picks up the open sessions of a device that just connected. */
   async resumeFor(deviceId: string): Promise<number> {
-    const rows = await this.options.db.query<{ id: string }>(
-      "SELECT id FROM agent_sessions WHERE device_id = $1 AND status IN ('running', 'waiting_tool', 'waiting_approval', 'paused') ORDER BY created_at",
+    const rows = await this.options.db.query<{ id: string; account_id: string }>(
+      "SELECT id, account_id FROM agent_sessions WHERE device_id = $1 AND status IN ('queued', 'running', 'waiting_tool', 'waiting_approval', 'paused') ORDER BY created_at",
       [deviceId],
     );
-    return rows.filter((row) => this.resume(row.id, deviceId)).length;
+    return rows.filter((row) => this.resume(row.id, deviceId, row.account_id)).length;
   }
 
-  private launch(id: string, deviceId: string, bridge: Pick<ToolBridge, "call">) {
-    const entry = { deviceId, stop: false, done: Promise.resolve<AgentRun | undefined>(undefined) };
-    entry.done = runSession({
-      store: this.sessions.store(id),
-      bridge,
-      createMessage: this.options.createMessage!,
-      budgetUsd: this.options.sessionBudgetUsd ?? 0.5,
-      shouldStop: () => entry.stop,
-      skill: loadSkill("cycle"),
-      guard: new SessionGuard(serverDetector([SYSTEM]), (leak) => this.recordLeak(leak, { sessionId: id })),
-    })
+  private launch(id: string, deviceId: string, accountId: string, bridge: Pick<ToolBridge, "call">) {
+    const entry = { deviceId, accountId, stop: false, done: Promise.resolve<AgentRun | undefined>(undefined) };
+    entry.done = (async () => {
+      const limits = await this.usage.limits(accountId);
+      return runSession({
+        store: this.sessions.store(id),
+        bridge,
+        createMessage: this.queued(accountId, { onWait: () => void this.setStatus(id, "queued"), onStart: () => void this.setStatus(id, "running") }),
+        budgetUsd: this.options.sessionBudgetUsd ?? limits.sessionUsd,
+        shouldStop: () => entry.stop,
+        skill: loadSkill("cycle"),
+        guard: new SessionGuard(serverDetector([SYSTEM]), (leak) => this.recordLeak(leak, { sessionId: id })),
+        beforeTurn: () => this.usage.blocker(accountId),
+        onUsage: (usage) => this.usage.record(accountId, { sessionId: id, kind: "agent_turn", ...usage }),
+      });
+    })()
       .then(async (run) => {
         // A finished cycle becomes one commit in the creator's project.
         if (run.outcome === "done") await this.commit(id, bridge, run.finalText);
@@ -156,8 +194,10 @@ export class SessionManager {
     if (!this.options.createMessage) throw new SessionError("not_configured", "the agent is not configured on this server");
     if ((await this.spentUsd()) >= this.options.spendCapUsd) throw new SessionError("spend_cap", "the testing spend cap was reached");
     await this.checkStanding(principal.accountId);
+    await this.checkLimits(principal.accountId);
     const theme = typeof rawTheme === "string" ? rawTheme : undefined;
-    const scored = await newIdea(this.options.createMessage, theme, languageOf(rawLanguage));
+    const scored = await newIdea(this.queued(principal.accountId), theme, languageOf(rawLanguage));
+    await this.usage.record(principal.accountId, { kind: "idea", model: scored.model, tokens: scored.tokens, costUsd: scored.costUsd });
     const store = new IdeaStore(this.options.db);
     const guard = new SessionGuard(serverDetector([SYSTEM]), (leak) => this.recordLeak(leak, { accountId: principal.accountId }));
     if (await guard.check("idea", stringsOf({ idea: scored.idea, reasons: scored.criteria.map((c) => c.reason) }))) {
@@ -166,9 +206,21 @@ export class SessionManager {
       throw new SessionError("blocked", "this idea was withheld because it repeated DevLoop's private instructions");
     }
     const id = await store.save(principal.accountId, scored);
-    const { costUsd: _cost, ...shown } = scored;
-    void _cost;
+    const { costUsd: _cost, model: _model, tokens: _tokens, ...shown } = scored;
+    void _cost, _model, _tokens;
     return { id, ...shown };
+  }
+
+  /** The creator's caps and what was spent today and this month. */
+  async usageSummary(principal: Principal) {
+    return this.usage.summary(principal.accountId);
+  }
+
+  async setLimits(principal: Principal, raw: unknown) {
+    const limits = validateLimits(raw);
+    if (typeof limits === "string") throw new SessionError("invalid_limits", limits);
+    await this.usage.setLimits(principal.accountId, limits);
+    return this.usage.summary(principal.accountId);
   }
 
   async ideas(principal: Principal) {
@@ -237,6 +289,14 @@ function toProgress(
     costUsd: Math.round((run.costUsd ?? 0) * 10_000) / 10_000,
     steps: (run.toolCalls ?? []).map((call, i) => ({ tool: call.name, path: paths[i], ok: call.ok, code: call.code })),
     finalText: run.finalText ?? "",
+    stopCode: stopCodeOf(run),
     createdAt: new Date(row.created_at).toISOString(),
   };
+}
+
+function stopCodeOf(run: Partial<AgentRun>): Progress["stopCode"] {
+  if (run.outcome === "budget") return "session_limit";
+  if (run.outcome === "max_iterations") return "max_iterations";
+  if (run.outcome === "limit" && (run.limit === "daily_limit" || run.limit === "monthly_limit")) return run.limit;
+  return undefined;
 }
