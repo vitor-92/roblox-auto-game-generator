@@ -116,16 +116,16 @@ Camadas no servidor: autenticação por conta; limite de aparelhos por conta (3)
 | Fase | Entrega | Critério de saída | Ciclos |
 |---|---|---|---|
 | 0.5 Validação | Página de lista de espera nas quatro línguas; 3 a 5 criadores atendidos à mão com o sistema atual; custo de um ciclo medido no uso de hoje | Pelo menos 2 dizem que pagariam o preço proposto | 2 a 4 |
-| 0. Protótipos | Tauri abrindo em Windows e Linux; rojo e lune chamados do Rust; uma ferramenta remota por WebSocket; **editar scripts de um jogo existente sem sobrescrever o mapa feito no Studio** (brecha 13) | Os quatro protótipos funcionam; decisões de biblioteca ou binário e de como importar | 5 a 8 |
-| 1. Núcleo Rust | Ações do Roblox em Rust (publicar, produtos, ícone e miniaturas), cofre, projetos com git local; importar jogo existente | Bait Buddy publicado só pelo app; um jogo de fora importado | 10 a 14 |
+| 0. Protótipos | Tauri abrindo em Windows e Linux; rojo e lune chamados do Rust; uma ferramenta remota por WebSocket | Os três protótipos funcionam; decisão de biblioteca ou binário | 3 a 5 |
+| 1. Núcleo Rust | Ações do Roblox em Rust (publicar, produtos, ícone e miniaturas), cofre, projetos com git local | Bait Buddy publicado só pelo app | 8 a 12 |
 | 2. Servidor do agente | Contas, sessão do agente com ferramentas remotas, andamento ao vivo, parar, histórico; skills no servidor; defesas da brecha 1; modos sob demanda, agendado e autônomo com limites | Um ciclo completo num jogo real, do app, sem Claude Code | 12 a 18 |
 | 3. Métricas no servidor | Recepção de telemetria, painéis, funil, retenção, alertas, vigia com volta de versão, avisos por e-mail ou Discord | Painel do Bait Buddy vindo do servidor; volta de versão testada | 6 a 9 |
 | 4. Assinatura e carteira | Revendedor oficial (Paddle ou Lemon Squeezy), estados, plano grátis de ideias, carteira de créditos com recarga e tetos, token de licença, limite de aparelhos, site com cadastro, termos e privacidade | Um usuário de teste assina, recarrega, usa, cancela e perde o acesso | 7 a 10 |
 | 5. Lançamento | Instaladores assinados (Windows, Linux), atualização automática, kit de copiar e colar, anúncios, artes pelo Codex, ponte com o Studio, interface em quatro línguas | Instalação limpa numa máquina sem nada, nas duas plataformas | 10 a 14 |
 | 6. Beta fechado | 5 a 10 criadores pagando; correções; ajuste de preço e margem | Alguém paga o segundo mês | contínuo |
-| 7. Depois | macOS; iOS companheiro; executor na nuvem; comparativos entre jogos (precisa de volume); Pix | - | - |
+| 7. Depois | Importar jogo existente (brecha 13); macOS; iOS companheiro; executor na nuvem; comparativos entre jogos (precisa de volume); Pix | - | - |
 
-Total até o beta: cerca de 50 a 75 ciclos (revisto em 2026-11-19, com importação, métricas no servidor, carteira, anúncios e quatro línguas). O portfólio próprio está pausado; Bait Buddy e HortiGang servem de vitrine e de primeiro projeto de teste do produto.
+Total até o beta: cerca de 45 a 65 ciclos (revisto em 2026-11-19, com importação, métricas no servidor, carteira, anúncios e quatro línguas). O portfólio próprio está pausado; Bait Buddy e HortiGang servem de vitrine e de primeiro projeto de teste do produto.
 
 ## 8. Custos fixos e pendências do usuário
 
@@ -165,7 +165,7 @@ Total até o beta: cerca de 50 a 75 ciclos (revisto em 2026-11-19, com importaç
 
 | # | Brecha | Correção no plano |
 |---|---|---|
-| 13 | **Jogo existente não é feito de arquivos.** A maioria dos criadores constrói no Studio; o jogo é um lugar (`.rbxl`) com mapa feito à mão. Publicar um build do rojo por cima apagaria o mapa. | Protótipo na fase 0: o app gerencia só os scripts (pastas sincronizadas) e deixa o resto do lugar intacto, pelo plugin do rojo ou pela ponte com o Studio; publicar passa pelo Studio do cliente nesses projetos. Sem isso, "importar jogo" não existe. |
+| 13 | **Jogo existente não é feito de arquivos.** A maioria dos criadores constrói no Studio; o jogo é um lugar (`.rbxl`) com mapa feito à mão. Publicar um build do rojo por cima apagaria o mapa. | Protótipo na fase 0: o app gerencia só os scripts (pastas sincronizadas) e deixa o resto do lugar intacto, pelo plugin do rojo ou pela ponte com o Studio; publicar passa pelo Studio do cliente nesses projetos. Adiado: importar jogo saiu da primeira versão. |
 | 14 | **Clientes menores de idade.** Muitos criadores de Roblox têm menos de 18 anos; assinatura e saldo pré-pago com menor é problema legal e de estorno. | Termos exigem 18 anos ou responsável; cartão no nome de adulto; a confirmar com o usuário. |
 | 15 | **Estorno de crédito já gasto.** O cliente recarrega, gasta os tokens (que já pagamos à Anthropic) e contesta a compra. | Recarga máxima baixa para conta nova, subindo com o tempo; verificação 3DS e antifraude do Stripe; bloquear a conta no estorno. |
 | 16 | **Impostos de venda global no CPF.** Vender assinatura para vários países gera imposto sobre serviço digital (IVA europeu, por exemplo) e imposto de renda mensal no Brasil. | Falar com contador antes do beta pago; avaliar um revendedor oficial (merchant of record, como Paddle ou Lemon Squeezy), que recolhe os impostos por nós, no lugar do Stripe direto. |
@@ -177,7 +177,7 @@ Total até o beta: cerca de 50 a 75 ciclos (revisto em 2026-11-19, com importaç
 
 Por ordem de valor sobre esforço:
 
-1. **Importar jogo existente.** A maioria dos criadores já tem jogo; começar por telemetria, painel e análise num jogo pronto dá valor no primeiro dia, sem depender do agente construir nada.
+1. **Importar jogo existente (adiado para depois do lançamento).** A maioria dos criadores já tem jogo; começar por telemetria, painel e análise num jogo pronto dá valor no primeiro dia, sem depender do agente construir nada.
 2. **Comparativos anônimos entre jogos** ("sua retenção D1 está abaixo da mediana do gênero"). Só existe no servidor, melhora com cada cliente e ninguém copia.
 3. **Avisos no Discord** (publicou, métrica caiu, ciclo precisa de aprovação). Barato, e é onde os criadores vivem; cobre o papel do iOS até ele existir.
 4. **Vigia e volta automática de versão** (brecha 6): vende confiança para o modo autônomo.
@@ -190,7 +190,7 @@ Por ordem de valor sobre esforço:
 ## 12. Decisões do usuário (2026-11-19)
 
 1. **Cliente:** criador solo e também estúdios pequenos; global. Lançar em inglês, espanhol, português e mandarim (interface e material; os jogos gerados seguem a língua que o cliente escolher).
-2. **Jogos:** os dois, novos e importados.
+2. **Jogos:** na primeira versão, só jogos criados no produto (decisão revista em 2026-11-19 para simplificar); importar jogo existente fica para o futuro.
 3. **Entrada:** plano grátis só de ideias, com 2 ideias.
 4. **Modo manual:** não existe (decisão revista no mesmo dia). Nenhum prompt é entregue ao cliente; tudo é feito pelo agente da plataforma.
 5. **Artes:** o cliente traz a própria IA de imagem. Começar só com o Codex (o app chama o Codex instalado e logado na máquina do cliente); outros provedores depois.
