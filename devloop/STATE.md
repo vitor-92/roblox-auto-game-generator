@@ -135,7 +135,7 @@ O usuário deixou o loop rodando as fases 2 a 6 sem poder responder. Valem até 
 
 - Gasto com a API da Anthropic em testes reais: até US$ 10 no total, somado em `server/runs.jsonl` e no banco. Perto do teto, só modelo simulado.
 - `ANTHROPIC_API_KEY` no serviço `server` do Railway: o usuário colocou pelo painel. Localmente, carregar só essa variável do `.env`, sem imprimir.
-- Revendedor de pagamento da fase 4: Paddle (sandbox depende de conta criada pelo usuário; até lá, simulado no formato do Paddle).
+- Revendedor de pagamento da fase 4: Paddle. O `.env` tem `PADDLE_API_KEY`, mas é chave de produção (prefixo `pdl_live_`, todas as permissões): não usar sem o usuário, nem para leitura. Testes reais só com `PADDLE_SANDBOX_API_KEY` (sandbox), se o usuário criar; até lá, Paddle simulado no formato da API dele. Recomendado ao usuário: chave de produção com permissões mínimas quando for usada.
 - Bait Buddy: publicar versões salvas (nunca ao vivo) para testar telemetria na fase 3.
 - Não autorizado: publicar ao vivo, criar universo, gastar Robux ou dinheiro em anúncios, comprar certificado ou domínio, publicar site, convidar pessoas. Tarefa que dependa disso fica registrada e o loop segue para a próxima.
 ## Decisões técnicas
