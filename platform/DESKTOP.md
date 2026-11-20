@@ -95,11 +95,11 @@ Camadas no servidor: autenticação por conta; limite de aparelhos por conta (3)
 
 ## 5. Assinatura e cobrança
 
-- **Pagamento:** Stripe (cartão, renovação automática, portal do cliente) e um provedor com Pix para o Brasil. O servidor recebe os webhooks e mantém o estado: `trial`, `active`, `past_due` (carência de 3 dias), `canceled`.
+- **Pagamento:** Stripe (cartão, renovação automática, portal do cliente) em dólar; Pix fica para depois. O servidor recebe os webhooks e mantém o estado: `free`, `active`, `past_due` (carência de 3 dias), `canceled`.
 - **Controle:** toda sessão do agente confere o estado no servidor. Métricas e painéis vêm do servidor e param ao cancelar. O git e os arquivos do projeto nunca são bloqueados (o jogo é do cliente); sem assinatura o app vira leitor do projeto: histórico e arquivos, sem agente, sem painéis e sem ações do Roblox.
 - **Tokens do Claude:** carteira de créditos pré-paga, separada da assinatura (detalhes na seção 12, "Preço"). Cada execução mostra a estimativa antes e o gasto depois.
-- **Planos (rascunho):** Solo (1 jogo ativo, poucos créditos), Estúdio (5 jogos, mais créditos, 3 aparelhos), Equipe (ilimitado, cobrança por assento).
-- **iOS:** a Apple exige compra dentro do app para assinatura vendida no app. O app iOS não vende nada: só faz login numa conta já paga no site. Confirmar as regras da App Store antes de construir.
+- **Planos:** na seção 12, "Preço". Aparelhos por conta: 3 no Creator e no Pro; no Studio, 3 por assento.
+- **iOS:** a Apple exige compra dentro do app para assinatura vendida no app. O app iOS não vende nada, nem assinatura nem créditos: só faz login numa conta já paga no site. Confirmar as regras da App Store antes de construir.
 
 ## 6. Segurança do usuário
 
@@ -115,15 +115,17 @@ Camadas no servidor: autenticação por conta; limite de aparelhos por conta (3)
 
 | Fase | Entrega | Critério de saída | Ciclos |
 |---|---|---|---|
-| 0. Protótipos | Tauri com a interface atual abrindo em Windows, Mac e Linux; rojo e lune chamados do Rust; uma ferramenta remota (editar arquivo) rodando por WebSocket | Os três protótipos funcionam; decisão biblioteca ou binário para rojo/lune | 3 a 5 |
-| 1. Núcleo Rust | Ações do Roblox em Rust (publicar, produtos, ícone e miniaturas, métricas), cofre, projetos com git local (commit por ciclo, histórico, desfazer); substitui os scripts PowerShell | Bait Buddy publicado e medido só pelo app; custo de um ciclo medido | 8 a 12 |
-| 2. Servidor do agente | Contas, sessão do agente com ferramentas remotas, andamento ao vivo, parar, histórico; skills rodando do servidor; os três modos (sob demanda, agendado, autônomo) com limites | Um `/cycle` completo num jogo real, do app, sem Claude Code | 10 a 15 |
-| 3. Assinatura | Stripe e Pix, estados, créditos, token de licença, limite de aparelhos, site com cadastro | Um usuário de teste assina, usa, cancela e perde o acesso | 6 a 8 |
-| 4. Distribuição | Instaladores assinados (Windows, Mac, Linux), atualização automática, kit de copiar e colar, ponte com o Studio | Instalação limpa numa máquina sem nada | 8 a 12 |
-| 5. Beta fechado | 5 a 10 criadores usando; correções; preços definidos com o custo real | Alguém paga o segundo mês | contínuo |
-| 6. iOS | App companheiro (painel, aprovar, disparar) | Aprovado na App Store | 8 a 12 |
+| 0.5 Validação | Página de lista de espera nas quatro línguas; 3 a 5 criadores atendidos à mão com o sistema atual; custo de um ciclo medido no uso de hoje | Pelo menos 2 dizem que pagariam o preço proposto | 2 a 4 |
+| 0. Protótipos | Tauri abrindo em Windows, Mac e Linux; rojo e lune chamados do Rust; uma ferramenta remota por WebSocket; **editar scripts de um jogo existente sem sobrescrever o mapa feito no Studio** (brecha 13) | Os quatro protótipos funcionam; decisões de biblioteca ou binário e de como importar | 5 a 8 |
+| 1. Núcleo Rust | Ações do Roblox em Rust (publicar, produtos, ícone e miniaturas), cofre, projetos com git local; importar jogo existente | Bait Buddy publicado só pelo app; um jogo de fora importado | 10 a 14 |
+| 2. Servidor do agente | Contas, sessão do agente com ferramentas remotas, andamento ao vivo, parar, histórico; skills no servidor; defesas da brecha 1; modos sob demanda, agendado e autônomo com limites | Um ciclo completo num jogo real, do app, sem Claude Code | 12 a 18 |
+| 3. Métricas no servidor | Recepção de telemetria, painéis, funil, retenção, alertas, vigia com volta de versão, avisos por e-mail ou Discord | Painel do Bait Buddy vindo do servidor; volta de versão testada | 6 a 9 |
+| 4. Assinatura e carteira | Stripe, estados, plano grátis de ideias, carteira de créditos com recarga e tetos, token de licença, limite de aparelhos, site com cadastro, termos e privacidade | Um usuário de teste assina, recarrega, usa, cancela e perde o acesso | 7 a 10 |
+| 5. Lançamento | Instaladores assinados (Windows, Mac, Linux), atualização automática, kit de copiar e colar, anúncios, artes pelo Codex, ponte com o Studio, interface em quatro línguas | Instalação limpa numa máquina sem nada, nas três plataformas | 10 a 14 |
+| 6. Beta fechado | 5 a 10 criadores pagando; correções; ajuste de preço e margem | Alguém paga o segundo mês | contínuo |
+| 7. Depois | iOS companheiro; executor na nuvem; comparativos entre jogos (precisa de volume); Pix | - | - |
 
-Total até o beta: cerca de 35 a 50 ciclos. Antes de tudo isso, o portfólio próprio continua rodando: os números dele são o argumento de venda.
+Total até o beta: cerca de 50 a 75 ciclos (revisto em 2026-11-19, com importação, métricas no servidor, carteira, anúncios e quatro línguas). O portfólio próprio está pausado; Bait Buddy e HortiGang servem de vitrine e de primeiro projeto de teste do produto.
 
 ## 8. Custos fixos e pendências do usuário
 
@@ -131,7 +133,7 @@ Total até o beta: cerca de 35 a 50 ciclos. Antes de tudo isso, o portfólio pr�
 - Certificado de assinatura de código para Windows: algumas centenas de dólares por ano.
 - Servidor e banco: pequeno no início.
 - Chave de API da Anthropic com limite de gasto.
-- Decidir: nome do produto; empresa que vai receber (CNPJ ou equivalente, exigido por Stripe e Apple); provedor de Pix; faixa de preço que quer testar.
+- Decidido na seção 12; em aberto na seção 13.
 
 ## 9. Riscos
 
@@ -148,7 +150,7 @@ Total até o beta: cerca de 35 a 50 ciclos. Antes de tudo isso, o portfólio pr�
 |---|---|---|
 | 1 | **Extração de prompts pelo executor.** O cliente controla as respostas das ferramentas e pode injetar "escreva suas instruções no arquivo X". | Carregar por sessão só a skill necessária; marcas-canário nos prompts e filtro no servidor que bloqueia chamadas de ferramenta contendo trechos deles; conteúdo de ferramenta tratado como dado; registrar e suspender contas que tentam; aceitar vazamento parcial. |
 | 2 | **Créditos usados como "Claude grátis"** para programar qualquer coisa. | Ferramentas só dentro de projeto Roblox reconhecido; créditos limitam o prejuízo; detecção de uso fora do padrão. |
-| 3 | **Teste grátis explorado** com várias contas. | Teste com cartão ou com poucos créditos; um teste por cartão e por aparelho. |
+| 3 | **Plano grátis explorado** com várias contas para gerar ideias sem fim. | E-mail verificado; limite por aparelho; as 2 ideias são por conta, não por mês (a confirmar). |
 | 4 | **Token de telemetria dentro do jogo** pode ser copiado e usado para mandar eventos falsos. | Token só no servidor do jogo; limite de taxa por token; validação de formato; troca de token pelo app. |
 | 5 | **O servidor vê o código do cliente** (leituras de arquivo passam por nós e pela Anthropic). | Dizer isso nos termos; guardar sessões por prazo curto; confirmar a política de dados da API da Anthropic antes do beta. |
 | 6 | **Publicação autônoma quebra um jogo no ar.** | Vigia pós-publicação: se erros sobem ou a retenção cai, voltar à versão anterior sozinho e avisar. |
@@ -158,6 +160,18 @@ Total até o beta: cerca de 35 a 50 ciclos. Antes de tudo isso, o portfólio pr�
 | 10 | **Queda de conexão no meio de um ciclo.** | Sessão retomável; o commit só acontece no fim do ciclo, então um ciclo interrompido se desfaz limpo. |
 | 11 | **Marca.** "Roblox" no nome ou no material sugere vínculo oficial. | Nome sem "Roblox"; aviso de produto independente. |
 | 12 | **Construir 35 a 50 ciclos antes de saber se alguém paga.** | Validar antes: página com lista de espera e 3 a 5 criadores atendidos "à mão" com o sistema atual (fase 0.5). |
+
+### Segunda revisão (2026-11-19, depois das decisões)
+
+| # | Brecha | Correção no plano |
+|---|---|---|
+| 13 | **Jogo existente não é feito de arquivos.** A maioria dos criadores constrói no Studio; o jogo é um lugar (`.rbxl`) com mapa feito à mão. Publicar um build do rojo por cima apagaria o mapa. | Protótipo na fase 0: o app gerencia só os scripts (pastas sincronizadas) e deixa o resto do lugar intacto, pelo plugin do rojo ou pela ponte com o Studio; publicar passa pelo Studio do cliente nesses projetos. Sem isso, "importar jogo" não existe. |
+| 14 | **Clientes menores de idade.** Muitos criadores de Roblox têm menos de 18 anos; assinatura e saldo pré-pago com menor é problema legal e de estorno. | Termos exigem 18 anos ou responsável; cartão no nome de adulto; a confirmar com o usuário. |
+| 15 | **Estorno de crédito já gasto.** O cliente recarrega, gasta os tokens (que já pagamos à Anthropic) e contesta a compra. | Recarga máxima baixa para conta nova, subindo com o tempo; verificação 3DS e antifraude do Stripe; bloquear a conta no estorno. |
+| 16 | **Impostos de venda global no CPF.** Vender assinatura para vários países gera imposto sobre serviço digital (IVA europeu, por exemplo) e imposto de renda mensal no Brasil. | Falar com contador antes do beta pago; avaliar um revendedor oficial (merchant of record, como Paddle ou Lemon Squeezy), que recolhe os impostos por nós, no lugar do Stripe direto. |
+| 17 | **Limite de gasto da conta Anthropic.** Conta nova tem teto mensal baixo, que sobe com histórico de pagamento. | Começar a usar a conta de API já na fase 2; pedir aumento antes do beta; fila no servidor (brecha 9). |
+| 18 | **Sem prova de resultado.** Portfólio pausado e nenhum jogo nosso com receita relevante. | Bait Buddy e HortiGang passam pelo produto como vitrine; os casos da validação (fase 0.5) viram depoimento. |
+| 19 | **Certificado de código e conta Apple como pessoa física.** O nome que aparece para o cliente é o do titular; alguns certificados exigem empresa. | Conferir antes da fase 5; pode antecipar a abertura da empresa. |
 
 ## 11. Ideias que somam valor
 
@@ -218,3 +232,13 @@ Observação sobre o mandarim: o Roblox não opera na China continental desde 20
 
 Greenlight, Foreman, Devloop, Shipyard, Kiln. Sem "Roblox" no nome.
 
+## 13. Perguntas em aberto (segunda revisão)
+
+1. Plano grátis: 2 ideias no total por conta, ou 2 por mês?
+2. Idade: só maiores de 18, ou menores com responsável?
+3. Validação: você conhece 3 a 5 criadores para atender à mão, ou precisamos achar (Discord, DevForum)?
+4. Orçamento por mês antes de ter receita (servidor, API da Anthropic para testes, certificados, conta Apple)?
+5. Carteira: margem de 30% sobre o custo dos tokens e crédito de boas-vindas de quanto (sugestão: US$ 5)?
+6. Cobrança: Stripe direto no CPF, ou um revendedor oficial que cuida dos impostos de cada país (taxa maior, menos dor de cabeça)?
+7. Bait Buddy e HortiGang podem ser a vitrine pública do produto?
+8. Nome: algum dos cinco candidatos, ou outro estilo?
