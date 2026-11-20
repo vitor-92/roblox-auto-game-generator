@@ -9,6 +9,7 @@ import type { Principal } from "./auth.js";
 import type { ToolBridge } from "./bridge.js";
 import type { Db } from "./db.js";
 import { PgSessions, type SessionStatus } from "./sessions.js";
+import { commitMessage, loadSkill } from "./skills.js";
 
 export class SessionError extends Error {
   constructor(
@@ -98,7 +99,13 @@ export class SessionManager {
       createMessage: this.options.createMessage!,
       budgetUsd: this.options.sessionBudgetUsd ?? 0.5,
       shouldStop: () => entry.stop,
+      skill: loadSkill("cycle"),
     })
+      .then(async (run) => {
+        // A finished cycle becomes one commit in the creator's project.
+        if (run.outcome === "done") await this.commit(id, bridge, run.finalText);
+        return run;
+      })
       .catch(async (error: unknown) => {
         console.error(`session ${id} failed:`, error instanceof Error ? error.message : error);
         await this.options.db.query("UPDATE agent_sessions SET status = 'failed', updated_at = now() WHERE id = $1 AND status NOT IN ('done', 'stopped')", [id]);
@@ -106,6 +113,16 @@ export class SessionManager {
       })
       .finally(() => this.running.delete(id));
     this.running.set(id, entry);
+  }
+
+  private async commit(id: string, bridge: Pick<ToolBridge, "call">, summary: string) {
+    const [row] = await this.options.db.query<{ task: string }>("SELECT task FROM agent_sessions WHERE id = $1", [id]);
+    try {
+      const result = await bridge.call("git_commit", { message: commitMessage(row?.task ?? "cycle", summary) }, 60_000, `commit-${id}`);
+      if (!result.ok) console.error(`session ${id}: commit failed: ${result.error.code}`);
+    } catch (error) {
+      console.error(`session ${id}: commit not sent:`, error instanceof Error ? error.message : error);
+    }
   }
 
   /** Waits for a running session to end (tests, shutdown). */

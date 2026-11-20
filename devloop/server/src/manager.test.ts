@@ -81,7 +81,11 @@ describe("agent sessions over HTTP", () => {
       reply("tool_use", [{ type: "thinking", thinking: "secret plan", signature: "s" }, { type: "tool_use", id: "t1", name: "write_file", input: { path: "src/Bonus.luau", content: "return 10" } }]),
       reply("end_turn", [{ type: "text", text: "Added a bonus module." }]),
     ];
-    model = async () => replies.shift()!;
+    let system = "";
+    model = async (params) => {
+      system = String(params.system);
+      return replies.shift()!;
+    };
     const started = await http("POST", "/sessions", me.accessToken, { task: "add a bonus" });
     expect(started.status).toBe(201);
     await manager.settled(started.body.id);
@@ -98,7 +102,13 @@ describe("agent sessions over HTTP", () => {
     const text = JSON.stringify(progress.body);
     expect(text).not.toContain("secret plan");
     expect(text).not.toContain("coding agent");
-    expect(toolLog).toEqual(['write_file {"path":"src/Bonus.luau","content":"return 10"}']);
+    expect(toolLog[0]).toBe('write_file {"path":"src/Bonus.luau","content":"return 10"}');
+    // The finished cycle is committed with the task and the agent's summary.
+    expect(toolLog[1]).toBe('git_commit {"message":"DevLoop: add a bonus\\n\\nAdded a bonus module."}');
+    expect(toolLog).toHaveLength(2);
+    // The skill went into the model's system prompt, and only there.
+    expect(system).toContain("# Work cycle");
+    expect(text).not.toContain("Work cycle");
 
     const list = await http("GET", "/sessions", me.accessToken);
     expect(list.body.sessions.map((s: { id: string }) => s.id)).toEqual([started.body.id]);

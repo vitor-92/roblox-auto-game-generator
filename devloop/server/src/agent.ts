@@ -225,6 +225,8 @@ export type SessionOptions = Omit<AgentOptions, "task"> & {
   onProgress?: (run: AgentRun, status: SessionStatus) => void;
   /** The creator pressed stop: the session ends before its next step. */
   shouldStop?: () => boolean;
+  /** The skill's instructions, appended to the system prompt (server only). */
+  skill?: string;
 };
 
 const OUTCOME_STATUS: Record<AgentRun["outcome"], SessionStatus> = {
@@ -317,7 +319,7 @@ export async function runSession(options: SessionOptions): Promise<AgentRun> {
     const response = await options.createMessage({
       model,
       max_tokens: 16000,
-      system: SYSTEM,
+      system: options.skill ? `${SYSTEM}\n\n${options.skill}` : SYSTEM,
       tools: TOOLS,
       messages,
       output_config: { effort: options.effort ?? "medium" },
