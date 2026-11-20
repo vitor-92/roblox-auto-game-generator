@@ -20,10 +20,11 @@ import type { Entitlements } from "./plans.js";
 import { ModelQueue, type QueueHooks } from "./queue.js";
 import { Usage, validateLimits } from "./usage.js";
 import { brief } from "./retention.js";
+import { MIN_START_MICROS, payableUsd, usd, type Wallet } from "./wallet.js";
 
 export class SessionError extends Error {
   constructor(
-    readonly code: "app_not_connected" | "busy" | "spend_cap" | "not_found" | "invalid_task" | "not_configured" | "account_review" | "blocked" | "daily_limit" | "monthly_limit" | "too_many_sessions" | "invalid_limits" | "too_many_schedules" | "invalid_schedule" | "not_roblox_project",
+    readonly code: "app_not_connected" | "busy" | "spend_cap" | "not_found" | "invalid_task" | "not_configured" | "account_review" | "blocked" | "daily_limit" | "monthly_limit" | "no_credits" | "too_many_sessions" | "invalid_limits" | "too_many_schedules" | "invalid_schedule" | "not_roblox_project",
     message: string,
   ) {
     super(message);
@@ -41,7 +42,9 @@ export type Progress = {
   /** The game it ran in (the app's project id), when known. */
   projectId: string | null;
   /** Why a stopped session stopped: a cap or the turn limit. */
-  stopCode?: "session_limit" | "daily_limit" | "monthly_limit" | "max_iterations";
+  stopCode?: "session_limit" | "daily_limit" | "monthly_limit" | "no_credits" | "max_iterations";
+  /** What the wallet charged for it (real cost plus margin), in dollars; null when credits are not charged. */
+  chargedUsd: number | null;
   createdAt: string;
 };
 
@@ -61,6 +64,8 @@ export type ManagerOptions = {
   entitlements?: Entitlements;
   /** Watches a version after a live publish (F3.7). */
   liveWatch?: LiveWatch;
+  /** AI credits (F4.4): charged per model call, needed to start. */
+  wallet?: Wallet;
   /** Sends notices to the creator's channels (F3.6). */
   notifier?: Notifier;
   /** Check that the folder is a Rojo project before a session (tests with fake apps turn it off). */
@@ -98,6 +103,15 @@ export class SessionManager {
     if (blocker === "monthly_limit") throw new SessionError("monthly_limit", "this month's spending limit was reached");
   }
 
+  /** Refuses to start without enough AI credit; returns the balance (infinite when credits are not charged). */
+  private async checkCredit(accountId: string): Promise<number> {
+    const wallet = this.options.wallet;
+    if (!wallet?.enforced) return Number.POSITIVE_INFINITY;
+    const balance = await wallet.balance(accountId);
+    if (balance < MIN_START_MICROS) throw new SessionError("no_credits", "your AI credit balance is too low; top up to run the agent");
+    return balance;
+  }
+
   private async setStatus(id: string, status: SessionStatus) {
     await this.options.db.query("UPDATE agent_sessions SET status = $2, updated_at = now() WHERE id = $1 AND status NOT IN ('done', 'failed', 'stopped')", [id, status]);
   }
@@ -126,6 +140,7 @@ export class SessionManager {
     if (mine >= max) throw new SessionError("too_many_sessions", `this account already runs ${max} sessions`);
     if ((await this.spentUsd()) >= this.options.spendCapUsd) throw new SessionError("spend_cap", "the testing spend cap was reached");
     await this.checkLimits(principal.accountId);
+    await this.checkCredit(principal.accountId);
     if (this.options.requireRojo !== false && !isRojoProject(await bridge.call("read_file", { path: "default.project.json" }, 30_000, `rojo-${randomUUID()}`))) {
       throw new SessionError("not_roblox_project", "DevLoop only works in a Rojo project (default.project.json)");
     }
@@ -157,16 +172,21 @@ export class SessionManager {
     const entry = { deviceId, accountId, stop: false, done: Promise.resolve<AgentRun | undefined>(undefined) };
     entry.done = (async () => {
       const limits = await this.usage.limits(accountId);
+      // The session can spend at most what the balance pays for (with the margin);
+      // the wrap-up notice at 60% of it lets the cycle end cleanly.
+      const wallet = this.options.wallet;
+      const balance = wallet?.enforced ? await wallet.balance(accountId) : Number.POSITIVE_INFINITY;
+      const budgetUsd = Math.min(this.options.sessionBudgetUsd ?? limits.sessionUsd, payableUsd(balance));
       const [own] = await this.options.db.query<{ project_id: string | null }>("SELECT project_id FROM agent_sessions WHERE id = $1", [id]);
       return runSession({
         store: this.sessions.store(id),
         bridge,
         createMessage: this.queued(accountId, { onWait: () => void this.setStatus(id, "queued"), onStart: () => void this.setStatus(id, "running") }),
-        budgetUsd: this.options.sessionBudgetUsd ?? limits.sessionUsd,
+        budgetUsd,
         shouldStop: () => entry.stop,
         skill: loadSkill("cycle"),
         guard: new SessionGuard(serverDetector([SYSTEM]), (leak) => this.recordLeak(leak, { sessionId: id })),
-        beforeTurn: () => this.usage.blocker(accountId),
+        beforeTurn: async () => (await this.usage.blocker(accountId)) ?? (await wallet?.blocker(accountId)) ?? null,
         onApprovalWait: async (tool) => {
           await this.options.notifier?.notify(accountId, {
             kind: "approval",
@@ -188,7 +208,10 @@ export class SessionManager {
         },
         metrics: () => gameMetrics(this.options.db, accountId, own?.project_id ?? null),
         onDecline: () => this.recordLeak({ kind: "off_topic", copiedWords: 0, where: "task" }, { sessionId: id }),
-        onUsage: (usage) => this.usage.record(accountId, { sessionId: id, kind: "agent_turn", ...usage }),
+        onUsage: async (usage) => {
+          await this.usage.record(accountId, { sessionId: id, kind: "agent_turn", ...usage });
+          await wallet?.charge(accountId, usage.costUsd, { sessionId: id, kind: "agent_turn" });
+        },
       });
     })()
       .then(async (run) => {
@@ -250,9 +273,12 @@ export class SessionManager {
     await this.checkStanding(principal.accountId);
     await this.checkLimits(principal.accountId);
     const allowance = this.options.entitlements ? await this.options.entitlements.ideaAllowance(principal.accountId, principal.deviceId) : { free: false, machine: null };
+    // A free-plan idea is on us; any other is paid from the credits.
+    if (!allowance.free) await this.checkCredit(principal.accountId);
     const theme = typeof rawTheme === "string" ? rawTheme : undefined;
     const scored = await newIdea(this.queued(principal.accountId), theme, languageOf(rawLanguage));
     await this.usage.record(principal.accountId, { kind: "idea", model: scored.model, tokens: scored.tokens, costUsd: scored.costUsd });
+    if (!allowance.free) await this.options.wallet?.charge(principal.accountId, scored.costUsd, { kind: "idea" });
     const store = new IdeaStore(this.options.db);
     const guard = new SessionGuard(serverDetector([SYSTEM]), (leak) => this.recordLeak(leak, { accountId: principal.accountId }));
     if (await guard.check("idea", stringsOf({ idea: scored.idea, reasons: scored.criteria.map((c) => c.reason) }))) {
@@ -306,7 +332,7 @@ export class SessionManager {
       "SELECT id, task, status, run, created_at, project_id FROM agent_sessions WHERE id = $1",
       [id],
     );
-    return toProgress(row, await this.stepPaths(id));
+    return toProgress(row, await this.stepPaths(id), await this.chargedFor([id]));
   }
 
   async list(principal: Principal): Promise<Progress[]> {
@@ -314,7 +340,13 @@ export class SessionManager {
       "SELECT id, task, status, run, created_at, project_id FROM agent_sessions WHERE account_id = $1 ORDER BY created_at DESC LIMIT 50",
       [principal.accountId],
     );
-    return rows.map((row) => toProgress(row, []));
+    const charged = await this.chargedFor(rows.map((row) => row.id));
+    return rows.map((row) => toProgress(row, [], charged));
+  }
+
+  /** What the wallet charged each session; null map when credits are not charged. */
+  private async chargedFor(ids: string[]): Promise<Map<string, number> | null> {
+    return this.options.wallet?.enforced ? this.options.wallet.charged(ids) : null;
   }
 
   /** The file path each tool call touched, in order, from the model's tool calls. */
@@ -334,6 +366,7 @@ export class SessionManager {
 function toProgress(
   row: { id: string; task: string; status: SessionStatus; run: Record<string, unknown>; created_at: Date; project_id?: string | null },
   paths: (string | undefined)[],
+  charged: Map<string, number> | null = null,
 ): Progress {
   const run = (row.run ?? {}) as Partial<AgentRun>;
   return {
@@ -345,6 +378,7 @@ function toProgress(
     steps: (run.toolCalls ?? []).map((call, i) => ({ tool: call.name, path: paths[i], ok: call.ok, code: call.code })),
     finalText: run.finalText ?? "",
     stopCode: stopCodeOf(run),
+    chargedUsd: charged ? usd(charged.get(row.id) ?? 0) : null,
     projectId: row.project_id ?? null,
     createdAt: new Date(row.created_at).toISOString(),
   };
@@ -353,7 +387,7 @@ function toProgress(
 function stopCodeOf(run: Partial<AgentRun>): Progress["stopCode"] {
   if (run.outcome === "budget") return "session_limit";
   if (run.outcome === "max_iterations") return "max_iterations";
-  if (run.outcome === "limit" && (run.limit === "daily_limit" || run.limit === "monthly_limit")) return run.limit;
+  if (run.outcome === "limit" && (run.limit === "daily_limit" || run.limit === "monthly_limit" || run.limit === "no_credits")) return run.limit;
   return undefined;
 }
 

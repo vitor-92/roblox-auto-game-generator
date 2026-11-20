@@ -22,6 +22,7 @@ import { LiveWatch } from "./watch.js";
 import { purgeOldMetrics } from "./lifecycle.js";
 import { Billing, paddleCheckout, priceMap } from "./billing.js";
 import { Entitlements } from "./plans.js";
+import { Wallet } from "./wallet.js";
 
 const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const config = readConfig(process.env);
@@ -59,12 +60,15 @@ const billing = db
   : undefined;
 // Plans are checked only once Paddle is set up (webhook secret); until then the beta runs open.
 const entitlements = db ? new Entitlements(db, billing && billing.webhookSecret ? billing.billing : null) : undefined;
+// AI credits: charged and required only when plans are (Paddle set up); the welcome credit comes with the first subscription.
+const wallet = db ? new Wallet(db, Boolean(entitlements?.enforced)) : undefined;
+if (billing && wallet) billing.billing.onActive = (tx, accountId) => wallet.welcome(accountId, tx);
 const notifier = db ? new Notifier(db) : undefined;
 // After a live publish: compare the new version with the last one; roll back if it is worse (gap 6).
 const liveWatch = db ? new LiveWatch({ db, notifier, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge }) : undefined;
 liveWatch?.startTimer();
 const manager = db
-  ? new SessionManager({ db, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge, createMessage, spendCapUsd: Number.isFinite(spendCapUsd) ? spendCapUsd : 10, queue, notifier, liveWatch, entitlements })
+  ? new SessionManager({ db, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge, createMessage, spendCapUsd: Number.isFinite(spendCapUsd) ? spendCapUsd : 10, queue, notifier, liveWatch, entitlements, wallet })
   : undefined;
 
 // Autonomous mode: cycles in a row within the creator's limits.
@@ -89,7 +93,7 @@ if (db) {
 const telemetry = db ? new Telemetry(db) : undefined;
 // Every hour: alerts about the games' numbers (errors up, retention down, no data).
 if (db && notifier) new AlertWatcher(db, notifier, summarize).start();
-const server = createServer(app({ version: VERSION, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements }));
+const server = createServer(app({ version: VERSION, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements, wallet }));
 
 // Apps connect to /bridge with their access token. Without accounts (no
 // database or AUTH_SECRET), the unauthenticated prototype bridge exists only

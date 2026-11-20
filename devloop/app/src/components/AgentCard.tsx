@@ -1,7 +1,8 @@
 import clsx from "clsx";
 import { Bot, CheckCircle2, Loader2, Square, XCircle } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { core, type SessionProgress, type SessionStatus } from "../core";
+import { core, type SessionProgress, type SessionStatus, type WalletSummary } from "../core";
+import { money } from "./LimitsCard";
 import { useErrorText, useLanguage } from "../language";
 import { Badge, Button, Card, CardBody, CardHeader, type Tone } from "../ui";
 
@@ -27,6 +28,7 @@ export function AgentCard({ path, onFinished }: { path: string; onFinished: () =
   const [history, setHistory] = useState<SessionProgress[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [wallet, setWallet] = useState<WalletSummary | null>(null);
 
   const loadHistory = useCallback(() => {
     Promise.all([core.projectId(path), core.listSessions()]).then(
@@ -42,6 +44,11 @@ export function AgentCard({ path, onFinished }: { path: string; onFinished: () =
   }, [path]);
 
   useEffect(loadHistory, [loadHistory]);
+
+  // The estimate before a run (credits charged only after the beta).
+  useEffect(() => {
+    core.wallet().then(setWallet, () => undefined);
+  }, [current?.status]);
 
   // Live progress every 2 s while a session is open.
   useEffect(() => {
@@ -78,6 +85,8 @@ export function AgentCard({ path, onFinished }: { path: string; onFinished: () =
   };
 
   const open = current && OPEN.includes(current.status);
+  // What the credits paid, once they are charged; the AI's cost during the beta.
+  const chargeText = (s: SessionProgress) => (s.chargedUsd != null ? t("agent.charged", { cost: money(s.chargedUsd) }) : t("agent.cost", { cost: s.costUsd.toFixed(4) }));
 
   return (
     <Card>
@@ -95,6 +104,7 @@ export function AgentCard({ path, onFinished }: { path: string; onFinished: () =
           <Button type="submit" variant="primary" icon={Bot} disabled={busy || Boolean(open) || !task.trim()}>
             {t("agent.run")}
           </Button>
+          {wallet?.enforced && <p className="text-xs text-zinc-500">{t("agent.estimate", { cost: money(wallet.estimateUsd), balance: wallet.balanceUsd.toFixed(2) })}</p>}
         </form>
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
@@ -105,7 +115,7 @@ export function AgentCard({ path, onFinished }: { path: string; onFinished: () =
               <span className="font-medium text-zinc-900 dark:text-zinc-100">{current.task}</span>
               <Badge tone={STATUS_TONE[current.status]}>{t(`status.${current.status}`)}</Badge>
               <span className="ml-auto text-xs text-zinc-500">
-                {t("agent.steps", { n: current.steps.length })} · {t("agent.cost", { cost: current.costUsd.toFixed(4) })}
+                {t("agent.steps", { n: current.steps.length })} · {chargeText(current)}
               </span>
               {open && (
                 <Button size="sm" icon={Square} onClick={() => void core.stopSession(current.id).catch((r) => setError(errorText(r)))}>
@@ -140,7 +150,7 @@ export function AgentCard({ path, onFinished }: { path: string; onFinished: () =
                   <button className="focus-ring flex w-full items-center gap-2 rounded px-1 text-left hover:bg-zinc-50 dark:hover:bg-zinc-800/40" onClick={() => setCurrent(s)}>
                     <Badge tone={STATUS_TONE[s.status]}>{t(`status.${s.status}`)}</Badge>
                     <span className="truncate">{s.task}</span>
-                    <span className="ml-auto shrink-0 text-xs text-zinc-500">{t("agent.cost", { cost: s.costUsd.toFixed(4) })}</span>
+                    <span className="ml-auto shrink-0 text-xs text-zinc-500">{chargeText(s)}</span>
                   </button>
                 </li>
               ))}

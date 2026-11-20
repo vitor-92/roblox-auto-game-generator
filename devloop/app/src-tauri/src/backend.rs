@@ -1174,6 +1174,17 @@ impl<S: SecretStore> Backend<S> {
         )
     }
 
+    /// The AI credit wallet: balance, usual cost of a run, lots and latest entries.
+    pub fn wallet(&self, transport: &dyn Transport) -> Result<serde_json::Value> {
+        self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Get,
+            "/wallet",
+            None,
+        )
+    }
+
     /// Saves the creator's limits (the server checks ranges and order).
     pub fn set_limits(
         &self,

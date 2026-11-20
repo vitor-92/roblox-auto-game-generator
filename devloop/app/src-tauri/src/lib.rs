@@ -326,6 +326,11 @@ fn usage(app: App<'_>) -> Answer<serde_json::Value> {
 }
 
 #[tauri::command(async)]
+fn wallet(app: App<'_>) -> Answer<serde_json::Value> {
+    app.wallet(&UreqTransport::new())
+}
+
+#[tauri::command(async)]
 fn set_limits(app: App<'_>, limits: SpendLimits) -> Answer<serde_json::Value> {
     app.set_limits(&UreqTransport::new(), &limits)
 }
@@ -469,6 +474,7 @@ pub fn run() {
             new_idea,
             list_ideas,
             usage,
+            wallet,
             set_limits,
             project_id,
             schedules,

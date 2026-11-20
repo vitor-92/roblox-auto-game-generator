@@ -11,6 +11,7 @@ import { TelemetryError, type Telemetry } from "./telemetry.js";
 import { installTelemetry } from "./kit.js";
 import { deleteAccount, exportAccount } from "./lifecycle.js";
 import { PlanError, type Entitlements } from "./plans.js";
+import type { Wallet } from "./wallet.js";
 import { BillingError, verifySignature, type Billing, type Checkout, type Plan } from "./billing.js";
 
 export type BillingDeps = { billing: Billing; webhookSecret?: string; checkout: Checkout | null; prices: Record<string, Exclude<Plan, "free">> };
@@ -77,7 +78,7 @@ async function readJson(req: IncomingMessage, limit = MAX_BODY): Promise<Record<
   throw new HttpError(400, "bad_json", "the body must be a JSON object");
 }
 
-export type AppDeps = { version: string; db: Db | null; auth: Auth | null; bridges?: BridgeRegistry; manager?: SessionManager; autonomy?: Autonomy; telemetry?: Telemetry; notifier?: Notifier; billing?: BillingDeps; entitlements?: Entitlements };
+export type AppDeps = { version: string; db: Db | null; auth: Auth | null; bridges?: BridgeRegistry; manager?: SessionManager; autonomy?: Autonomy; telemetry?: Telemetry; notifier?: Notifier; billing?: BillingDeps; entitlements?: Entitlements; wallet?: Wallet };
 
 const SESSION_STATUS: Record<SessionError["code"], number> = {
   app_not_connected: 409,
@@ -90,6 +91,7 @@ const SESSION_STATUS: Record<SessionError["code"], number> = {
   blocked: 422,
   daily_limit: 402,
   monthly_limit: 402,
+  no_credits: 402,
   too_many_sessions: 409,
   invalid_limits: 400,
   too_many_schedules: 409,
@@ -97,7 +99,7 @@ const SESSION_STATUS: Record<SessionError["code"], number> = {
   not_roblox_project: 422,
 };
 
-export function app({ version, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements }: AppDeps): RequestListener {
+export function app({ version, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements, wallet }: AppDeps): RequestListener {
   return (req, res) => {
     void handle(req, res).catch((error: unknown) => {
       if (error instanceof AuthError) return send(res, AUTH_STATUS[error.code], { error: error.code, message: error.message });
@@ -265,6 +267,10 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
         await autonomy.stop(principal, stop[1]);
         return send(res, 202, { ok: true });
       }
+    }
+    if (route === "GET /wallet") {
+      if (!wallet) throw new HttpError(503, "not_configured", "the wallet is not configured on this server");
+      return send(res, 200, await wallet.summary(principal.accountId));
     }
     if (route === "GET /usage" || route === "POST /limits") {
       if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");

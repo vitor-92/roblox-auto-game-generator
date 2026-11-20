@@ -5,6 +5,7 @@ import { useErrorText, useLanguage } from "../language";
 import { Badge, Button, Card, CardBody, CardHeader, PageHeader, Skeleton } from "../ui";
 import { LimitsCard } from "../components/LimitsCard";
 import { DataCard } from "../components/DataCard";
+import { WalletCard } from "../components/WalletCard";
 
 function defaultDeviceName(): string {
   const platform = navigator.userAgent.includes("Windows") ? "Windows" : navigator.userAgent.includes("Linux") ? "Linux" : "PC";
@@ -141,6 +142,7 @@ export function Account() {
         </Card>
       )}
 
+      {status?.signedIn && <WalletCard />}
       {status?.signedIn && <LimitsCard />}
       {status?.signedIn && <DataCard email={status.email ?? ""} onDeleted={setStatus} />}
     </div>

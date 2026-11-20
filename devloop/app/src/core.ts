@@ -67,7 +67,9 @@ export type SessionProgress = {
   costUsd: number;
   steps: { tool: string; path?: string; ok: boolean; code?: string }[];
   finalText: string;
-  stopCode?: "session_limit" | "daily_limit" | "monthly_limit" | "max_iterations";
+  stopCode?: "session_limit" | "daily_limit" | "monthly_limit" | "no_credits" | "max_iterations";
+  /** What the AI credits were charged (cost plus margin); null while credits are not charged (beta). */
+  chargedUsd?: number | null;
   projectId?: string | null;
   createdAt: string;
 };
@@ -131,6 +133,15 @@ export type Notice = { id: string; kind: string; title: string; body: string; pa
 export type Notices = { unread: number; notifications: Notice[] };
 
 export type SpendLimits = { sessionUsd: number; dailyUsd: number; monthlyUsd: number };
+export type WalletEntry = { kind: "topup" | "bonus" | "charge" | "expire"; amountUsd: number; balanceAfterUsd: number; unpaidUsd: number; sessionId: string | null; usage: "agent_turn" | "idea" | null; createdAt: string };
+export type WalletSummary = {
+  enforced: boolean;
+  balanceUsd: number;
+  estimateUsd: number;
+  marginPercent: number;
+  lots: { source: "topup" | "bonus"; amountUsd: number; remainingUsd: number; expiresAt: string }[];
+  entries: WalletEntry[];
+};
 export type UsageSummary = { limits: SpendLimits; todayUsd: number; monthUsd: number; ranges: Record<keyof SpendLimits, [number, number]> };
 
 export type IdeaVerdict = "toy_test" | "review" | "revise" | "discard" | "fails_requirement";
@@ -195,6 +206,7 @@ export const core = {
   newIdea: (theme: string, language: string) => invoke<ScoredIdea>("new_idea", { theme, language }),
   listIdeas: () => invoke<{ ideas: ScoredIdea[] }>("list_ideas"),
   usage: () => invoke<UsageSummary>("usage"),
+  wallet: () => invoke<WalletSummary>("wallet"),
   setLimits: (limits: SpendLimits) => invoke<UsageSummary>("set_limits", { limits }),
   projectId: (path: string) => invoke<string>("project_id", { path }),
   schedules: () => invoke<{ schedules: ScheduleRow[] }>("schedules"),

@@ -68,6 +68,9 @@ type PaddleEvent = {
 const STATUSES = new Set(["active", "trialing", "past_due", "paused", "canceled"]);
 
 export class Billing {
+  /** Runs in the webhook's transaction when a subscription becomes active (the welcome credit, F4.4). */
+  onActive?: (tx: Pick<Db, "query">, accountId: string) => Promise<unknown>;
+
   constructor(
     private readonly db: Db,
     private readonly prices: Record<string, Exclude<Plan, "free">>,
@@ -109,6 +112,7 @@ export class Billing {
         [accountId, data.id, data.customer_id ?? null, plan ?? "creator", status, pastDueSince, data.current_billing_period?.ends_at ?? null, at, plan ?? null],
       );
       // Cancelled: the games' telemetry stops; the data waits 90 days (F3.8).
+      if (status === "active" || status === "trialing") await this.onActive?.(tx, accountId);
       if (status === "canceled") await tx.query("UPDATE telemetry_projects SET revoked_at = now() WHERE account_id = $1 AND revoked_at IS NULL", [accountId]);
       return "applied";
     });
