@@ -2,7 +2,7 @@
 // and the loop never reach the app. Tool calls go to the creator's app
 // through the bridge; the Rust core executes them in the project folder.
 import type Anthropic from "@anthropic-ai/sdk";
-import type { ToolBridge, ToolName, ToolResult } from "./bridge.js";
+import { AppUnavailable, type ToolBridge, type ToolName, type ToolResult } from "./bridge.js";
 import { MemoryStore, type RunSnapshot, type SessionStatus, type SessionStore } from "./sessions.js";
 
 type MessageParam = Anthropic.Beta.BetaMessageParam;
@@ -200,7 +200,7 @@ export type AgentOptions = {
 };
 
 export type AgentRun = {
-  outcome: "done" | "max_iterations" | "budget" | "max_tokens" | "refusal" | "other";
+  outcome: "done" | "max_iterations" | "budget" | "max_tokens" | "refusal" | "paused" | "other";
   stopReason: string | null;
   finalText: string;
   iterations: number;
@@ -231,6 +231,7 @@ const OUTCOME_STATUS: Record<AgentRun["outcome"], SessionStatus> = {
   budget: "stopped",
   max_tokens: "stopped",
   refusal: "stopped",
+  paused: "paused",
   other: "failed",
 };
 
@@ -281,8 +282,11 @@ export async function runSession(options: SessionOptions): Promise<AgentRun> {
           } else {
             await save(APPROVAL_TOOLS.has(use.name) ? "waiting_approval" : "waiting_tool");
             try {
-              result = await options.bridge.call(use.name as ToolName, use.input as Record<string, unknown>, APPROVAL_TOOLS.has(use.name) ? APPROVAL_TIMEOUT_MS : undefined);
+              result = await options.bridge.call(use.name as ToolName, use.input as Record<string, unknown>, APPROVAL_TOOLS.has(use.name) ? APPROVAL_TIMEOUT_MS : undefined, use.id);
             } catch (error) {
+              // The app went away: nothing is recorded, and the session waits
+              // to send this same call again when the app is back.
+              if (error instanceof AppUnavailable) return finish("paused");
               const message = error instanceof Error ? error.message : String(error);
               result = { id: use.id, ok: false, error: { code: "bridge", message } };
             }

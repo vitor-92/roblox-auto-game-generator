@@ -1,7 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { runSession, type CreateMessage } from "./agent.js";
-import type { ToolName, ToolResult } from "./bridge.js";
+import { AppUnavailable, type ToolName, type ToolResult } from "./bridge.js";
 import { migrate, type Db } from "./db.js";
 import { PgSessions, type SessionStore } from "./sessions.js";
 import { testDb } from "./testdb.js";
@@ -115,5 +115,27 @@ describe("persistent sessions", () => {
     const run = await runSession({ store: sessions.store(id), bridge: app.bridge, createMessage: script([loop(), loop(), loop()]), maxIterations: 2 });
     expect(run.outcome).toBe("max_iterations");
     expect(await sessions.status(id)).toBe("stopped");
+  });
+  it("pauses when the app goes away and resends the same call id later", async () => {
+    const id = await sessions.create(accountId, null, "edit while offline");
+    const sentIds: (string | undefined)[] = [];
+    let online = false;
+    const bridge = {
+      call: async (_tool: ToolName, _input: Record<string, unknown>, _timeout?: number, callId?: string): Promise<ToolResult> => {
+        sentIds.push(callId);
+        if (!online) throw new AppUnavailable("app disconnected");
+        return { id: callId ?? "", ok: true, output: {} };
+      },
+    };
+    const turn = reply("tool_use", [toolUse("toolu_42", "write_file", { path: "a.luau", content: "x" })]);
+    const paused = await runSession({ store: sessions.store(id), bridge, createMessage: script([turn]) });
+    expect(paused.outcome).toBe("paused");
+    expect(await sessions.status(id)).toBe("paused");
+    expect(await sessions.store(id).toolResult("toolu_42")).toBeUndefined();
+
+    online = true;
+    const done = await runSession({ store: sessions.store(id), bridge, createMessage: script([reply("end_turn", [{ type: "text", text: "ok" }])]) });
+    expect(done.outcome).toBe("done");
+    expect(sentIds).toEqual(["toolu_42", "toolu_42"]);
   });
 });

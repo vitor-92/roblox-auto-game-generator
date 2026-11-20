@@ -48,6 +48,9 @@ export function parseToolResult(raw: string): ToolResult {
 
 type Pending = { resolve: (result: ToolResult) => void; reject: (error: Error) => void; timer: NodeJS.Timeout };
 
+/** The app went away (or never answered): the call may be sent again later with the same id. */
+export class AppUnavailable extends Error {}
+
 /** One app connection. `call` sends a tool request and waits for its reply. */
 export class ToolBridge {
   private nextId = 1;
@@ -69,16 +72,22 @@ export class ToolBridge {
       clearTimeout(waiting.timer);
       waiting.resolve(result);
     });
-    socket.on("close", () => this.failAll(new Error("app disconnected")));
+    socket.on("close", () => this.failAll(new AppUnavailable("app disconnected")));
   }
 
-  call(tool: ToolName, input: Record<string, unknown>, timeoutMs = 30_000): Promise<ToolResult> {
-    if (this.socket.readyState !== WebSocket.OPEN) return Promise.reject(new Error("app not connected"));
-    const id = String(this.nextId++);
+  /**
+   * Sends a tool request and waits for its reply. `callId` lets a resumed
+   * session send the same call again: the app answers a repeated id from
+   * its memory instead of running the tool twice.
+   */
+  call(tool: ToolName, input: Record<string, unknown>, timeoutMs = 30_000, callId?: string): Promise<ToolResult> {
+    if (this.socket.readyState !== WebSocket.OPEN) return Promise.reject(new AppUnavailable("app not connected"));
+    const id = callId ?? String(this.nextId++);
+    if (this.pending.has(id)) return Promise.reject(new Error(`call ${id} is already waiting`));
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error(`tool ${tool} timed out`));
+        reject(new AppUnavailable(`tool ${tool} timed out`));
       }, timeoutMs);
       this.pending.set(id, { resolve, reject, timer });
       this.socket.send(JSON.stringify({ id, tool, input }));

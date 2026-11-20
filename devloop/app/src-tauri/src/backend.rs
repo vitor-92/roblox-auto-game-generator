@@ -77,6 +77,9 @@ impl From<VaultError> for CommandError {
 
 pub type Result<T> = std::result::Result<T, CommandError>;
 
+/// How many recent tool replies are kept for repeated call ids.
+const RECENT_REPLIES: usize = 256;
+
 /// One row of the project list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ProjectRow {
@@ -99,6 +102,9 @@ pub struct KeyStatus {
 pub struct Backend<S: SecretStore> {
     account: crate::account::Account,
     approvals: crate::approvals::Approvals,
+    /// Recent replies by call id: a call the server sends again after a
+    /// dropped connection is answered from here, never run twice.
+    recent_replies: std::sync::Mutex<std::collections::VecDeque<(String, String)>>,
     /// The project the agent's tools act on (a listed one), if any.
     agent_project: std::sync::Mutex<Option<PathBuf>>,
     registry_file: PathBuf,
@@ -120,6 +126,7 @@ impl<S: SecretStore> Backend<S> {
             account: crate::account::Account::new(crate::account::server_url()),
             agent_project: std::sync::Mutex::new(None),
             approvals: crate::approvals::Approvals::default(),
+            recent_replies: std::sync::Mutex::new(std::collections::VecDeque::new()),
             registry_file: data_dir.join("projects.json"),
             vault: Vault::new(store),
             toolchain_exe,
@@ -413,6 +420,41 @@ impl<S: SecretStore> Backend<S> {
             return crate::supervisor::no_project_reply(raw);
         };
         let request: serde_json::Value = serde_json::from_str(raw).unwrap_or_default();
+        let key = request
+            .get("id")
+            .and_then(serde_json::Value::as_str)
+            .filter(|k| !k.is_empty())
+            .map(str::to_owned);
+        if let Some(key) = &key
+            && let Some((_, cached)) = self
+                .recent_replies
+                .lock()
+                .ok()
+                .and_then(|r| r.iter().find(|(k, _)| k == key).cloned())
+        {
+            return cached;
+        }
+        let answer = self.answer_uncached(&path, &root, &request, raw, transport, wait, sleep);
+        if let (Some(key), Ok(mut recent)) = (key, self.recent_replies.lock()) {
+            recent.push_back((key, answer.clone()));
+            while recent.len() > RECENT_REPLIES {
+                recent.pop_front();
+            }
+        }
+        answer
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn answer_uncached(
+        &self,
+        path: &Path,
+        root: &devloop_core::project::ProjectRoot,
+        request: &serde_json::Value,
+        raw: &str,
+        transport: &dyn Transport,
+        wait: Duration,
+        sleep: &dyn Fn(Duration),
+    ) -> String {
         let id = request
             .get("id")
             .cloned()
@@ -429,12 +471,12 @@ impl<S: SecretStore> Backend<S> {
         };
         match request.get("tool").and_then(serde_json::Value::as_str) {
             Some("publish_place") => {
-                reply(self.publish_with_approval(&path, &input, transport, wait, sleep))
+                reply(self.publish_with_approval(path, &input, transport, wait, sleep))
             }
             Some("create_products") => {
-                reply(self.products_with_approval(&path, &input, transport, wait, sleep))
+                reply(self.products_with_approval(path, &input, transport, wait, sleep))
             }
-            _ => crate::tools::handle(&root, &self.toolchain_exe, raw),
+            _ => crate::tools::handle(root, &self.toolchain_exe, raw),
         }
     }
 
@@ -860,6 +902,7 @@ mod tests {
 
     #[test]
     fn external_tools_wait_for_the_creator() {
+        static CALLS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
         let dir = TempDir::new().unwrap();
         let app = backend(&dir);
         let made = app.create_project(dir.path(), "Ext").unwrap();
@@ -875,7 +918,9 @@ mod tests {
         app.set_agent_project(&made.path).unwrap();
         let roblox = OneAnswer(200, r#"{"versionNumber": 5}"#, Default::default());
         let call = |live: bool| {
-            serde_json::json!({ "id": "p", "tool": "publish_place", "input": { "live": live, "reason": "new fish" } }).to_string()
+            // Every call gets its own id, as the server does (repeated ids are answered from memory).
+            let n = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            serde_json::json!({ "id": format!("p{n}"), "tool": "publish_place", "input": { "live": live, "reason": "new fish" } }).to_string()
         };
 
         let answer = |live: bool, decision: Option<bool>| -> serde_json::Value {
@@ -932,6 +977,34 @@ mod tests {
         ))
         .unwrap();
         assert_eq!(listed["ok"], true);
+    }
+
+    #[test]
+    fn a_repeated_call_id_is_answered_without_running_again() {
+        let dir = TempDir::new().unwrap();
+        let app = backend(&dir);
+        let made = app.create_project(dir.path(), "Once").unwrap();
+        app.set_agent_project(&made.path).unwrap();
+        let config = made.path.join("src/shared/Config.luau");
+        fs::write(&config, "speed = 1\n").unwrap();
+        let edit = r#"{"id":"toolu_7","tool":"edit_file","input":{"path":"src/shared/Config.luau","old_text":"speed = 1","new_text":"speed = 2"}}"#;
+        let roblox = OneAnswer(500, "{}", Default::default());
+        let first = app.answer_tool_call_with(edit, &roblox, Duration::ZERO, &|_| {});
+        // The connection dropped before the server got the answer; it sends the same call again.
+        let again = app.answer_tool_call_with(edit, &roblox, Duration::ZERO, &|_| {});
+        assert_eq!(first, again);
+        assert!(first.contains(r#""ok":true"#), "{first}");
+        assert_eq!(fs::read_to_string(&config).unwrap(), "speed = 2\n");
+        // A different id is a new call (and fails: the text is gone).
+        let other = app.answer_tool_call_with(
+            &edit.replace("toolu_7", "toolu_8"),
+            &roblox,
+            Duration::ZERO,
+            &|_| {},
+        );
+        assert!(other.contains("no_match"), "{other}");
+        // Nothing was committed by the edits: the history ends at the project's creation.
+        assert_eq!(app.history(&made.path, 10).unwrap().len(), 1);
     }
 
     #[test]
