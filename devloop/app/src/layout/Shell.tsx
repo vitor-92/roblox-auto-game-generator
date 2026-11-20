@@ -5,6 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { core, type BridgeState, type ProjectRow } from "../core";
 import { LANGUAGE_NAMES, LANGUAGES, type Language } from "../i18n";
 import { useLanguage } from "../language";
+import { ApprovalDialog } from "./ApprovalDialog";
 import { projectHref } from "../pages/Projects";
 import { Button, Dot } from "../ui";
 
@@ -144,6 +145,7 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
 
   return (
     <div className="min-h-screen">
+      <ApprovalDialog />
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-zinc-200 bg-white lg:block dark:border-zinc-800 dark:bg-zinc-900">{sidebar}</aside>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">

@@ -148,3 +148,22 @@ describe("agent loop through the Rust core", () => {
     expect(String(listing.content)).toContain("Bonus.luau");
   });
 });
+
+describe("approval tools", () => {
+  it("wait up to 16 minutes for the creator; other tools use the default", async () => {
+    const timeouts: (number | undefined)[] = [];
+    const bridge = {
+      call: async (_tool: string, _input: Record<string, unknown>, timeoutMs?: number) => {
+        timeouts.push(timeoutMs);
+        return { id: "x", ok: false as const, error: { code: "declined", message: "the creator declined this action" } };
+      },
+    };
+    const model = scripted([
+      reply("tool_use", [toolUse("p", "publish_place", { live: false, reason: "new fish" }), toolUse("g", "git_status", {})]),
+      reply("end_turn", [{ type: "text", text: "ok" }]),
+    ]);
+    const run = await runAgent({ task: "x", bridge, createMessage: model.create });
+    expect(timeouts).toEqual([16 * 60 * 1000, undefined]);
+    expect(run.toolCalls[0]).toEqual({ name: "publish_place", ok: false, code: "declined" });
+  });
+});

@@ -56,6 +56,8 @@ export type BridgeState =
   | { state: "connected"; since: number }
   | { state: "retrying"; attempt: number; wait_seconds: number; reason: string };
 
+export type ApprovalRequest = { id: number; kind: "publish_saved" | "publish_live" | "create_products"; project: string; details: string[]; reason: string };
+
 export type KeyStatus = { saved: boolean; hint: string | null };
 export type KeyAction = "publish_place" | "developer_products" | "game_page_images";
 export type KeyProblem =
@@ -94,6 +96,8 @@ export const core = {
   saveProjectSettings: (path: string, settings: ProjectSettings) => invoke<ProjectSettings>("save_project_settings", { path, settings }),
   publish: (path: string, live: boolean, confirmedPlace: number | null) => invoke<Published>("publish", { path, live, confirmedPlace }),
   bridgeStatus: () => invoke<BridgeState>("bridge_status"),
+  pendingApproval: () => invoke<ApprovalRequest | null>("pending_approval"),
+  decideApproval: (id: number, approve: boolean) => invoke<boolean>("decide_approval", { id, approve }),
   setAgentProject: (path: string) => invoke<string>("set_agent_project", { path }),
   accountStatus: () => invoke<AccountStatus>("account_status"),
   signInStart: (email: string) => invoke<void>("sign_in_start", { email }),

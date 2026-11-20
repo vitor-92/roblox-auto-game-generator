@@ -145,6 +145,13 @@ const en = {
   "bridge.connecting": "Connecting…",
   "bridge.connected": "Connected to DevLoop",
   "bridge.retrying": "Reconnecting in {seconds} s",
+  "approval.publish_saved": "Publish a saved version?",
+  "approval.publish_live": "Publish LIVE to players?",
+  "approval.create_products": "Create developer products?",
+  "approval.project": "Project: {project}",
+  "approval.reason": "The agent's reason",
+  "approval.approve": "Approve",
+  "approval.decline": "Decline",
   "error.unknown": "Something went wrong: {message}",
 } as const;
 
@@ -290,6 +297,13 @@ const es: Dictionary = {
   "bridge.connecting": "Conectando…",
   "bridge.connected": "Conectado a DevLoop",
   "bridge.retrying": "Reconectando en {seconds} s",
+  "approval.publish_saved": "¿Publicar una versión guardada?",
+  "approval.publish_live": "¿Publicar EN VIVO para los jugadores?",
+  "approval.create_products": "¿Crear productos de desarrollador?",
+  "approval.project": "Proyecto: {project}",
+  "approval.reason": "El motivo del agente",
+  "approval.approve": "Aprobar",
+  "approval.decline": "Rechazar",
   "error.unknown": "Algo salió mal: {message}",
 };
 
@@ -432,6 +446,13 @@ const pt: Dictionary = {
   "bridge.connecting": "Conectando…",
   "bridge.connected": "Conectado ao DevLoop",
   "bridge.retrying": "Reconectando em {seconds} s",
+  "approval.publish_saved": "Publicar uma versão salva?",
+  "approval.publish_live": "Publicar AO VIVO para os jogadores?",
+  "approval.create_products": "Criar produtos de desenvolvedor?",
+  "approval.project": "Projeto: {project}",
+  "approval.reason": "O motivo do agente",
+  "approval.approve": "Aprovar",
+  "approval.decline": "Recusar",
   "error.unknown": "Algo deu errado: {message}",
 };
 
@@ -574,6 +595,13 @@ const zh: Dictionary = {
   "bridge.connecting": "连接中…",
   "bridge.connected": "已连接 DevLoop",
   "bridge.retrying": "{seconds} 秒后重新连接",
+  "approval.publish_saved": "发布保存版本？",
+  "approval.publish_live": "向玩家正式发布？",
+  "approval.create_products": "创建开发者商品？",
+  "approval.project": "项目：{project}",
+  "approval.reason": "智能体给出的理由",
+  "approval.approve": "批准",
+  "approval.decline": "拒绝",
   "error.unknown": "出错了：{message}",
 };
 

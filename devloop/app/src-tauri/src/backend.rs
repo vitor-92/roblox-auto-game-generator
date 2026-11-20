@@ -98,6 +98,7 @@ pub struct KeyStatus {
 
 pub struct Backend<S: SecretStore> {
     account: crate::account::Account,
+    approvals: crate::approvals::Approvals,
     /// The project the agent's tools act on (a listed one), if any.
     agent_project: std::sync::Mutex<Option<PathBuf>>,
     registry_file: PathBuf,
@@ -118,6 +119,7 @@ impl<S: SecretStore> Backend<S> {
         Self {
             account: crate::account::Account::new(crate::account::server_url()),
             agent_project: std::sync::Mutex::new(None),
+            approvals: crate::approvals::Approvals::default(),
             registry_file: data_dir.join("projects.json"),
             vault: Vault::new(store),
             toolchain_exe,
@@ -386,11 +388,197 @@ impl<S: SecretStore> Backend<S> {
 
     /// Answers one tool call from the server for the agent's project.
     pub fn answer_tool_call(&self, raw: &str) -> String {
+        self.answer_tool_call_with(
+            raw,
+            &devloop_roblox::UreqTransport::new(),
+            crate::approvals::APPROVAL_TIMEOUT,
+            &std::thread::sleep,
+        )
+    }
+
+    /// [`Self::answer_tool_call`] with the network, the approval wait and
+    /// the retry sleep chosen by the caller (tests).
+    pub fn answer_tool_call_with(
+        &self,
+        raw: &str,
+        transport: &dyn Transport,
+        wait: Duration,
+        sleep: &dyn Fn(Duration),
+    ) -> String {
         let chosen = self.agent_project.lock().ok().and_then(|p| p.clone());
-        match chosen.and_then(|path| devloop_core::project::ProjectRoot::new(&path).ok()) {
-            Some(root) => crate::tools::handle(&root, &self.toolchain_exe, raw),
-            None => crate::supervisor::no_project_reply(raw),
+        let Some(path) = chosen else {
+            return crate::supervisor::no_project_reply(raw);
+        };
+        let Ok(root) = devloop_core::project::ProjectRoot::new(&path) else {
+            return crate::supervisor::no_project_reply(raw);
+        };
+        let request: serde_json::Value = serde_json::from_str(raw).unwrap_or_default();
+        let id = request
+            .get("id")
+            .cloned()
+            .unwrap_or(serde_json::Value::Null);
+        let input = request
+            .get("input")
+            .cloned()
+            .unwrap_or(serde_json::Value::Null);
+        let reply = |result: Result<serde_json::Value>| {
+            match result {
+            Ok(output) => serde_json::json!({ "id": id, "ok": true, "output": output }).to_string(),
+            Err(e) => serde_json::json!({ "id": id, "ok": false, "error": { "code": e.code, "message": e.message } }).to_string(),
         }
+        };
+        match request.get("tool").and_then(serde_json::Value::as_str) {
+            Some("publish_place") => {
+                reply(self.publish_with_approval(&path, &input, transport, wait, sleep))
+            }
+            Some("create_products") => {
+                reply(self.products_with_approval(&path, &input, transport, wait, sleep))
+            }
+            _ => crate::tools::handle(&root, &self.toolchain_exe, raw),
+        }
+    }
+
+    pub fn pending_approval(&self) -> Option<crate::approvals::ApprovalRequest> {
+        self.approvals.pending()
+    }
+
+    pub fn decide_approval(&self, id: u64, approve: bool) -> bool {
+        self.approvals.decide(id, approve)
+    }
+
+    fn ask(
+        &self,
+        kind: &str,
+        root: &Path,
+        details: Vec<String>,
+        input: &serde_json::Value,
+        wait: Duration,
+    ) -> Result<()> {
+        let reason = input
+            .get("reason")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default()
+            .chars()
+            .take(500)
+            .collect();
+        let project = root
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let request = crate::approvals::ApprovalRequest {
+            id: 0,
+            kind: kind.to_owned(),
+            project,
+            details,
+            reason,
+        };
+        match self.approvals.request(request, wait) {
+            crate::approvals::Decision::Approved => Ok(()),
+            crate::approvals::Decision::Declined => Err(CommandError::new(
+                "declined",
+                "the creator declined this action",
+            )),
+            crate::approvals::Decision::TimedOut => Err(CommandError::new(
+                "no_answer",
+                "the creator did not answer in time; ask again later",
+            )),
+        }
+    }
+
+    fn publish_with_approval(
+        &self,
+        root: &Path,
+        input: &serde_json::Value,
+        transport: &dyn Transport,
+        wait: Duration,
+        sleep: &dyn Fn(Duration),
+    ) -> Result<serde_json::Value> {
+        let live = input
+            .get("live")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false);
+        let settings = ProjectSettings::load(root)?;
+        let (Some(universe), Some(place)) = (settings.universe_id, settings.place_id) else {
+            return Err(CommandError::new(
+                "no_ids",
+                "the project has no Roblox experience and place ids yet",
+            ));
+        };
+        let details = vec![
+            format!("Experience {universe}, place {place}"),
+            if live {
+                "LIVE: players get this version now".to_owned()
+            } else {
+                "Saved version (not live for players)".to_owned()
+            },
+            "Built from the project's current files".to_owned(),
+        ];
+        self.ask(
+            if live {
+                "publish_live"
+            } else {
+                "publish_saved"
+            },
+            root,
+            details,
+            input,
+            wait,
+        )?;
+        let done = self.publish(root, live, live.then_some(place), transport, sleep)?;
+        Ok(serde_json::to_value(done).unwrap_or_default())
+    }
+
+    fn products_with_approval(
+        &self,
+        root: &Path,
+        input: &serde_json::Value,
+        transport: &dyn Transport,
+        wait: Duration,
+        sleep: &dyn Fn(Duration),
+    ) -> Result<serde_json::Value> {
+        let settings = ProjectSettings::load(root)?;
+        let Some(universe) = settings.universe_id else {
+            return Err(CommandError::new(
+                "no_ids",
+                "the project has no Roblox experience id yet",
+            ));
+        };
+        let text = std::fs::read_to_string(root.join("products.json"))
+            .map_err(|_| CommandError::new("no_catalog", "the project has no products.json"))?;
+        let catalog: Vec<devloop_roblox::ProductSpec> =
+            serde_json::from_str(text.trim_start_matches('\u{feff}'))
+                .map_err(|e| CommandError::new("bad_catalog", format!("products.json: {e}")))?;
+        let key = self
+            .vault
+            .open_cloud_key()?
+            .ok_or_else(|| CommandError::new("no_key", "save an Open Cloud key first"))?;
+        let plan = devloop_roblox::plan_products(transport, &key, universe, &catalog)
+            .map_err(|e| CommandError::new("products_failed", e))?;
+        if !plan.create.is_empty() {
+            let mut details: Vec<String> = plan
+                .create
+                .iter()
+                .map(|p| format!("Create \"{}\" for {} Robux", p.name, p.price))
+                .collect();
+            details.push(format!("{} already exist and are kept", plan.reuse.len()));
+            self.ask("create_products", root, details, input, wait)?;
+        }
+        let confirmation = devloop_roblox::ProductsConfirmation::confirmed_for(&plan);
+        let ids = devloop_roblox::apply_plan(
+            transport,
+            &key,
+            &plan,
+            &confirmation,
+            Duration::from_millis(400),
+            sleep,
+        )
+        .map_err(|e| CommandError::new("products_failed", e))?;
+        let json = serde_json::to_string_pretty(&ids).unwrap_or_default();
+        std::fs::write(root.join("products.ids.json"), format!("{json}\n"))
+            .map_err(|e| CommandError::new("io", e))?;
+        Ok(
+            serde_json::json!({ "created": plan.create.len(), "reused": plan.reuse.len(), "ids": ids }),
+        )
     }
 
     /// The access token for the bridge; `fresh` renews it first.
@@ -668,6 +856,82 @@ mod tests {
             .map(|e| e["name"].as_str().unwrap())
             .collect();
         assert!(names.contains(&"default.project.json"), "{names:?}");
+    }
+
+    #[test]
+    fn external_tools_wait_for_the_creator() {
+        let dir = TempDir::new().unwrap();
+        let app = backend(&dir);
+        let made = app.create_project(dir.path(), "Ext").unwrap();
+        app.save_project_settings(
+            &made.path,
+            ProjectSettings {
+                universe_id: Some(111),
+                place_id: Some(222),
+            },
+        )
+        .unwrap();
+        app.save_key("abcdefghij0123456789-WXYZ").unwrap();
+        app.set_agent_project(&made.path).unwrap();
+        let roblox = OneAnswer(200, r#"{"versionNumber": 5}"#, Default::default());
+        let call = |live: bool| {
+            serde_json::json!({ "id": "p", "tool": "publish_place", "input": { "live": live, "reason": "new fish" } }).to_string()
+        };
+
+        let answer = |live: bool, decision: Option<bool>| -> serde_json::Value {
+            std::thread::scope(|scope| {
+                if let Some(approve) = decision {
+                    let app = &app;
+                    scope.spawn(move || {
+                        loop {
+                            if let Some(pending) = app.pending_approval() {
+                                assert_eq!(pending.reason, "new fish");
+                                assert!(pending.details[0].contains("place 222"));
+                                app.decide_approval(pending.id, approve);
+                                return;
+                            }
+                            std::thread::sleep(Duration::from_millis(5));
+                        }
+                    });
+                }
+                let wait = if decision.is_some() {
+                    Duration::from_secs(10)
+                } else {
+                    Duration::from_millis(50)
+                };
+                serde_json::from_str(&app.answer_tool_call_with(
+                    &call(live),
+                    &roblox,
+                    wait,
+                    &|_| {},
+                ))
+                .unwrap()
+            })
+        };
+
+        assert_eq!(answer(true, Some(false))["error"]["code"], "declined");
+        assert_eq!(answer(false, None)["error"]["code"], "no_answer");
+        assert!(
+            roblox.2.borrow().is_empty(),
+            "nothing reached Roblox without a yes"
+        );
+
+        let saved = answer(false, Some(true));
+        assert_eq!(saved["output"]["version_number"], 5);
+        assert!(roblox.2.borrow()[0].ends_with("versionType=Saved"));
+        let live = answer(true, Some(true));
+        assert_eq!(live["output"]["live"], true);
+        assert!(roblox.2.borrow()[1].ends_with("versionType=Published"));
+
+        // File tools still go straight to the project.
+        let listed: serde_json::Value = serde_json::from_str(&app.answer_tool_call_with(
+            r#"{"id":"l","tool":"list_dir","input":{"path":""}}"#,
+            &roblox,
+            Duration::ZERO,
+            &|_| {},
+        ))
+        .unwrap();
+        assert_eq!(listed["ok"], true);
     }
 
     #[test]

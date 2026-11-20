@@ -13,7 +13,9 @@ export type ToolName =
   | "delete_file"
   | "run_checks"
   | "git_status"
-  | "git_commit";
+  | "git_commit"
+  | "publish_place"
+  | "create_products";
 
 export type ToolResult =
   | { id: string; ok: true; output: Record<string, unknown> }

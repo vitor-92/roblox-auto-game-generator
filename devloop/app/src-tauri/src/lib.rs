@@ -1,4 +1,5 @@
 mod account;
+mod approvals;
 mod backend;
 mod supervisor;
 mod tools;
@@ -177,6 +178,16 @@ fn set_agent_project(app: App<'_>, path: PathBuf) -> Answer<PathBuf> {
 }
 
 #[tauri::command]
+fn pending_approval(app: App<'_>) -> Option<approvals::ApprovalRequest> {
+    app.pending_approval()
+}
+
+#[tauri::command]
+fn decide_approval(app: App<'_>, id: u64, approve: bool) -> bool {
+    app.decide_approval(id, approve)
+}
+
+#[tauri::command]
 fn bridge_status(state: State<'_, SharedState>) -> BridgeState {
     state
         .lock()
@@ -254,6 +265,8 @@ pub fn run() {
             publish,
             account_status,
             bridge_status,
+            pending_approval,
+            decide_approval,
             set_agent_project,
             sign_in_start,
             sign_in_verify,

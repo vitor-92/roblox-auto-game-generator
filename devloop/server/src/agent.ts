@@ -110,7 +110,36 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
     strict: true,
     input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
   },
+  {
+    name: "publish_place",
+    description: "Build and publish the game to Roblox. The creator must approve on screen; a decline or no answer comes back as an error. Use live only when the creator asked for players to get the change.",
+    strict: true,
+    input_schema: {
+      type: "object",
+      properties: {
+        live: { type: "boolean", description: "true for players to get it now; false for a saved (private) version." },
+        reason: { type: "string", description: "One or two sentences for the creator: what changed and why publish now." },
+      },
+      required: ["live", "reason"],
+      additionalProperties: false,
+    },
+  },
+  {
+    name: "create_products",
+    description: "Create the developer products listed in the project's products.json that do not exist yet (matched by name). The creator must approve the list on screen.",
+    strict: true,
+    input_schema: {
+      type: "object",
+      properties: { reason: { type: "string", description: "Why these products, for the creator." } },
+      required: ["reason"],
+      additionalProperties: false,
+    },
+  },
 ];
+
+/** Tools that wait for the creator's click in the app: up to 15 minutes. */
+export const APPROVAL_TOOLS = new Set(["publish_place", "create_products"]);
+export const APPROVAL_TIMEOUT_MS = 16 * 60 * 1000;
 
 const TOOL_NAMES = new Set<string>(TOOLS.map((tool) => tool.name));
 
@@ -273,7 +302,7 @@ export async function runAgent(options: AgentOptions): Promise<AgentRun> {
       }
       let result: ToolResult;
       try {
-        result = await options.bridge.call(use.name as ToolName, use.input as Record<string, unknown>);
+        result = await options.bridge.call(use.name as ToolName, use.input as Record<string, unknown>, APPROVAL_TOOLS.has(use.name) ? APPROVAL_TIMEOUT_MS : undefined);
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         run.toolCalls.push({ name: use.name, ok: false, code: "bridge" });
