@@ -330,6 +330,11 @@ fn tests_cannot_leave_the_project() {
     let project = outer.path().join("game");
     write(&project.join("data.json"), "{\"fish\": 3}");
     write(&outer.path().join("secret.txt"), "not for tests");
+    write(
+        &outer.path().join("outside.luau"),
+        "return 'outside'
+",
+    );
     fs::create_dir_all(project.join(".git")).unwrap();
     let secret = outer.path().join("secret.txt");
     let script = format!(
@@ -347,6 +352,7 @@ refused("git", function() return fs.writeFile(".git/config", "[core]") end)
 refused("exec", function() return process.exec("whoami") end)
 refused("create", function() return process.create("whoami") end)
 refused("net", function() return require("@lune/net") end)
+refused("require-outside", function() return require("../outside") end)
 local count = 0
 for _ in process.env do count += 1 end
 print("env=" .. count)
@@ -372,6 +378,7 @@ print("write-inside=" .. fs.readFile("out/result.txt"))
         "exec=refused",
         "create=refused",
         "net=refused",
+        "require-outside=refused",
         "env=0",
         "write-inside=ok",
     ] {

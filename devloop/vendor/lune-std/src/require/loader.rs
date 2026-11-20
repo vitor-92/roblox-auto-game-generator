@@ -93,6 +93,25 @@ impl RequireLoader {
                     let tx = state.create_pending_at_path(&absolute_path);
 
                     let chunk_name = format!("{FILE_CHUNK_PREFIX}{}", relative_path.display());
+                    // DevLoop: only modules inside the project (the working directory), never .git.
+                    let inside = std::env::current_dir()
+                        .and_then(|root| root.canonicalize())
+                        .ok()
+                        .zip(absolute_path.canonicalize().ok())
+                        .and_then(|(root, real)| {
+                            real.strip_prefix(&root).ok().map(|rest| {
+                                !rest
+                                    .components()
+                                    .any(|c| c.as_os_str().eq_ignore_ascii_case(".git"))
+                            })
+                        })
+                        .unwrap_or(false);
+                    if !inside {
+                        return Err(LuaError::RuntimeError(format!(
+                            "DevLoop: '{}' is outside the project",
+                            relative_path.display()
+                        )));
+                    }
                     let chunk_bytes = read_file(&absolute_path).await?;
 
                     let chunk = lua.load(chunk_bytes).set_name(chunk_name);

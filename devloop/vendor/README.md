@@ -11,6 +11,7 @@ programs, read any file on the computer or reach the network. The changes:
   sets), `.git` included in no path, after resolving symlinks. Search for `DevLoop` in `src/lib.rs`.
 - `lune-std-process`: `exec` and `create` refuse to start programs. The environment given to
   scripts is emptied by the toolchain (`Runtime::with_env`), not here.
+- `lune-std` `require`: a module must resolve inside the project, never in `.git` (`src/require/loader.rs`).
 - `@lune/net` is not compiled at all: Lune without its `std-net` feature, and `lune-std` 0.4.1 (also vendored) without `net` in its default features.
 
 Under the MPL the source of these files, as changed, must be available to whoever receives the
