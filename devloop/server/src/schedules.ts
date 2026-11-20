@@ -226,7 +226,7 @@ export class Scheduler {
       const opened = await bridge.call("select_project", { projectId: schedule.projectId }, 30_000, `select-${schedule.id}-${Date.now()}`);
       if (!opened.ok) return { status: "refused", code: opened.error.code, sessionId: null };
       const principal = { accountId: schedule.accountId, deviceId: schedule.deviceId } as Principal;
-      const sessionId = await this.deps.manager.start(principal, SCHEDULED_TASKS[schedule.kind]);
+      const sessionId = await this.deps.manager.start(principal, SCHEDULED_TASKS[schedule.kind], schedule.projectId);
       return { status: "started", code: null, sessionId };
     } catch (error) {
       if (error instanceof SessionError) return { status: error.code === "app_not_connected" ? "missed" : "refused", code: error.code, sessionId: null };

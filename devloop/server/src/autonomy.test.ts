@@ -74,7 +74,7 @@ async function harness(model: CreateMessage, failures: number[] = [0]) {
     return started;
   };
   const runs = async () => (await http("GET", "/autonomy", me.accessToken)).body.runs as any[];
-  return { http, me, run, runs, calls, autonomy, setConnected: (c: boolean) => (connected = c) };
+  return { http, me, run, runs, calls, autonomy, manager, setConnected: (c: boolean) => (connected = c) };
 }
 
 describe("autonomous mode", () => {
@@ -103,6 +103,16 @@ describe("autonomous mode", () => {
     // The game is opened once, the checks run before and after every cycle.
     expect(h.calls.filter((c) => c === "select_project")).toHaveLength(1);
     expect(h.calls.filter((c) => c === "run_checks")).toHaveLength(4);
+
+    // Every session knows its game, so each game page shows its own history.
+    const sessions = (await h.http("GET", "/sessions", h.me.accessToken)).body.sessions as { projectId: string | null }[];
+    expect(sessions.map((s) => s.projectId)).toEqual([PROJECT, PROJECT, PROJECT]);
+    const manual = await h.http("POST", "/sessions", h.me.accessToken, { task: "small fix", projectId: "f".repeat(32) });
+    await h.manager.settled(manual.body.id);
+    expect((await h.http("GET", `/sessions/${manual.body.id}`, h.me.accessToken)).body.projectId).toBe("f".repeat(32));
+    const odd = await h.http("POST", "/sessions", h.me.accessToken, { task: "another", projectId: "C:/games/x" });
+    await h.manager.settled(odd.body.id);
+    expect((await h.http("GET", `/sessions/${odd.body.id}`, h.me.accessToken)).body.projectId).toBeNull();
   });
 
   it("stops when the checks get worse than before the run", async () => {

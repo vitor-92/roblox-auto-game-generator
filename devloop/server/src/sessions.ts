@@ -58,11 +58,11 @@ export class PgSessions {
   constructor(private readonly db: Db) {}
 
   /** Starts a session with the task as its first message. */
-  async create(accountId: string, deviceId: string | null, task: string): Promise<string> {
+  async create(accountId: string, deviceId: string | null, task: string, projectId: string | null = null): Promise<string> {
     return this.db.transaction(async (tx) => {
       const [row] = await tx.query<{ id: string }>(
-        "INSERT INTO agent_sessions (account_id, device_id, task, status) VALUES ($1, $2, $3, 'running') RETURNING id",
-        [accountId, deviceId, task],
+        "INSERT INTO agent_sessions (account_id, device_id, task, status, project_id) VALUES ($1, $2, $3, 'running', $4) RETURNING id",
+        [accountId, deviceId, task, projectId],
       );
       await tx.query("INSERT INTO agent_messages (session_id, seq, role, content) VALUES ($1, 0, 'user', $2)", [row.id, JSON.stringify(task)]);
       return row.id;

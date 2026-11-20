@@ -19,7 +19,7 @@ const STATUS_TONE: Record<SessionStatus, Tone> = {
 const OPEN: SessionStatus[] = ["queued", "running", "waiting_tool", "waiting_approval", "paused"];
 
 /** Ask the agent for something in this project and follow it live. */
-export function AgentCard({ onFinished }: { onFinished: () => void }) {
+export function AgentCard({ path, onFinished }: { path: string; onFinished: () => void }) {
   const { t } = useLanguage();
   const errorText = useErrorText();
   const [task, setTask] = useState("");
@@ -29,15 +29,17 @@ export function AgentCard({ onFinished }: { onFinished: () => void }) {
   const [busy, setBusy] = useState(false);
 
   const loadHistory = useCallback(() => {
-    core.listSessions().then(
-      (list) => {
-        setHistory(list.sessions);
-        const open = list.sessions.find((s) => OPEN.includes(s.status));
+    Promise.all([core.projectId(path), core.listSessions()]).then(
+      ([id, list]) => {
+        // Only this game's runs.
+        const mine = list.sessions.filter((s) => s.projectId === id);
+        setHistory(mine);
+        const open = mine.find((s) => OPEN.includes(s.status));
         if (open) setCurrent((c) => c ?? open);
       },
       () => undefined,
     );
-  }, []);
+  }, [path]);
 
   useEffect(loadHistory, [loadHistory]);
 

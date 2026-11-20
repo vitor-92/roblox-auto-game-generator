@@ -164,7 +164,7 @@ export function app({ version, db, auth, bridges, manager, autonomy }: AppDeps):
       if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
       if (route === "POST /sessions") {
         const body = await readJson(req);
-        return send(res, 201, { id: await manager.start(principal, body.task) });
+        return send(res, 201, { id: await manager.start(principal, body.task, body.projectId) });
       }
       if (route === "GET /sessions") return send(res, 200, { sessions: await manager.list(principal) });
       const one = /^\/sessions\/([0-9a-f-]{36})(\/stop)?$/.exec(url.pathname);

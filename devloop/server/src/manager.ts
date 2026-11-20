@@ -32,6 +32,8 @@ export type Progress = {
   costUsd: number;
   steps: { tool: string; path?: string; ok: boolean; code?: string }[];
   finalText: string;
+  /** The game it ran in (the app's project id), when known. */
+  projectId: string | null;
   /** Why a stopped session stopped: a cap or the turn limit. */
   stopCode?: "session_limit" | "daily_limit" | "monthly_limit" | "max_iterations";
   createdAt: string;
@@ -93,7 +95,9 @@ export class SessionManager {
     return Number(rows[0]?.total ?? 0);
   }
 
-  async start(principal: Principal, rawTask: unknown): Promise<string> {
+  async start(principal: Principal, rawTask: unknown, rawProjectId?: unknown): Promise<string> {
+    // The app's id for the game (a hash of its local path), for per-game history.
+    const projectId = typeof rawProjectId === "string" && /^[0-9a-f]{16,64}$/.test(rawProjectId) ? rawProjectId : null;
     const task = typeof rawTask === "string" ? rawTask.trim() : "";
     if (!task || task.length > MAX_TASK) throw new SessionError("invalid_task", `describe the task in 1 to ${MAX_TASK} characters`);
     if (!this.options.createMessage) throw new SessionError("not_configured", "the agent is not configured on this server");
@@ -108,7 +112,7 @@ export class SessionManager {
     if ((await this.spentUsd()) >= this.options.spendCapUsd) throw new SessionError("spend_cap", "the testing spend cap was reached");
     await this.checkLimits(principal.accountId);
 
-    const id = await this.sessions.create(principal.accountId, principal.deviceId, task);
+    const id = await this.sessions.create(principal.accountId, principal.deviceId, task, projectId);
     this.launch(id, principal.deviceId, principal.accountId, bridge);
     return id;
   }
@@ -258,7 +262,7 @@ export class SessionManager {
   async progress(principal: Principal, id: string): Promise<Progress> {
     await this.owned(principal, id);
     const [row] = await this.options.db.query<{ id: string; task: string; status: SessionStatus; run: Record<string, unknown>; created_at: Date }>(
-      "SELECT id, task, status, run, created_at FROM agent_sessions WHERE id = $1",
+      "SELECT id, task, status, run, created_at, project_id FROM agent_sessions WHERE id = $1",
       [id],
     );
     return toProgress(row, await this.stepPaths(id));
@@ -266,7 +270,7 @@ export class SessionManager {
 
   async list(principal: Principal): Promise<Progress[]> {
     const rows = await this.options.db.query<{ id: string; task: string; status: SessionStatus; run: Record<string, unknown>; created_at: Date }>(
-      "SELECT id, task, status, run, created_at FROM agent_sessions WHERE account_id = $1 ORDER BY created_at DESC LIMIT 50",
+      "SELECT id, task, status, run, created_at, project_id FROM agent_sessions WHERE account_id = $1 ORDER BY created_at DESC LIMIT 50",
       [principal.accountId],
     );
     return rows.map((row) => toProgress(row, []));
@@ -287,7 +291,7 @@ export class SessionManager {
 }
 
 function toProgress(
-  row: { id: string; task: string; status: SessionStatus; run: Record<string, unknown>; created_at: Date },
+  row: { id: string; task: string; status: SessionStatus; run: Record<string, unknown>; created_at: Date; project_id?: string | null },
   paths: (string | undefined)[],
 ): Progress {
   const run = (row.run ?? {}) as Partial<AgentRun>;
@@ -300,6 +304,7 @@ function toProgress(
     steps: (run.toolCalls ?? []).map((call, i) => ({ tool: call.name, path: paths[i], ok: call.ok, code: call.code })),
     finalText: run.finalText ?? "",
     stopCode: stopCodeOf(run),
+    projectId: row.project_id ?? null,
     createdAt: new Date(row.created_at).toISOString(),
   };
 }

@@ -324,7 +324,7 @@ export function Project({ path, name }: { path: string; name: string }) {
         description={<span className="font-mono text-xs">{path}</span>}
       />
       {error && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{error}</p>}
-      <AgentCard onFinished={() => void load()} />
+      <AgentCard path={path} onFinished={() => void load()} />
       <AutonomyCard path={path} onChanged={() => void load()} />
       <SchedulesCard path={path} />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">

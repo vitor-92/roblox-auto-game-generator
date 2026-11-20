@@ -663,21 +663,17 @@ impl<S: SecretStore> Backend<S> {
         transport: &dyn Transport,
         task: &str,
     ) -> Result<serde_json::Value> {
-        if self
-            .agent_project
-            .lock()
-            .ok()
-            .and_then(|p| p.clone())
-            .is_none()
-        {
+        let Some(project) = self.agent_project.lock().ok().and_then(|p| p.clone()) else {
             return Err(CommandError::new("no_project", "open a project first"));
-        }
+        };
+        // The game's id (not its path), so each game page shows its own history.
+        let project_id = Self::project_id(&project);
         self.account.authed(
             transport,
             &self.vault,
             devloop_roblox::http::Method::Post,
             "/sessions",
-            Some(serde_json::json!({ "task": task })),
+            Some(serde_json::json!({ "task": task, "projectId": project_id })),
         )
     }
 

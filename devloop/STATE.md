@@ -272,7 +272,7 @@ O usuário deixou o loop rodando as fases 2 a 6 sem poder responder. Valem até 
 
 ## Bugs
 
-- 2026-11-20: o histórico "Execuções anteriores" do cartão do agente mostra as sessões de todos os jogos da conta, não só do jogo aberto (as sessões não guardam o id do jogo). Corrigir guardando o `projectId` na sessão e filtrando no app.
+- (corrigido 2026-11-20) O histórico "Execuções anteriores" mostrava as sessões de todos os jogos da conta. Agora a sessão guarda o id do jogo (migração 009, `project_id`; vem do app, da agenda e do modo autônomo; id inválido vira nulo) e o cartão do agente filtra pelo jogo aberto. Conferido: testes do servidor (72, com o id nas sessões autônomas, manual e inválida), `tsc`, clippy e testes do app. Não conferido ao vivo (sessões antigas, sem id, somem do histórico).
 
 ## Aguardando humano
 

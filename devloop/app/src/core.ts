@@ -68,6 +68,7 @@ export type SessionProgress = {
   steps: { tool: string; path?: string; ok: boolean; code?: string }[];
   finalText: string;
   stopCode?: "session_limit" | "daily_limit" | "monthly_limit" | "max_iterations";
+  projectId?: string | null;
   createdAt: string;
 };
 

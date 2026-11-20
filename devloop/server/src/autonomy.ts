@@ -165,7 +165,7 @@ export class Autonomy {
 
       let sessionId: string;
       try {
-        sessionId = await this.deps.manager.start(principal, autonomousTask(seq, maxCycles));
+        sessionId = await this.deps.manager.start(principal, autonomousTask(seq, maxCycles), projectId);
       } catch (error) {
         if (error instanceof SessionError && ["app_not_connected", "busy", "daily_limit", "monthly_limit"].includes(error.code)) return this.finish(id, error.code as StopReason);
         throw error;
