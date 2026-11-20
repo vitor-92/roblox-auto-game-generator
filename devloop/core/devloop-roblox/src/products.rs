@@ -11,7 +11,9 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use crate::http::{Body, HttpError, Method, Request, Response, Transport, error_message};
+use crate::http::{
+    Body, HttpError, Method, Part, Request, Response, Transport, error_message, multipart,
+};
 use crate::vault::OpenCloudKey;
 
 /// One product as the project's `products.json` lists it.
@@ -244,7 +246,11 @@ pub fn apply_plan(
             ("price", price.as_str()),
             ("isForSale", "true"),
         ];
-        let (content_type, data) = multipart(&fields);
+        let parts: Vec<Part<'_>> = fields
+            .iter()
+            .map(|(name, value)| Part::text(name, value))
+            .collect();
+        let (content_type, data) = multipart(&parts);
         let response = transport.send(&Request {
             method: Method::Post,
             url: &url,
@@ -266,25 +272,6 @@ pub fn apply_plan(
         ids.insert(product.key.clone(), id);
     }
     Ok(ids)
-}
-
-/// `multipart/form-data` with text fields only.
-fn multipart(fields: &[(&str, &str)]) -> (String, Vec<u8>) {
-    let mut boundary = "devloop-form-7f3a9c".to_owned();
-    while fields.iter().any(|(_, value)| value.contains(&boundary)) {
-        boundary.push('x');
-    }
-    let mut body = String::new();
-    for (name, value) in fields {
-        body.push_str(&format!(
-            "--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n"
-        ));
-    }
-    body.push_str(&format!("--{boundary}--\r\n"));
-    (
-        format!("multipart/form-data; boundary={boundary}"),
-        body.into_bytes(),
-    )
 }
 
 /// Percent-encodes a page token for a query string.
@@ -499,7 +486,7 @@ mod tests {
 
     #[test]
     fn multipart_boundary_never_collides() {
-        let (content_type, body) = multipart(&[("name", "a --devloop-form-7f3a9c b")]);
+        let (content_type, body) = multipart(&[Part::text("name", "a --devloop-form-7f3a9c b")]);
         assert!(content_type.ends_with("devloop-form-7f3a9cx"));
         assert!(
             String::from_utf8(body)

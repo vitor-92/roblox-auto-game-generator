@@ -93,3 +93,29 @@ fn listing_products_with_a_made_up_key_is_rejected() {
         "{error:?}"
     );
 }
+
+#[test]
+#[ignore = "calls apis.roblox.com"]
+fn page_images_with_a_made_up_key_are_rejected() {
+    use devloop_roblox::{PageConfirmation, PageError, Polling, set_page_images};
+    let dir = tempfile::TempDir::new().unwrap();
+    let icon = dir.path().join("icon.png");
+    std::fs::write(&icon, b"\x89PNG\r\n\x1a\nnot-really").unwrap();
+    let key = OpenCloudKey::parse("devloop-made-up-key-0000000000000000").unwrap();
+    let error = set_page_images(
+        &UreqTransport::new(),
+        &key,
+        1,
+        1,
+        PageConfirmation::confirmed_for(1),
+        Some(&icon),
+        &[],
+        Polling::default(),
+        &|_| {},
+    )
+    .unwrap_err();
+    assert!(
+        matches!(error, PageError::KeyRejected | PageError::NotAllowed(_)),
+        "{error:?}"
+    );
+}

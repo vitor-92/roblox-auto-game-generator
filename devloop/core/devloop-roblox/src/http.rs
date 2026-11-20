@@ -64,6 +64,61 @@ pub fn error_message(body: &str) -> String {
     text.chars().take(300).collect()
 }
 
+/// One part of a `multipart/form-data` body.
+pub struct Part<'a> {
+    pub name: &'a str,
+    /// Set for file parts.
+    pub filename: Option<&'a str>,
+    pub content_type: Option<&'a str>,
+    pub data: &'a [u8],
+}
+
+impl<'a> Part<'a> {
+    pub fn text(name: &'a str, value: &'a str) -> Self {
+        Self {
+            name,
+            filename: None,
+            content_type: None,
+            data: value.as_bytes(),
+        }
+    }
+}
+
+/// Builds a `multipart/form-data` body; returns its content type and bytes.
+/// The boundary is lengthened until no part contains it.
+pub fn multipart(parts: &[Part<'_>]) -> (String, Vec<u8>) {
+    let mut boundary = "devloop-form-7f3a9c".to_owned();
+    let contains = |data: &[u8], needle: &[u8]| data.windows(needle.len()).any(|w| w == needle);
+    while parts
+        .iter()
+        .any(|part| contains(part.data, boundary.as_bytes()))
+    {
+        boundary.push('x');
+    }
+    let mut body = Vec::new();
+    for part in parts {
+        body.extend_from_slice(
+            format!(
+                "--{boundary}\r\nContent-Disposition: form-data; name=\"{}\"",
+                part.name
+            )
+            .as_bytes(),
+        );
+        if let Some(filename) = part.filename {
+            body.extend_from_slice(format!("; filename=\"{filename}\"").as_bytes());
+        }
+        body.extend_from_slice(b"\r\n");
+        if let Some(content_type) = part.content_type {
+            body.extend_from_slice(format!("Content-Type: {content_type}\r\n").as_bytes());
+        }
+        body.extend_from_slice(b"\r\n");
+        body.extend_from_slice(part.data);
+        body.extend_from_slice(b"\r\n");
+    }
+    body.extend_from_slice(format!("--{boundary}--\r\n").as_bytes());
+    (format!("multipart/form-data; boundary={boundary}"), body)
+}
+
 /// The real transport (`ureq`, rustls).
 pub struct UreqTransport {
     agent: ureq::Agent,
