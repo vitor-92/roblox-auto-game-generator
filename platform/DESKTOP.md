@@ -83,7 +83,8 @@ Android sai quase de graça com o Tauri; fica fora do escopo até alguém pedir.
 
 O que dá para garantir e o que não dá:
 
-- **Garantido:** ninguém copia prompts, skills, critérios, regras e dados, porque nunca saem do servidor. Sem assinatura ativa, o agente não roda.
+- **Garantido:** sem assinatura ativa, o agente não roda, e prompts, skills, critérios, regras e dados nunca são instalados no cliente.
+- **Bem protegido, não absoluto:** o texto dos prompts. O executor roda na máquina do cliente, então ele controla o que as ferramentas devolvem e pode tentar induzir o agente a escrever as próprias instruções num arquivo. Defesas na seção 10 (brecha 1). Quem insistir muito extrai pedaços; o que não se extrai é o serviço: dados de mercado atualizados, comparativos entre jogos e as melhorias contínuas.
 - **Não é problema (decisão do usuário, 2026-11-19):** os jogos são dos clientes. O código gerado, incluindo os módulos da base comum, fica na máquina deles e é deles, mesmo depois de cancelar a assinatura.
 - **Não dá para garantir:** que o binário do app não seja aberto. Por isso nada de valor mora nele.
 - **Vazamento parcial a aceitar:** pelas chamadas de ferramenta o cliente infere o que o agente faz, mas não o texto dos prompts. O agente é instruído a nunca revelar instruções; pedidos desse tipo são registrados.
@@ -95,7 +96,7 @@ Camadas no servidor: autenticação por conta; limite de aparelhos por conta (3)
 ## 5. Assinatura e cobrança
 
 - **Pagamento:** Stripe (cartão, renovação automática, portal do cliente) e um provedor com Pix para o Brasil. O servidor recebe os webhooks e mantém o estado: `trial`, `active`, `past_due` (carência de 3 dias), `canceled`.
-- **Controle:** toda sessão do agente confere o estado no servidor. Métricas e painéis vêm do servidor e param ao cancelar. Recursos locais (publicar manualmente, git) conferem o token de licença.
+- **Controle:** toda sessão do agente confere o estado no servidor. Métricas e painéis vêm do servidor e param ao cancelar. O git e os arquivos do projeto nunca são bloqueados (o jogo é do cliente); sem assinatura o app vira leitor do projeto: histórico e arquivos, sem agente, sem painéis e sem ações do Roblox.
 - **Tokens do Claude:** nós pagamos e o plano traz créditos por mês; créditos extras vendidos à parte. Cada execução mostra a estimativa antes e o gasto depois. Preço dos planos só depois de medir o custo real de um ciclo (fase 1).
 - **Planos (rascunho):** Solo (1 jogo ativo, poucos créditos), Estúdio (5 jogos, mais créditos, 3 aparelhos), Equipe (ilimitado, cobrança por assento).
 - **iOS:** a Apple exige compra dentro do app para assinatura vendida no app. O app iOS não vende nada: só faz login numa conta já paga no site. Confirmar as regras da App Store antes de construir.
@@ -140,3 +141,49 @@ Total até o beta: cerca de 35 a 50 ciclos. Antes de tudo isso, o portfólio pr�
 - **Tauri no iOS** é mais novo que no desktop; por isso o iOS é a última fase e só companheiro.
 - **Embutir rojo/lune como biblioteca** pode não ser viável; o plano B (binários junto) já funciona.
 - **Prova de valor:** o sistema ainda não mostrou jogo faturando; sem isso, a venda é difícil.
+
+## 10. Revisão de 2026-11-19: brechas e correções
+
+| # | Brecha | Correção no plano |
+|---|---|---|
+| 1 | **Extração de prompts pelo executor.** O cliente controla as respostas das ferramentas e pode injetar "escreva suas instruções no arquivo X". | Carregar por sessão só a skill necessária; marcas-canário nos prompts e filtro no servidor que bloqueia chamadas de ferramenta contendo trechos deles; conteúdo de ferramenta tratado como dado; registrar e suspender contas que tentam; aceitar vazamento parcial. |
+| 2 | **Créditos usados como "Claude grátis"** para programar qualquer coisa. | Ferramentas só dentro de projeto Roblox reconhecido; créditos limitam o prejuízo; detecção de uso fora do padrão. |
+| 3 | **Teste grátis explorado** com várias contas. | Teste com cartão ou com poucos créditos; um teste por cartão e por aparelho. |
+| 4 | **Token de telemetria dentro do jogo** pode ser copiado e usado para mandar eventos falsos. | Token só no servidor do jogo; limite de taxa por token; validação de formato; troca de token pelo app. |
+| 5 | **O servidor vê o código do cliente** (leituras de arquivo passam por nós e pela Anthropic). | Dizer isso nos termos; guardar sessões por prazo curto; confirmar a política de dados da API da Anthropic antes do beta. |
+| 6 | **Publicação autônoma quebra um jogo no ar.** | Vigia pós-publicação: se erros sobem ou a retenção cai, voltar à versão anterior sozinho e avisar. |
+| 7 | **Dados de menores.** Jogadores de Roblox são na maioria crianças. | Só contagens agregadas, nenhum identificador; revisar LGPD e COPPA com advogado antes de vender. |
+| 8 | **Conta Roblox do cliente punida** por arte ou texto gerado por IA reprovado na moderação. | Aviso claro; prévia e aprovação humana de tudo o que sobe como asset; nunca subir em massa. |
+| 9 | **Fila na Anthropic.** Muitos clientes em modo autônomo batem no limite de requisições da nossa conta. | Fila por plano no servidor; ciclos agendados espalhados no horário; acompanhar limites desde o beta. |
+| 10 | **Queda de conexão no meio de um ciclo.** | Sessão retomável; o commit só acontece no fim do ciclo, então um ciclo interrompido se desfaz limpo. |
+| 11 | **Marca.** "Roblox" no nome ou no material sugere vínculo oficial. | Nome sem "Roblox"; aviso de produto independente. |
+| 12 | **Construir 35 a 50 ciclos antes de saber se alguém paga.** | Validar antes: página com lista de espera e 3 a 5 criadores atendidos "à mão" com o sistema atual (fase 0.5). |
+
+## 11. Ideias que somam valor
+
+Por ordem de valor sobre esforço:
+
+1. **Importar jogo existente.** A maioria dos criadores já tem jogo; começar por telemetria, painel e análise num jogo pronto dá valor no primeiro dia, sem depender do agente construir nada.
+2. **Comparativos anônimos entre jogos** ("sua retenção D1 está abaixo da mediana do gênero"). Só existe no servidor, melhora com cada cliente e ninguém copia.
+3. **Avisos no Discord** (publicou, métrica caiu, ciclo precisa de aprovação). Barato, e é onde os criadores vivem; cobre o papel do iOS até ele existir.
+4. **Vigia e volta automática de versão** (brecha 6): vende confiança para o modo autônomo.
+5. **Laboratório de ideias como porta de entrada**: plano grátis ou barato só com geração e nota de ideias, que custa pouco em tokens e traz gente para o plano pago.
+6. **Painel de dinheiro**: Robux ganhos, valor em dólar pelo DevEx, gasto com anúncios e créditos, lucro por jogo.
+7. **Experimentos A/B guiados** (a base já tem `Flags`): o agente propõe, mede e encerra.
+8. **Teste automático na nuvem** com robôs (execução de Luau da Open Cloud): cobre o Linux e roda antes de toda publicação.
+9. **Login pelo OAuth do Roblox** em vez de criar chave à mão: menos atrito na entrada; avaliar o que o OAuth cobre.
+
+## 12. Perguntas em aberto para o usuário
+
+1. Cliente-alvo: criador solo ou estúdio pequeno? Brasil primeiro ou global em inglês?
+2. O produto atende jogo já existente (ideia 1) ou só jogos criados nele?
+3. Teste grátis: com cartão, com poucos créditos ou plano grátis só de ideias?
+4. O modo manual entra em todos os planos ou só no mais barato?
+5. Artes: embutir um provedor de imagem pago por nós (créditos) ou o cliente traz a chave dele?
+6. Executor na nuvem (rodar com o computador desligado): é essencial no lançamento ou pode esperar?
+7. Quem constrói e com que ritmo: só você com o Claude? Quantas horas por semana e qual orçamento para custos fixos?
+8. Já existe empresa (CNPJ) para receber por Stripe e publicar na Apple?
+9. Topa validar antes de construir (lista de espera e 3 a 5 criadores atendidos à mão)?
+10. O portfólio próprio (Bait Buddy, HortiGang) segue em paralelo ou pausa?
+11. Suporte: em que língua e por qual canal (Discord)?
+12. Nome do produto e faixa de preço que quer testar.
