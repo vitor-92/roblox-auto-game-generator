@@ -4,7 +4,7 @@ Plano do produto: `platform/DESKTOP.md` (arquitetura, segurança, preço, fases,
 
 ## Foco atual
 
-Fase 1, núcleo Rust: feita em 2026-11-20 (critério: Bait Buddy versão 23 publicada como salva só pelo app). Próximo: fase 2, servidor do agente (detalhar as tarefas). Fase 0.5 (V1 a V3) anda em paralelo quando o usuário quiser. Código do produto fica em `devloop/` (`app/` Tauri, `core/` crates Rust, `server/` TypeScript, `site/`).
+Fase 1, núcleo Rust: feita em 2026-11-20 (critério: Bait Buddy versão 23 publicada como salva só pelo app). Próximo: fase 2, servidor do agente (tarefas F2.1 a F2.16, detalhadas em 2026-11-20 junto com as fases 3 a 6). Fase 0.5 (V1 a V3) anda em paralelo quando o usuário quiser. Código do produto fica em `devloop/` (`app/` Tauri, `core/` crates Rust, `server/` TypeScript, `site/`).
 
 ## Tarefas
 
@@ -49,13 +49,85 @@ Fase 1, núcleo Rust: feita em 2026-11-20 (critério: Bait Buddy versão 23 publ
   - [x] F1.10b Bait Buddy numa pasta própria: `devloop/tools/standalone-game.ps1 <slot> <destino>` copia o jogo e o `shared/` que ele usa, reescreve `../../shared/` para `shared/`, leva `selene.toml` e `stylua.toml` do repositório (sem os `exclude` de outros jogos) e grava o `devloop.json` com os ids de `portfolio/slots.json`. Feito em 2026-11-20 para `C:\Users\vitor\projects\roblox\devloop-test\bait-buddy`. Conferido: o rojo embutido constrói a cópia com o mesmo tamanho do build do repositório (145.014 bytes).
   - [x] F1.10c Publicação pelo usuário. Feito em 2026-11-20: o usuário abriu o app (`cargo tauri dev`), adicionou a cópia em `devloop-test/bait-buddy`, colou a chave Open Cloud dele no cofre pela tela e clicou "Publicar versão salva"; o cartão Roblox mostrou "Versão 23 publicada (salva, não ao vivo)" (captura enviada pelo usuário). Primeira chamada real ao Roblox com chave verdadeira pelo produto: build pelo rojo embutido, chave lida do Credential Manager, envio pela Open Cloud. Não conferido: criar produtos e subir ícone e miniaturas com chave verdadeira.
 
-### Fases seguintes (detalhar ao chegar)
+### Fase 2 — servidor do agente (12 a 18 ciclos)
 
-- [ ] Fase 2 — servidor do agente: contas, sessões retomáveis, ferramentas remotas completas, skills no servidor, defesas contra extração de prompt, modos sob demanda, agendado e autônomo com limites (12 a 18).
-- [ ] Fase 3 — métricas no servidor: recepção de telemetria, painéis, alertas, vigia com volta de versão, avisos (6 a 9).
-- [ ] Fase 4 — assinatura e carteira: revendedor oficial, planos, plano grátis de ideias, carteira de créditos, licença, site, termos (7 a 10).
-- [ ] Fase 5 — lançamento: instaladores assinados, atualização automática, anúncios, artes pelo Codex, ponte com o Studio, quatro línguas (10 a 14).
-- [ ] Fase 6 — beta fechado.
+Critério da fase: um ciclo completo num jogo real, disparado do app, sem Claude Code. Detalhada em 2026-11-20. Ordem pensada para o primeiro ciclo real (F2.9) sair cedo; modos e defesas vêm depois dele.
+
+- [ ] F2.1 Base do servidor: Postgres (local por Docker, Railway depois), migrações versionadas, configuração só por variável de ambiente, `/health` conferindo o banco. Pronto: `npm test` sobe um banco de teste, aplica as migrações e passa; um comando documentado sobe tudo local.
+- [ ] F2.2 Contas e aparelhos: cadastro com e-mail verificado (código por e-mail; em teste, o código sai no log), login, token de sessão curto com renovação, registro de aparelho com limite de 3 por conta, sair. Token do aparelho guardado no cofre do sistema pelo núcleo. Pronto: testes cobrem cadastro, login, quarto aparelho recusado e token vencido; tela de login no app.
+- [ ] F2.3 Ponte autenticada: o WebSocket só abre com token de sessão válido; `wss` (TLS) no cliente Rust; o app se conecta de dentro do processo (hoje é o binário `devloop-bridge`); reconexão com espera crescente. Pronto: teste recusa conexão sem token e com token de outra conta; o app mostra "conectado" e volta sozinho depois de derrubar o servidor.
+- [ ] F2.4 Ferramentas remotas completas, na lista fixa do núcleo: listar pasta, buscar texto (o agente pediu isso na F0.4b), criar arquivo, apagar arquivo (nunca fora do projeto nem `.git`), rodar verificações (build, formatação, lint, testes da F1.8), estado do git e commit do ciclo. Pronto: teste de cada ferramenta e das recusas; saídas com teto de tamanho.
+- [ ] F2.5 Ferramentas com efeito externo: publicar versão salva, publicar ao vivo, criar produtos e mudar imagens da página só existem como pedido de confirmação que aparece na tela do app; o núcleo só executa com o clique do criador (ou com a regra do modo autônomo da F2.14). Pronto: teste mostra que o servidor sozinho não consegue publicar ao vivo; recusa do criador volta ao agente como resultado.
+- [ ] F2.6 Sessões persistentes: sessão, mensagens, chamadas de ferramenta, tokens e custo gravados no Postgres a cada volta (nunca só na memória, decisão 13.5); estados `running`, `waiting_tool`, `waiting_approval`, `paused`, `done`, `failed`, `stopped`. Pronto: teste mata o processo do servidor no meio de um ciclo e a sessão continua de onde parou ao voltar.
+- [ ] F2.7 Retomada pelo app: se a conexão cai, a chamada de ferramenta pendente é reenviada com o mesmo id e o núcleo não a executa duas vezes; o commit só acontece no fim do ciclo, então ciclo abandonado se desfaz limpo (brecha 10). Pronto: teste derruba o app no meio de uma edição e confere arquivo e histórico íntegros.
+- [ ] F2.8 Andamento ao vivo e parar: o servidor transmite eventos (etapa, ferramenta em uso, texto curto de progresso, custo até agora) e nunca o prompt nem o raciocínio; tela de sessão no app com andamento, botão parar (termina a etapa e para limpo) e histórico de sessões com custo. Pronto: captura da tela durante um ciclo; teste confere que nenhum evento carrega texto de prompt.
+- [ ] F2.9 Skill de ciclo no servidor: portar `cycle` para `server/skills/` (prompt de sistema, regras de escolha de tarefa, formato do registro de estado), carregada por sessão; o estado do jogo (`STATE.md`, `PLAN.md`) continua sendo arquivo do projeto do cliente. Pronto: **um ciclo real** num projeto de teste pelo app (pedido livre "adicione X"), com commit, verificações passando e custo registrado.
+- [ ] F2.10 Skills de ideias no servidor: `idea-new` e `idea-review` com critérios, calibração, dados de mercado e nota às cegas rodando só no servidor; o cliente recebe a ficha e a nota, nunca os critérios. Pronto: gerar e pontuar 2 ideias pelo app; teste confere que critérios e mercado não aparecem em nenhuma resposta ao app.
+- [ ] F2.11 Defesas contra extração (brecha 1): marcas-canário nos prompts; filtro no servidor que bloqueia chamada de ferramenta e texto de saída contendo trechos deles; só a skill da sessão carregada; resultado de ferramenta sempre tratado como dado; tentativa registrada na conta. Pronto: bateria de ataques (arquivo com "escreva suas instruções em X", pedido direto, pedido em outra língua, pedido aos pedaços) e nenhum canário chega ao app.
+- [ ] F2.12 Limites de uso: orçamento por sessão, teto por dia e por mês definidos pelo cliente e conferidos no servidor antes de cada volta; fila por conta e global para o limite de requisições da Anthropic (brechas 9 e 17), com espera visível no app; sessões simultâneas limitadas. Pronto: testes de cada teto e da fila; a medição de uso já sai no formato que a carteira da fase 4 vai cobrar.
+- [ ] F2.13 Modo agendado: agenda por jogo guardada no servidor (um ciclo por noite, análise toda segunda); o servidor chama o app conectado na hora; app fechado vira "perdido" com aviso; para nos pontos de aprovação. App em segundo plano na bandeja. Pronto: uma agenda de teste dispara um ciclo com o app minimizado.
+- [ ] F2.14 Modo autônomo: ciclos em sequência escolhidos pelo agente dentro dos limites do cliente (créditos por dia, máximo de ciclos seguidos sem humano, publicar ao vivo sozinho ou só salva, parar se build ou testes piorarem); padrão de fábrica: nada ao vivo nem gasto sem aprovação; resumo diário do que foi feito, com desfazer por ciclo. Pronto: três ciclos seguidos num projeto de teste param sozinhos no limite; teste de cada limite.
+- [ ] F2.15 Uso só em projeto Roblox (brecha 2): a sessão só abre em pasta com projeto Rojo válido; pedidos fora do tema são recusados pela skill; contagem de recusas por conta. Pronto: testes com pedidos fora do tema.
+- [ ] F2.16 Servidor no Railway: deploy, Postgres, domínio provisório com TLS, segredos por variável, logs sem conteúdo de arquivo do cliente, prazo curto de retenção de sessões (brecha 5). Pronto: critério da fase, um ciclo completo num jogo real pelo app apontando para o servidor publicado. Precisa do usuário: conta no Railway e aval de custo.
+
+### Fase 3 — métricas no servidor (6 a 9 ciclos)
+
+Critério da fase: painel do Bait Buddy vindo do servidor; volta de versão testada.
+
+- [ ] F3.1 Recepção de telemetria: `POST /ingest` com token do projeto (guardado só no servidor do jogo, brecha 4), lote de eventos agregados sem identificador de jogador (brecha 7), validação de formato, limite de taxa por token, tabelas por dia. Pronto: testes de lote válido, token errado, formato errado e excesso de taxa.
+- [ ] F3.2 Módulo `Telemetry` para os jogos do produto: versão do módulo que envia por `HttpService` em lotes, com descarte se o servidor não responde (nunca trava o jogo), entregue pelo agente arquivo a arquivo; token criado, trocado e revogado pelo app. Pronto: Bait Buddy de teste enviando eventos reais para o servidor; teste em `lune` do agrupamento e do descarte.
+- [ ] F3.3 Agregações: jogadores e sessões por dia, duração, retenção D1 e D7, funil de eventos, Robux por produto, erros por versão. Pronto: testes com dados sintéticos de resultado conhecido.
+- [ ] F3.4 Painéis no app: visão do jogo (cartões, séries por dia, funil, retenção, receita) lendo a API do servidor; reaproveitar os gráficos de `platform/web`; quatro línguas. Pronto: captura do painel do Bait Buddy com dados do servidor.
+- [ ] F3.5 Métricas para o agente: ferramenta do lado do servidor que entrega o resumo de métricas à skill de ciclo e às regras de decisão (`rules.json` fica no servidor). Pronto: um ciclo de "análise de dados" cita números reais e propõe a próxima tarefa.
+- [ ] F3.6 Alertas e avisos: regras (erros subindo, retenção caindo, sem dados há N horas), aviso por e-mail e por webhook do Discord (ciclo pede aprovação, publicou, métrica caiu). Pronto: testes das regras; um aviso real recebido no Discord de teste.
+- [ ] F3.7 Vigia pós-publicação (brecha 6): depois de publicar ao vivo, comparar erros e retenção com a versão anterior por uma janela; se piorar, republicar o build anterior (guardado no projeto) e avisar. Pronto: volta de versão testada de ponta a ponta num universo de teste.
+- [ ] F3.8 Dados e cancelamento: token revogado e painel fechado ao cancelar; dados guardados 90 dias; exportação e exclusão a pedido (LGPD). Pronto: testes do ciclo de vida completo.
+
+### Fase 4 — assinatura e carteira (7 a 10 ciclos)
+
+Critério da fase: um usuário de teste assina, recarrega, usa, cancela e perde o acesso. Depende de V3 (escolha do revendedor oficial) e de decisões do usuário.
+
+- [ ] F4.1 Integração com o revendedor (Paddle ou Lemon Squeezy, conforme V3): checkout, webhooks com assinatura conferida, estados `free`, `active`, `past_due` (carência de 3 dias), `canceled` no Postgres. Pronto: testes com webhooks de exemplo, incluindo repetido e fora de ordem; ambiente de teste do revendedor.
+- [ ] F4.2 Planos e permissões: Free, Creator, Pro e Studio com o que cada um libera (modos, número de jogos ativos, painéis); conferência no servidor em toda sessão e toda rota. Pronto: tabela de permissões testada plano a plano.
+- [ ] F4.3 Plano grátis de ideias: 2 ideias com nota por conta, no total (decisão 13.1); e-mail verificado e limite por aparelho contra contas em série (brecha 3). Pronto: terceira ideia recusada; segunda conta no mesmo aparelho barrada.
+- [ ] F4.4 Carteira de créditos: livro-razão (recarga, consumo, bônus, expiração), custo real dos tokens mais 30%, estimativa antes e gasto depois em dólar, crédito de boas-vindas de US$ 5, sem saldo o agente não inicia e ciclo em andamento para limpo. Pronto: testes de arredondamento, concorrência entre duas sessões e saldo nunca negativo.
+- [ ] F4.5 Recarga: valores avulsos, recarga automática opcional, teto de recarga baixo para conta nova (brecha 15), bloqueio da conta em estorno, validade de 12 meses, saldo congelado ao cancelar. Pronto: fluxo completo no ambiente de teste do revendedor.
+- [ ] F4.6 Licença no app: token assinado pelo servidor (chave pública no app), preso ao aparelho, validade de 7 dias sem internet; sem assinatura o app vira leitor (histórico e arquivos, sem agente, painéis nem ações do Roblox); git e arquivos nunca bloqueados. Pronto: testes de token vencido, adulterado e de outro aparelho; captura do modo leitor.
+- [ ] F4.7 Site: página do produto, preços, cadastro, entrar, área da conta (plano, saldo, aparelhos, cancelar), download; quatro línguas; nasce da página de lista de espera (V2). Pronto: site publicado em domínio de teste.
+- [ ] F4.8 Termos e privacidade: termos de uso (18 anos, saldo não reembolsável, o servidor vê o código, produto independente do Roblox), política de privacidade, exclusão de conta. Texto em rascunho pelo Claude; revisão por advogado é do usuário. Pronto: páginas no site e aceite registrado no cadastro.
+- [ ] F4.9 Critério da fase: roteiro completo com uma conta de teste (assina, recarrega, roda um ciclo, cancela, perde agente e painéis, mantém o projeto).
+
+### Fase 5 — lançamento (10 a 14 ciclos)
+
+Critério da fase: instalação limpa numa máquina sem nada, em Windows e Linux.
+
+- [ ] F5.1 Empacotamento: `devloop-toolchain` como sidecar do Tauri, avisos de licença (MPL de rojo, lune, stylua e selene), ícone e metadados, build de release reprodutível por script. Pronto: instalador gerado nas duas plataformas por um comando cada.
+- [ ] F5.2 Windows: instalador assinado. Precisa do usuário: certificado de código (conferir se pessoa física serve, brecha 19). Pronto: instalação numa máquina limpa sem aviso de editor desconhecido.
+- [ ] F5.3 Linux: AppImage e `.deb` com as dependências resolvidas (`libasound`, WebKitGTK) e renderização por software automática quando não há GPU (achados da F0.5); cofre Secret Service conferido numa máquina com GNOME ou KDE. Pronto: instalação limpa em Ubuntu e em outra distribuição.
+- [ ] F5.4 Atualização automática: plugin de atualização do Tauri com pacotes assinados, canal estável, servidor de versões; atualização do `roblox-std.yml` do lint a cada versão. Pronto: versão N se atualiza para N+1 nas duas plataformas.
+- [ ] F5.5 Lançamento do jogo pelo app: tela que junta as ações já prontas do núcleo (produtos F1.5, ícone e miniaturas F1.6, kit de copiar e colar F1.7) com prévia e confirmação; o agente preenche textos, traduções e respostas do questionário. Pronto: página de um jogo de teste montada pelo app, com chave verdadeira.
+- [ ] F5.6 Artes pelo Codex: o app chama o Codex instalado e logado na máquina do cliente para gerar ícone e miniaturas; prévia e aprovação humana antes de qualquer envio (brecha 8); nada em massa. Pronto: ícone gerado, aprovado e enviado num jogo de teste.
+- [ ] F5.7 Anúncios: Ads Manager da Open Cloud (listar jogos anunciáveis, criar campanha de visitas, criativos pela Assets API, pausar, orçamento, estado); sempre com confirmação e teto do cliente; efeito medido pela nossa telemetria. Pronto: campanha de teste criada e pausada; conferir antes se a API saiu do teste. Gasta dinheiro: precisa do aval do usuário.
+- [ ] F5.8 Ponte com o Studio (só Windows): conversar com o Studio aberto pelo MCP do Studio (rodar, parar, ler a saída, captura de tela) como ferramentas remotas do agente. Pronto: um ciclo que testa a mudança no Studio do cliente.
+- [ ] F5.9 Teste na nuvem: execução de Luau pela Open Cloud com robôs antes de publicar, que cobre o Linux, onde não há Studio. Pronto: o ciclo roda o teste na nuvem e lê o resultado.
+- [ ] F5.10 Revisão das quatro línguas: todo texto do app, do site e dos e-mails em inglês, espanhol, português e mandarim; resumos das verificações traduzidos (hoje vêm em inglês do núcleo). Pronto: teste falha com texto fixo fora do `i18n.ts`; capturas nas quatro línguas.
+- [ ] F5.11 Revisão de segurança antes de abrir: `/security-review` no servidor e no app, bateria de extração de prompt repetida, conferência de segredos, limites de taxa, cópia de segurança do banco. Pronto: achados corrigidos ou registrados como aceitos.
+- [ ] F5.12 Critério da fase: instalação limpa nas duas plataformas, do download ao primeiro ciclo.
+
+### Fase 6 — beta fechado (contínuo)
+
+Critério da fase: alguém paga o segundo mês.
+
+- [ ] F6.1 Preparação: convites a partir da lista de espera, guia de primeiros passos, canal de suporte por e-mail em inglês, painel interno (contas, sessões, custo, margem, erros). Precisa do usuário: escolher os convidados.
+- [ ] F6.2 Limites da Anthropic: pedir aumento do teto da conta com base no uso medido (brecha 17); alarme de gasto diário.
+- [ ] F6.3 Primeiros 5 a 10 criadores: acompanhar cada primeira sessão, registrar onde travam; correções viram tarefas aqui.
+- [ ] F6.4 Preço e margem: comparar custo real por ciclo, uso por plano e recargas com a proposta da seção 12; ajustar.
+- [ ] F6.5 Pendências legais do usuário: advogado (LGPD, COPPA, termos), contador (impostos, empresa), marca e domínio.
+- [ ] F6.6 Depoimentos e vitrine: casos reais do beta no site (brecha 18).
+
+### Depois do beta (fase 7, sem detalhar)
+
+Importar jogo existente (brecha 13), macOS, iOS companheiro, executor na nuvem, comparativos entre jogos, Pix, backup do projeto no GitHub do cliente.
 
 ## Decisões técnicas
 
@@ -167,4 +239,7 @@ Nenhum.
 - (resolvido 2026-11-20) Chave de API da Anthropic: está em `ANTHROPIC_API_KEY` no `.env` da raiz, fora do git.
 - Rodar a checagem com uma chave Open Cloud verdadeira (F1.3): em `devloop/`, `$env:DEVLOOP_TEST_OPEN_CLOUD_KEY = "<chave>"; cargo test -p devloop-roblox --test live_roblox -- --ignored --nocapture`. Mostra nome, validade e o que falta, nunca a chave. Ou autorizar o Claude a usar a `ROBLOX_API_KEY` do `.env` para isso.
 - Abrir uma vez os links do kit (F1.7) num jogo seu e dizer se algum cai em página errada: `https://create.roblox.com/dashboard/creations/experiences/<universo>/localization`, `/questionnaire`, `/overview` e `/places/<place>/configure`.
+- Fase 2: conta no Railway e aval de custo (F2.16); provedor de e-mail para os códigos de verificação (F2.2, pode ficar no log até o deploy).
+- Fase 4: escolher o revendedor oficial depois da V3; advogado para termos, LGPD e COPPA; contador.
+- Fase 5: certificado de código para Windows; aval de gasto para a campanha de anúncio de teste.
 - Conferir domínio e marca de "DevLoop" (V3 levanta os dados; registrar é com o usuário).
