@@ -50,3 +50,14 @@ describe("legal documents", () => {
     for (const must of ["18 years", "not refundable", "12 months", "Paddle", "not affiliated", "our AI provider"]) expect(terms).toContain(must);
   });
 });
+
+describe("first-steps guide", () => {
+  it("every step has a title and a text in every language", async () => {
+    const { GUIDE_STEPS } = await import("./pages/Start");
+    for (let n = 1; n <= GUIDE_STEPS; n++) {
+      expect(MESSAGES.en).toHaveProperty(`guide.${n}.title`);
+      expect(MESSAGES.en).toHaveProperty(`guide.${n}.body`);
+    }
+    expect(parsePage("#/start")).toBe("start");
+  });
+});

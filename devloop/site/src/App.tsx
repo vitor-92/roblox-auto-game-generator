@@ -8,15 +8,16 @@ import { Account } from "./pages/Account";
 import { Download } from "./pages/Download";
 import { Home } from "./pages/Home";
 import { Admin } from "./pages/Admin";
+import { Start } from "./pages/Start";
 import { Legal } from "./pages/Legal";
 import { Pricing } from "./pages/Pricing";
 import { SignIn } from "./pages/SignIn";
 
-export type Page = "home" | "pricing" | "download" | "signin" | "account" | "terms" | "privacy" | "admin";
+export type Page = "home" | "pricing" | "download" | "signin" | "account" | "terms" | "privacy" | "admin" | "start";
 
 export function parsePage(hash: string): Page {
   const name = hash.replace(/^#\/?/, "").split(/[/?]/)[0];
-  return (["pricing", "download", "signin", "account", "terms", "privacy", "admin"] as const).find((p) => p === name) ?? "home";
+  return (["pricing", "download", "signin", "account", "terms", "privacy", "admin", "start"] as const).find((p) => p === name) ?? "home";
 }
 
 function usePage(): Page {
@@ -39,6 +40,7 @@ export function App() {
     { page: "home", label: t("nav.product"), href: "#/" },
     { page: "pricing", label: t("nav.pricing"), href: "#/pricing" },
     { page: "download", label: t("nav.download"), href: "#/download" },
+    { page: "start", label: t("nav.start"), href: "#/start" },
   ];
   const account = signedIn() ? { label: t("nav.account"), href: "#/account" } : { label: t("nav.signin"), href: "#/signin" };
 
@@ -75,6 +77,7 @@ export function App() {
         {page === "account" && <Account />}
         {page === "terms" && <Legal kind="terms" />}
         {page === "admin" && <Admin />}
+        {page === "start" && <Start />}
         {page === "privacy" && <Legal kind="privacy" />}
       </main>
       <footer className="border-t border-zinc-200 dark:border-zinc-800">
