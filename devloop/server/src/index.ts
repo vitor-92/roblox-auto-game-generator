@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { Auth, type Mailer } from "./auth.js";
 import { attachBridge } from "./bridge.js";
+import { attachAuthenticatedBridges, BridgeRegistry } from "./bridges.js";
 import { readConfig } from "./config.js";
 import { migrate, postgres, type Db } from "./db.js";
 import { app } from "./http.js";
@@ -27,11 +28,15 @@ if (db) {
   console.log(applied.length ? `migrations applied: ${applied.join(", ")}` : "database up to date");
 }
 
-const server = createServer(app({ version: VERSION, db, auth }));
+const bridges = new BridgeRegistry();
+const server = createServer(app({ version: VERSION, db, auth, bridges }));
 
-// The prototype bridge has no authentication (that is F2.3), so it only
-// exists when asked for explicitly, and never in production.
-if (config.devBridge) {
+// Apps connect to /bridge with their access token. Without accounts (no
+// database or AUTH_SECRET), the unauthenticated prototype bridge exists only
+// when asked for explicitly, and never in production.
+if (auth) {
+  attachAuthenticatedBridges(server, auth, bridges);
+} else if (config.devBridge) {
   attachBridge(server, () => console.log("app connected to /bridge"));
 }
 

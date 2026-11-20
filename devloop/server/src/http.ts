@@ -3,6 +3,7 @@
 // ever returned to the device that asked for them).
 import type { IncomingMessage, RequestListener, ServerResponse } from "node:http";
 import { Auth, AuthError } from "./auth.js";
+import type { BridgeRegistry } from "./bridges.js";
 import type { Db } from "./db.js";
 import { databaseUp } from "./db.js";
 import { health, healthStatus } from "./health.js";
@@ -52,9 +53,9 @@ async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> 
   throw new HttpError(400, "bad_json", "the body must be a JSON object");
 }
 
-export type AppDeps = { version: string; db: Db | null; auth: Auth | null };
+export type AppDeps = { version: string; db: Db | null; auth: Auth | null; bridges?: BridgeRegistry };
 
-export function app({ version, db, auth }: AppDeps): RequestListener {
+export function app({ version, db, auth, bridges }: AppDeps): RequestListener {
   return (req, res) => {
     void handle(req, res).catch((error: unknown) => {
       if (error instanceof AuthError) return send(res, AUTH_STATUS[error.code], { error: error.code, message: error.message });
@@ -93,11 +94,13 @@ export function app({ version, db, auth }: AppDeps): RequestListener {
     if (route === "GET /me") return send(res, 200, await auth.me(principal));
     if (route === "POST /auth/logout") {
       await auth.revoke(principal, principal.deviceId);
+      bridges?.disconnect(principal.deviceId, "signed out");
       return send(res, 200, { ok: true });
     }
     const device = /^\/devices\/([0-9a-f-]{36})$/.exec(url.pathname);
     if (req.method === "DELETE" && device) {
       await auth.revoke(principal, device[1]);
+      bridges?.disconnect(device[1], "removed from the account");
       return send(res, 200, { ok: true });
     }
     throw new HttpError(404, "not_found", "not found");

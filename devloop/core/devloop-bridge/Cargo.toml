@@ -9,8 +9,8 @@ publish.workspace = true
 [dependencies]
 devloop-core.workspace = true
 thiserror.workspace = true
-# Plain ws:// for the prototype; wss (rustls) comes with the real server in phase 2.
-tungstenite = "0.28"
+# wss through rustls with the Mozilla root certificates (no OpenSSL).
+tungstenite = { version = "0.28", features = ["rustls-tls-webpki-roots"] }
 
 [lints]
 workspace = true
