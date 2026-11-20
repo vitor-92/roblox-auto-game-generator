@@ -26,7 +26,7 @@ export const MIN_START_MICROS = 50_000;
 export const DEFAULT_ESTIMATE_MICROS = 150_000;
 
 export type Query = Pick<Db, "query">;
-export type EntryKind = "topup" | "bonus" | "charge" | "expire";
+export type EntryKind = "topup" | "bonus" | "charge" | "expire" | "reversal";
 
 /** Real cost in dollars to the price charged, in micro-dollars: cost x 1.3, rounded up. */
 export function priceMicros(costUsd: number): number {
@@ -49,6 +49,9 @@ function addMonths(date: Date, months: number): Date {
 }
 
 export class Wallet {
+  /** After a charge, with the new balance (the automatic top-up, F4.5). Errors are logged, never thrown. */
+  onCharged?: (accountId: string, balanceMicros: number) => Promise<unknown>;
+
   /**
    * `enforced`: charge and block only when billing runs (Paddle configured);
    * in the open beta nothing is charged, as with the plans.
@@ -122,7 +125,7 @@ export class Wallet {
     if (!this.enforced) return null;
     const price = priceMicros(costUsd);
     if (price === 0) return null;
-    return this.db.transaction(async (tx) => {
+    const result = await this.db.transaction(async (tx) => {
       let balance = await this.lock(tx, accountId);
       balance = await this.expireIn(tx, accountId, balance);
       const paid = Math.min(price, balance);
@@ -146,6 +149,25 @@ export class Wallet {
       if (price > paid) console.warn(`wallet: ${accountId} charge left ${price - paid} micros unpaid`);
       return { chargedMicros: paid, unpaidMicros: price - paid, balanceMicros: balance };
     });
+    await this.onCharged?.(accountId, result.balanceMicros).catch((error: unknown) => console.error("wallet: after charge:", error instanceof Error ? error.message : error));
+    return result;
+  }
+
+  /**
+   * Takes back credit of one lot (a refund or a chargeback of its top-up),
+   * at most what is left of it and of the balance. Returns what was taken.
+   */
+  async reverse(accountId: string, ref: string, micros: number | null, tx: Query): Promise<number> {
+    let balance = await this.lock(tx, accountId);
+    const [lot] = await tx.query<{ id: string; remaining_micros: string | number }>("SELECT id, remaining_micros FROM wallet_lots WHERE ref = $1 AND account_id = $2", [ref, accountId]);
+    if (!lot) return 0;
+    const take = Math.min(micros ?? Number.POSITIVE_INFINITY, Number(lot.remaining_micros), balance);
+    if (take <= 0) return 0;
+    await tx.query("UPDATE wallet_lots SET remaining_micros = remaining_micros - $2 WHERE id = $1", [lot.id, take]);
+    balance -= take;
+    await this.setBalance(tx, accountId, balance);
+    await tx.query("INSERT INTO wallet_entries (account_id, kind, amount_micros, balance_after_micros, lot_id) VALUES ($1, 'reversal', $2, $3, $4)", [accountId, -take, balance, lot.id]);
+    return take;
   }
 
   /** The current balance, after moving out what expired. */

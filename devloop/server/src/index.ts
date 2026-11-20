@@ -20,7 +20,8 @@ import { AlertWatcher, Notifier } from "./alerts.js";
 import { summarize } from "./metrics.js";
 import { LiveWatch } from "./watch.js";
 import { purgeOldMetrics } from "./lifecycle.js";
-import { Billing, paddleCheckout, priceMap } from "./billing.js";
+import { Billing, paddleCheckout, paddleCredits, priceMap } from "./billing.js";
+import { TopUps } from "./topups.js";
 import { Entitlements } from "./plans.js";
 import { Wallet } from "./wallet.js";
 
@@ -63,6 +64,15 @@ const entitlements = db ? new Entitlements(db, billing && billing.webhookSecret 
 // AI credits: charged and required only when plans are (Paddle set up); the welcome credit comes with the first subscription.
 const wallet = db ? new Wallet(db, Boolean(entitlements?.enforced)) : undefined;
 if (billing && wallet) billing.billing.onActive = (tx, accountId) => wallet.welcome(accountId, tx);
+// Top-ups: Paddle checkout for the credits product, and the optional automatic top-up after a charge.
+const topUps =
+  db && wallet
+    ? new TopUps({ db, wallet, entitlements: entitlements?.enforced ? entitlements : null, paddle: paddleCredits(process.env.PADDLE_SANDBOX_API_KEY, process.env.DEVLOOP_PADDLE_CREDITS_PRODUCT) })
+    : undefined;
+if (billing && topUps && wallet) {
+  billing.billing.onOther = (tx, event) => topUps.handleEvent(tx, event);
+  wallet.onCharged = (accountId, balance) => topUps.maybeAuto(accountId, balance);
+}
 const notifier = db ? new Notifier(db) : undefined;
 // After a live publish: compare the new version with the last one; roll back if it is worse (gap 6).
 const liveWatch = db ? new LiveWatch({ db, notifier, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge }) : undefined;
@@ -93,7 +103,7 @@ if (db) {
 const telemetry = db ? new Telemetry(db) : undefined;
 // Every hour: alerts about the games' numbers (errors up, retention down, no data).
 if (db && notifier) new AlertWatcher(db, notifier, summarize).start();
-const server = createServer(app({ version: VERSION, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements, wallet }));
+const server = createServer(app({ version: VERSION, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements, wallet, topUps }));
 
 // Apps connect to /bridge with their access token. Without accounts (no
 // database or AUTH_SECRET), the unauthenticated prototype bridge exists only

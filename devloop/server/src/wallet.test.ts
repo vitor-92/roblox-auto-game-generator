@@ -226,5 +226,10 @@ describe("wallet in sessions", () => {
     expect(["no_credits", "session_limit"]).toContain(stopped.stopCode);
     expect(await wallet.balance(account.id)).toBe(0);
     expect(WELCOME_MICROS).toBe(5 * MICROS);
+
+    // An account blocked after a chargeback starts nothing, whatever its balance.
+    await wallet.grant(account.id, "bonus", MICROS, "support:blocked");
+    await d.query("UPDATE accounts SET billing_blocked_at = now() WHERE id = $1", [account.id]);
+    expect(await http("POST", "/sessions", me.accessToken, { task: "blocked" })).toMatchObject({ status: 403, body: { error: "billing_blocked" } });
   });
 });

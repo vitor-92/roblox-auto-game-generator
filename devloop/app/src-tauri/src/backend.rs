@@ -30,6 +30,58 @@ pub struct SpendLimits {
     pub monthly_usd: f64,
 }
 
+/// The automatic top-up settings (checked again by the server).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AutoTopUp {
+    pub enabled: bool,
+    pub threshold_usd: f64,
+    pub amount_usd: u32,
+}
+
+/// Whether a URL from the server is a Paddle checkout we may open in the
+/// browser: https, no spaces or quotes, with a Paddle transaction id.
+pub fn checkout_url_ok(url: &str) -> bool {
+    url.len() <= 2048
+        && url.starts_with("https://")
+        && !url.chars().any(|c| {
+            c.is_whitespace() || c.is_control() || matches!(c, '"' | '\'' | '<' | '>' | '\\' | '`')
+        })
+        && url.contains("_ptxn=txn_")
+}
+
+/// Opens a checked URL in the default browser, without a shell.
+fn open_in_browser(url: &str) -> Result<()> {
+    if !checkout_url_ok(url) {
+        return Err(CommandError::new(
+            "checkout_failed",
+            "not a checkout address",
+        ));
+    }
+    #[cfg(target_os = "windows")]
+    let mut command = {
+        let mut c = std::process::Command::new("rundll32.exe");
+        c.args(["url.dll,FileProtocolHandler", url]);
+        c
+    };
+    #[cfg(target_os = "macos")]
+    let mut command = {
+        let mut c = std::process::Command::new("open");
+        c.arg(url);
+        c
+    };
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let mut command = {
+        let mut c = std::process::Command::new("xdg-open");
+        c.arg(url);
+        c
+    };
+    command
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| CommandError::new("browser_failed", e.to_string()))
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct CommandError {
     pub code: String,
@@ -1185,6 +1237,48 @@ impl<S: SecretStore> Backend<S> {
         )
     }
 
+    /// Starts a top-up: the server creates Paddle's checkout and this opens it
+    /// in the browser, where the creator pays (or gives up). Returns the URL.
+    pub fn wallet_topup(&self, transport: &dyn Transport, amount_usd: u32) -> Result<String> {
+        let answer = self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Post,
+            "/wallet/topup",
+            Some(serde_json::json!({ "amountUsd": amount_usd })),
+        )?;
+        let url = answer
+            .get("url")
+            .and_then(|u| u.as_str())
+            .filter(|u| checkout_url_ok(u))
+            .ok_or_else(|| {
+                CommandError::new(
+                    "checkout_failed",
+                    "the server did not send a valid checkout",
+                )
+            })?
+            .to_string();
+        open_in_browser(&url)?;
+        Ok(url)
+    }
+
+    /// Saves the automatic top-up (off by default; the server checks the amount and the ceiling).
+    pub fn set_auto_topup(
+        &self,
+        transport: &dyn Transport,
+        settings: &AutoTopUp,
+    ) -> Result<serde_json::Value> {
+        let body = serde_json::to_value(settings)
+            .map_err(|e| CommandError::new("invalid_settings", e.to_string()))?;
+        self.account.authed(
+            transport,
+            &self.vault,
+            devloop_roblox::http::Method::Post,
+            "/wallet/auto",
+            Some(body),
+        )
+    }
+
     /// Saves the creator's limits (the server checks ranges and order).
     pub fn set_limits(
         &self,
@@ -1261,6 +1355,32 @@ impl<S: SecretStore> Backend<S> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn checkout_urls() {
+        use super::checkout_url_ok;
+        assert!(checkout_url_ok(
+            "https://devloop.test/pay?_ptxn=txn_01h04vsbhqc62t8hmd4z3b578c"
+        ));
+        assert!(checkout_url_ok(
+            "https://devloop.test/pay?lang=pt&_ptxn=txn_01abc"
+        ));
+        assert!(!checkout_url_ok("http://devloop.test/pay?_ptxn=txn_01abc"));
+        assert!(!checkout_url_ok("https://devloop.test/pay"));
+        assert!(!checkout_url_ok(
+            "https://devloop.test/pay?_ptxn=txn_1 --flag"
+        ));
+        assert!(!checkout_url_ok(
+            "https://devloop.test/\"&calc.exe&\"?_ptxn=txn_1"
+        ));
+        assert!(!checkout_url_ok(
+            "file:///C:/Windows/System32/calc.exe?_ptxn=txn_1"
+        ));
+        assert!(!checkout_url_ok(&format!(
+            "https://x.test/?_ptxn=txn_{}",
+            "a".repeat(3000)
+        )));
+    }
+
     use std::fs;
 
     use devloop_roblox::MemoryStore;

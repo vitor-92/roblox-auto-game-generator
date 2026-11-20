@@ -331,6 +331,16 @@ fn wallet(app: App<'_>) -> Answer<serde_json::Value> {
 }
 
 #[tauri::command(async)]
+fn wallet_topup(app: App<'_>, amount_usd: u32) -> Answer<String> {
+    app.wallet_topup(&UreqTransport::new(), amount_usd)
+}
+
+#[tauri::command(async)]
+fn set_auto_topup(app: App<'_>, settings: backend::AutoTopUp) -> Answer<serde_json::Value> {
+    app.set_auto_topup(&UreqTransport::new(), &settings)
+}
+
+#[tauri::command(async)]
 fn set_limits(app: App<'_>, limits: SpendLimits) -> Answer<serde_json::Value> {
     app.set_limits(&UreqTransport::new(), &limits)
 }
@@ -475,6 +485,8 @@ pub fn run() {
             list_ideas,
             usage,
             wallet,
+            wallet_topup,
+            set_auto_topup,
             set_limits,
             project_id,
             schedules,

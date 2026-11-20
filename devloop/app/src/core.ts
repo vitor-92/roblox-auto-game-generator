@@ -133,7 +133,7 @@ export type Notice = { id: string; kind: string; title: string; body: string; pa
 export type Notices = { unread: number; notifications: Notice[] };
 
 export type SpendLimits = { sessionUsd: number; dailyUsd: number; monthlyUsd: number };
-export type WalletEntry = { kind: "topup" | "bonus" | "charge" | "expire"; amountUsd: number; balanceAfterUsd: number; unpaidUsd: number; sessionId: string | null; usage: "agent_turn" | "idea" | null; createdAt: string };
+export type WalletEntry = { kind: "topup" | "bonus" | "charge" | "expire" | "reversal"; amountUsd: number; balanceAfterUsd: number; unpaidUsd: number; sessionId: string | null; usage: "agent_turn" | "idea" | null; createdAt: string };
 export type WalletSummary = {
   enforced: boolean;
   balanceUsd: number;
@@ -141,6 +141,17 @@ export type WalletSummary = {
   marginPercent: number;
   lots: { source: "topup" | "bonus"; amountUsd: number; remainingUsd: number; expiresAt: string }[];
   entries: WalletEntry[];
+  topUps: TopUps | null;
+};
+export type AutoTopUp = { enabled: boolean; thresholdUsd: number; amountUsd: number };
+export type TopUps = {
+  configured: boolean;
+  amountsUsd: number[];
+  cap: { perTopUpUsd: number; windowUsd: number; usedUsd: number; established: boolean };
+  auto: AutoTopUp;
+  blocked: boolean;
+  frozen: boolean;
+  recent: { kind: "manual" | "auto"; amountUsd: number; status: "pending" | "paid" | "failed" | "reversed"; createdAt: string }[];
 };
 export type UsageSummary = { limits: SpendLimits; todayUsd: number; monthUsd: number; ranges: Record<keyof SpendLimits, [number, number]> };
 
@@ -207,6 +218,8 @@ export const core = {
   listIdeas: () => invoke<{ ideas: ScoredIdea[] }>("list_ideas"),
   usage: () => invoke<UsageSummary>("usage"),
   wallet: () => invoke<WalletSummary>("wallet"),
+  walletTopup: (amountUsd: number) => invoke<string>("wallet_topup", { amountUsd }),
+  setAutoTopup: (settings: AutoTopUp) => invoke<AutoTopUp>("set_auto_topup", { settings }),
   setLimits: (limits: SpendLimits) => invoke<UsageSummary>("set_limits", { limits }),
   projectId: (path: string) => invoke<string>("project_id", { path }),
   schedules: () => invoke<{ schedules: ScheduleRow[] }>("schedules"),

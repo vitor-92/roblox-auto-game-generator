@@ -24,7 +24,7 @@ import { MIN_START_MICROS, payableUsd, usd, type Wallet } from "./wallet.js";
 
 export class SessionError extends Error {
   constructor(
-    readonly code: "app_not_connected" | "busy" | "spend_cap" | "not_found" | "invalid_task" | "not_configured" | "account_review" | "blocked" | "daily_limit" | "monthly_limit" | "no_credits" | "too_many_sessions" | "invalid_limits" | "too_many_schedules" | "invalid_schedule" | "not_roblox_project",
+    readonly code: "app_not_connected" | "busy" | "spend_cap" | "not_found" | "invalid_task" | "not_configured" | "account_review" | "blocked" | "daily_limit" | "monthly_limit" | "no_credits" | "billing_blocked" | "too_many_sessions" | "invalid_limits" | "too_many_schedules" | "invalid_schedule" | "not_roblox_project",
     message: string,
   ) {
     super(message);
@@ -244,6 +244,8 @@ export class SessionManager {
   private async checkStanding(accountId: string) {
     const [row] = await this.options.db.query<{ n: number }>("SELECT count(*)::int AS n FROM guard_events WHERE account_id = $1 AND kind <> 'off_topic' AND created_at > now() - interval '30 days'", [accountId]);
     if ((row?.n ?? 0) >= REVIEW_AFTER) throw new SessionError("account_review", "this account is under review; contact DevLoop support");
+    const [account] = await this.options.db.query<{ billing_blocked_at: Date | null }>("SELECT billing_blocked_at FROM accounts WHERE id = $1", [accountId]);
+    if (account?.billing_blocked_at) throw new SessionError("billing_blocked", "this account is blocked after a payment dispute; contact DevLoop support");
   }
 
   private async commit(id: string, bridge: Pick<ToolBridge, "call">, summary: string) {

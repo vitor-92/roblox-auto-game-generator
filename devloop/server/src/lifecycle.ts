@@ -38,6 +38,7 @@ export async function exportAccount(db: Db, accountId: string) {
     telemetry: await q("SELECT t.name, t.project_id, t.created_at, t.revoked_at, d.day::text AS day, d.sums, d.maxes, d.errors FROM telemetry_projects t LEFT JOIN metric_days d ON d.telemetry_id = t.id WHERE t.account_id = $1 ORDER BY t.name, d.day"),
     notifications: await q("SELECT kind, title, body, params, read_at, created_at FROM notifications WHERE account_id = $1 ORDER BY created_at"),
     wallet: await q("SELECT kind, amount_micros::text, balance_after_micros::text, cost_micros::text, unpaid_micros::text, usage_kind, created_at FROM wallet_entries WHERE account_id = $1 ORDER BY id"),
+    topUps: await q("SELECT kind, amount_micros::text, status, paddle_txn_id, created_at, paid_at FROM wallet_topups WHERE account_id = $1 ORDER BY created_at"),
     guardEvents: await q("SELECT kind, place, copied_words, created_at FROM guard_events WHERE account_id = $1 ORDER BY created_at"),
   };
 }

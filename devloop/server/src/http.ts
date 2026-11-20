@@ -12,6 +12,7 @@ import { installTelemetry } from "./kit.js";
 import { deleteAccount, exportAccount } from "./lifecycle.js";
 import { PlanError, type Entitlements } from "./plans.js";
 import type { Wallet } from "./wallet.js";
+import { TopUpError, type TopUps } from "./topups.js";
 import { BillingError, verifySignature, type Billing, type Checkout, type Plan } from "./billing.js";
 
 export type BillingDeps = { billing: Billing; webhookSecret?: string; checkout: Checkout | null; prices: Record<string, Exclude<Plan, "free">> };
@@ -78,7 +79,7 @@ async function readJson(req: IncomingMessage, limit = MAX_BODY): Promise<Record<
   throw new HttpError(400, "bad_json", "the body must be a JSON object");
 }
 
-export type AppDeps = { version: string; db: Db | null; auth: Auth | null; bridges?: BridgeRegistry; manager?: SessionManager; autonomy?: Autonomy; telemetry?: Telemetry; notifier?: Notifier; billing?: BillingDeps; entitlements?: Entitlements; wallet?: Wallet };
+export type AppDeps = { version: string; db: Db | null; auth: Auth | null; bridges?: BridgeRegistry; manager?: SessionManager; autonomy?: Autonomy; telemetry?: Telemetry; notifier?: Notifier; billing?: BillingDeps; entitlements?: Entitlements; wallet?: Wallet; topUps?: TopUps };
 
 const SESSION_STATUS: Record<SessionError["code"], number> = {
   app_not_connected: 409,
@@ -92,6 +93,7 @@ const SESSION_STATUS: Record<SessionError["code"], number> = {
   daily_limit: 402,
   monthly_limit: 402,
   no_credits: 402,
+  billing_blocked: 403,
   too_many_sessions: 409,
   invalid_limits: 400,
   too_many_schedules: 409,
@@ -99,7 +101,7 @@ const SESSION_STATUS: Record<SessionError["code"], number> = {
   not_roblox_project: 422,
 };
 
-export function app({ version, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements, wallet }: AppDeps): RequestListener {
+export function app({ version, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements, wallet, topUps }: AppDeps): RequestListener {
   return (req, res) => {
     void handle(req, res).catch((error: unknown) => {
       if (error instanceof AuthError) return send(res, AUTH_STATUS[error.code], { error: error.code, message: error.message });
@@ -107,6 +109,7 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
       if (error instanceof HttpError) return send(res, error.status, { error: error.code, message: error.message });
       if (error instanceof TelemetryError) return send(res, error.status, { error: error.code, message: error.message });
       if (error instanceof BillingError) return send(res, error.status, { error: error.code, message: error.message });
+      if (error instanceof TopUpError) return send(res, error.status, { error: error.code, message: error.message });
       if (error instanceof PlanError) return send(res, 402, { error: error.code, feature: error.feature, needed: error.needed, message: error.message });
       console.error("request failed", req.method, req.url, brief(error));
       send(res, 500, { error: "internal", message: "something went wrong" });
@@ -270,7 +273,13 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
     }
     if (route === "GET /wallet") {
       if (!wallet) throw new HttpError(503, "not_configured", "the wallet is not configured on this server");
-      return send(res, 200, await wallet.summary(principal.accountId));
+      return send(res, 200, { ...(await wallet.summary(principal.accountId)), topUps: topUps ? await topUps.summary(principal.accountId) : null });
+    }
+    if (route === "POST /wallet/topup" || route === "POST /wallet/auto") {
+      if (!topUps) throw new TopUpError(503, "not_configured", "top-ups are not configured on this server");
+      const body = await readJson(req);
+      if (route === "POST /wallet/topup") return send(res, 201, await topUps.start(principal.accountId, body.amountUsd));
+      return send(res, 200, await topUps.setAuto(principal.accountId, body));
     }
     if (route === "GET /usage" || route === "POST /limits") {
       if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");

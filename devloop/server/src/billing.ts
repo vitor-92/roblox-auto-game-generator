@@ -51,15 +51,24 @@ export function priceMap(raw: string | undefined): Record<string, Exclude<Plan, 
   return out;
 }
 
-type PaddleEvent = {
+export type PaddleEvent = {
   event_id?: string;
   event_type?: string;
   occurred_at?: string;
   data?: {
     id?: string;
     status?: string;
+    /** Transactions: how it was created ("subscription_charge" for a one-time charge). */
+    origin?: string;
+    subscription_id?: string | null;
+    currency_code?: string;
+    details?: { totals?: { subtotal?: string; currency_code?: string } } | null;
+    /** Adjustments: what happened to a transaction. */
+    action?: string;
+    transaction_id?: string;
+    totals?: { subtotal?: string; total?: string; currency_code?: string } | null;
     customer_id?: string;
-    custom_data?: { accountId?: string } | null;
+    custom_data?: { accountId?: string; topupId?: string } | null;
     items?: { price?: { id?: string } }[];
     current_billing_period?: { ends_at?: string } | null;
   };
@@ -70,6 +79,8 @@ const STATUSES = new Set(["active", "trialing", "past_due", "paused", "canceled"
 export class Billing {
   /** Runs in the webhook's transaction when a subscription becomes active (the welcome credit, F4.4). */
   onActive?: (tx: Pick<Db, "query">, accountId: string) => Promise<unknown>;
+  /** Transactions and adjustments (credit top-ups, refunds, chargebacks: F4.5), in the webhook's transaction. */
+  onOther?: (tx: Pick<Db, "query">, event: PaddleEvent) => Promise<"applied" | "ignored">;
 
   constructor(
     private readonly db: Db,
@@ -81,6 +92,14 @@ export class Billing {
   async handle(event: PaddleEvent): Promise<"applied" | "repeat" | "stale" | "ignored"> {
     const { event_id: id, event_type: type, occurred_at: at, data } = event;
     if (!id || !type || !at || Number.isNaN(Date.parse(at))) throw new BillingError(400, "bad_event", "event_id, event_type and occurred_at are required");
+    if (this.onOther && (type.startsWith("transaction.") || type.startsWith("adjustment.")) && data?.id) {
+      const onOther = this.onOther;
+      return this.db.transaction(async (tx) => {
+        const inserted = await tx.query("INSERT INTO paddle_events (event_id, event_type, occurred_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING RETURNING 1", [id, type, at]);
+        if (inserted.length === 0) return "repeat";
+        return onOther(tx, event);
+      });
+    }
     if (!type.startsWith("subscription.") || !data?.id) {
       await this.db.query("INSERT INTO paddle_events (event_id, event_type, occurred_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [id, type, at]);
       return "ignored";
@@ -159,5 +178,58 @@ export function paddleCheckout(apiKey: string | undefined, allowLive = false, se
     const url = body.data?.checkout?.url;
     if (!res.ok || !url) throw new BillingError(502, "checkout_failed", `Paddle answered ${res.status}`);
     return { url };
+  };
+}
+
+export type PaddleCredits = {
+  /** A checkout for a top-up: a transaction with a custom price for the credits product. */
+  checkout(input: { accountId: string; topupId: string; customerId: string | null; cents: number }): Promise<{ url: string; txnId: string }>;
+  /** The automatic top-up: a one-time charge on the subscription, billed now. */
+  charge(input: { subscriptionId: string; cents: number }): Promise<void>;
+};
+
+/**
+ * Paddle's API for credits (F4.5). Credits are one product (`productId`) sold
+ * at the amount chosen, as a non-catalog price in dollars. Sandbox only unless
+ * the operator explicitly allows a live key.
+ */
+export function paddleCredits(apiKey: string | undefined, productId: string | undefined, allowLive = false, send: typeof fetch = fetch): PaddleCredits | null {
+  if (!apiKey || !productId) return null;
+  const live = apiKey.startsWith("pdl_live_");
+  if (live && !allowLive) return null;
+  const base = live ? "https://api.paddle.com" : "https://sandbox-api.paddle.com";
+  const item = (cents: number) => ({
+    quantity: 1,
+    price: {
+      product_id: productId,
+      description: `DevLoop AI credits, US$ ${(cents / 100).toFixed(2)}`,
+      name: `AI credits US$ ${(cents / 100).toFixed(2)}`,
+      tax_mode: "account_setting",
+      unit_price: { amount: String(cents), currency_code: "USD" },
+    },
+  });
+  const call = async (path: string, body: unknown) => {
+    const res = await send(`${base}${path}`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
+    });
+    const json = (await res.json().catch(() => ({}))) as { data?: { id?: string; checkout?: { url?: string | null } | null } };
+    if (!res.ok) throw new BillingError(502, "checkout_failed", `Paddle answered ${res.status}`);
+    return json;
+  };
+  return {
+    async checkout({ accountId, topupId, customerId, cents }) {
+      const body = await call("/transactions", { items: [item(cents)], currency_code: "USD", custom_data: { accountId, topupId }, ...(customerId ? { customer_id: customerId } : {}) });
+      const url = body.data?.checkout?.url;
+      const txnId = body.data?.id;
+      if (!url || !txnId) throw new BillingError(502, "checkout_failed", "Paddle did not return a checkout");
+      return { url, txnId };
+    },
+    async charge({ subscriptionId, cents }) {
+      if (!/^sub_[a-z0-9]+$/.test(subscriptionId)) throw new BillingError(400, "bad_event", "not a Paddle subscription id");
+      await call(`/subscriptions/${subscriptionId}/charge`, { effective_from: "immediately", items: [item(cents)] });
+    },
   };
 }
