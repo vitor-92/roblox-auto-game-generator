@@ -114,7 +114,7 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
   const sidebar = (
     <div className="flex h-full flex-col">
       <div className="flex h-14 items-center gap-2.5 px-4">
-        <img src={logo} alt="" className="h-9 w-9 shrink-0" draggable={false} />
+        <img src={logo} alt="" className="h-9 w-9 shrink-0 rounded-lg bg-white p-0.5 ring-1 ring-zinc-200 dark:ring-0" draggable={false} />
         <div className="leading-tight">
           <div className="text-sm font-semibold text-zinc-900 dark:text-zinc-50">DevLoop</div>
           <div className="text-[11px] text-zinc-500 dark:text-zinc-400">
@@ -197,7 +197,7 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
           <button className="focus-ring rounded-lg p-1.5 text-zinc-600 dark:text-zinc-300" onClick={() => setOpen(true)} aria-label={t("menu.open")}>
             <Menu className="h-5 w-5" />
           </button>
-          <img src={logo} alt="" className="h-7 w-7" draggable={false} />
+          <img src={logo} alt="" className="h-7 w-7 rounded-md bg-white p-0.5" draggable={false} />
           <span className="text-sm font-semibold">DevLoop</span>
         </header>
         <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">{children}</main>
