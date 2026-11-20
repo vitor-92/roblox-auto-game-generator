@@ -12,7 +12,8 @@
     "spend": "tsx src/spend.ts",
     "redteam": "tsx src/redteam.ts",
     "recent": "tsx src/recent.ts",
-    "scope": "tsx src/scope-check.ts"
+    "scope": "tsx src/scope-check.ts",
+    "release:add": "tsx src/release-add.ts"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.17",

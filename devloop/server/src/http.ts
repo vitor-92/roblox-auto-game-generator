@@ -13,6 +13,7 @@ import { deleteAccount, exportAccount } from "./lifecycle.js";
 import { PlanError, type Entitlements } from "./plans.js";
 import type { Wallet } from "./wallet.js";
 import type { Licenses } from "./license.js";
+import { Updates } from "./updates.js";
 import { TopUpError, type TopUps } from "./topups.js";
 import { BillingError, verifySignature, type Billing, type Checkout, type Plan } from "./billing.js";
 
@@ -157,6 +158,19 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
     }
 
     // Game servers send telemetry with their game's token, not an account session.
+    // The app's updater (F5.4): public; the package's signature is what the app trusts.
+    const update = /^\/updates\/(windows|linux|darwin)\/([a-z0-9_]+)\/(\d+\.\d+\.\d+)$/.exec(url.pathname);
+    if (update && req.method === "GET") {
+      if (!db) throw new HttpError(503, "not_configured", "the database is not configured");
+      const latest = await new Updates(db).latest(update[1], update[2], update[3]);
+      if (!latest) {
+        res.writeHead(204, { "cache-control": "no-store" });
+        res.end();
+        return;
+      }
+      return send(res, 200, latest);
+    }
+
     // The public key the app checks license tokens with (the app has it built in; this is for builds and checks).
     if (route === "GET /license/key") {
       if (!licenses) throw new HttpError(503, "not_configured", "licenses are not configured on this server");
