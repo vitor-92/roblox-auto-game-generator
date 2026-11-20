@@ -4,6 +4,7 @@ import { Shell, type Route } from "./layout/Shell";
 import { Account } from "./pages/Account";
 import { Ideas } from "./pages/Ideas";
 import { Legal } from "./pages/Legal";
+import { Launch } from "./pages/Launch";
 import { Notifications } from "./pages/Notifications";
 import { Dashboard } from "./pages/Dashboard";
 import { KeySettings } from "./pages/KeySettings";
@@ -25,6 +26,14 @@ export function parseRoute(hash: string): Route {
   if (hash.startsWith("#/account")) return { page: "account" };
   if (hash.startsWith("#/ideas")) return { page: "ideas" };
   if (hash.startsWith("#/notifications")) return { page: "notifications" };
+  const launch = /^#\/launch\/(.+)$/.exec(hash);
+  if (launch) {
+    try {
+      return { page: "launch", path: decodeURIComponent(launch[1]) };
+    } catch {
+      return { page: "projects" };
+    }
+  }
   const dashboard = /^#\/dashboard\/(.+)$/.exec(hash);
   if (dashboard) {
     try {
@@ -69,6 +78,9 @@ export function App() {
     page = <Account />;
   } else if (route.page === "ideas") {
     page = <Ideas />;
+  } else if (route.page === "launch") {
+    const row = projects?.find((p) => p.path === route.path);
+    page = <Launch key={route.path} path={route.path} name={row?.name ?? route.path.split(/[\\/]/).pop() ?? route.path} />;
   } else if (route.page === "legal") {
     page = <Legal kind={route.kind} />;
   } else if (route.page === "notifications") {

@@ -1,6 +1,7 @@
 mod account;
 mod approvals;
 mod backend;
+mod launch;
 mod license;
 mod supervisor;
 mod tools;
@@ -388,6 +389,45 @@ fn license_status(app: App<'_>) -> backend::LicenseStatus {
 }
 
 #[tauri::command(async)]
+fn launch_overview(app: App<'_>, path: PathBuf) -> Answer<launch::LaunchOverview> {
+    app.launch_overview(&path)
+}
+
+#[tauri::command(async)]
+fn launch_image(app: App<'_>, path: PathBuf, file: String) -> Answer<String> {
+    app.launch_image(&path, &file)
+}
+
+#[tauri::command(async)]
+fn launch_products_plan(app: App<'_>, path: PathBuf) -> Answer<serde_json::Value> {
+    app.launch_products_plan(&path, &UreqTransport::new())
+}
+
+#[tauri::command(async)]
+fn launch_products_apply(app: App<'_>, path: PathBuf, token: String) -> Answer<serde_json::Value> {
+    app.launch_products_apply(&path, &token, &UreqTransport::new(), &std::thread::sleep)
+}
+
+#[tauri::command(async)]
+fn launch_images(
+    app: App<'_>,
+    path: PathBuf,
+    confirmed_place: u64,
+) -> Answer<devloop_roblox::PageImages> {
+    app.launch_images(
+        &path,
+        confirmed_place,
+        &UreqTransport::new(),
+        &std::thread::sleep,
+    )
+}
+
+#[tauri::command(async)]
+fn open_creator_hub(app: App<'_>, url: String) -> Answer<()> {
+    app.open_creator_hub(&url)
+}
+
+#[tauri::command(async)]
 fn wallet(app: App<'_>) -> Answer<serde_json::Value> {
     app.wallet(&UreqTransport::new())
 }
@@ -553,6 +593,12 @@ pub fn run() {
             wallet,
             license_status,
             check_update,
+            launch_overview,
+            launch_image,
+            launch_products_plan,
+            launch_products_apply,
+            launch_images,
+            open_creator_hub,
             install_update,
             wallet_topup,
             set_auto_topup,

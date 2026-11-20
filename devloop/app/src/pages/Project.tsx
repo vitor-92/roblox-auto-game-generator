@@ -349,6 +349,21 @@ export function Project({ path, name }: { path: string; name: string }) {
         <Changes path={path} changes={changes} onSaved={() => void load()} />
         <Checks path={path} />
         {!reader && <RobloxCard path={path} />}
+        {!reader && (
+          <Card>
+            <CardHeader
+              title={t("launch.title")}
+              description={t("launch.hint")}
+              icon={Rocket}
+              action={
+                <a href={`#/launch/${encodeURIComponent(path)}`} className="focus-ring inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-indigo-500">
+                  <Rocket className="h-4 w-4" />
+                  {t("launch.open")}
+                </a>
+              }
+            />
+          </Card>
+        )}
         {!reader && <TelemetryCard path={path} onChanged={() => void load()} />}
       </div>
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">

@@ -144,6 +144,19 @@ export type WalletSummary = {
   entries: WalletEntry[];
   topUps: TopUps | null;
 };
+export type KitItem = { id: string; title: string; copy: string | null; link: string; steps: string[]; warnings: string[] };
+export type ProductSpec = { key: string; name: string; price: number; description?: string };
+export type LaunchOverview = {
+  universeId: number | null;
+  placeId: number | null;
+  products: ProductSpec[] | null;
+  productsProblem: "missing" | "invalid" | null;
+  page: { name: string; description: string; languages: string[]; icon: string | null; thumbnails: { file: string; altText: string }[] } | null;
+  pageProblem: "missing" | "invalid" | null;
+  questionnaireAnswers: number;
+  kit: KitItem[];
+};
+export type ProductsPlan = { create: ProductSpec[]; reuse: { key: string; id: number }[]; token: string };
 export type LicenseStatus = {
   mode: "full" | "reader";
   plan: string | null;
@@ -229,6 +242,12 @@ export const core = {
   usage: () => invoke<UsageSummary>("usage"),
   wallet: () => invoke<WalletSummary>("wallet"),
   licenseStatus: () => invoke<LicenseStatus>("license_status"),
+  launchOverview: (path: string) => invoke<LaunchOverview>("launch_overview", { path }),
+  launchImage: (path: string, file: string) => invoke<string>("launch_image", { path, file }),
+  launchProductsPlan: (path: string) => invoke<ProductsPlan>("launch_products_plan", { path }),
+  launchProductsApply: (path: string, token: string) => invoke<{ created: number; reused: number }>("launch_products_apply", { path, token }),
+  launchImages: (path: string, confirmedPlace: number) => invoke<{ icon: number | null; thumbnails: number[] }>("launch_images", { path, confirmedPlace }),
+  openCreatorHub: (url: string) => invoke<void>("open_creator_hub", { url }),
   checkUpdate: () => invoke<{ version: string; notes: string | null } | null>("check_update"),
   installUpdate: () => invoke<void>("install_update"),
   walletTopup: (amountUsd: number) => invoke<string>("wallet_topup", { amountUsd }),

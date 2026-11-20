@@ -10,7 +10,7 @@ import { ApprovalDialog } from "./ApprovalDialog";
 import { projectHref } from "../pages/Projects";
 import { Button, Dot } from "../ui";
 
-export type Route = { page: "projects" } | { page: "project"; path: string } | { page: "key" } | { page: "account" } | { page: "ideas" } | { page: "notifications" } | { page: "dashboard"; path: string } | { page: "legal"; kind: "terms" | "privacy" };
+export type Route = { page: "projects" } | { page: "project"; path: string } | { page: "key" } | { page: "account" } | { page: "ideas" } | { page: "notifications" } | { page: "dashboard"; path: string } | { page: "legal"; kind: "terms" | "privacy" } | { page: "launch"; path: string };
 
 type CoreInfo = { name: string; version: string };
 
@@ -172,7 +172,7 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
                 href={projectHref(project.path)}
                 icon={Gamepad2}
                 label={project.name}
-                active={(route.page === "project" || route.page === "dashboard") && route.path === project.path}
+                active={(route.page === "project" || route.page === "dashboard" || route.page === "launch") && route.path === project.path}
                 onClick={close}
                 trailing={<Dot tone={!project.exists ? "red" : project.uncommitted > 0 ? "amber" : "green"} />}
               />

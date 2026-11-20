@@ -58,6 +58,11 @@ fn open_in_browser(url: &str) -> Result<()> {
             "not a checkout address",
         ));
     }
+    spawn_browser(url)
+}
+
+/// Starts the default browser on a URL the caller already checked.
+fn spawn_browser(url: &str) -> Result<()> {
     #[cfg(target_os = "windows")]
     let mut command = {
         let mut c = std::process::Command::new("rundll32.exe");
@@ -910,6 +915,157 @@ impl<S: SecretStore> Backend<S> {
         )?;
         let done = self.publish(root, live, live.then_some(place), transport, sleep)?;
         Ok(serde_json::to_value(done).unwrap_or_default())
+    }
+
+    /// The launch screen's view of a listed project (F5.5): ids, products,
+    /// page text and images, and the copy-and-paste kit.
+    pub fn launch_overview(&self, path: &Path) -> Result<crate::launch::LaunchOverview> {
+        let root = self.listed(path)?;
+        let project = devloop_core::project::ProjectRoot::new(&root)
+            .map_err(|e| CommandError::new("not_listed", e))?;
+        Ok(crate::launch::overview(&project))
+    }
+
+    /// A project image for the preview, as a `data:` URL.
+    pub fn launch_image(&self, path: &Path, file: &str) -> Result<String> {
+        let root = self.listed(path)?;
+        let project = devloop_core::project::ProjectRoot::new(&root)
+            .map_err(|e| CommandError::new("not_listed", e))?;
+        crate::launch::image_data_url(&project, file).map_err(|code| CommandError::new(code, file))
+    }
+
+    fn catalog(root: &Path) -> Result<(u64, Vec<devloop_roblox::ProductSpec>)> {
+        let settings = ProjectSettings::load(root)?;
+        let Some(universe) = settings.universe_id else {
+            return Err(CommandError::new(
+                "no_ids",
+                "the project has no Roblox experience id yet",
+            ));
+        };
+        let text = std::fs::read_to_string(root.join("products.json"))
+            .map_err(|_| CommandError::new("no_catalog", "the project has no products.json"))?;
+        let catalog: Vec<devloop_roblox::ProductSpec> =
+            serde_json::from_str(text.trim_start_matches('\u{feff}'))
+                .map_err(|e| CommandError::new("bad_catalog", format!("products.json: {e}")))?;
+        Ok((universe, catalog))
+    }
+
+    /// What creating the products would do: which exist (kept) and which are new,
+    /// with a token of exactly that list for the confirmation.
+    pub fn launch_products_plan(
+        &self,
+        path: &Path,
+        transport: &dyn Transport,
+    ) -> Result<serde_json::Value> {
+        let root = self.listed(path)?;
+        self.require_full()?;
+        let (universe, catalog) = Self::catalog(&root)?;
+        let key = self
+            .vault
+            .open_cloud_key()?
+            .ok_or_else(|| CommandError::new("no_key", "save an Open Cloud key first"))?;
+        let plan = devloop_roblox::plan_products(transport, &key, universe, &catalog)
+            .map_err(|e| CommandError::new("products_failed", e))?;
+        Ok(serde_json::json!({
+            "create": plan.create,
+            "reuse": plan.reuse.iter().map(|(key, id)| serde_json::json!({ "key": key, "id": id })).collect::<Vec<_>>(),
+            "token": crate::launch::plan_token(universe, &plan.create),
+        }))
+    }
+
+    /// Creates the products the creator confirmed; refuses if the plan changed
+    /// since it was shown. Writes `products.ids.json`.
+    pub fn launch_products_apply(
+        &self,
+        path: &Path,
+        token: &str,
+        transport: &dyn Transport,
+        sleep: &dyn Fn(Duration),
+    ) -> Result<serde_json::Value> {
+        let root = self.listed(path)?;
+        self.require_full()?;
+        let (universe, catalog) = Self::catalog(&root)?;
+        let key = self
+            .vault
+            .open_cloud_key()?
+            .ok_or_else(|| CommandError::new("no_key", "save an Open Cloud key first"))?;
+        let plan = devloop_roblox::plan_products(transport, &key, universe, &catalog)
+            .map_err(|e| CommandError::new("products_failed", e))?;
+        if crate::launch::plan_token(universe, &plan.create) != token {
+            return Err(CommandError::new(
+                "plan_changed",
+                "the products changed since you confirmed; check them again",
+            ));
+        }
+        let confirmation = devloop_roblox::ProductsConfirmation::confirmed_for(&plan);
+        let ids = devloop_roblox::apply_plan(
+            transport,
+            &key,
+            &plan,
+            &confirmation,
+            Duration::from_millis(400),
+            sleep,
+        )
+        .map_err(|e| CommandError::new("products_failed", e))?;
+        let json = serde_json::to_string_pretty(&ids).unwrap_or_default();
+        std::fs::write(root.join("products.ids.json"), format!("{json}\n"))
+            .map_err(|e| CommandError::new("io", e))?;
+        Ok(serde_json::json!({ "created": plan.create.len(), "reused": plan.reuse.len() }))
+    }
+
+    /// Uploads the icon and thumbnails listed in `page.json` to the place whose
+    /// id the confirmation showed.
+    pub fn launch_images(
+        &self,
+        path: &Path,
+        confirmed_place: u64,
+        transport: &dyn Transport,
+        sleep: &dyn Fn(Duration),
+    ) -> Result<devloop_roblox::PageImages> {
+        let root = self.listed(path)?;
+        self.require_full()?;
+        let settings = ProjectSettings::load(&root)?;
+        let (Some(universe_id), Some(place_id)) = (settings.universe_id, settings.place_id) else {
+            return Err(CommandError::new(
+                "no_ids",
+                "set the experience and place ids first",
+            ));
+        };
+        let project = devloop_core::project::ProjectRoot::new(&root)
+            .map_err(|e| CommandError::new("not_listed", e))?;
+        let (icon, thumbnails) =
+            crate::launch::page_images(&project).map_err(|e| CommandError::new("bad_page", e))?;
+        let key = self
+            .vault
+            .open_cloud_key()?
+            .ok_or_else(|| CommandError::new("no_key", "save an Open Cloud key first"))?;
+        let thumbs: Vec<devloop_roblox::Thumbnail<'_>> = thumbnails
+            .iter()
+            .map(|(file, alt)| devloop_roblox::Thumbnail {
+                file,
+                alt_text: alt,
+            })
+            .collect();
+        devloop_roblox::set_page_images(
+            transport,
+            &key,
+            universe_id,
+            place_id,
+            devloop_roblox::PageConfirmation::confirmed_for(confirmed_place),
+            icon.as_deref(),
+            &thumbs,
+            devloop_roblox::Polling::default(),
+            sleep,
+        )
+        .map_err(|e| CommandError::new("page_failed", e))
+    }
+
+    /// Opens a Creator Hub page of the launch kit in the browser.
+    pub fn open_creator_hub(&self, url: &str) -> Result<()> {
+        if !crate::launch::creator_hub_url_ok(url) {
+            return Err(CommandError::new("bad_link", "not a Creator Hub page"));
+        }
+        spawn_browser(url)
     }
 
     fn products_with_approval(

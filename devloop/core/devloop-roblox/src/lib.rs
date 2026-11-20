@@ -16,6 +16,7 @@ pub use kit::{CreatorHub, KitItem, PageText, QuestionAnswer, build_kit, question
 pub use page::{PageConfirmation, PageError, PageImages, Polling, Thumbnail, set_page_images};
 pub use products::{
     ProductError, ProductPlan, ProductSpec, ProductsConfirmation, apply_plan, plan_products,
+    validate_catalog,
 };
 pub use publish::{
     LiveConfirmation, PlaceTarget, PublishError, PublishMode, Published, publish_place,
