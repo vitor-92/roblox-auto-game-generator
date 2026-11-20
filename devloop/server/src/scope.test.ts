@@ -75,7 +75,7 @@ describe("sessions stay on the Roblox game", () => {
     const decline = () => {
       turns.push(
         reply("tool_use", [{ type: "tool_use", id: `d${turns.length}`, name: "decline_request", input: { reason: "This asks for a school essay, not work on the Roblox game." } }]),
-        reply("end_turn", [{ type: "text", text: "DevLoop only works on this Roblox game." }]),
+        reply("end_turn", [{ type: "text", text: "PilotBlox only works on this Roblox game." }]),
       );
     };
     for (let i = 0; i < REVIEW_AFTER + 1; i++) {

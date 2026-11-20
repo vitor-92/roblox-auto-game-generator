@@ -1,0 +1,29 @@
+[package]
+name = "pilotblox-roblox"
+description = "PilotBlox Roblox side: the creator's Open Cloud key in the system vault and Open Cloud actions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+thiserror.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+ureq = "3.5"
+zeroize = "1"
+# System vault: Credential Manager on Windows, Keychain on macOS, Secret
+# Service over zbus (pure Rust, no libdbus) on Linux.
+keyring = { version = "3.6", default-features = false, features = [
+    "windows-native",
+    "apple-native",
+    "async-secret-service",
+    "async-io",
+    "crypto-rust",
+] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

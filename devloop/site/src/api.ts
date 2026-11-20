@@ -1,9 +1,9 @@
-// The DevLoop API from the browser. The website signs in as a "web" device
+// The PilotBlox API from the browser. The website signs in as a "web" device
 // (not one of the 3 computers); its refresh token stays in this browser's
 // storage and the short access token only in memory.
 export const API = (import.meta.env.VITE_DEVLOOP_API as string | undefined) ?? "https://server-production-be27fc0b.up.railway.app";
 
-const SESSION_KEY = "devloop.session";
+const SESSION_KEY = "pilotblox.session";
 
 export class ApiError extends Error {
   constructor(

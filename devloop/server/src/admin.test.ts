@@ -19,7 +19,7 @@ afterEach(async () => {
 
 describe("operators (F6.1) and the spend alarm (F6.2)", () => {
   it("parses the operator list", () => {
-    expect([...adminEmails(" Ops@DevLoop.test, not-an-email ,b@x.io")]).toEqual(["ops@devloop.test", "b@x.io"]);
+    expect([...adminEmails(" Ops@devloop.test, not-an-email ,b@x.io")]).toEqual(["ops@devloop.test", "b@x.io"]);
     expect(adminEmails(undefined).size).toBe(0);
   });
 

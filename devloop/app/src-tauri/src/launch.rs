@@ -2,14 +2,14 @@
 //! already does — developer products (F1.5), icon and thumbnails (F1.6) and
 //! the copy-and-paste kit for what has no API (F1.7) — read from the
 //! project's own files (`page.json`, `products.json`, `questionnaire.*.json`,
-//! `devloop.json`). Everything sent to Roblox goes through a confirmation of
+//! `pilotblox.json`). Everything sent to Roblox goes through a confirmation of
 //! exactly what was shown.
 
 use std::path::PathBuf;
 
-use devloop_core::project::ProjectRoot;
-use devloop_projects::ProjectSettings;
-use devloop_roblox::{
+use pilotblox_core::project::ProjectRoot;
+use pilotblox_projects::ProjectSettings;
+use pilotblox_roblox::{
     CreatorHub, KitItem, PageText, ProductSpec, build_kit, questionnaire_from_files,
 };
 use serde::{Deserialize, Serialize};
@@ -84,7 +84,7 @@ pub fn overview(root: &ProjectRoot) -> LaunchOverview {
         Ok(None) => (None, Some("missing".to_owned())),
         Err(_) => (None, Some("invalid".to_owned())),
         Ok(Some(value)) => match serde_json::from_value::<Vec<ProductSpec>>(value) {
-            Ok(list) if devloop_roblox::validate_catalog(&list).is_ok() => (Some(list), None),
+            Ok(list) if pilotblox_roblox::validate_catalog(&list).is_ok() => (Some(list), None),
             _ => (None, Some("invalid".to_owned())),
         },
     };
@@ -251,7 +251,7 @@ mod tests {
     #[test]
     fn overview_reads_the_project_files_and_builds_the_kit() {
         let (_dir, root) = project(&[
-            ("devloop.json", r#"{ "universeId": 111, "placeId": 222 }"#),
+            ("pilotblox.json", r#"{ "universeId": 111, "placeId": 222 }"#),
             ("page.json", PAGE),
             (
                 "products.json",

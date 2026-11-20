@@ -1,4 +1,4 @@
-//! Keeps this computer connected to DevLoop's server while it is signed in.
+//! Keeps this computer connected to PilotBlox's server while it is signed in.
 //!
 //! A background thread: no session, wait; session, open the bridge with the
 //! access token and serve tool calls until it closes; on failure, wait 1, 2,
@@ -10,7 +10,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use devloop_bridge::{BridgeError, retry_delay};
+use pilotblox_bridge::{BridgeError, retry_delay};
 use serde::Serialize;
 
 /// What the sidebar shows.

@@ -1,6 +1,6 @@
 --!strict
 -- lune run kit/telemetry/core.spec (from devloop/server): the counting and
--- dropping rules of the DevLoop telemetry module.
+-- dropping rules of the PilotBlox telemetry module.
 local Core = require("./Core")
 
 local failures = 0

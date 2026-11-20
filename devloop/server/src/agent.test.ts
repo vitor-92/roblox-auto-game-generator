@@ -43,7 +43,7 @@ describe("cost", () => {
     expect(small).toBe(JSON.stringify({ text: "x".repeat(100) }));
     const big = toolResultContent({ id: "b", ok: true, output: { text: "y".repeat(MAX_RESULT_CHARS * 3) } });
     expect(big.length).toBeLessThan(MAX_RESULT_CHARS + 200);
-    expect(big).toContain("DevLoop cut this result");
+    expect(big).toContain("PilotBlox cut this result");
     expect(toolResultContent({ id: "c", ok: false, error: { code: "not_found", message: "no file" } })).toBe("not_found: no file");
   });
 

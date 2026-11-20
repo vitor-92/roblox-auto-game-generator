@@ -5,7 +5,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const READ_ATTRIBUTES = new Set(["placeholder", "title", "aria-label", "alt", "label"]);
-const ALLOWED = new Set(["DevLoop", "US$"]);
+const ALLOWED = new Set(["PilotBlox", "US$"]);
 
 function fixedTexts(path: string): string[] {
   const source = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);

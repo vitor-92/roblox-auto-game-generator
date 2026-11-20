@@ -50,7 +50,7 @@ afterEach(async () => {
 });
 
 describe("notices", () => {
-  it("live in DevLoop: listed newest first, unread counted, an alert stored once a day", async () => {
+  it("live in PilotBlox: listed newest first, unread counted, an alert stored once a day", async () => {
     db = await testDb();
     await migrate(db);
     const outbox: string[] = [];

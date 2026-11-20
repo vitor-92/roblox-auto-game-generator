@@ -71,7 +71,7 @@ export class Autonomy {
     const input = validateStart(raw);
     if (typeof input === "string") throw new SessionError("invalid_task", input);
     if ([...this.live.values()].some((e) => e.deviceId === principal.deviceId)) throw new SessionError("busy", "an autonomous run is already going on this computer");
-    if (!this.deps.bridgeFor(principal.deviceId)) throw new SessionError("app_not_connected", "this computer is not connected to DevLoop");
+    if (!this.deps.bridgeFor(principal.deviceId)) throw new SessionError("app_not_connected", "this computer is not connected to PilotBlox");
     const blocker = await this.deps.usage.blocker(principal.accountId);
     if (blocker) throw new SessionError(blocker, "a spending limit was reached");
     const [row] = await this.deps.db.query<{ id: string }>(

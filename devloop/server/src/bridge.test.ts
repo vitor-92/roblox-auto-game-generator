@@ -22,7 +22,7 @@ describe("parseToolResult", () => {
 });
 
 // End to end: this server, the Rust bridge binary, a real project folder.
-const exe = resolve(import.meta.dirname, "../../target/debug", process.platform === "win32" ? "devloop-bridge.exe" : "devloop-bridge");
+const exe = resolve(import.meta.dirname, "../../target/debug", process.platform === "win32" ? "pilotblox-bridge.exe" : "pilotblox-bridge");
 
 describe("remote tools through the Rust core", () => {
   let server: Server;

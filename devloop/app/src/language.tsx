@@ -13,7 +13,7 @@ const LanguageContext = createContext<Context | null>(null);
 
 function initialLanguage(): Language {
   try {
-    const saved = localStorage.getItem("devloop.language");
+    const saved = localStorage.getItem("pilotblox.language");
     if (saved && (LANGUAGES as readonly string[]).includes(saved)) return saved as Language;
   } catch {
     // storage unavailable
@@ -26,7 +26,7 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.lang = language;
     try {
-      localStorage.setItem("devloop.language", language);
+      localStorage.setItem("pilotblox.language", language);
     } catch {
       // storage unavailable
     }

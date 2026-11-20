@@ -223,7 +223,7 @@ export function paddleCredits(apiKey: string | undefined, productId: string | un
     quantity: 1,
     price: {
       product_id: productId,
-      description: `DevLoop AI credits, US$ ${(cents / 100).toFixed(2)}`,
+      description: `PilotBlox AI credits, US$ ${(cents / 100).toFixed(2)}`,
       name: `AI credits US$ ${(cents / 100).toFixed(2)}`,
       tax_mode: "account_setting",
       unit_price: { amount: String(cents), currency_code: "USD" },

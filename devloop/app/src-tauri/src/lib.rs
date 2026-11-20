@@ -10,10 +10,10 @@ mod tools;
 use std::path::PathBuf;
 
 use backend::{Backend, CommandError, KeyStatus, ProjectRow, SpendLimits};
-use devloop_core::CoreInfo;
-use devloop_projects::{CommitDiff, CommitSummary, ProjectInfo, ProjectSettings, WorkingChange};
-use devloop_roblox::{KeyReport, Published, SystemStore, UreqTransport};
-use devloop_toolchain::checks::StepReport;
+use pilotblox_core::CoreInfo;
+use pilotblox_projects::{CommitDiff, CommitSummary, ProjectInfo, ProjectSettings, WorkingChange};
+use pilotblox_roblox::{KeyReport, Published, SystemStore, UreqTransport};
+use pilotblox_toolchain::checks::StepReport;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -78,7 +78,7 @@ async fn install_update(handle: AppHandle) -> Answer<()> {
 /// Name and version of the Rust core, for the app's About line.
 #[tauri::command]
 fn core_info() -> CoreInfo {
-    devloop_core::info()
+    pilotblox_core::info()
 }
 
 // Commands that touch the disk, git or the network run off the main
@@ -203,7 +203,7 @@ fn remove_device(app: App<'_>, device_id: String) -> Answer<account::AccountStat
     app.remove_device(&UreqTransport::new(), &device_id)
 }
 
-/// The real link: tokens from the account, the bridge from devloop-bridge.
+/// The real link: tokens from the account, the bridge from pilotblox-bridge.
 struct AppLink {
     handle: AppHandle,
 }
@@ -219,10 +219,10 @@ impl Link for AppLink {
         &mut self,
         token: &str,
         on_open: &mut dyn FnMut(),
-    ) -> Result<(), devloop_bridge::BridgeError> {
+    ) -> Result<(), pilotblox_bridge::BridgeError> {
         let url = supervisor::bridge_url(&account::server_url());
         let handle = self.handle.clone();
-        devloop_bridge::serve_with_events(&url, Some(token), on_open, move |raw| {
+        pilotblox_bridge::serve_with_events(&url, Some(token), on_open, move |raw| {
             handle.state::<Backend<SystemStore>>().answer_tool_call(raw)
         })
         .map(|_| ())
@@ -414,7 +414,7 @@ fn launch_images(
     app: App<'_>,
     path: PathBuf,
     confirmed_place: u64,
-) -> Answer<devloop_roblox::PageImages> {
+) -> Answer<pilotblox_roblox::PageImages> {
     app.launch_images(
         &path,
         confirmed_place,
@@ -444,7 +444,7 @@ fn ads_create(
     creative_asset_ids: Vec<u64>,
     start_time: String,
     payment_type: String,
-) -> Answer<devloop_roblox::Campaign> {
+) -> Answer<pilotblox_roblox::Campaign> {
     app.ads_create(
         &path,
         &name,
@@ -463,7 +463,7 @@ fn ads_set_status(
     path: PathBuf,
     campaign_id: String,
     active: bool,
-) -> Answer<devloop_roblox::Campaign> {
+) -> Answer<pilotblox_roblox::Campaign> {
     app.ads_set_status(&path, &campaign_id, active, &UreqTransport::new())
 }
 
@@ -473,7 +473,7 @@ fn ads_set_budget(
     path: PathBuf,
     campaign_id: String,
     daily_budget_usd: f64,
-) -> Answer<devloop_roblox::Campaign> {
+) -> Answer<pilotblox_roblox::Campaign> {
     app.ads_set_budget(&path, &campaign_id, daily_budget_usd, &UreqTransport::new())
 }
 
@@ -549,9 +549,9 @@ fn check_key(app: App<'_>) -> Answer<KeyReport> {
 /// `target/<profile>`).
 fn toolchain_exe() -> PathBuf {
     let name = if cfg!(windows) {
-        "devloop-toolchain.exe"
+        "pilotblox-toolchain.exe"
     } else {
-        "devloop-toolchain"
+        "pilotblox-toolchain"
     };
     std::env::current_exe()
         .map(|exe| exe.with_file_name(name))
@@ -582,11 +582,11 @@ pub fn run() {
                 })?;
 
             // In the tray, so scheduled runs keep working with the window closed.
-            let open = MenuItem::with_id(app, "open", "Open DevLoop", true, None::<&str>)?;
+            let open = MenuItem::with_id(app, "open", "Open PilotBlox", true, None::<&str>)?;
             let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&open, &quit])?;
-            let mut tray = TrayIconBuilder::with_id("devloop")
-                .tooltip("DevLoop")
+            let mut tray = TrayIconBuilder::with_id("pilotblox")
+                .tooltip("PilotBlox")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id.as_ref() {
@@ -611,7 +611,7 @@ pub fn run() {
             app.manage(TrayItems { open, quit });
             Ok(())
         })
-        // Closing the window keeps DevLoop running in the tray; "Quit" ends it.
+        // Closing the window keeps PilotBlox running in the tray; "Quit" ends it.
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
@@ -691,7 +691,7 @@ pub fn run() {
             check_key,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running the DevLoop app");
+        .expect("error while running the PilotBlox app");
 }
 
 /// Without a GPU (a VM, WSL, some remote desktops) WebKitGTK opens a blank

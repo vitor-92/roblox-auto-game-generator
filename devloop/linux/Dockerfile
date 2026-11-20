@@ -1,8 +1,8 @@
-# Linux build of the DevLoop app (F0.5): Debian 12 with Rust, Node 22 and
+# Linux build of the PilotBlox app (F0.5): Debian 12 with Rust, Node 22 and
 # Tauri 2's system libraries. Build context is devloop/ (see .dockerignore).
 #
-#   docker build -f linux/Dockerfile -t devloop-linux .
-#   docker run --rm -v "<out-dir>:/out" devloop-linux
+#   docker build -f linux/Dockerfile -t pilotblox-linux .
+#   docker run --rm -v "<out-dir>:/out" pilotblox-linux
 #
 # The image only builds; the AppImage is copied to /out.
 FROM node:22-bookworm AS node
@@ -28,6 +28,6 @@ COPY . .
 RUN cd app && npm ci
 
 CMD set -e; \
-    cargo test -p devloop-core; \
+    cargo test -p pilotblox-core; \
     ./tools/release.sh; \
     cp /src/target/release/bundle/appimage/*.AppImage /src/target/release/bundle/appimage/*.sig /src/target/release/bundle/deb/*.deb /out/

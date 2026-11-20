@@ -3,7 +3,7 @@
 // package somewhere public over https:
 //
 //   npm run release:add -- --version 0.2.0 --target windows --arch x86_64 \
-//     --url https://.../DevLoop_0.2.0_x64-setup.exe --signature "<contents of the .sig file>" --notes "What changed"
+//     --url https://.../PilotBlox_0.2.0_x64-setup.exe --signature "<contents of the .sig file>" --notes "What changed"
 import { postgres } from "./db.js";
 import { Updates, validateRelease } from "./updates.js";
 

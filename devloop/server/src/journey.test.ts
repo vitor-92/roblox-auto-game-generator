@@ -59,7 +59,7 @@ describe("phase 4 journey (F4.9a)", () => {
     const bridge = {
       call: async (tool: ToolName): Promise<ToolResult> => {
         calls.push(tool);
-        return { id: "x", ok: true, output: tool === "git_commit" ? { commit: { id: "abc1234def", short_id: "abc1234", summary: "DevLoop: cycle" } } : {} };
+        return { id: "x", ok: true, output: tool === "git_commit" ? { commit: { id: "abc1234def", short_id: "abc1234", summary: "PilotBlox: cycle" } } : {} };
       },
     };
     let turn = 0;

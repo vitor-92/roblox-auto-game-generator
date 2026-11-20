@@ -1,6 +1,6 @@
 -- Notices for the creator (F3.6), shown in the app's Notifications area:
 -- an approval waiting, a version published, alerts about a game's numbers.
--- Nothing is sent outside DevLoop (user's decision, 2026-11-20: no e-mail or
+-- Nothing is sent outside PilotBlox (user's decision, 2026-11-20: no e-mail or
 -- Discord for now). A dedupe key keeps an alert from repeating the same day.
 CREATE TABLE notifications (
   id bigserial PRIMARY KEY,

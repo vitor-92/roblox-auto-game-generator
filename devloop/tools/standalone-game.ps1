@@ -1,8 +1,8 @@
-# Copies one portfolio game into a folder of its own so the DevLoop app can
+# Copies one portfolio game into a folder of its own so the PilotBlox app can
 # open it as a project (the app refuses folders inside another repository).
 # The game's own files and the shared base it uses (shared/src,
 # shared/client) are copied; "../../shared/..." paths in the Rojo project
-# become "shared/...", and devloop.json gets the ids from portfolio/slots.json.
+# become "shared/...", and pilotblox.json gets the ids from portfolio/slots.json.
 #
 #   ./devloop/tools/standalone-game.ps1 06-bait-buddy C:\Users\me\games\bait-buddy
 #
@@ -48,6 +48,6 @@ if (Test-Path "$Destination/selene.toml") {
 $entry = (Get-Content (Join-Path $root 'portfolio/slots.json') -Raw | ConvertFrom-Json).slots | Where-Object { $_.slot -eq $Slot }
 if ($entry -and $entry.universeId -and $entry.placeId) {
     $settings = [ordered]@{ universeId = [int64]$entry.universeId; placeId = [int64]$entry.placeId }
-    [IO.File]::WriteAllText("$Destination/devloop.json", ($settings | ConvertTo-Json) + "`n")
+    [IO.File]::WriteAllText("$Destination/pilotblox.json", ($settings | ConvertTo-Json) + "`n")
 }
 Write-Host "copied games/$Slot to $Destination"

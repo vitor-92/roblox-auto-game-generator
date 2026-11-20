@@ -1,6 +1,6 @@
-# DevLoop — plano do produto desktop
+# PilotBlox — plano do produto desktop
 
-Plano de 2026-11-19 (pedido do usuário) para transformar o sistema deste repositório num produto por assinatura: um app instalado na máquina do criador de jogos Roblox, que escolhe ideias, constrói, publica, lê métricas e evolui jogos. Nome do produto: DevLoop (decisão do usuário; domínio e marca a conferir).
+Plano de 2026-11-19 (pedido do usuário) para transformar o sistema deste repositório num produto por assinatura: um app instalado na máquina do criador de jogos Roblox, que escolhe ideias, constrói, publica, lê métricas e evolui jogos. Nome do produto: PilotBlox (decisão do usuário; domínio e marca a conferir).
 
 Estimativas em "ciclos" (um `/cycle` como os do Bait Buddy). São grosseiras; rever ao fim da fase 1.
 
@@ -246,4 +246,4 @@ Greenlight, Foreman, Devloop, Shipyard, Kiln. Sem "Roblox" no nome.
 6. **Carteira:** margem de 30% e crédito de boas-vindas de US$ 5.
 7. **Cobrança:** revendedor oficial (merchant of record), que recolhe os impostos de cada país. Candidatos: Paddle e Lemon Squeezy. Conferir antes de escolher: aceita vendedor pessoa física no Brasil; permite saldo pré-pago (créditos de IA) além da assinatura; taxas; repasse.
 8. **Vitrine:** Bait Buddy e HortiGang ainda não; esperar projetos melhores.
-9. **Nome:** DevLoop. Já existem empresas de software com nomes iguais ou parecidos (um estúdio de terceirização chamado Devloop, Devloop.Pro, Develoop Software); falta conferir domínio livre e registro de marca antes de imprimir o nome em qualquer coisa.
+9. **Nome:** PilotBlox. Já existem empresas de software com nomes iguais ou parecidos (um estúdio de terceirização chamado Devloop, Devloop.Pro, Develoop Software); falta conferir domínio livre e registro de marca antes de imprimir o nome em qualquer coisa.

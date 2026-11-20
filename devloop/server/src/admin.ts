@@ -37,7 +37,7 @@ export class Admin {
   }
 
   async require(accountId: string) {
-    if (!(await this.isAdmin(accountId))) throw new AdminError("this page is for DevLoop's operators");
+    if (!(await this.isAdmin(accountId))) throw new AdminError("this page is for PilotBlox's operators");
   }
 
   /** Real AI cost (all accounts) since the start of today, UTC. */

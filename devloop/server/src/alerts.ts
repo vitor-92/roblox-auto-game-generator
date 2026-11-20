@@ -61,7 +61,7 @@ export function evaluateAlerts(summary: Summary, lastBatchAt: Date | null, now: 
 
 export type Notice = { kind: string; title: string; body: string; dedupeKey?: string; params?: Record<string, string | number | boolean> };
 
-/** Notices live in DevLoop only: the app shows them in its Notifications area. */
+/** Notices live in PilotBlox only: the app shows them in its Notifications area. */
 export class Notifier {
   constructor(private readonly db: Db) {}
 

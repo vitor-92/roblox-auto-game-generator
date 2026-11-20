@@ -1,5 +1,5 @@
 --!strict
--- DevLoop telemetry: pure counting and sending rules, no Roblox APIs, so it
+-- PilotBlox telemetry: pure counting and sending rules, no Roblox APIs, so it
 -- runs under Lune. Only aggregates per day, never a player id.
 
 export type Batch = {
@@ -15,7 +15,7 @@ export type Pending = {
 
 local Core = {}
 
--- Same caps as the DevLoop server.
+-- Same caps as the PilotBlox server.
 Core.MAX_KEYS = 300
 Core.MAX_ERRORS = 50
 Core.ERROR_LENGTH = 120
@@ -162,7 +162,7 @@ function Core.trim(pending: { [string]: Pending })
 end
 
 -- Players, without sending who they are: the game keeps each player's first
--- and last day in its own DataStore; only the counts below reach DevLoop.
+-- and last day in its own DataStore; only the counts below reach PilotBlox.
 export type PlayerMeta = { created: number, lastDay: number }
 
 function Core.dayNumber(time: number): number

@@ -36,7 +36,7 @@ function useNoticeText() {
   };
 }
 
-/** Notices from DevLoop: approvals waiting, versions published, alerts about a game's numbers. */
+/** Notices from PilotBlox: approvals waiting, versions published, alerts about a game's numbers. */
 export function Notifications() {
   const { t, language } = useLanguage();
   const errorText = useErrorText();

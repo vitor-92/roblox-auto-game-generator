@@ -18,7 +18,7 @@ export async function closeTelemetry(db: Db, accountId: string): Promise<number>
 }
 
 /**
- * Everything DevLoop keeps about the account, as plain JSON: no token or
+ * Everything PilotBlox keeps about the account, as plain JSON: no token or
  * refresh hashes, and no session contents (already deleted after 14 days;
  * the creator's code is in their own project anyway).
  */

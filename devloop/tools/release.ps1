@@ -1,4 +1,4 @@
-# Windows release of the DevLoop app (F5.1): one command, from devloop/.
+# Windows release of the PilotBlox app (F5.1): one command, from devloop/.
 #
 #   ./tools/release.ps1
 #
@@ -16,12 +16,12 @@ $triple = ((rustc -vV) | Select-String "^host: (.+)$").Matches[0].Groups[1].Valu
 
 # The Roblox API the linter knows: regenerated for each release when the selene CLI is installed (F5.4).
 if (Get-Command selene -ErrorAction SilentlyContinue) {
-  $std = Join-Path ([IO.Path]::GetTempPath()) "devloop-roblox-std"
+  $std = Join-Path ([IO.Path]::GetTempPath()) "pilotblox-roblox-std"
   New-Item -ItemType Directory -Force $std | Out-Null
   Push-Location $std
   selene generate-roblox-std
   Pop-Location
-  if ($LASTEXITCODE -eq 0 -and (Test-Path "$std/roblox.yml")) { Copy-Item "$std/roblox.yml" core/devloop-toolchain/roblox-std.yml -Force } else { Write-Warning "roblox-std.yml not refreshed" }
+  if ($LASTEXITCODE -eq 0 -and (Test-Path "$std/roblox.yml")) { Copy-Item "$std/roblox.yml" core/pilotblox-toolchain/roblox-std.yml -Force } else { Write-Warning "roblox-std.yml not refreshed" }
 }
 
 # Update packages are signed with our updater key (kept outside the repository).
@@ -35,10 +35,10 @@ if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw "the updater key is missing: pu
 node tools/notices.mjs $triple
 if ($LASTEXITCODE -ne 0) { throw "notices failed" }
 
-cargo build --release --locked -p devloop-toolchain
+cargo build --release --locked -p pilotblox-toolchain
 if ($LASTEXITCODE -ne 0) { throw "toolchain build failed" }
 New-Item -ItemType Directory -Force app/src-tauri/binaries | Out-Null
-Copy-Item target/release/devloop-toolchain.exe "app/src-tauri/binaries/devloop-toolchain-$triple.exe" -Force -ErrorAction Stop
+Copy-Item target/release/pilotblox-toolchain.exe "app/src-tauri/binaries/pilotblox-toolchain-$triple.exe" -Force -ErrorAction Stop
 
 Push-Location app
 try {

@@ -7,7 +7,7 @@ import { installTelemetry, TELEMETRY_FOLDER, telemetryKit } from "./kit.js";
 const URL = "https://devloop.example/ingest";
 
 describe("telemetry kit", () => {
-  it("fills in the server's address and puts the files under src/server/DevLoop", () => {
+  it("fills in the server's address and puts the files under src/server/PilotBlox", () => {
     const files = telemetryKit(URL);
     expect(files.map((f) => f.path)).toEqual([`${TELEMETRY_FOLDER}/Core.luau`, `${TELEMETRY_FOLDER}/Telemetry.luau`, `${TELEMETRY_FOLDER}/Start.server.luau`]);
     const start = files.find((f) => f.path.endsWith("Start.server.luau"))!.content;

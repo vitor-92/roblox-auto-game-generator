@@ -107,7 +107,7 @@ export class LiveWatch {
     const bridge = w.device_id ? this.deps.bridgeFor(w.device_id) : undefined;
     if (!bridge || w.previous_version === null) {
       await this.set(w.id, "worse", reason);
-      await notice("version_worse", `${game}: version ${w.version} looks worse`, `${reason}. Open DevLoop to put version ${w.previous_version ?? "the previous one"} back live.`);
+      await notice("version_worse", `${game}: version ${w.version} looks worse`, `${reason}. Open PilotBlox to put version ${w.previous_version ?? "the previous one"} back live.`);
       return "worse";
     }
     const result = await bridge.call("rollback_live", { projectId: w.project_id, version: w.previous_version, reason }, 16 * 60 * 1000, `rollback-${w.id}`);
@@ -117,7 +117,7 @@ export class LiveWatch {
       return "rolled_back";
     }
     await this.set(w.id, "rollback_failed", `${reason}; rollback: ${result.error.code}`);
-    await notice("version_worse", `${game}: version ${w.version} looks worse`, `${reason}. The rollback did not happen (${result.error.code}); open DevLoop to decide.`);
+    await notice("version_worse", `${game}: version ${w.version} looks worse`, `${reason}. The rollback did not happen (${result.error.code}); open PilotBlox to decide.`);
     return "rollback_failed";
   }
 }

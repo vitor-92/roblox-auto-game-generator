@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    devloop_app_lib::run()
+    pilotblox_app_lib::run()
 }

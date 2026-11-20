@@ -22,5 +22,5 @@ export function commitMessage(task: string, summary: string): string {
   const firstLine = task.split("\n")[0].trim();
   const title = firstLine.length > 72 ? `${firstLine.slice(0, 69)}...` : firstLine;
   const body = summary.trim().slice(0, 1500);
-  return body ? `DevLoop: ${title}\n\n${body}` : `DevLoop: ${title}`;
+  return body ? `PilotBlox: ${title}\n\n${body}` : `PilotBlox: ${title}`;
 }

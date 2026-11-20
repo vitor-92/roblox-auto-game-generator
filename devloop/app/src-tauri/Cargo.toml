@@ -1,6 +1,6 @@
 [package]
-name = "devloop-app"
-description = "DevLoop desktop app"
+name = "pilotblox-app"
+description = "PilotBlox desktop app"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,18 +8,18 @@ publish.workspace = true
 
 [lib]
 # The `_lib` suffix keeps the lib name distinct from the bin name (cargo#8519 on Windows).
-name = "devloop_app_lib"
+name = "pilotblox_app_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-devloop-core.workspace = true
-devloop-projects.workspace = true
-devloop-roblox.workspace = true
-devloop-toolchain.workspace = true
-devloop-bridge = { path = "../../core/devloop-bridge" }
+pilotblox-core.workspace = true
+pilotblox-projects.workspace = true
+pilotblox-roblox.workspace = true
+pilotblox-toolchain.workspace = true
+pilotblox-bridge = { path = "../../core/pilotblox-bridge" }
 tauri = { version = "2", features = ["tray-icon"] }
 serde.workspace = true
 serde_json.workspace = true

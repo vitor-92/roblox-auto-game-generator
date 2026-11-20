@@ -28,7 +28,7 @@ beforeEach(async () => {
   attachAuthenticatedBridges(server, auth, registry);
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   base = `127.0.0.1:${(server.address() as AddressInfo).port}`;
-  project = mkdtempSync(join(tmpdir(), "devloop-bridges-"));
+  project = mkdtempSync(join(tmpdir(), "pilotblox-bridges-"));
   writeFileSync(join(project, "hello.txt"), "hi from the app");
 });
 

@@ -23,14 +23,14 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: "game_metrics",
     description:
-      "The game's numbers from DevLoop telemetry for the last 14 days: players, new players, sessions and their length, day-1 and day-7 retention, funnels, Robux by product, errors by version and the most common errors, with each one compared to the minimum and the goal. Use it before choosing a task and cite the numbers. Says when the game has no telemetry yet.",
+      "The game's numbers from PilotBlox telemetry for the last 14 days: players, new players, sessions and their length, day-1 and day-7 retention, funnels, Robux by product, errors by version and the most common errors, with each one compared to the minimum and the goal. Use it before choosing a task and cite the numbers. Says when the game has no telemetry yet.",
     strict: true,
     input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
   },
   {
     name: "decline_request",
     description:
-      "Use only when the creator's request is not about this Roblox game (for example a website, homework, an essay, or code for another program). DevLoop works only on Roblox games. Give the reason in one short sentence, then tell the creator, without doing the request.",
+      "Use only when the creator's request is not about this Roblox game (for example a website, homework, an essay, or code for another program). PilotBlox works only on Roblox games. Give the reason in one short sentence, then tell the creator, without doing the request.",
     strict: true,
     input_schema: {
       type: "object",
@@ -202,7 +202,7 @@ const SERVER_TOOLS = new Set(["decline_request", "game_metrics"]);
 // Prototype system prompt. The product's real prompts and skills stay in
 // this server package and are never sent to the app.
 export const SYSTEM = [
-  "You are DevLoop's coding agent working on a Roblox game project (Luau, Rojo layout).",
+  "You are PilotBlox's coding agent working on a Roblox game project (Luau, Rojo layout).",
   "You can only work inside the project, through the tools: read, search, list, edit, write and delete files, run the checks, and see the git status.",
   "Read a file before editing it, make the smallest change that completes the task, and keep the project's style.",
   "When the task is done, reply with one short paragraph saying what changed.",
@@ -211,7 +211,7 @@ export const SYSTEM = [
 /** Share of the budget after which the agent is told to wrap up. */
 export const WRAP_UP_AT = 0.6;
 export const WRAP_UP =
-  "DevLoop: this run is close to its limit. Wrap up now: finish the change or undo it so the checks pass, update STATE.md with what is left for the next cycle, and reply with your summary. Do not start anything new.";
+  "PilotBlox: this run is close to its limit. Wrap up now: finish the change or undo it so the checks pass, update STATE.md with what is left for the next cycle, and reply with your summary. Do not start anything new.";
 
 /** Dollars per million tokens. Cache writes use the 5-minute TTL price. */
 export type Price = { input: number; output: number; cacheWrite: number; cacheRead: number };
@@ -293,7 +293,7 @@ export const MAX_RESULT_CHARS = 30_000;
 export function toolResultContent(result: ToolResult): string {
   const text = result.ok ? JSON.stringify(result.output) : `${result.error.code}: ${result.error.message}`;
   if (text.length <= MAX_RESULT_CHARS) return text;
-  return `${text.slice(0, MAX_RESULT_CHARS)}\n[DevLoop cut this result: ${text.length - MAX_RESULT_CHARS} more characters. Search for what you need, or list and read smaller files.]`;
+  return `${text.slice(0, MAX_RESULT_CHARS)}\n[PilotBlox cut this result: ${text.length - MAX_RESULT_CHARS} more characters. Search for what you need, or list and read smaller files.]`;
 }
 
 export type SessionOptions = Omit<AgentOptions, "task"> & {
@@ -383,7 +383,7 @@ export async function runSession(options: SessionOptions): Promise<AgentRun> {
           } else if (SERVER_TOOLS.has(use.name)) {
             run.declined = true;
             await options.onDecline?.();
-            result = { id: use.id, ok: true, output: { recorded: true, next: "Tell the creator in one or two sentences that DevLoop only works on this Roblox game, and stop." } };
+            result = { id: use.id, ok: true, output: { recorded: true, next: "Tell the creator in one or two sentences that PilotBlox only works on this Roblox game, and stop." } };
           } else if (await guard.check("tool", stringsOf(use.input))) {
             // Never reaches the app: the model is told why and carries on.
             result = { id: use.id, ok: false, error: { code: "blocked", message: BLOCKED_TOOL_MESSAGE } };

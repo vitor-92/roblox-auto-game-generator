@@ -1,12 +1,12 @@
 --!strict
--- DevLoop telemetry for this game (server only). Counts daily aggregates and
--- sends them to DevLoop about once a minute; if DevLoop does not answer, the
+-- PilotBlox telemetry for this game (server only). Counts daily aggregates and
+-- sends them to PilotBlox about once a minute; if PilotBlox does not answer, the
 -- batch is tried once more and then dropped. Sending runs in its own thread,
 -- so the game never waits for it, and nothing is sent from Studio unless
 -- `sendFromStudio` is on.
 --
 -- Usage, from any server script:
---   local Telemetry = require(path.to.DevLoop.Telemetry)
+--   local Telemetry = require(path.to.PilotBlox.Telemetry)
 --   Telemetry.event("bait_bought")          -- counts one
 --   Telemetry.event("coins_spent", 25)      -- adds 25
 --   Telemetry.max("best_streak", 7)
@@ -75,7 +75,7 @@ end
 -- player's days stay in this game's DataStore; never sent.
 local function countVisit(player: Player)
 	local ok, err = pcall(function()
-		local store = DataStoreService:GetDataStore("DevLoopTelemetry_v1")
+		local store = DataStoreService:GetDataStore("PilotBloxTelemetry_v1")
 		local counters: { string } = {}
 		store:UpdateAsync(tostring(player.UserId), function(meta: Core.PlayerMeta?)
 			local add, nextMeta = Core.visit(meta, os.time())
@@ -87,7 +87,7 @@ local function countVisit(player: Player)
 		end
 	end)
 	if not ok then
-		warn("[DevLoop] could not count the player's day:", err)
+		warn("[PilotBlox] could not count the player's day:", err)
 	end
 end
 
@@ -119,7 +119,7 @@ local function send(cfg: Config, day: string, batch: Core.Batch): boolean
 	then
 		if not response.Success then
 			warn(
-				"[DevLoop] telemetry refused:",
+				"[PilotBlox] telemetry refused:",
 				response.StatusCode,
 				string.sub(response.Body, 1, 120)
 			)
@@ -142,7 +142,7 @@ end
 
 -- Starts counting and sending. Call once, from a server Script.
 function Telemetry.start(cfg: Config)
-	assert(RunService:IsServer(), "DevLoop telemetry runs on the server only")
+	assert(RunService:IsServer(), "PilotBlox telemetry runs on the server only")
 	assert(config == nil, "Telemetry.start called twice")
 	config = cfg
 	if RunService:IsStudio() and not cfg.sendFromStudio then
@@ -153,7 +153,7 @@ function Telemetry.start(cfg: Config)
 	Players.PlayerAdded:Connect(function(player)
 		joinedAt[player] = os.time()
 		Telemetry.event("sessions")
-		-- Per place version too, so DevLoop can compare a new version with the last one.
+		-- Per place version too, so PilotBlox can compare a new version with the last one.
 		Telemetry.event("sessions_v" .. tostring(game.PlaceVersion))
 		Telemetry.max("players_max", #Players:GetPlayers())
 		task.spawn(countVisit, player)
@@ -187,7 +187,7 @@ function Telemetry.start(cfg: Config)
 	end)
 end
 
--- For tests and the DevLoop check: sends what is counted right now.
+-- For tests and the PilotBlox check: sends what is counted right now.
 function Telemetry.flushNow()
 	flush()
 end

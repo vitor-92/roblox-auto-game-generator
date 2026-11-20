@@ -1,4 +1,4 @@
-// DevLoop server entry point. Prompts, skills and our secrets live only on
+// PilotBlox server entry point. Prompts, skills and our secrets live only on
 // this side; secrets come from environment variables, never from files.
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -137,7 +137,7 @@ if (auth) {
 }
 
 server.listen(config.port, () => {
-  console.log(`devloop-server ${VERSION} listening on :${config.port} (${config.production ? "production" : "development"})`);
+  console.log(`pilotblox-server ${VERSION} listening on :${config.port} (${config.production ? "production" : "development"})`);
 });
 
 for (const signal of ["SIGTERM", "SIGINT"] as const) {

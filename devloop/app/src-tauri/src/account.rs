@@ -1,21 +1,21 @@
-//! Signing this computer in to DevLoop's server.
+//! Signing this computer in to PilotBlox's server.
 //!
 //! The device id and its refresh token live in the system vault (entry
-//! `devloop-session`); the short access token lives only in memory and is
+//! `pilotblox-session`); the short access token lives only in memory and is
 //! renewed when it is about to expire. Our server never sees the Open Cloud
 //! key, and nothing here is written to a file or a log.
 
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use devloop_roblox::http::{Body, Method, Request, Transport};
-use devloop_roblox::{SecretStore, Vault};
+use pilotblox_roblox::http::{Body, Method, Request, Transport};
+use pilotblox_roblox::{SecretStore, Vault};
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
 
 use crate::backend::CommandError;
 
-const SESSION_ENTRY: &str = "devloop-session";
+const SESSION_ENTRY: &str = "pilotblox-session";
 /// Our server; `DEVLOOP_SERVER_URL` points the app elsewhere (a local server).
 const DEFAULT_SERVER: &str = "https://server-production-be27fc0b.up.railway.app";
 
@@ -108,7 +108,7 @@ fn server_error(status: u16, body: &str) -> CommandError {
         Some((code, message)) => CommandError::owned(code, message),
         None => CommandError::owned(
             "server".to_owned(),
-            format!("DevLoop's server answered {status}"),
+            format!("PilotBlox's server answered {status}"),
         ),
     }
 }
@@ -310,7 +310,7 @@ impl Account {
         self.status(transport, vault)
     }
 
-    /// A call to DevLoop's server as this computer's account.
+    /// A call to PilotBlox's server as this computer's account.
     pub fn authed<S: SecretStore>(
         &self,
         transport: &dyn Transport,
@@ -400,15 +400,15 @@ fn hash_machine(id: &str) -> String {
 mod tests {
     use std::cell::RefCell;
 
-    use devloop_roblox::MemoryStore;
-    use devloop_roblox::http::{HttpError, Response};
+    use pilotblox_roblox::MemoryStore;
+    use pilotblox_roblox::http::{HttpError, Response};
 
     use super::*;
 
     /// Method, path, bearer token and JSON body of one request.
     type Seen = (Method, String, Option<String>, String);
 
-    /// A fake DevLoop server: answers by path, records requests.
+    /// A fake PilotBlox server: answers by path, records requests.
     struct FakeServer {
         seen: RefCell<Vec<Seen>>,
         refresh_ok: RefCell<bool>,

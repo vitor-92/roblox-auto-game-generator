@@ -1,4 +1,4 @@
-// Third-party notices for the DevLoop app (F5.1).
+// Third-party notices for the PilotBlox app (F5.1).
 //
 // Collects every Rust crate the app links (from `cargo metadata`, for one
 // target) and every npm package the interface ships (the app's production
@@ -39,7 +39,7 @@ function rustPackages(target) {
   const byId = new Map(meta.packages.map((p) => [p.id, p]));
   const nodes = new Map(meta.resolve.nodes.map((n) => [n.id, n]));
   const members = new Set(meta.workspace_members);
-  const roots = meta.packages.filter((p) => p.name === "devloop-app" || p.name === "devloop-toolchain").map((p) => p.id);
+  const roots = meta.packages.filter((p) => p.name === "pilotblox-app" || p.name === "pilotblox-toolchain").map((p) => p.id);
   const seen = new Set();
   const stack = [...roots];
   while (stack.length) {
@@ -93,10 +93,10 @@ function npmPackages() {
 
 function render(rust, npm, target) {
   const lines = [];
-  lines.push("DevLoop: third-party software notices", "=".repeat(38), "");
-  lines.push(`DevLoop includes the open source software listed below (Rust crates for ${target}, and the interface's npm packages).`);
+  lines.push("PilotBlox: third-party software notices", "=".repeat(38), "");
+  lines.push(`PilotBlox includes the open source software listed below (Rust crates for ${target}, and the interface's npm packages).`);
   lines.push("Each is used under its own license; the license texts follow, each printed once with the packages that use it.", "");
-  lines.push("MPL-2.0 tools inside DevLoop's toolchain", "-".repeat(40));
+  lines.push("MPL-2.0 tools inside PilotBlox's toolchain", "-".repeat(40));
   lines.push("The following are distributed under the Mozilla Public License 2.0, unmodified. Their source code is available at:");
   for (const name of MPL_TOOLS) {
     const p = rust.find((r) => r.name === name);
@@ -104,7 +104,7 @@ function render(rust, npm, target) {
   }
   const modified = rust.filter((p) => p.modified);
   if (modified.length) {
-    lines.push("", "Modified by DevLoop (MPL-2.0, changed files shipped as source in DevLoop's vendor/ folder; see vendor/README.md):");
+    lines.push("", "Modified by PilotBlox (MPL-2.0, changed files shipped as source in PilotBlox's vendor/ folder; see vendor/README.md):");
     lines.push("Lune's file and process libraries are confined to the project folder and cannot start programs; the network library is not included.");
     for (const p of modified) lines.push(`  ${p.name} ${p.version} (original: https://crates.io/crates/${p.name}/${p.version})`);
   }

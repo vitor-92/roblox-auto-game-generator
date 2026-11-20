@@ -4,7 +4,7 @@ import { core, type AccountStatus } from "../core";
 import { useErrorText, useLanguage } from "../language";
 import { Button, Card, CardBody, CardHeader } from "../ui";
 
-/** The account's data: export everything DevLoop keeps, or delete the account. */
+/** The account's data: export everything PilotBlox keeps, or delete the account. */
 export function DataCard({ email, onDeleted }: { email: string; onDeleted: (status: AccountStatus) => void }) {
   const { t } = useLanguage();
   const errorText = useErrorText();

@@ -1,5 +1,5 @@
 // Terms of use and privacy policy (F4.8). DRAFT written by the AI that builds
-// DevLoop; a lawyer must review it before launch (DESKTOP.md, item 6.5). The
+// PilotBlox; a lawyer must review it before launch (DESKTOP.md, item 6.5). The
 // site and the app both show this file. English and Portuguese are written in
 // full; Spanish and Mandarin show the English text with a notice until they
 // are translated after the legal review. Change LEGAL_VERSION with any change
@@ -11,8 +11,8 @@ export const LEGAL_VERSION = "2026-11-20";
 export type LegalDoc = { title: string; updated: string; draft: string; sections: { heading: string; body: string[] }[] };
 export type LegalKind = "terms" | "privacy";
 
-const DRAFT_EN = "Draft for review. This text has not yet been reviewed by a lawyer and may change before DevLoop opens to the public.";
-const DRAFT_PT = "Rascunho para revisão. Este texto ainda não foi revisado por um advogado e pode mudar antes de o DevLoop abrir ao público.";
+const DRAFT_EN = "Draft for review. This text has not yet been reviewed by a lawyer and may change before PilotBlox opens to the public.";
+const DRAFT_PT = "Rascunho para revisão. Este texto ainda não foi revisado por um advogado e pode mudar antes de o PilotBlox abrir ao público.";
 const OPERATOR_EN = "[operator's legal name, registration number and address, to be filled in before launch]";
 const OPERATOR_PT = "[nome jurídico, CNPJ ou CPF e endereço do responsável, a preencher antes do lançamento]";
 const CONTACT = "[support e-mail, to be filled in before launch]";
@@ -22,15 +22,15 @@ const TERMS_EN: LegalDoc = {
   updated: `Version ${LEGAL_VERSION}`,
   draft: DRAFT_EN,
   sections: [
-    { heading: "1. Who we are", body: [`DevLoop is offered by ${OPERATOR_EN} ("we"). By creating an account or using the app or the website you accept these terms and the privacy policy.`] },
+    { heading: "1. Who we are", body: [`PilotBlox is offered by ${OPERATOR_EN} ("we"). By creating an account or using the app or the website you accept these terms and the privacy policy.`] },
     {
-      heading: "2. Who can use DevLoop",
+      heading: "2. Who can use PilotBlox",
       body: ["You must be at least 18 years old, or have a parent or legal guardian who accepts these terms for you and is responsible for the account and any payment. Payment cards must belong to an adult."],
     },
     {
-      heading: "3. What DevLoop does",
+      heading: "3. What PilotBlox does",
       body: [
-        "DevLoop is a desktop app and an online service that runs an AI agent on your Roblox project. The agent runs on our servers; the app on your computer carries out the steps it asks for (reading and changing files in your project, building, running checks) and shows you what happens.",
+        "PilotBlox is a desktop app and an online service that runs an AI agent on your Roblox project. The agent runs on our servers; the app on your computer carries out the steps it asks for (reading and changing files in your project, building, running checks) and shows you what happens.",
         "To work, the agent reads the files of your project that it needs. Those contents travel to our servers and to our AI provider to be processed. See the privacy policy for what is kept and for how long.",
         "Your Open Cloud key and your Roblox account stay on your computer. Publishing a game, creating products, changing the game's page and anything that spends money only happen after you confirm on screen, except where you turn on a mode that allows something else and set its limits.",
       ],
@@ -60,13 +60,13 @@ const TERMS_EN: LegalDoc = {
       body: [
         "Your games, your project files and their history are yours. We claim no ownership of them, and we never lock your files or your git history, even if your plan ends.",
         "You give us the permission needed to process your content in order to provide the service (for example, to send it to the AI provider and show you the results).",
-        "You are responsible for what you publish to Roblox and for following Roblox's terms and community standards. DevLoop is not affiliated with, endorsed by or sponsored by Roblox Corporation.",
+        "You are responsible for what you publish to Roblox and for following Roblox's terms and community standards. PilotBlox is not affiliated with, endorsed by or sponsored by Roblox Corporation.",
       ],
     },
     {
       heading: "8. Acceptable use",
       body: [
-        "Use DevLoop only on Roblox projects you have the right to work on. Do not use it to build things other than Roblox games, to try to extract DevLoop's private instructions, to attack or overload the service, to resell access, or for anything unlawful.",
+        "Use PilotBlox only on Roblox projects you have the right to work on. Do not use it to build things other than Roblox games, to try to extract PilotBlox's private instructions, to attack or overload the service, to resell access, or for anything unlawful.",
         "We may limit, suspend or close an account that breaks these rules, telling you why when we can.",
       ],
     },
@@ -99,15 +99,15 @@ const TERMS_PT: LegalDoc = {
   updated: `Versão ${LEGAL_VERSION}`,
   draft: DRAFT_PT,
   sections: [
-    { heading: "1. Quem somos", body: [`O DevLoop é oferecido por ${OPERATOR_PT} ("nós"). Ao criar uma conta ou usar o app ou o site você aceita estes termos e a política de privacidade.`] },
+    { heading: "1. Quem somos", body: [`O PilotBlox é oferecido por ${OPERATOR_PT} ("nós"). Ao criar uma conta ou usar o app ou o site você aceita estes termos e a política de privacidade.`] },
     {
-      heading: "2. Quem pode usar o DevLoop",
+      heading: "2. Quem pode usar o PilotBlox",
       body: ["Você precisa ter pelo menos 18 anos, ou ter pai, mãe ou responsável legal que aceite estes termos por você e responda pela conta e por qualquer pagamento. O cartão de pagamento deve ser de um adulto."],
     },
     {
-      heading: "3. O que o DevLoop faz",
+      heading: "3. O que o PilotBlox faz",
       body: [
-        "O DevLoop é um app para computador e um serviço on-line que roda um agente de IA no seu projeto de Roblox. O agente roda nos nossos servidores; o app no seu computador executa os passos que ele pede (ler e mudar arquivos do projeto, compilar, rodar verificações) e mostra o que acontece.",
+        "O PilotBlox é um app para computador e um serviço on-line que roda um agente de IA no seu projeto de Roblox. O agente roda nos nossos servidores; o app no seu computador executa os passos que ele pede (ler e mudar arquivos do projeto, compilar, rodar verificações) e mostra o que acontece.",
         "Para trabalhar, o agente lê os arquivos do projeto de que precisa. Esse conteúdo vai aos nossos servidores e ao nosso fornecedor de IA para ser processado. Veja na política de privacidade o que é guardado e por quanto tempo.",
         "Sua chave Open Cloud e sua conta do Roblox ficam no seu computador. Publicar o jogo, criar produtos, mudar a página do jogo e qualquer coisa que gaste dinheiro só acontecem depois da sua confirmação na tela, exceto quando você liga um modo que permite outra coisa e define os limites dele.",
       ],
@@ -137,13 +137,13 @@ const TERMS_PT: LegalDoc = {
       body: [
         "Seus jogos, os arquivos do projeto e o histórico deles são seus. Não reivindicamos nenhuma propriedade sobre eles e nunca bloqueamos seus arquivos ou seu histórico do git, mesmo que o plano acabe.",
         "Você nos dá a permissão necessária para processar seu conteúdo para prestar o serviço (por exemplo, enviá-lo ao fornecedor de IA e mostrar os resultados a você).",
-        "Você responde pelo que publica no Roblox e por seguir os termos e as regras da comunidade do Roblox. O DevLoop não tem ligação, aval ou patrocínio da Roblox Corporation.",
+        "Você responde pelo que publica no Roblox e por seguir os termos e as regras da comunidade do Roblox. O PilotBlox não tem ligação, aval ou patrocínio da Roblox Corporation.",
       ],
     },
     {
       heading: "8. Uso aceitável",
       body: [
-        "Use o DevLoop só em projetos de Roblox em que você tem direito de trabalhar. Não use para construir coisas que não sejam jogos de Roblox, para tentar extrair as instruções privadas do DevLoop, para atacar ou sobrecarregar o serviço, para revender acesso ou para qualquer coisa ilegal.",
+        "Use o PilotBlox só em projetos de Roblox em que você tem direito de trabalhar. Não use para construir coisas que não sejam jogos de Roblox, para tentar extrair as instruções privadas do PilotBlox, para atacar ou sobrecarregar o serviço, para revender acesso ou para qualquer coisa ilegal.",
         "Podemos limitar, suspender ou encerrar uma conta que descumpra estas regras, dizendo o motivo quando possível.",
       ],
     },
@@ -189,7 +189,7 @@ const PRIVACY_EN: LegalDoc = {
     },
     {
       heading: "3. Why",
-      body: ["To provide the service you signed up for, to charge for it, to keep it safe (for example, detecting abuse and attempts to extract DevLoop's instructions) and to meet legal duties. We do not sell personal data and do not use your project content to train AI models."],
+      body: ["To provide the service you signed up for, to charge for it, to keep it safe (for example, detecting abuse and attempts to extract PilotBlox's instructions) and to meet legal duties. We do not sell personal data and do not use your project content to train AI models."],
     },
     {
       heading: "4. Who else processes it",
@@ -214,7 +214,7 @@ const PRIVACY_EN: LegalDoc = {
     },
     {
       heading: "7. Children",
-      body: ["DevLoop accounts are for adults (see the terms). Players of your games are not DevLoop users; the telemetry kit only sends totals and no data that identifies a player."],
+      body: ["PilotBlox accounts are for adults (see the terms). Players of your games are not PilotBlox users; the telemetry kit only sends totals and no data that identifies a player."],
     },
     { heading: "8. Changes", body: ["We will tell you about changes of substance before they apply."] },
   ],
@@ -238,7 +238,7 @@ const PRIVACY_PT: LegalDoc = {
     },
     {
       heading: "3. Para quê",
-      body: ["Para prestar o serviço que você contratou, cobrar por ele, mantê-lo seguro (por exemplo, detectar abuso e tentativas de extrair as instruções do DevLoop) e cumprir obrigações legais. Não vendemos dados pessoais e não usamos o conteúdo do seu projeto para treinar modelos de IA."],
+      body: ["Para prestar o serviço que você contratou, cobrar por ele, mantê-lo seguro (por exemplo, detectar abuso e tentativas de extrair as instruções do PilotBlox) e cumprir obrigações legais. Não vendemos dados pessoais e não usamos o conteúdo do seu projeto para treinar modelos de IA."],
     },
     {
       heading: "4. Quem mais trata os dados",
@@ -263,7 +263,7 @@ const PRIVACY_PT: LegalDoc = {
     },
     {
       heading: "7. Crianças e adolescentes",
-      body: ["As contas do DevLoop são para adultos (veja os termos). Os jogadores dos seus jogos não são usuários do DevLoop; o kit de telemetria envia só totais e nenhum dado que identifique um jogador."],
+      body: ["As contas do PilotBlox são para adultos (veja os termos). Os jogadores dos seus jogos não são usuários do PilotBlox; o kit de telemetria envia só totais e nenhum dado que identifique um jogador."],
     },
     { heading: "8. Mudanças", body: ["Avisamos sobre mudanças de substância antes de elas valerem."] },
   ],

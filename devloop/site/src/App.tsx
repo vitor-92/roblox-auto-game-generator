@@ -50,7 +50,7 @@ export function App() {
         <nav className="mx-auto flex h-16 max-w-6xl items-center gap-2 px-4 sm:px-6">
           <a href="#/" className="mr-auto flex items-center gap-2.5 font-semibold text-zinc-900 dark:text-zinc-50">
             <img src={logo} alt="" className="h-9 w-9 rounded-lg bg-white p-0.5 ring-1 ring-zinc-200 dark:ring-0" />
-            DevLoop
+            PilotBlox
           </a>
           {links.map((link) => (
             <a

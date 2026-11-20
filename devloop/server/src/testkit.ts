@@ -1,4 +1,4 @@
-// Test helpers: a real bridge (this server + the Rust `devloop-bridge`
+// Test helpers: a real bridge (this server + the Rust `pilotblox-bridge`
 // binary) over a project folder. Used by tests and the F0.4 prototype CLI.
 import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
@@ -11,7 +11,7 @@ import { attachBridge, type ToolBridge } from "./bridge.js";
 export const BRIDGE_EXE = resolve(
   import.meta.dirname,
   "../../target/debug",
-  process.platform === "win32" ? "devloop-bridge.exe" : "devloop-bridge",
+  process.platform === "win32" ? "pilotblox-bridge.exe" : "pilotblox-bridge",
 );
 
 export type LiveBridge = { bridge: ToolBridge; stop: () => Promise<void> };

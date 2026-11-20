@@ -1265,90 +1265,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "devloop-app"
-version = "0.1.0"
-dependencies = [
- "devloop-bridge",
- "devloop-core",
- "devloop-projects",
- "devloop-roblox",
- "devloop-toolchain",
- "ring",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-updater",
- "tempfile",
- "zeroize",
-]
-
-[[package]]
-name = "devloop-bridge"
-version = "0.1.0"
-dependencies = [
- "devloop-core",
- "rustls 0.23.46",
- "thiserror 2.0.21",
- "tungstenite 0.28.0",
-]
-
-[[package]]
-name = "devloop-core"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "devloop-projects"
-version = "0.1.0"
-dependencies = [
- "git2",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "devloop-roblox"
-version = "0.1.0"
-dependencies = [
- "keyring",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "ureq",
- "zeroize",
-]
-
-[[package]]
-name = "devloop-toolchain"
-version = "0.1.0"
-dependencies = [
- "async-io",
- "devloop-projects",
- "full_moon 2.2.0",
- "lune",
- "rojo",
- "selene-lib",
- "serde",
- "serde_json",
- "serde_yaml",
- "stylua",
- "tempfile",
- "thiserror 2.0.21",
- "toml 0.9.12+spec-1.1.0",
-]
-
-[[package]]
 name = "dialoguer"
 version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4584,6 +4500,90 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c6fd9027e2d9319be6349febd1db4e8d02aa544921200c9b777720ac34a3aa89"
 dependencies = [
  "siphasher",
+]
+
+[[package]]
+name = "pilotblox-app"
+version = "0.1.0"
+dependencies = [
+ "pilotblox-bridge",
+ "pilotblox-core",
+ "pilotblox-projects",
+ "pilotblox-roblox",
+ "pilotblox-toolchain",
+ "ring",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-updater",
+ "tempfile",
+ "zeroize",
+]
+
+[[package]]
+name = "pilotblox-bridge"
+version = "0.1.0"
+dependencies = [
+ "pilotblox-core",
+ "rustls 0.23.46",
+ "thiserror 2.0.21",
+ "tungstenite 0.28.0",
+]
+
+[[package]]
+name = "pilotblox-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "pilotblox-projects"
+version = "0.1.0"
+dependencies = [
+ "git2",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "pilotblox-roblox"
+version = "0.1.0"
+dependencies = [
+ "keyring",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "ureq",
+ "zeroize",
+]
+
+[[package]]
+name = "pilotblox-toolchain"
+version = "0.1.0"
+dependencies = [
+ "async-io",
+ "full_moon 2.2.0",
+ "lune",
+ "pilotblox-projects",
+ "rojo",
+ "selene-lib",
+ "serde",
+ "serde_json",
+ "serde_yaml",
+ "stylua",
+ "tempfile",
+ "thiserror 2.0.21",
+ "toml 0.9.12+spec-1.1.0",
 ]
 
 [[package]]

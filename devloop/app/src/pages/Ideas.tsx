@@ -75,7 +75,7 @@ function IdeaDetail({ idea }: { idea: ScoredIdea }) {
   );
 }
 
-/** Game ideas written and scored by DevLoop's server. */
+/** Game ideas written and scored by PilotBlox's server. */
 export function Ideas() {
   const { t, language } = useLanguage();
   const errorText = useErrorText();

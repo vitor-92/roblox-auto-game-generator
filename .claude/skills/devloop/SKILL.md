@@ -1,9 +1,9 @@
 ---
 name: devloop
-description: Roda um ciclo de desenvolvimento do produto DevLoop (app Tauri com núcleo Rust, servidor TypeScript do agente, site) - pega a próxima tarefa de devloop/STATE.md, implementa, valida e registra. Use quando o usuário pedir para continuar o DevLoop, a plataforma desktop, o produto, ou via /devloop [tarefa] e /loop /devloop.
+description: Roda um ciclo de desenvolvimento do produto PilotBlox (app Tauri com núcleo Rust, servidor TypeScript do agente, site) - pega a próxima tarefa de devloop/STATE.md, implementa, valida e registra. Use quando o usuário pedir para continuar o PilotBlox, a plataforma desktop, o produto, ou via /devloop [tarefa] e /loop /devloop.
 ---
 
-# Ciclo do DevLoop
+# Ciclo do PilotBlox
 
 Um ciclo = uma tarefa de `devloop/STATE.md` concluída e validada. `$ARGUMENTS` pode trazer o código de uma tarefa (`F0.2`) ou um pedido livre. Sem argumentos, pegue a primeira tarefa aberta, na ordem do arquivo.
 

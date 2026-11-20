@@ -104,7 +104,7 @@ describe("agent sessions over HTTP", () => {
     expect(text).not.toContain("coding agent");
     expect(toolLog[0]).toBe('write_file {"path":"src/Bonus.luau","content":"return 10"}');
     // The finished cycle is committed with the task and the agent's summary.
-    expect(toolLog[1]).toBe('git_commit {"message":"DevLoop: add a bonus\\n\\nAdded a bonus module."}');
+    expect(toolLog[1]).toBe('git_commit {"message":"PilotBlox: add a bonus\\n\\nAdded a bonus module."}');
     expect(toolLog).toHaveLength(2);
     // The skill went into the model's system prompt, and only there.
     expect(system).toContain("# Work cycle");

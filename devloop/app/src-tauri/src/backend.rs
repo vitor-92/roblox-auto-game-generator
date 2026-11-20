@@ -9,16 +9,16 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use devloop_projects::{
+use pilotblox_projects::{
     CommitDiff, CommitSummary, ProjectError, ProjectInfo, ProjectSettings, Registry, RegistryEntry,
     Repo, WorkingChange,
 };
-use devloop_roblox::{
+use pilotblox_roblox::{
     KeyReport, LiveConfirmation, PlaceTarget, PublishError, PublishMode, Published, SecretStore,
     Transport, Vault, VaultError, check_key, publish_place,
 };
-use devloop_toolchain::checks::{StepReport, check_build, check_format, check_tests};
-use devloop_toolchain::lint::check_lint;
+use pilotblox_toolchain::checks::{StepReport, check_build, check_format, check_tests};
+use pilotblox_toolchain::lint::check_lint;
 use serde::{Deserialize, Serialize};
 
 /// The creator's spending caps, in dollars (sent to the server as is).
@@ -145,7 +145,7 @@ impl CommandError {
         }
     }
 
-    /// A code that comes from elsewhere (DevLoop's server).
+    /// A code that comes from elsewhere (PilotBlox's server).
     pub(crate) fn owned(code: String, message: String) -> Self {
         Self { code, message }
     }
@@ -237,7 +237,7 @@ pub struct Backend<S: SecretStore> {
     agent_project: std::sync::Mutex<Option<PathBuf>>,
     registry_file: PathBuf,
     vault: Vault<S>,
-    /// The `devloop-toolchain` binary that runs Luau tests.
+    /// The `pilotblox-toolchain` binary that runs Luau tests.
     toolchain_exe: PathBuf,
     /// The last license token from the server and the latest time seen (F4.6).
     license_file: PathBuf,
@@ -306,7 +306,7 @@ impl<S: SecretStore> Backend<S> {
             match self.account.authed(
                 transport,
                 &self.vault,
-                devloop_roblox::http::Method::Post,
+                pilotblox_roblox::http::Method::Post,
                 "/license",
                 None,
             ) {
@@ -439,13 +439,13 @@ impl<S: SecretStore> Backend<S> {
     }
 
     pub fn create_project(&self, parent: &Path, name: &str) -> Result<ProjectInfo> {
-        let info = devloop_projects::create_project(parent, name)?;
+        let info = pilotblox_projects::create_project(parent, name)?;
         self.remember(&info)?;
         Ok(info)
     }
 
     pub fn add_project(&self, path: &Path) -> Result<ProjectInfo> {
-        let info = devloop_projects::open_project(path)?;
+        let info = pilotblox_projects::open_project(path)?;
         self.remember(&info)?;
         Ok(info)
     }
@@ -549,11 +549,11 @@ impl<S: SecretStore> Backend<S> {
                 serde_json::json!({ "ceilingUsd": ceiling, "campaigns": [], "problem": "no_key" }),
             );
         };
-        match devloop_roblox::ads::list_campaigns(transport, &key, universe) {
+        match pilotblox_roblox::ads::list_campaigns(transport, &key, universe) {
             Ok(campaigns) => Ok(
                 serde_json::json!({ "ceilingUsd": ceiling, "campaigns": campaigns, "problem": null }),
             ),
-            Err(devloop_roblox::AdsError::Forbidden) => Ok(
+            Err(pilotblox_roblox::AdsError::Forbidden) => Ok(
                 serde_json::json!({ "ceilingUsd": ceiling, "campaigns": [], "problem": "forbidden" }),
             ),
             Err(e) => Err(CommandError::new("ads_failed", e)),
@@ -575,7 +575,7 @@ impl<S: SecretStore> Backend<S> {
         Ok(f64::from(settings.ads_daily_ceiling_cents.unwrap_or(0)) / 100.0)
     }
 
-    fn ads_context(&self, path: &Path) -> Result<(u64, f64, devloop_roblox::OpenCloudKey)> {
+    fn ads_context(&self, path: &Path) -> Result<(u64, f64, pilotblox_roblox::OpenCloudKey)> {
         let root = self.listed(path)?;
         self.require_full()?;
         let settings = ProjectSettings::load(&root)?;
@@ -605,7 +605,7 @@ impl<S: SecretStore> Backend<S> {
         start_time: &str,
         payment_type: &str,
         transport: &dyn Transport,
-    ) -> Result<devloop_roblox::Campaign> {
+    ) -> Result<pilotblox_roblox::Campaign> {
         let (universe, ceiling, key) = self.ads_context(path)?;
         if !matches!(payment_type, "ADS_CREDIT" | "CREDIT_CARD") {
             return Err(CommandError::new(
@@ -613,7 +613,7 @@ impl<S: SecretStore> Backend<S> {
                 "pay with ad credit or card",
             ));
         }
-        let draft = devloop_roblox::CampaignDraft {
+        let draft = pilotblox_roblox::CampaignDraft {
             universe_id: universe,
             name: name.trim().chars().take(100).collect(),
             daily_budget_usd,
@@ -622,9 +622,9 @@ impl<S: SecretStore> Backend<S> {
             start_time: start_time.to_owned(),
             payment_type: payment_type.to_owned(),
         };
-        let confirmation = devloop_roblox::AdsConfirmation::confirmed_for(&draft);
-        let idempotency = format!("devloop-{}-{}", universe, now());
-        devloop_roblox::ads::create_campaign(
+        let confirmation = pilotblox_roblox::AdsConfirmation::confirmed_for(&draft);
+        let idempotency = format!("pilotblox-{}-{}", universe, now());
+        pilotblox_roblox::ads::create_campaign(
             transport,
             &key,
             &draft,
@@ -643,9 +643,9 @@ impl<S: SecretStore> Backend<S> {
         campaign_id: &str,
         active: bool,
         transport: &dyn Transport,
-    ) -> Result<devloop_roblox::Campaign> {
+    ) -> Result<pilotblox_roblox::Campaign> {
         let (_, _, key) = self.ads_context(path)?;
-        devloop_roblox::ads::set_status(transport, &key, campaign_id, active)
+        pilotblox_roblox::ads::set_status(transport, &key, campaign_id, active)
             .map_err(|e| CommandError::new("ads_failed", e))
     }
 
@@ -656,9 +656,9 @@ impl<S: SecretStore> Backend<S> {
         campaign_id: &str,
         daily_budget_usd: f64,
         transport: &dyn Transport,
-    ) -> Result<devloop_roblox::Campaign> {
+    ) -> Result<pilotblox_roblox::Campaign> {
         let (_, ceiling, key) = self.ads_context(path)?;
-        devloop_roblox::ads::set_daily_budget(
+        pilotblox_roblox::ads::set_daily_budget(
             transport,
             &key,
             campaign_id,
@@ -714,7 +714,7 @@ impl<S: SecretStore> Backend<S> {
             std::fs::create_dir_all(dir).map_err(|e| CommandError::new("io", e))?;
         }
         let built = check_build(&root, &place);
-        if built.outcome != devloop_toolchain::checks::Outcome::Passed {
+        if built.outcome != pilotblox_toolchain::checks::Outcome::Passed {
             let detail = built
                 .diagnostics
                 .first()
@@ -732,7 +732,7 @@ impl<S: SecretStore> Backend<S> {
             target,
             mode,
             &place,
-            &devloop_roblox::publish::RETRY_WAITS,
+            &pilotblox_roblox::publish::RETRY_WAITS,
             sleep,
         )
         .map_err(publish_error)?;
@@ -742,7 +742,7 @@ impl<S: SecretStore> Backend<S> {
         Ok(done)
     }
 
-    /// Where DevLoop keeps the builds that went live for a project (app data,
+    /// Where PilotBlox keeps the builds that went live for a project (app data,
     /// never inside the project): `live/<project id>/v<version>.rbxl`.
     fn live_dir(&self, root: &Path) -> PathBuf {
         self.registry_file
@@ -796,7 +796,7 @@ impl<S: SecretStore> Backend<S> {
         if !file.is_file() {
             return Err(CommandError::new(
                 "no_build",
-                format!("DevLoop has no copy of version {version} on this computer"),
+                format!("PilotBlox has no copy of version {version} on this computer"),
             ));
         }
         let settings = ProjectSettings::load(root)?;
@@ -812,7 +812,9 @@ impl<S: SecretStore> Backend<S> {
             .unwrap_or("the new version looks worse");
         let details = vec![
             format!("Experience {universe_id}, place {place_id}"),
-            format!("LIVE: put version {version} back for players (DevLoop's copy of that build)"),
+            format!(
+                "LIVE: put version {version} back for players (PilotBlox's copy of that build)"
+            ),
             format!("Why: {reason}"),
         ];
         self.ask("publish_live", root, details, input, wait)?;
@@ -829,7 +831,7 @@ impl<S: SecretStore> Backend<S> {
             },
             PublishMode::Live(LiveConfirmation::confirmed_for(place_id)),
             &file,
-            &devloop_roblox::publish::RETRY_WAITS,
+            &pilotblox_roblox::publish::RETRY_WAITS,
             sleep,
         )
         .map_err(publish_error)?;
@@ -880,7 +882,7 @@ impl<S: SecretStore> Backend<S> {
     pub fn answer_tool_call(&self, raw: &str) -> String {
         self.answer_tool_call_with(
             raw,
-            &devloop_roblox::UreqTransport::new(),
+            &pilotblox_roblox::UreqTransport::new(),
             crate::approvals::APPROVAL_TIMEOUT,
             &std::thread::sleep,
         )
@@ -916,7 +918,7 @@ impl<S: SecretStore> Backend<S> {
         let Some(path) = chosen else {
             return crate::supervisor::no_project_reply(raw);
         };
-        let Ok(root) = devloop_core::project::ProjectRoot::new(&path) else {
+        let Ok(root) = pilotblox_core::project::ProjectRoot::new(&path) else {
             return crate::supervisor::no_project_reply(raw);
         };
         let request: serde_json::Value = serde_json::from_str(raw).unwrap_or_default();
@@ -948,7 +950,7 @@ impl<S: SecretStore> Backend<S> {
     fn answer_uncached(
         &self,
         path: &Path,
-        root: &devloop_core::project::ProjectRoot,
+        root: &pilotblox_core::project::ProjectRoot,
         request: &serde_json::Value,
         raw: &str,
         transport: &dyn Transport,
@@ -1106,7 +1108,7 @@ impl<S: SecretStore> Backend<S> {
             .get("script")
             .and_then(serde_json::Value::as_str)
             .unwrap_or("tests/cloud.luau");
-        let project = devloop_core::project::ProjectRoot::new(root)
+        let project = pilotblox_core::project::ProjectRoot::new(root)
             .map_err(|e| CommandError::new("not_listed", e))?;
         let file = project
             .resolve_existing(script_path)
@@ -1124,7 +1126,7 @@ impl<S: SecretStore> Backend<S> {
         ];
         self.ask("cloud_test", root, details, input, wait)?;
         let published = self.publish(root, false, None, transport, sleep)?;
-        let run = devloop_roblox::run_cloud_test(
+        let run = pilotblox_roblox::run_cloud_test(
             transport,
             &key,
             universe,
@@ -1132,7 +1134,7 @@ impl<S: SecretStore> Backend<S> {
             published.version_number,
             &script,
             Duration::from_secs(120),
-            devloop_roblox::Polling {
+            pilotblox_roblox::Polling {
                 interval: Duration::from_secs(3),
                 attempts: 60,
             },
@@ -1146,7 +1148,7 @@ impl<S: SecretStore> Backend<S> {
     /// page text and images, and the copy-and-paste kit.
     pub fn launch_overview(&self, path: &Path) -> Result<crate::launch::LaunchOverview> {
         let root = self.listed(path)?;
-        let project = devloop_core::project::ProjectRoot::new(&root)
+        let project = pilotblox_core::project::ProjectRoot::new(&root)
             .map_err(|e| CommandError::new("not_listed", e))?;
         Ok(crate::launch::overview(&project))
     }
@@ -1154,12 +1156,12 @@ impl<S: SecretStore> Backend<S> {
     /// A project image for the preview, as a `data:` URL.
     pub fn launch_image(&self, path: &Path, file: &str) -> Result<String> {
         let root = self.listed(path)?;
-        let project = devloop_core::project::ProjectRoot::new(&root)
+        let project = pilotblox_core::project::ProjectRoot::new(&root)
             .map_err(|e| CommandError::new("not_listed", e))?;
         crate::launch::image_data_url(&project, file).map_err(|code| CommandError::new(code, file))
     }
 
-    fn catalog(root: &Path) -> Result<(u64, Vec<devloop_roblox::ProductSpec>)> {
+    fn catalog(root: &Path) -> Result<(u64, Vec<pilotblox_roblox::ProductSpec>)> {
         let settings = ProjectSettings::load(root)?;
         let Some(universe) = settings.universe_id else {
             return Err(CommandError::new(
@@ -1169,7 +1171,7 @@ impl<S: SecretStore> Backend<S> {
         };
         let text = std::fs::read_to_string(root.join("products.json"))
             .map_err(|_| CommandError::new("no_catalog", "the project has no products.json"))?;
-        let catalog: Vec<devloop_roblox::ProductSpec> =
+        let catalog: Vec<pilotblox_roblox::ProductSpec> =
             serde_json::from_str(text.trim_start_matches('\u{feff}'))
                 .map_err(|e| CommandError::new("bad_catalog", format!("products.json: {e}")))?;
         Ok((universe, catalog))
@@ -1189,7 +1191,7 @@ impl<S: SecretStore> Backend<S> {
             .vault
             .open_cloud_key()?
             .ok_or_else(|| CommandError::new("no_key", "save an Open Cloud key first"))?;
-        let plan = devloop_roblox::plan_products(transport, &key, universe, &catalog)
+        let plan = pilotblox_roblox::plan_products(transport, &key, universe, &catalog)
             .map_err(|e| CommandError::new("products_failed", e))?;
         Ok(serde_json::json!({
             "create": plan.create,
@@ -1214,7 +1216,7 @@ impl<S: SecretStore> Backend<S> {
             .vault
             .open_cloud_key()?
             .ok_or_else(|| CommandError::new("no_key", "save an Open Cloud key first"))?;
-        let plan = devloop_roblox::plan_products(transport, &key, universe, &catalog)
+        let plan = pilotblox_roblox::plan_products(transport, &key, universe, &catalog)
             .map_err(|e| CommandError::new("products_failed", e))?;
         if crate::launch::plan_token(universe, &plan.create) != token {
             return Err(CommandError::new(
@@ -1222,8 +1224,8 @@ impl<S: SecretStore> Backend<S> {
                 "the products changed since you confirmed; check them again",
             ));
         }
-        let confirmation = devloop_roblox::ProductsConfirmation::confirmed_for(&plan);
-        let ids = devloop_roblox::apply_plan(
+        let confirmation = pilotblox_roblox::ProductsConfirmation::confirmed_for(&plan);
+        let ids = pilotblox_roblox::apply_plan(
             transport,
             &key,
             &plan,
@@ -1246,7 +1248,7 @@ impl<S: SecretStore> Backend<S> {
         confirmed_place: u64,
         transport: &dyn Transport,
         sleep: &dyn Fn(Duration),
-    ) -> Result<devloop_roblox::PageImages> {
+    ) -> Result<pilotblox_roblox::PageImages> {
         let root = self.listed(path)?;
         self.require_full()?;
         let settings = ProjectSettings::load(&root)?;
@@ -1256,7 +1258,7 @@ impl<S: SecretStore> Backend<S> {
                 "set the experience and place ids first",
             ));
         };
-        let project = devloop_core::project::ProjectRoot::new(&root)
+        let project = pilotblox_core::project::ProjectRoot::new(&root)
             .map_err(|e| CommandError::new("not_listed", e))?;
         let (icon, thumbnails) =
             crate::launch::page_images(&project).map_err(|e| CommandError::new("bad_page", e))?;
@@ -1264,22 +1266,22 @@ impl<S: SecretStore> Backend<S> {
             .vault
             .open_cloud_key()?
             .ok_or_else(|| CommandError::new("no_key", "save an Open Cloud key first"))?;
-        let thumbs: Vec<devloop_roblox::Thumbnail<'_>> = thumbnails
+        let thumbs: Vec<pilotblox_roblox::Thumbnail<'_>> = thumbnails
             .iter()
-            .map(|(file, alt)| devloop_roblox::Thumbnail {
+            .map(|(file, alt)| pilotblox_roblox::Thumbnail {
                 file,
                 alt_text: alt,
             })
             .collect();
-        devloop_roblox::set_page_images(
+        pilotblox_roblox::set_page_images(
             transport,
             &key,
             universe_id,
             place_id,
-            devloop_roblox::PageConfirmation::confirmed_for(confirmed_place),
+            pilotblox_roblox::PageConfirmation::confirmed_for(confirmed_place),
             icon.as_deref(),
             &thumbs,
-            devloop_roblox::Polling::default(),
+            pilotblox_roblox::Polling::default(),
             sleep,
         )
         .map_err(|e| CommandError::new("page_failed", e))
@@ -1310,14 +1312,14 @@ impl<S: SecretStore> Backend<S> {
         };
         let text = std::fs::read_to_string(root.join("products.json"))
             .map_err(|_| CommandError::new("no_catalog", "the project has no products.json"))?;
-        let catalog: Vec<devloop_roblox::ProductSpec> =
+        let catalog: Vec<pilotblox_roblox::ProductSpec> =
             serde_json::from_str(text.trim_start_matches('\u{feff}'))
                 .map_err(|e| CommandError::new("bad_catalog", format!("products.json: {e}")))?;
         let key = self
             .vault
             .open_cloud_key()?
             .ok_or_else(|| CommandError::new("no_key", "save an Open Cloud key first"))?;
-        let plan = devloop_roblox::plan_products(transport, &key, universe, &catalog)
+        let plan = pilotblox_roblox::plan_products(transport, &key, universe, &catalog)
             .map_err(|e| CommandError::new("products_failed", e))?;
         if !plan.create.is_empty() {
             let mut details: Vec<String> = plan
@@ -1328,8 +1330,8 @@ impl<S: SecretStore> Backend<S> {
             details.push(format!("{} already exist and are kept", plan.reuse.len()));
             self.ask("create_products", root, details, input, wait)?;
         }
-        let confirmation = devloop_roblox::ProductsConfirmation::confirmed_for(&plan);
-        let ids = devloop_roblox::apply_plan(
+        let confirmation = pilotblox_roblox::ProductsConfirmation::confirmed_for(&plan);
+        let ids = pilotblox_roblox::apply_plan(
             transport,
             &key,
             &plan,
@@ -1368,7 +1370,7 @@ impl<S: SecretStore> Backend<S> {
         self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Post,
+            pilotblox_roblox::http::Method::Post,
             "/sessions",
             Some(serde_json::json!({ "task": task, "projectId": project_id })),
         )
@@ -1378,7 +1380,7 @@ impl<S: SecretStore> Backend<S> {
         self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Get,
+            pilotblox_roblox::http::Method::Get,
             "/sessions",
             None,
         )
@@ -1388,7 +1390,7 @@ impl<S: SecretStore> Backend<S> {
         self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Get,
+            pilotblox_roblox::http::Method::Get,
             &Self::session_path(id)?,
             None,
         )
@@ -1399,7 +1401,7 @@ impl<S: SecretStore> Backend<S> {
         self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Post,
+            pilotblox_roblox::http::Method::Post,
             &path,
             None,
         )
@@ -1454,7 +1456,7 @@ impl<S: SecretStore> Backend<S> {
         self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Get,
+            pilotblox_roblox::http::Method::Get,
             "/schedules",
             None,
         )
@@ -1472,7 +1474,9 @@ impl<S: SecretStore> Backend<S> {
             .entries()
             .iter()
             .find(|e| e.path == path)
-            .ok_or_else(|| CommandError::new("not_listed", "open this project in DevLoop first"))?;
+            .ok_or_else(|| {
+                CommandError::new("not_listed", "open this project in PilotBlox first")
+            })?;
         let Some(fields) = schedule.as_object_mut() else {
             return Err(CommandError::new("invalid_schedule", "send a schedule"));
         };
@@ -1481,7 +1485,7 @@ impl<S: SecretStore> Backend<S> {
         self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Post,
+            pilotblox_roblox::http::Method::Post,
             "/schedules",
             Some(schedule),
         )
@@ -1500,11 +1504,13 @@ impl<S: SecretStore> Backend<S> {
             .entries()
             .iter()
             .find(|e| e.path == path)
-            .ok_or_else(|| CommandError::new("not_listed", "open this project in DevLoop first"))?;
+            .ok_or_else(|| {
+                CommandError::new("not_listed", "open this project in PilotBlox first")
+            })?;
         self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Post,
+            pilotblox_roblox::http::Method::Post,
             "/autonomy",
             Some(serde_json::json!({
                 "projectId": Self::project_id(&entry.path),
@@ -1514,24 +1520,24 @@ impl<S: SecretStore> Backend<S> {
         )
     }
 
-    /// Everything DevLoop keeps about the account, saved as JSON in `folder`
+    /// Everything PilotBlox keeps about the account, saved as JSON in `folder`
     /// (the Downloads folder in the app). Returns the file written.
     pub fn export_account(&self, transport: &dyn Transport, folder: &Path) -> Result<PathBuf> {
         let data = self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Get,
+            pilotblox_roblox::http::Method::Get,
             "/account/export",
             None,
         )?;
         std::fs::create_dir_all(folder).map_err(|e| CommandError::new("io", e))?;
-        let file = folder.join(format!("devloop-account-{}.json", now()));
+        let file = folder.join(format!("pilotblox-account-{}.json", now()));
         let text = serde_json::to_string_pretty(&data).map_err(|e| CommandError::new("io", e))?;
         std::fs::write(&file, text).map_err(|e| CommandError::new("io", e))?;
         Ok(file)
     }
 
-    /// Deletes the DevLoop account (the server asks for the e-mail typed) and
+    /// Deletes the PilotBlox account (the server asks for the e-mail typed) and
     /// forgets the session here. Projects and files on this computer stay.
     pub fn delete_account(
         &self,
@@ -1541,7 +1547,7 @@ impl<S: SecretStore> Backend<S> {
         self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Post,
+            pilotblox_roblox::http::Method::Post,
             "/account/delete",
             Some(serde_json::json!({ "confirmEmail": confirm_email })),
         )?;
@@ -1553,7 +1559,7 @@ impl<S: SecretStore> Backend<S> {
         self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Get,
+            pilotblox_roblox::http::Method::Get,
             "/notifications",
             None,
         )
@@ -1563,7 +1569,7 @@ impl<S: SecretStore> Backend<S> {
         self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Post,
+            pilotblox_roblox::http::Method::Post,
             "/notifications/read",
             None,
         )
@@ -1574,7 +1580,7 @@ impl<S: SecretStore> Backend<S> {
         self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Get,
+            pilotblox_roblox::http::Method::Get,
             "/telemetry",
             None,
         )
@@ -1591,11 +1597,13 @@ impl<S: SecretStore> Backend<S> {
             .entries()
             .iter()
             .find(|e| e.path == path)
-            .ok_or_else(|| CommandError::new("not_listed", "open this project in DevLoop first"))?;
+            .ok_or_else(|| {
+                CommandError::new("not_listed", "open this project in PilotBlox first")
+            })?;
         self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Post,
+            pilotblox_roblox::http::Method::Post,
             "/telemetry",
             Some(serde_json::json!({ "projectId": Self::project_id(&entry.path), "name": entry.name })),
         )
@@ -1617,7 +1625,7 @@ impl<S: SecretStore> Backend<S> {
         self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Delete,
+            pilotblox_roblox::http::Method::Delete,
             &Self::telemetry_path(id, "")?,
             None,
         )
@@ -1632,7 +1640,7 @@ impl<S: SecretStore> Backend<S> {
         self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Post,
+            pilotblox_roblox::http::Method::Post,
             &Self::telemetry_path(id, "/install")?,
             None,
         )
@@ -1647,7 +1655,7 @@ impl<S: SecretStore> Backend<S> {
         self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Get,
+            pilotblox_roblox::http::Method::Get,
             &Self::telemetry_path(id, "/summary")?,
             None,
         )
@@ -1657,7 +1665,7 @@ impl<S: SecretStore> Backend<S> {
         self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Get,
+            pilotblox_roblox::http::Method::Get,
             &Self::telemetry_path(id, "/days")?,
             None,
         )
@@ -1667,7 +1675,7 @@ impl<S: SecretStore> Backend<S> {
         self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Get,
+            pilotblox_roblox::http::Method::Get,
             "/autonomy",
             None,
         )
@@ -1680,7 +1688,7 @@ impl<S: SecretStore> Backend<S> {
         self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Post,
+            pilotblox_roblox::http::Method::Post,
             &format!("/autonomy/{id}/stop"),
             None,
         )
@@ -1697,7 +1705,7 @@ impl<S: SecretStore> Backend<S> {
         self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Delete,
+            pilotblox_roblox::http::Method::Delete,
             &format!("/schedules/{id}"),
             None,
         )
@@ -1736,7 +1744,7 @@ impl<S: SecretStore> Backend<S> {
         self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Post,
+            pilotblox_roblox::http::Method::Post,
             "/ideas",
             Some(Self::idea_request(theme, language)?),
         )
@@ -1746,7 +1754,7 @@ impl<S: SecretStore> Backend<S> {
         self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Get,
+            pilotblox_roblox::http::Method::Get,
             "/ideas",
             None,
         )
@@ -1757,7 +1765,7 @@ impl<S: SecretStore> Backend<S> {
         self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Get,
+            pilotblox_roblox::http::Method::Get,
             "/usage",
             None,
         )
@@ -1768,7 +1776,7 @@ impl<S: SecretStore> Backend<S> {
         self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Get,
+            pilotblox_roblox::http::Method::Get,
             "/wallet",
             None,
         )
@@ -1780,7 +1788,7 @@ impl<S: SecretStore> Backend<S> {
         let answer = self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Post,
+            pilotblox_roblox::http::Method::Post,
             "/wallet/topup",
             Some(serde_json::json!({ "amountUsd": amount_usd })),
         )?;
@@ -1810,7 +1818,7 @@ impl<S: SecretStore> Backend<S> {
         self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Post,
+            pilotblox_roblox::http::Method::Post,
             "/wallet/auto",
             Some(body),
         )
@@ -1827,7 +1835,7 @@ impl<S: SecretStore> Backend<S> {
         self.account.authed(
             transport,
             &self.vault,
-            devloop_roblox::http::Method::Post,
+            pilotblox_roblox::http::Method::Post,
             "/limits",
             Some(body),
         )
@@ -1925,7 +1933,7 @@ mod tests {
 
     use std::fs;
 
-    use devloop_roblox::MemoryStore;
+    use pilotblox_roblox::MemoryStore;
     use tempfile::TempDir;
 
     use super::*;
@@ -2096,7 +2104,7 @@ mod tests {
         assert_eq!(app.history(&made.path, 10).unwrap().len(), 3);
 
         // A project not in the list is refused, even if it is a real one.
-        let stray = devloop_projects::create_project(&games, "Stray").unwrap();
+        let stray = pilotblox_projects::create_project(&games, "Stray").unwrap();
         for error in [
             app.history(&stray.path, 1).unwrap_err(),
             app.commit_changes(&stray.path, "x").unwrap_err(),
@@ -2132,7 +2140,7 @@ mod tests {
         );
         assert_eq!(app.save_key("short").unwrap_err().code, "invalid_key");
         assert_eq!(
-            app.check_key(&devloop_roblox::UreqTransport::new())
+            app.check_key(&pilotblox_roblox::UreqTransport::new())
                 .unwrap_err()
                 .code,
             "no_key"
@@ -2169,11 +2177,11 @@ mod tests {
     impl Transport for OneAnswer {
         fn send(
             &self,
-            request: &devloop_roblox::http::Request<'_>,
-        ) -> std::result::Result<devloop_roblox::http::Response, devloop_roblox::http::HttpError>
+            request: &pilotblox_roblox::http::Request<'_>,
+        ) -> std::result::Result<pilotblox_roblox::http::Response, pilotblox_roblox::http::HttpError>
         {
             self.2.borrow_mut().push(request.url.to_owned());
-            Ok(devloop_roblox::http::Response {
+            Ok(pilotblox_roblox::http::Response {
                 status: self.0,
                 body: self.1.to_owned(),
             })
@@ -2248,7 +2256,7 @@ mod tests {
         let before: serde_json::Value = serde_json::from_str(&app.answer_tool_call(call)).unwrap();
         assert_eq!(before["error"]["code"], "no_project");
 
-        let stray = devloop_projects::create_project(dir.path(), "Stray").unwrap();
+        let stray = pilotblox_projects::create_project(dir.path(), "Stray").unwrap();
         assert_eq!(
             app.set_agent_project(&stray.path).unwrap_err().code,
             "not_listed"
@@ -2535,12 +2543,12 @@ mod tests {
 }
 
 /// Fills a data folder with a demo project for screenshots of the app:
-/// `DEVLOOP_DEMO_DATA_DIR=<app data> DEVLOOP_DEMO_PARENT=<folder> cargo test -p devloop-app seed_demo -- --ignored`
+/// `DEVLOOP_DEMO_DATA_DIR=<app data> DEVLOOP_DEMO_PARENT=<folder> cargo test -p pilotblox-app seed_demo -- --ignored`
 #[cfg(test)]
 mod demo {
     use std::fs;
 
-    use devloop_roblox::MemoryStore;
+    use pilotblox_roblox::MemoryStore;
 
     use super::*;
 

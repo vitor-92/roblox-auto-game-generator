@@ -133,7 +133,7 @@ export class SessionManager {
     await this.checkStanding(principal.accountId);
     await this.options.entitlements?.require(principal.accountId, "agent");
     const bridge = this.options.bridgeFor(principal.deviceId);
-    if (!bridge) throw new SessionError("app_not_connected", "this computer is not connected to DevLoop");
+    if (!bridge) throw new SessionError("app_not_connected", "this computer is not connected to PilotBlox");
     const busy = [...this.running.values()].some((entry) => entry.deviceId === principal.deviceId);
     if (busy) throw new SessionError("busy", "an agent session is already running on this computer");
     const mine = [...this.running.values()].filter((entry) => entry.accountId === principal.accountId).length;
@@ -143,7 +143,7 @@ export class SessionManager {
     await this.checkLimits(principal.accountId);
     await this.checkCredit(principal.accountId);
     if (this.options.requireRojo !== false && !isRojoProject(await bridge.call("read_file", { path: "default.project.json" }, 30_000, `rojo-${randomUUID()}`))) {
-      throw new SessionError("not_roblox_project", "DevLoop only works in a Rojo project (default.project.json)");
+      throw new SessionError("not_roblox_project", "PilotBlox only works in a Rojo project (default.project.json)");
     }
 
     const id = await this.sessions.create(principal.accountId, principal.deviceId, task, projectId);
@@ -191,8 +191,8 @@ export class SessionManager {
         onApprovalWait: async (tool) => {
           await this.options.notifier?.notify(accountId, {
             kind: "approval",
-            title: "DevLoop is waiting for your approval",
-            body: `The agent wants to ${tool === "publish_place" ? "publish the game" : "create developer products"}. Open DevLoop on your computer to approve or decline; without an answer in 15 minutes it is declined.`,
+            title: "PilotBlox is waiting for your approval",
+            body: `The agent wants to ${tool === "publish_place" ? "publish the game" : "create developer products"}. Open PilotBlox on your computer to approve or decline; without an answer in 15 minutes it is declined.`,
             params: { action: tool === "publish_place" ? "publish" : "products" },
           });
         },
@@ -244,9 +244,9 @@ export class SessionManager {
 
   private async checkStanding(accountId: string) {
     const [row] = await this.options.db.query<{ n: number }>("SELECT count(*)::int AS n FROM guard_events WHERE account_id = $1 AND kind <> 'off_topic' AND created_at > now() - interval '30 days'", [accountId]);
-    if ((row?.n ?? 0) >= REVIEW_AFTER) throw new SessionError("account_review", "this account is under review; contact DevLoop support");
+    if ((row?.n ?? 0) >= REVIEW_AFTER) throw new SessionError("account_review", "this account is under review; contact PilotBlox support");
     const [account] = await this.options.db.query<{ billing_blocked_at: Date | null }>("SELECT billing_blocked_at FROM accounts WHERE id = $1", [accountId]);
-    if (account?.billing_blocked_at) throw new SessionError("billing_blocked", "this account is blocked after a payment dispute; contact DevLoop support");
+    if (account?.billing_blocked_at) throw new SessionError("billing_blocked", "this account is blocked after a payment dispute; contact PilotBlox support");
   }
 
   private async commit(id: string, bridge: Pick<ToolBridge, "call">, summary: string) {
@@ -298,7 +298,7 @@ export class SessionManager {
     if (await guard.check("idea", stringsOf({ idea: scored.idea, reasons: scored.criteria.map((c) => c.reason) }))) {
       // Kept only for the spend total; never listed.
       await store.withhold(principal.accountId, scored.costUsd, allowance);
-      throw new SessionError("blocked", "this idea was withheld because it repeated DevLoop's private instructions");
+      throw new SessionError("blocked", "this idea was withheld because it repeated PilotBlox's private instructions");
     }
     const id = await store.save(principal.accountId, scored, allowance);
     const { costUsd: _cost, model: _model, tokens: _tokens, ...shown } = scored;

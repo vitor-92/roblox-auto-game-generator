@@ -30,7 +30,7 @@ export function Home() {
             </a>
           </div>
         </div>
-        <img src={logo} alt="DevLoop" className="mx-auto w-64 rounded-[2.5rem] bg-white p-6 shadow-xl ring-1 ring-zinc-200 sm:w-80 dark:ring-0" />
+        <img src={logo} alt="PilotBlox" className="mx-auto w-64 rounded-[2.5rem] bg-white p-6 shadow-xl ring-1 ring-zinc-200 sm:w-80 dark:ring-0" />
       </section>
 
       <section className="border-y border-zinc-200 bg-white py-16 dark:border-zinc-800 dark:bg-zinc-900/40">

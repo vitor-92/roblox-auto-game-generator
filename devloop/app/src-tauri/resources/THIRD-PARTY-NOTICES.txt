@@ -1,10 +1,10 @@
-DevLoop: third-party software notices
+PilotBlox: third-party software notices
 ======================================
 
-DevLoop includes the open source software listed below (Rust crates for x86_64-pc-windows-msvc, and the interface's npm packages).
+PilotBlox includes the open source software listed below (Rust crates for x86_64-pc-windows-msvc, and the interface's npm packages).
 Each is used under its own license; the license texts follow, each printed once with the packages that use it.
 
-MPL-2.0 tools inside DevLoop's toolchain
+MPL-2.0 tools inside PilotBlox's toolchain
 ----------------------------------------
 The following are distributed under the Mozilla Public License 2.0, unmodified. Their source code is available at:
   rojo 7.7.1: https://crates.io/crates/rojo/7.7.1 (repository https://github.com/rojo-rbx/rojo)
@@ -12,7 +12,7 @@ The following are distributed under the Mozilla Public License 2.0, unmodified. 
   stylua 2.6.0: https://crates.io/crates/stylua/2.6.0 (repository https://github.com/johnnymorganz/stylua)
   selene-lib 0.31.0: https://crates.io/crates/selene-lib/0.31.0 (repository https://github.com/Kampfkarren/selene)
 
-Modified by DevLoop (MPL-2.0, changed files shipped as source in DevLoop's vendor/ folder; see vendor/README.md):
+Modified by PilotBlox (MPL-2.0, changed files shipped as source in PilotBlox's vendor/ folder; see vendor/README.md):
 Lune's file and process libraries are confined to the project folder and cannot start programs; the network library is not included.
   lune-std 0.4.1 (original: https://crates.io/crates/lune-std/0.4.1)
   lune-std-process 0.4.0 (original: https://crates.io/crates/lune-std-process/0.4.0)

@@ -96,7 +96,7 @@ pub fn call_tool<R: BufRead, W: Write>(
         json!({
             "protocolVersion": "2025-06-18",
             "capabilities": {},
-            "clientInfo": { "name": "devloop", "version": env!("CARGO_PKG_VERSION") }
+            "clientInfo": { "name": "pilotblox", "version": env!("CARGO_PKG_VERSION") }
         }),
     );
     writeln!(writer, "{init}").map_err(io)?;
@@ -212,7 +212,7 @@ fn chosen_or_error(place_id: Option<u64>) -> Result<String, StudioError> {
     studios(place_id)?.1.ok_or_else(|| {
         StudioError::new(
             "studio_not_open",
-            "open this game in Roblox Studio (with the DevLoop project synced) first",
+            "open this game in Roblox Studio (with the PilotBlox project synced) first",
         )
     })
 }
@@ -345,7 +345,7 @@ mod tests {
     }
 
     /// Against Roblox's real `StudioMCP.exe` (Windows with Studio installed):
-    /// `cargo test -p devloop-app studio_live -- --ignored`.
+    /// `cargo test -p pilotblox-app studio_live -- --ignored`.
     #[test]
     #[ignore = "needs Roblox Studio installed"]
     fn studio_live_lists_open_windows() {

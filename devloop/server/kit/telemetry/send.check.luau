@@ -1,6 +1,6 @@
 --!strict
 -- lune run kit/telemetry/send.check <ingest-url> <token>
--- Sends one batch built by the kit's own Core to a DevLoop server, the way a
+-- Sends one batch built by the kit's own Core to a PilotBlox server, the way a
 -- game server does (same JSON body and header). Used to check a live server.
 local net = require("@lune/net")
 local process = require("@lune/process")

@@ -78,7 +78,7 @@ export class Entitlements {
     const machine = device?.machine_hash ?? null;
     if (plan !== "free") return { free: false, machine };
     // Free ideas are counted per computer; a session without one (the website) gets none.
-    if (!machine) throw new PlanError("idea_limit", "ideas", "creator", "free ideas come with the DevLoop app on your computer");
+    if (!machine) throw new PlanError("idea_limit", "ideas", "creator", "free ideas come with the PilotBlox app on your computer");
     const [mine] = await this.db.query<{ n: number }>("SELECT count(*)::int AS n FROM ideas WHERE account_id = $1", [accountId]);
     if ((mine?.n ?? 0) >= FREE_IDEAS) throw new PlanError("idea_limit", "ideas", "creator", `the free plan has ${FREE_IDEAS} ideas; subscribe for more`);
     if (machine) {

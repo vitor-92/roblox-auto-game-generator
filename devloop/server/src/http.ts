@@ -234,16 +234,16 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
 
     const principal = await auth.authenticate(req.headers.authorization);
     // The website's sessions manage the account; the agent and its tools belong to the app (F5.11).
-    if (principal.kind === "web" && WEB_FORBIDDEN.has(route)) throw new HttpError(403, "app_only", "use the DevLoop app for this");
+    if (principal.kind === "web" && WEB_FORBIDDEN.has(route)) throw new HttpError(403, "app_only", "use the PilotBlox app for this");
     if (route === "GET /me") return send(res, 200, { ...(await auth.me(principal)), admin: admin ? await admin.isAdmin(principal.accountId) : false });
     // The operator's page (F6.1): totals only, for the e-mails in DEVLOOP_ADMIN_EMAILS.
     if (route === "GET /admin/overview") {
-      if (!admin) throw new AdminError("this page is for DevLoop's operators");
+      if (!admin) throw new AdminError("this page is for PilotBlox's operators");
       await admin.require(principal.accountId);
       const days = Number(url.searchParams.get("days") ?? 14);
       return send(res, 200, await admin.overview(Number.isInteger(days) && days >= 1 && days <= 90 ? days : 14));
     }
-    // LGPD: everything DevLoop keeps about the account, and deleting it all.
+    // LGPD: everything PilotBlox keeps about the account, and deleting it all.
     if (route === "GET /account/export") {
       if (!db) throw new HttpError(503, "not_configured", "the database is not configured");
       return send(res, 200, await exportAccount(db, principal.accountId));
@@ -327,10 +327,10 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
       }
       const install = /^\/telemetry\/([0-9a-f-]{36})\/install$/.exec(url.pathname);
       if (install && req.method === "POST") {
-        if (principal.kind === "web") throw new HttpError(403, "app_only", "use the DevLoop app for this");
+        if (principal.kind === "web") throw new HttpError(403, "app_only", "use the PilotBlox app for this");
         await entitlements?.require(principal.accountId, "telemetry");
         const bridge = bridges?.device(principal.deviceId)?.bridge;
-        if (!bridge) throw new HttpError(409, "app_not_connected", "this computer is not connected to DevLoop");
+        if (!bridge) throw new HttpError(409, "app_not_connected", "this computer is not connected to PilotBlox");
         const game = (await telemetry.list(principal)).find((g) => g.id === install[1] && !g.revoked);
         if (!game) throw new HttpError(404, "not_found", "no such telemetry token");
         const forwarded = String(req.headers["x-forwarded-proto"] ?? "").split(",")[0] || "http";

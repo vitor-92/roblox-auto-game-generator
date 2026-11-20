@@ -9,7 +9,7 @@ type LanguageValue = {
 };
 
 const LanguageContext = createContext<LanguageValue | null>(null);
-const KEY = "devloop.language";
+const KEY = "pilotblox.language";
 
 function initial(): Language {
   try {

@@ -1,4 +1,4 @@
-// The game-side kits DevLoop installs into a creator's game (F3.2). They are
+// The game-side kits PilotBlox installs into a creator's game (F3.2). They are
 // the creator's code once installed, so unlike skills they are not secret.
 // Installing writes each file through the app's bridge into the open game and
 // commits them as one change the creator can undo.
@@ -9,7 +9,7 @@ import type { ToolBridge } from "./bridge.js";
 const KIT = resolve(import.meta.dirname, "../kit/telemetry");
 
 /** Where the files go in a Rojo project (`src/server` maps to ServerScriptService). */
-export const TELEMETRY_FOLDER = "src/server/DevLoop";
+export const TELEMETRY_FOLDER = "src/server/PilotBlox";
 const FILES = ["Core.luau", "Telemetry.luau", "Start.server.luau"];
 
 /** The telemetry kit's files, with the server's ingest address filled in. */
@@ -33,7 +33,7 @@ export async function installTelemetry(bridge: Pick<ToolBridge, "call">, project
     const written = await bridge.call("write_file", file, 30_000, `${tag}-w${i}`);
     if (!written.ok) return { ok: false, code: written.error.code, message: written.error.message };
   }
-  const committed = await bridge.call("git_commit", { message: "DevLoop: add telemetry (src/server/DevLoop)" }, 60_000, `${tag}-commit`);
+  const committed = await bridge.call("git_commit", { message: "PilotBlox: add telemetry (src/server/PilotBlox)" }, 60_000, `${tag}-commit`);
   const commit = committed.ok ? ((committed.output as { commit?: { short_id?: string } | null }).commit?.short_id ?? null) : null;
   return { ok: true, files: files.map((f) => f.path), commit };
 }

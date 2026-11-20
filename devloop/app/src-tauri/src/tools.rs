@@ -1,15 +1,15 @@
-//! The app's full tool list: the file tools of `devloop-core`, plus the ones
+//! The app's full tool list: the file tools of `pilotblox-core`, plus the ones
 //! that need the toolchain and git (`run_checks`, `git_status`, `git_commit`).
-//! Same envelope and error shape as `devloop_core::tools`. `git_commit` is
+//! Same envelope and error shape as `pilotblox_core::tools`. `git_commit` is
 //! sent by the server's session at the end of a cycle, never by the model.
 
 use std::path::Path;
 use std::time::Duration;
 
-use devloop_core::project::ProjectRoot;
-use devloop_projects::Repo;
-use devloop_toolchain::checks::{check_build, check_format, check_tests};
-use devloop_toolchain::lint::check_lint;
+use pilotblox_core::project::ProjectRoot;
+use pilotblox_projects::Repo;
+use pilotblox_toolchain::checks::{check_build, check_format, check_tests};
+use pilotblox_toolchain::lint::check_lint;
 use serde_json::{Value, json};
 
 fn error(id: &Value, code: &str, message: impl ToString) -> String {
@@ -24,7 +24,7 @@ fn ok(id: &Value, output: Value) -> String {
 /// Answers one request for the project at `root`.
 pub fn handle(root: &ProjectRoot, toolchain_exe: &Path, raw: &str) -> String {
     let Ok(request) = serde_json::from_str::<Value>(raw) else {
-        return devloop_core::tools::handle_message(root, raw);
+        return pilotblox_core::tools::handle_message(root, raw);
     };
     let id = request.get("id").cloned().unwrap_or(Value::Null);
     let input = request.get("input").cloned().unwrap_or(Value::Null);
@@ -35,7 +35,7 @@ pub fn handle(root: &ProjectRoot, toolchain_exe: &Path, raw: &str) -> String {
         Some(tool @ ("studio_state" | "studio_play" | "studio_output")) => {
             studio_tool(&id, root, tool, &input)
         }
-        _ => devloop_core::tools::handle_message(root, raw),
+        _ => pilotblox_core::tools::handle_message(root, raw),
     }
 }
 
@@ -57,13 +57,13 @@ fn run_checks(id: &Value, root: &ProjectRoot, toolchain_exe: &Path) -> String {
     ];
     let passed = steps
         .iter()
-        .all(|s| s.outcome != devloop_toolchain::checks::Outcome::Failed);
+        .all(|s| s.outcome != pilotblox_toolchain::checks::Outcome::Failed);
     ok(id, json!({ "passed": passed, "steps": steps }))
 }
 
-/// Roblox Studio (F5.8): the window of this game, picked by the place id in `devloop.json`.
+/// Roblox Studio (F5.8): the window of this game, picked by the place id in `pilotblox.json`.
 fn studio_tool(id: &Value, root: &ProjectRoot, tool: &str, input: &Value) -> String {
-    let place_id = devloop_projects::ProjectSettings::load(root.path())
+    let place_id = pilotblox_projects::ProjectSettings::load(root.path())
         .ok()
         .and_then(|s| s.place_id);
     let result = match tool {
@@ -127,7 +127,7 @@ mod tests {
 
     fn project() -> (tempfile::TempDir, ProjectRoot) {
         let parent = tempfile::TempDir::new().unwrap();
-        let made = devloop_projects::create_project(parent.path(), "Tools").unwrap();
+        let made = pilotblox_projects::create_project(parent.path(), "Tools").unwrap();
         let root = ProjectRoot::new(&made.path).unwrap();
         (parent, root)
     }

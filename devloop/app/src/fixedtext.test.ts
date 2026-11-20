@@ -11,7 +11,7 @@ import { isMessageKey, translate } from "./i18n";
 
 const READ_ATTRIBUTES = new Set(["placeholder", "title", "aria-label", "alt", "label"]);
 /** Names and symbols that are the same in every language. */
-const ALLOWED = new Set(["DevLoop", "US$", "Rojo", "Roblox", "Open Cloud"]);
+const ALLOWED = new Set(["PilotBlox", "US$", "Rojo", "Roblox", "Open Cloud"]);
 
 export function fixedTexts(path: string): string[] {
   const source = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
@@ -51,7 +51,7 @@ describe("fixed text (F5.10)", () => {
   });
 
   it("every summary code the Rust core sends has its text here", () => {
-    const dir = join("..", "core", "devloop-toolchain", "src");
+    const dir = join("..", "core", "pilotblox-toolchain", "src");
     const codes = new Set(readdirSync(dir).flatMap((name) => [...readFileSync(join(dir, name), "utf8").matchAll(/said\(\s*"([a-z_]+)"/g)].map((m) => m[1])));
     expect(codes.size).toBeGreaterThan(10);
     for (const code of codes) expect(isMessageKey(`check.summary.${code}`), code).toBe(true);

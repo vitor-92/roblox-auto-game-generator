@@ -98,7 +98,7 @@ export class TopUps {
 
   /** Throws unless the account may buy `amountUsd` of credit now. */
   private async allow(accountId: string, amountUsd: number) {
-    if (await this.blocked(accountId)) throw new TopUpError(403, "billing_blocked", "this account is blocked after a payment dispute; contact DevLoop support");
+    if (await this.blocked(accountId)) throw new TopUpError(403, "billing_blocked", "this account is blocked after a payment dispute; contact PilotBlox support");
     const plan = await this.options.entitlements?.plan(accountId);
     if (plan === "free") throw new PlanError("plan_required", "agent", "creator", "credits need a paid plan");
     if (!(TOPUP_AMOUNTS_USD as readonly number[]).includes(amountUsd)) throw new TopUpError(400, "invalid_amount", `top up one of ${TOPUP_AMOUNTS_USD.join(", ")} dollars`);

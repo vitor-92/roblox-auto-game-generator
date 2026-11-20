@@ -52,7 +52,7 @@ async function harness(model: CreateMessage, failures: number[] = [0]) {
         const steps = ["build", "format", "lint", "test"].map((kind, i) => ({ kind, outcome: i < failed ? "failed" : "passed" }));
         return { id: "x", ok: true, output: { passed: failed === 0, steps } };
       }
-      if (tool === "git_commit") return { id: "x", ok: true, output: { commit: { id: `c${++commits}`.padEnd(40, "0"), short_id: `c${commits}`, summary: "DevLoop: cycle" } } };
+      if (tool === "git_commit") return { id: "x", ok: true, output: { commit: { id: `c${++commits}`.padEnd(40, "0"), short_id: `c${commits}`, summary: "PilotBlox: cycle" } } };
       return { id: "x", ok: true, output: {} };
     },
   };

@@ -40,7 +40,7 @@ function Chart({ days, pick, label, format }: { days: DaySummary[]; pick: (d: Da
   );
 }
 
-/** A game's dashboard, from the telemetry on DevLoop's server (last 30 days). */
+/** A game's dashboard, from the telemetry on PilotBlox's server (last 30 days). */
 export function Dashboard({ path, name }: { path: string; name: string }) {
   const { t, language } = useLanguage();
   const errorText = useErrorText();

@@ -2,13 +2,13 @@
 
 export type Health = {
   status: "ok" | "degraded";
-  service: "devloop-server";
+  service: "pilotblox-server";
   version: string;
   database: "ok" | "down" | "not_configured";
 };
 
 export function health(version: string, database: Health["database"] = "not_configured"): Health {
-  return { status: database === "down" ? "degraded" : "ok", service: "devloop-server", version, database };
+  return { status: database === "down" ? "degraded" : "ok", service: "pilotblox-server", version, database };
 }
 
 /** HTTP status for a health body: 503 tells Railway the instance is not ready. */
