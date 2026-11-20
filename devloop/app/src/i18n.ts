@@ -397,6 +397,13 @@ const en = {
   "error.billing_blocked": "This account is blocked after a payment dispute. Contact DevLoop support.",
   "error.checkout_failed": "The payment page could not be opened. Try again in a moment.",
   "error.browser_failed": "The browser could not be opened: {message}",
+  "license.reader.title": "Reader mode",
+  "license.reader.signed_out": "Sign in on the Account page to use the agent, the dashboards and the Roblox actions.",
+  "license.reader.no_plan": "Your account has no active plan. Subscribe to use the agent, the dashboards and the Roblox actions.",
+  "license.reader.expired": "This computer has been offline for more than 7 days. Connect to the internet to renew the license.",
+  "license.reader.invalid": "The license on this computer could not be checked. Sign in again on the Account page.",
+  "license.reader.keeps": "Your games, files, history and git keep working as always; nothing is locked.",
+  "error.reader_mode": "This needs an active plan. The app is in reader mode.",
   "error.unknown": "Something went wrong: {message}",
 } as const;
 
@@ -794,6 +801,13 @@ const es: Dictionary = {
   "error.billing_blocked": "Esta cuenta está bloqueada por una disputa de pago. Contacta al soporte de DevLoop.",
   "error.checkout_failed": "No se pudo abrir la página de pago. Inténtalo de nuevo en un momento.",
   "error.browser_failed": "No se pudo abrir el navegador: {message}",
+  "license.reader.title": "Modo lector",
+  "license.reader.signed_out": "Inicia sesión en la página Cuenta para usar el agente, los paneles y las acciones de Roblox.",
+  "license.reader.no_plan": "Tu cuenta no tiene un plan activo. Suscríbete para usar el agente, los paneles y las acciones de Roblox.",
+  "license.reader.expired": "Esta computadora lleva más de 7 días sin internet. Conéctate para renovar la licencia.",
+  "license.reader.invalid": "No se pudo verificar la licencia en esta computadora. Vuelve a iniciar sesión en la página Cuenta.",
+  "license.reader.keeps": "Tus juegos, archivos, historial y git siguen funcionando como siempre; nada se bloquea.",
+  "error.reader_mode": "Esto necesita un plan activo. La app está en modo lector.",
   "error.unknown": "Algo salió mal: {message}",
 };
 
@@ -1188,6 +1202,13 @@ const pt: Dictionary = {
   "error.billing_blocked": "Esta conta está bloqueada por uma contestação de pagamento. Fale com o suporte do DevLoop.",
   "error.checkout_failed": "Não foi possível abrir a página de pagamento. Tente de novo daqui a pouco.",
   "error.browser_failed": "Não foi possível abrir o navegador: {message}",
+  "license.reader.title": "Modo leitor",
+  "license.reader.signed_out": "Entre na página Conta para usar o agente, os painéis e as ações do Roblox.",
+  "license.reader.no_plan": "Sua conta não tem plano ativo. Assine para usar o agente, os painéis e as ações do Roblox.",
+  "license.reader.expired": "Este computador está há mais de 7 dias sem internet. Conecte para renovar a licença.",
+  "license.reader.invalid": "Não foi possível conferir a licença neste computador. Entre de novo na página Conta.",
+  "license.reader.keeps": "Seus jogos, arquivos, histórico e git continuam funcionando como sempre; nada fica bloqueado.",
+  "error.reader_mode": "Isso precisa de um plano ativo. O app está em modo leitor.",
   "error.unknown": "Algo deu errado: {message}",
 };
 
@@ -1582,6 +1603,13 @@ const zh: Dictionary = {
   "error.billing_blocked": "此账户因付款争议已被冻结。请联系 DevLoop 支持。",
   "error.checkout_failed": "无法打开付款页面。请稍后再试。",
   "error.browser_failed": "无法打开浏览器：{message}",
+  "license.reader.title": "只读模式",
+  "license.reader.signed_out": "请在“账户”页面登录，以使用智能体、数据面板和 Roblox 操作。",
+  "license.reader.no_plan": "你的账户没有有效套餐。订阅后即可使用智能体、数据面板和 Roblox 操作。",
+  "license.reader.expired": "这台电脑已离线超过 7 天。请联网以续期许可证。",
+  "license.reader.invalid": "无法验证这台电脑上的许可证。请在“账户”页面重新登录。",
+  "license.reader.keeps": "你的游戏、文件、历史记录和 git 照常可用，不会被锁定。",
+  "error.reader_mode": "此操作需要有效套餐。应用处于只读模式。",
   "error.unknown": "出错了：{message}",
 };
 

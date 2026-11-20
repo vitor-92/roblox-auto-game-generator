@@ -1,6 +1,7 @@
 mod account;
 mod approvals;
 mod backend;
+mod license;
 mod supervisor;
 mod tools;
 
@@ -326,6 +327,11 @@ fn usage(app: App<'_>) -> Answer<serde_json::Value> {
 }
 
 #[tauri::command(async)]
+fn license_status(app: App<'_>) -> backend::LicenseStatus {
+    app.license_status(&UreqTransport::new())
+}
+
+#[tauri::command(async)]
 fn wallet(app: App<'_>) -> Answer<serde_json::Value> {
     app.wallet(&UreqTransport::new())
 }
@@ -485,6 +491,7 @@ pub fn run() {
             list_ideas,
             usage,
             wallet,
+            license_status,
             wallet_topup,
             set_auto_topup,
             set_limits,

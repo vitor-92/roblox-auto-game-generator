@@ -5,6 +5,8 @@ import { AgentCard } from "../components/AgentCard";
 import { SchedulesCard } from "../components/SchedulesCard";
 import { AutonomyCard } from "../components/AutonomyCard";
 import { TelemetryCard } from "../components/TelemetryCard";
+import { isReader, useLicense } from "../license";
+import { ReaderNotice } from "../components/ReaderNotice";
 import { core, type CommitDiff, type CommitSummary, type StepReport, type WorkingChange } from "../core";
 import { useErrorText, useLanguage } from "../language";
 import { Badge, Button, Card, CardBody, CardHeader, EmptyState, PageHeader, Skeleton, type Tone } from "../ui";
@@ -266,6 +268,8 @@ function RobloxCard({ path }: { path: string }) {
 export function Project({ path, name }: { path: string; name: string }) {
   const { t, language } = useLanguage();
   const errorText = useErrorText();
+  const license = useLicense();
+  const reader = isReader(license);
   const [history, setHistory] = useState<CommitSummary[] | null>(null);
   const [changes, setChanges] = useState<WorkingChange[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -325,14 +329,20 @@ export function Project({ path, name }: { path: string; name: string }) {
         description={<span className="font-mono text-xs">{path}</span>}
       />
       {error && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{error}</p>}
-      <AgentCard path={path} onFinished={() => void load()} />
-      <AutonomyCard path={path} onChanged={() => void load()} />
-      <SchedulesCard path={path} />
+      {reader ? (
+        <ReaderNotice reason={license?.reason ?? null} />
+      ) : (
+        <>
+          <AgentCard path={path} onFinished={() => void load()} />
+          <AutonomyCard path={path} onChanged={() => void load()} />
+          <SchedulesCard path={path} />
+        </>
+      )}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <Changes path={path} changes={changes} onSaved={() => void load()} />
         <Checks path={path} />
-        <RobloxCard path={path} />
-        <TelemetryCard path={path} onChanged={() => void load()} />
+        {!reader && <RobloxCard path={path} />}
+        {!reader && <TelemetryCard path={path} onChanged={() => void load()} />}
       </div>
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
         <Card className="xl:col-span-2">

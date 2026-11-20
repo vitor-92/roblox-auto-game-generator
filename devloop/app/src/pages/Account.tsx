@@ -6,6 +6,7 @@ import { Badge, Button, Card, CardBody, CardHeader, PageHeader, Skeleton } from 
 import { LimitsCard } from "../components/LimitsCard";
 import { DataCard } from "../components/DataCard";
 import { WalletCard } from "../components/WalletCard";
+import { refreshLicense } from "../license";
 
 function defaultDeviceName(): string {
   const platform = navigator.userAgent.includes("Windows") ? "Windows" : navigator.userAgent.includes("Linux") ? "Linux" : "PC";
@@ -22,6 +23,11 @@ export function Account() {
   const [deviceName, setDeviceName] = useState(defaultDeviceName);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Signing in or out changes the license (reader mode without a plan).
+  useEffect(() => {
+    if (status) void refreshLicense().catch(() => undefined);
+  }, [status?.signedIn]);
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);

@@ -82,6 +82,35 @@ fn open_in_browser(url: &str) -> Result<()> {
         .map_err(|e| CommandError::new("browser_failed", e.to_string()))
 }
 
+/// The status shown for a checked (or refused) license.
+fn license_view(
+    checked: std::result::Result<&crate::license::License, &str>,
+    offline: bool,
+) -> LicenseStatus {
+    match checked {
+        Ok(license) => LicenseStatus {
+            mode: if license.has("agent") {
+                "full"
+            } else {
+                "reader"
+            },
+            plan: Some(license.plan.clone()),
+            features: license.features.clone(),
+            expires_at: Some(license.exp),
+            reason: (!license.has("agent")).then(|| "no_plan".to_owned()),
+            offline,
+        },
+        Err(reason) => LicenseStatus {
+            mode: "reader",
+            plan: None,
+            features: Vec::new(),
+            expires_at: None,
+            reason: Some(reason.to_owned()),
+            offline,
+        },
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct CommandError {
     pub code: String,
@@ -190,6 +219,34 @@ pub struct Backend<S: SecretStore> {
     vault: Vault<S>,
     /// The `devloop-toolchain` binary that runs Luau tests.
     toolchain_exe: PathBuf,
+    /// The last license token from the server and the latest time seen (F4.6).
+    license_file: PathBuf,
+    /// The checked license, if any: without the agent the app is a reader.
+    license: std::sync::Mutex<Option<crate::license::License>>,
+    license_key: Vec<u8>,
+}
+
+/// What the app shows about its license.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LicenseStatus {
+    /// `full` with the agent; `reader` otherwise.
+    pub mode: &'static str,
+    pub plan: Option<String>,
+    pub features: Vec<String>,
+    pub expires_at: Option<u64>,
+    /// Why the app is a reader: `signed_out`, `no_plan`, `expired`, `invalid`.
+    pub reason: Option<String>,
+    /// The server could not be reached; the stored license was used.
+    pub offline: bool,
+}
+
+#[derive(Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StoredLicense {
+    token: String,
+    /// The latest clock time seen, so setting the clock back does not extend the license.
+    last_seen: u64,
 }
 
 fn now() -> i64 {
@@ -209,7 +266,92 @@ impl<S: SecretStore> Backend<S> {
             registry_file: data_dir.join("projects.json"),
             vault: Vault::new(store),
             toolchain_exe,
+            license_file: data_dir.join("license.json"),
+            license: std::sync::Mutex::new(None),
+            license_key: crate::license::public_key(),
         }
+    }
+
+    /// Asks the server for a fresh license (when signed in and online), then
+    /// checks the stored one. Without a valid license with the agent the app
+    /// is a reader.
+    pub fn license_status(&self, transport: &dyn Transport) -> LicenseStatus {
+        let device = self.account.device_id(&self.vault);
+        let mut stored: StoredLicense = std::fs::read_to_string(&self.license_file)
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
+        let mut offline = false;
+        if device.is_some() {
+            match self.account.authed(
+                transport,
+                &self.vault,
+                devloop_roblox::http::Method::Post,
+                "/license",
+                None,
+            ) {
+                Ok(answer) => {
+                    if let Some(token) = answer.get("token").and_then(|t| t.as_str()) {
+                        stored.token = token.to_owned();
+                    }
+                }
+                Err(error) => offline = error.code == "offline",
+            }
+        }
+        let clock = u64::try_from(now()).unwrap_or_default();
+        stored.last_seen = stored.last_seen.max(clock);
+        if let Ok(text) = serde_json::to_string(&stored) {
+            let _ = std::fs::write(&self.license_file, text);
+        }
+        let checked = match device.as_deref() {
+            None => Err("signed_out"),
+            Some(_) if stored.token.is_empty() => Err("invalid"),
+            Some(device) => crate::license::verify(
+                &stored.token,
+                &self.license_key,
+                device,
+                crate::account::machine_hash().as_deref(),
+                stored.last_seen,
+            )
+            .map_err(|e| {
+                if e == crate::license::LicenseError::Expired {
+                    "expired"
+                } else {
+                    "invalid"
+                }
+            }),
+        };
+        let status = license_view(checked.as_ref().map_err(|r| *r), offline);
+        if let Ok(mut slot) = self.license.lock() {
+            *slot = checked.ok();
+        }
+        status
+    }
+
+    /// Roblox actions need a license with the agent (the app is a reader otherwise).
+    fn require_full(&self) -> Result<()> {
+        let clock = u64::try_from(now()).unwrap_or_default();
+        let full = self
+            .license
+            .lock()
+            .map(|slot| {
+                slot.as_ref()
+                    .is_some_and(|l| l.has("agent") && clock < l.exp)
+            })
+            .unwrap_or(false);
+        if full {
+            Ok(())
+        } else {
+            Err(CommandError::new(
+                "reader_mode",
+                "this needs an active plan; the app is in reader mode",
+            ))
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_license(&self, license: Option<crate::license::License>) {
+        *self.license.lock().unwrap() = license;
     }
 
     fn registry(&self) -> Result<Registry> {
@@ -371,6 +513,7 @@ impl<S: SecretStore> Backend<S> {
         sleep: &dyn Fn(Duration),
     ) -> Result<Published> {
         let root = self.listed(path)?;
+        self.require_full()?;
         let settings = ProjectSettings::load(&root)?;
         let (Some(universe_id), Some(place_id)) = (settings.universe_id, settings.place_id) else {
             return Err(CommandError::new(
@@ -654,13 +797,19 @@ impl<S: SecretStore> Backend<S> {
         };
         match request.get("tool").and_then(serde_json::Value::as_str) {
             Some("publish_place") => {
-                reply(self.publish_with_approval(path, &input, transport, wait, sleep))
+                reply(self.require_full().and_then(|()| {
+                    self.publish_with_approval(path, &input, transport, wait, sleep)
+                }))
             }
             Some("create_products") => {
-                reply(self.products_with_approval(path, &input, transport, wait, sleep))
+                reply(self.require_full().and_then(|()| {
+                    self.products_with_approval(path, &input, transport, wait, sleep)
+                }))
             }
             Some("rollback_live") => {
-                reply(self.rollback_with_approval(path, &input, transport, wait, sleep))
+                reply(self.require_full().and_then(|()| {
+                    self.rollback_with_approval(path, &input, transport, wait, sleep)
+                }))
             }
             _ => crate::tools::handle(root, &self.toolchain_exe, raw),
         }
@@ -1388,12 +1537,82 @@ mod tests {
 
     use super::*;
 
+    fn license(features: &[&str], exp: u64) -> crate::license::License {
+        crate::license::License {
+            v: 1,
+            acc: "a".into(),
+            dev: "d".into(),
+            mach: None,
+            plan: "creator".into(),
+            features: features.iter().map(|f| (*f).to_owned()).collect(),
+            iat: 0,
+            exp,
+        }
+    }
+
+    /// A backend with a valid license that has the agent (most tests act as a subscriber).
     fn backend(dir: &TempDir) -> Backend<MemoryStore> {
-        Backend::new(
+        let app = Backend::new(
             &dir.path().join("data"),
             MemoryStore::default(),
             PathBuf::from("missing-toolchain"),
-        )
+        );
+        app.set_license(Some(license(&["agent", "telemetry"], u64::MAX)));
+        app
+    }
+
+    #[test]
+    fn reader_mode_blocks_roblox_actions_but_not_files_or_git() {
+        let dir = TempDir::new().unwrap();
+        let app = backend(&dir);
+        let project = app.create_project(dir.path(), "Reader Game").unwrap().path;
+        app.set_agent_project(&project).unwrap();
+        let net = OneAnswer(500, "{}", std::cell::RefCell::new(Vec::new()));
+        let blocked = |app: &Backend<MemoryStore>| {
+            let error = app
+                .publish(&project, false, None, &net, &|_| {})
+                .unwrap_err();
+            error.code
+        };
+        // No license, a license without the agent, an expired one: reader.
+        for (n, state) in [
+            None,
+            Some(license(&["telemetry"], u64::MAX)),
+            Some(license(&["agent"], 1)),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            app.set_license(state);
+            assert_eq!(blocked(&app), "reader_mode");
+            for tool in ["publish_place", "create_products", "rollback_live"] {
+                let call = serde_json::json!({ "id": format!("c{n}-{tool}"), "tool": tool, "input": { "live": false } })
+                    .to_string();
+                let reply = app.answer_tool_call_with(&call, &net, Duration::ZERO, &|_| {});
+                assert!(reply.contains("reader_mode"), "{reply}");
+            }
+            // Files and history still work in reader mode.
+            assert!(app.history(&project, 10).is_ok());
+            let list = serde_json::json!({ "id": format!("l{n}"), "tool": "list_dir", "input": { "path": "." } }).to_string();
+            assert!(
+                app.answer_tool_call_with(&list, &net, Duration::ZERO, &|_| {})
+                    .contains("\"ok\":true")
+            );
+        }
+        // With the agent, publish goes on to its own checks.
+        app.set_license(Some(license(&["agent"], u64::MAX)));
+        assert_eq!(blocked(&app), "no_ids");
+    }
+
+    #[test]
+    fn license_status_without_sign_in_is_reader() {
+        let dir = TempDir::new().unwrap();
+        let app = backend(&dir);
+        let status = app.license_status(&OneAnswer(500, "{}", std::cell::RefCell::new(Vec::new())));
+        assert_eq!(status.mode, "reader");
+        assert_eq!(status.reason.as_deref(), Some("signed_out"));
+        // The check replaced the test license: Roblox actions are blocked now.
+        assert_eq!(app.require_full().unwrap_err().code, "reader_mode");
     }
 
     #[test]

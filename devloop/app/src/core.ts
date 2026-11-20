@@ -143,6 +143,15 @@ export type WalletSummary = {
   entries: WalletEntry[];
   topUps: TopUps | null;
 };
+export type LicenseStatus = {
+  mode: "full" | "reader";
+  plan: string | null;
+  features: string[];
+  /** Unix seconds. */
+  expiresAt: number | null;
+  reason: "signed_out" | "no_plan" | "expired" | "invalid" | null;
+  offline: boolean;
+};
 export type AutoTopUp = { enabled: boolean; thresholdUsd: number; amountUsd: number };
 export type TopUps = {
   configured: boolean;
@@ -218,6 +227,7 @@ export const core = {
   listIdeas: () => invoke<{ ideas: ScoredIdea[] }>("list_ideas"),
   usage: () => invoke<UsageSummary>("usage"),
   wallet: () => invoke<WalletSummary>("wallet"),
+  licenseStatus: () => invoke<LicenseStatus>("license_status"),
   walletTopup: (amountUsd: number) => invoke<string>("wallet_topup", { amountUsd }),
   setAutoTopup: (settings: AutoTopUp) => invoke<AutoTopUp>("set_auto_topup", { settings }),
   setLimits: (limits: SpendLimits) => invoke<UsageSummary>("set_limits", { limits }),

@@ -202,6 +202,14 @@ impl Account {
         self.status(transport, vault)
     }
 
+    /// This computer's device id, from the vault (no network); `None` when signed out.
+    pub fn device_id<S: SecretStore>(&self, vault: &Vault<S>) -> Option<String> {
+        let stored = vault.read_secret(SESSION_ENTRY).ok()??;
+        serde_json::from_str::<StoredSession>(&stored)
+            .ok()
+            .map(|s| s.device_id)
+    }
+
     /// A valid access token, renewing it with the stored refresh token when
     /// needed. `None` when this computer is not signed in.
     pub fn access_token<S: SecretStore>(
@@ -375,7 +383,7 @@ fn parse_machine_guid(output: &str) -> Option<String> {
 
 /// A hash of the machine's id, so the server can tell computers apart (the
 /// free plan's ideas are counted per computer) without knowing the id.
-fn machine_hash() -> Option<String> {
+pub(crate) fn machine_hash() -> Option<String> {
     machine_id().map(|id| hash_machine(&id))
 }
 

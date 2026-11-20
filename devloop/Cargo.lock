@@ -1452,6 +1452,7 @@ dependencies = [
  "devloop-projects",
  "devloop-roblox",
  "devloop-toolchain",
+ "ring",
  "serde",
  "serde_json",
  "sha2 0.10.9",
