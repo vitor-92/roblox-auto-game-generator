@@ -428,6 +428,11 @@ const en = {
   "check.summary.lint_crashed": "selene stopped unexpectedly",
   "check.summary.lint_no_start": "selene could not start",
   "check.summary.lint_counts": "{files} files: {errors} errors, {warnings} warnings",
+  "update.available": "DevLoop {version} is available",
+  "update.install": "Install and restart",
+  "update.installing": "Installing…",
+  "update.confirm": "Install DevLoop {version} now? The app restarts; a run in progress stops and can be started again.",
+  "error.update_failed": "The update could not be installed: {message}",
   "error.unknown": "Something went wrong: {message}",
 } as const;
 
@@ -856,6 +861,11 @@ const es: Dictionary = {
   "check.summary.lint_crashed": "selene se detuvo de forma inesperada",
   "check.summary.lint_no_start": "selene no pudo empezar",
   "check.summary.lint_counts": "{files} archivos: {errors} errores, {warnings} avisos",
+  "update.available": "DevLoop {version} está disponible",
+  "update.install": "Instalar y reiniciar",
+  "update.installing": "Instalando…",
+  "update.confirm": "¿Instalar DevLoop {version} ahora? La app se reinicia; una ejecución en curso se detiene y se puede iniciar de nuevo.",
+  "error.update_failed": "No se pudo instalar la actualización: {message}",
   "error.unknown": "Algo salió mal: {message}",
 };
 
@@ -1281,6 +1291,11 @@ const pt: Dictionary = {
   "check.summary.lint_crashed": "o selene parou inesperadamente",
   "check.summary.lint_no_start": "o selene não conseguiu começar",
   "check.summary.lint_counts": "{files} arquivos: {errors} erros, {warnings} avisos",
+  "update.available": "O DevLoop {version} está disponível",
+  "update.install": "Instalar e reiniciar",
+  "update.installing": "Instalando…",
+  "update.confirm": "Instalar o DevLoop {version} agora? O app reinicia; uma execução em andamento para e pode ser iniciada de novo.",
+  "error.update_failed": "Não foi possível instalar a atualização: {message}",
   "error.unknown": "Algo deu errado: {message}",
 };
 
@@ -1706,6 +1721,11 @@ const zh: Dictionary = {
   "check.summary.lint_crashed": "selene 意外停止",
   "check.summary.lint_no_start": "selene 无法启动",
   "check.summary.lint_counts": "{files} 个文件：{errors} 个错误，{warnings} 个警告",
+  "update.available": "DevLoop {version} 已可更新",
+  "update.install": "安装并重启",
+  "update.installing": "正在安装…",
+  "update.confirm": "现在安装 DevLoop {version}？应用将重启；正在进行的运行会停止，可以重新开始。",
+  "error.update_failed": "无法安装更新：{message}",
   "error.unknown": "出错了：{message}",
 };
 

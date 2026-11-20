@@ -52,5 +52,16 @@
         ]
       }
     }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDFDRDBCNzJBNjA3QTgyMjgKUldRb2ducGdLcmZRSEtlR2xUZnd4T3NvejNjbWRyT1VGZXc4R2wxZzdzSW9OOXZ6dEFwcU10NnEK",
+      "endpoints": [
+        "https://server-production-be27fc0b.up.railway.app/updates/{{target}}/{{arch}}/{{current_version}}"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

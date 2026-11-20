@@ -24,6 +24,55 @@ use tauri::{AppHandle, Manager, State, WindowEvent};
 type App<'a> = State<'a, Backend<SystemStore>>;
 type Answer<T> = Result<T, CommandError>;
 
+/// A newer version on the update feed.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateInfo {
+    version: String,
+    notes: Option<String>,
+}
+
+fn update_error(error: tauri_plugin_updater::Error) -> CommandError {
+    CommandError::owned("update_failed".to_owned(), error.to_string())
+}
+
+/// Asks the update feed for a newer signed version (none in development builds).
+#[tauri::command]
+async fn check_update(handle: AppHandle) -> Answer<Option<UpdateInfo>> {
+    use tauri_plugin_updater::UpdaterExt;
+    let found = handle
+        .updater()
+        .map_err(update_error)?
+        .check()
+        .await
+        .map_err(update_error)?;
+    Ok(found.map(|update| UpdateInfo {
+        version: update.version,
+        notes: update.body,
+    }))
+}
+
+/// Downloads the newer version, checks its signature, installs it and restarts.
+/// The interface asks the creator first.
+#[tauri::command]
+async fn install_update(handle: AppHandle) -> Answer<()> {
+    use tauri_plugin_updater::UpdaterExt;
+    let update = handle
+        .updater()
+        .map_err(update_error)?
+        .check()
+        .await
+        .map_err(update_error)?
+        .ok_or_else(|| {
+            CommandError::owned("no_update".to_owned(), "already up to date".to_owned())
+        })?;
+    update
+        .download_and_install(|_, _| {}, || {})
+        .await
+        .map_err(update_error)?;
+    handle.restart()
+}
+
 /// Name and version of the Rust core, for the app's About line.
 #[tauri::command]
 fn core_info() -> CoreInfo {
@@ -419,6 +468,8 @@ pub fn run() {
     tauri::Builder::default()
         // Folder picker only: the capability allows "dialog:allow-open" and nothing else.
         .plugin(tauri_plugin_dialog::init())
+        // Updates (F5.4): signed packages from our feed, checked with the key in tauri.conf.json.
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             app.manage(Backend::new(&data_dir, SystemStore::new(), toolchain_exe()));
@@ -499,6 +550,8 @@ pub fn run() {
             usage,
             wallet,
             license_status,
+            check_update,
+            install_update,
             wallet_topup,
             set_auto_topup,
             set_limits,

@@ -14,6 +14,24 @@ $ErrorActionPreference = "Continue"
 Set-Location (Split-Path -Parent $PSScriptRoot)
 $triple = ((rustc -vV) | Select-String "^host: (.+)$").Matches[0].Groups[1].Value
 
+# The Roblox API the linter knows: regenerated for each release when the selene CLI is installed (F5.4).
+if (Get-Command selene -ErrorAction SilentlyContinue) {
+  $std = Join-Path ([IO.Path]::GetTempPath()) "devloop-roblox-std"
+  New-Item -ItemType Directory -Force $std | Out-Null
+  Push-Location $std
+  selene generate-roblox-std
+  Pop-Location
+  if ($LASTEXITCODE -eq 0 -and (Test-Path "$std/roblox.yml")) { Copy-Item "$std/roblox.yml" core/devloop-toolchain/roblox-std.yml -Force } else { Write-Warning "roblox-std.yml not refreshed" }
+}
+
+# Update packages are signed with our updater key (kept outside the repository).
+$key = Join-Path $HOME ".devloop/updater.key"
+if (-not $env:TAURI_SIGNING_PRIVATE_KEY -and (Test-Path $key)) {
+  $env:TAURI_SIGNING_PRIVATE_KEY = (Get-Content $key -Raw).Trim()
+  $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = ""
+}
+if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw "the updater key is missing: put it in $key or in TAURI_SIGNING_PRIVATE_KEY" }
+
 node tools/notices.mjs $triple
 if ($LASTEXITCODE -ne 0) { throw "notices failed" }
 
@@ -32,6 +50,6 @@ try {
   Pop-Location
 }
 
-Get-ChildItem target/release/bundle/nsis/*.exe, target/release/bundle/msi/*.msi | ForEach-Object {
+Get-ChildItem target/release/bundle/nsis/*.exe, target/release/bundle/msi/*.msi, target/release/bundle/nsis/*.sig | ForEach-Object {
   "{0}  {1}  {2:N1} MB" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.FullName, ($_.Length / 1MB)
 }

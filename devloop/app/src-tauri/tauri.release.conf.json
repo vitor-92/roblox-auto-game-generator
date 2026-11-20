@@ -6,6 +6,7 @@
     ],
     "resources": {
       "resources/THIRD-PARTY-NOTICES.txt": "THIRD-PARTY-NOTICES.txt"
-    }
+    },
+    "createUpdaterArtifacts": true
   }
 }

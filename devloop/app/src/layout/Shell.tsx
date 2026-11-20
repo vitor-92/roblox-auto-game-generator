@@ -1,11 +1,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import clsx from "clsx";
-import { Bell, FolderGit2, Gamepad2, KeyRound, Lightbulb, Menu, Moon, Sun, UserRound, X, type LucideIcon } from "lucide-react";
+import { Bell, Download, FolderGit2, Gamepad2, KeyRound, Lightbulb, Menu, Moon, Sun, UserRound, X, type LucideIcon } from "lucide-react";
 import logo from "../assets/logo.png";
 import { useEffect, useState, type ReactNode } from "react";
 import { core, type BridgeState, type ProjectRow } from "../core";
 import { LANGUAGE_NAMES, LANGUAGES, type Language } from "../i18n";
-import { useLanguage } from "../language";
+import { useErrorText, useLanguage } from "../language";
 import { ApprovalDialog } from "./ApprovalDialog";
 import { projectHref } from "../pages/Projects";
 import { Button, Dot } from "../ui";
@@ -97,12 +97,39 @@ function NavItem({ href, icon: Icon, label, active, onClick, trailing }: { href:
   );
 }
 
+/** A newer signed version on the update feed: checked at start and every 12 hours (F5.4). */
+function useUpdate(): { version: string } | null {
+  const [update, setUpdate] = useState<{ version: string } | null>(null);
+  useEffect(() => {
+    const check = () => core.checkUpdate().then(setUpdate, () => undefined);
+    check();
+    const timer = setInterval(check, 12 * 60 * 60 * 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return update;
+}
+
 export function Shell({ route, projects, children }: { route: Route; projects: ProjectRow[] | null; children: ReactNode }) {
   const { t, language, setLanguage } = useLanguage();
+  const errorText = useErrorText();
   const [theme, toggleTheme] = useTheme();
   const coreVersion = useCoreVersion();
   const bridge = useBridgeState();
   const unread = useUnread(bridge !== null && bridge.state !== "signed_out", route);
+  const update = useUpdate();
+  const [installing, setInstalling] = useState(false);
+  const [updateError, setUpdateError] = useState<string | null>(null);
+  const install = async () => {
+    if (!update || !window.confirm(t("update.confirm", { version: update.version }))) return;
+    setInstalling(true);
+    setUpdateError(null);
+    try {
+      await core.installUpdate();
+    } catch (reason) {
+      setUpdateError(errorText(reason));
+      setInstalling(false);
+    }
+  };
 
   // The tray menu speaks the interface's language.
   useEffect(() => {
@@ -159,6 +186,15 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
             <Dot tone={bridge.state === "connected" ? "green" : bridge.state === "signed_out" ? "neutral" : "amber"} />
             {bridge.state === "retrying" ? t("bridge.retrying", { seconds: bridge.wait_seconds }) : t(`bridge.${bridge.state}`)}
           </a>
+        )}
+        {update && (
+          <div className="mx-1 space-y-1.5 rounded-lg bg-brand-yellow/15 p-2.5 text-sm ring-1 ring-brand-yellow/50">
+            <p className="font-medium text-zinc-900 dark:text-zinc-100">{t("update.available", { version: update.version })}</p>
+            {updateError && <p className="text-xs text-red-600 dark:text-red-400">{updateError}</p>}
+            <Button size="sm" variant="primary" icon={Download} disabled={installing} onClick={() => void install()}>
+              {installing ? t("update.installing") : t("update.install")}
+            </Button>
+          </div>
         )}
         <label className="flex items-center justify-between gap-2 px-2.5 text-sm text-zinc-600 dark:text-zinc-400">
           {t("app.language")}
