@@ -50,9 +50,9 @@ O cliente escolhe o modo por jogo e pode trocar a qualquer momento:
 
 | Modo | Como funciona | Quem gasta tokens |
 |---|---|---|
-| Sob demanda | O cliente vê a próxima tarefa sugerida (ou escreve um pedido) e clica em rodar; o agente do servidor executa e ele acompanha ao vivo. | Créditos do plano |
-| Agendado | O cliente monta a agenda (por exemplo, um ciclo por noite, análise de dados toda segunda); o agente roda sozinho nesses horários e para nos pontos que pedem aprovação. | Créditos do plano |
-| Autônomo | O agente escolhe e roda os ciclos em sequência (corrigir, medir, evoluir), dentro dos limites que o cliente definiu. | Créditos do plano |
+| Sob demanda | O cliente vê a próxima tarefa sugerida (ou escreve um pedido) e clica em rodar; o agente do servidor executa e ele acompanha ao vivo. | Carteira de créditos |
+| Agendado | O cliente monta a agenda (por exemplo, um ciclo por noite, análise de dados toda segunda); o agente roda sozinho nesses horários e para nos pontos que pedem aprovação. | Carteira de créditos |
+| Autônomo | O agente escolhe e roda os ciclos em sequência (corrigir, medir, evoluir), dentro dos limites que o cliente definiu. | Carteira de créditos |
 
 Limites do modo autônomo e do agendado, definidos pelo cliente e conferidos pelo servidor: teto de créditos por dia e por mês; publicar ao vivo sozinho ou só versão salva; teto de gasto em anúncios (padrão zero); número máximo de ciclos seguidos sem um humano olhar; parar se build, testes ou métricas piorarem. Tudo o que foi feito sozinho aparece num resumo diário, com "desfazer" por ciclo (git). Padrão de fábrica: nada que gaste dinheiro ou vá ao vivo sem aprovação.
 
@@ -97,7 +97,7 @@ Camadas no servidor: autenticação por conta; limite de aparelhos por conta (3)
 
 - **Pagamento:** Stripe (cartão, renovação automática, portal do cliente) e um provedor com Pix para o Brasil. O servidor recebe os webhooks e mantém o estado: `trial`, `active`, `past_due` (carência de 3 dias), `canceled`.
 - **Controle:** toda sessão do agente confere o estado no servidor. Métricas e painéis vêm do servidor e param ao cancelar. O git e os arquivos do projeto nunca são bloqueados (o jogo é do cliente); sem assinatura o app vira leitor do projeto: histórico e arquivos, sem agente, sem painéis e sem ações do Roblox.
-- **Tokens do Claude:** nós pagamos e o plano traz créditos por mês; créditos extras vendidos à parte. Cada execução mostra a estimativa antes e o gasto depois. Preço dos planos só depois de medir o custo real de um ciclo (fase 1).
+- **Tokens do Claude:** carteira de créditos pré-paga, separada da assinatura (detalhes na seção 12, "Preço"). Cada execução mostra a estimativa antes e o gasto depois.
 - **Planos (rascunho):** Solo (1 jogo ativo, poucos créditos), Estúdio (5 jogos, mais créditos, 3 aparelhos), Equipe (ilimitado, cobrança por assento).
 - **iOS:** a Apple exige compra dentro do app para assinatura vendida no app. O app iOS não vende nada: só faz login numa conta já paga no site. Confirmar as regras da App Store antes de construir.
 
@@ -136,7 +136,7 @@ Total até o beta: cerca de 35 a 50 ciclos. Antes de tudo isso, o portfólio pr�
 ## 9. Riscos
 
 - **Qualidade do jogo gerado** varia; vender como cabine de produção e operação, não como "jogo pronto sozinho".
-- **Custo de tokens** maior que o preço do plano: medir na fase 1, limitar por créditos.
+- **Custo de tokens:** resolvido pela carteira pré-paga; resta o risco de o cliente achar a IA cara, então medir o custo de um ciclo na fase 1 e mostrar o custo sempre.
 - **Roblox muda** APIs e lança IA própria no Studio; o diferencial é escolher ideia, lançar, medir e decidir.
 - **Tauri no iOS** é mais novo que no desktop; por isso o iOS é a última fase e só companheiro.
 - **Embutir rojo/lune como biblioteca** pode não ser viável; o plano B (binários junto) já funciona.
@@ -189,18 +189,26 @@ Por ordem de valor sobre esforço:
 12. **Nome e preço:** em aberto; proposta abaixo.
 13. **Onde o agente roda:** só no nosso servidor, com tokens nossos repassados em créditos. Recusadas: acionar o Claude Code da máquina do cliente, usar a chave de API do cliente e o modo manual, porque nada nosso (skills, prompts, critérios) pode ser exposto.
 
-### Preço (proposta, a confirmar com o custo medido na fase 1)
+### Preço (decisão do usuário, 2026-11-19: assinatura separada dos créditos de IA)
 
-Todo plano pago gasta tokens nossos, então todo plano tem créditos mensais e o preço sobe com eles:
+A assinatura libera funcionalidades; a IA é paga à parte, por uso, numa carteira de créditos que o cliente recarrega quanto quiser.
 
-| Plano | Preço por mês | O que inclui |
+| Plano | Preço por mês | Funcionalidades |
 |---|---|---|
-| Free | 0 | 2 ideias com nota |
-| Creator | US$ 29 | Agente sob demanda com créditos mensais pequenos, ideias, painéis e métricas, kit de lançamento, anúncios, 1 jogo |
-| Pro | US$ 79 | Tudo do Creator, modos agendado e autônomo, créditos mensais maiores, 3 jogos, comparativos entre jogos |
-| Studio | US$ 199 | 10 jogos, mais créditos, assentos de equipe; executor na nuvem quando existir |
+| Free | 0 | 2 ideias com nota (custo de tokens nosso, como marketing) |
+| Creator | US$ 29 | Agente sob demanda, ideias, painéis e métricas, kit de lançamento, anúncios, 1 jogo |
+| Pro | US$ 79 | Tudo do Creator, modos agendado e autônomo, 3 jogos, comparativos entre jogos |
+| Studio | US$ 199 | 10 jogos, assentos de equipe; executor na nuvem quando existir |
 
-Créditos extras vendidos em pacotes. Regra: o custo de tokens de um plano não passa de 40% do preço; os créditos de cada plano saem dessa conta depois de medir o custo de um ciclo. Desconto anual de dois meses. Preço único em dólar no início.
+**Carteira de créditos de IA:**
+- Recarga avulsa pelo Stripe (por exemplo US$ 10, 25, 50, 100) e recarga automática opcional quando o saldo baixa de um valor.
+- Cada execução desconta o custo real dos tokens mais uma margem (proposta: 30%, para cobrir cobrança, impostos e variação de preço da Anthropic). O app mostra a estimativa antes e o gasto depois, em dólar.
+- Sem saldo, o agente não inicia; um ciclo em andamento termina a etapa atual e para limpo.
+- Tetos por dia e por mês definidos pelo cliente continuam valendo, principalmente no modo autônomo.
+- Um crédito de boas-vindas pequeno na primeira assinatura, para o cliente ver o agente trabalhar antes de recarregar.
+- Saldo não é reembolsável e vale 12 meses; cancelar a assinatura congela o saldo (volta se reassinar dentro do prazo). Conferir as regras de saldo pré-pago antes de vender.
+
+Efeito: o risco de o custo de tokens passar do preço do plano deixa de existir; a assinatura vira receita de funcionalidade e os créditos, receita com margem fixa. Desconto anual de dois meses na assinatura. Preço único em dólar no início.
 
 Observação sobre o mandarim: o Roblox não opera na China continental desde 2021; o público que fala mandarim está em Taiwan, Singapura, Malásia e comunidades no exterior. Vale como quarta língua, não como mercado principal.
 
