@@ -1,12 +1,11 @@
-import { Gamepad2, LayoutDashboard } from "lucide-react";
+import { ArrowLeft, ArrowRight, Gamepad2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { JourneyStepper } from "../components/JourneyStepper";
 import { ReaderNotice } from "../components/ReaderNotice";
 import { core, type CommitSummary, type WorkingChange } from "../core";
 import { useJourney } from "../journey";
 import { useErrorText, useLanguage } from "../language";
 import { isReader, useLicense } from "../license";
-import { projectHref, type Stage } from "../routes";
+import { JOURNEY, projectHref, stepHref, type Stage } from "../routes";
 import { Badge, LinkButton } from "../ui";
 import { Launch } from "./Launch";
 import { BuildStage } from "./project/BuildStage";
@@ -52,6 +51,10 @@ export function Project({ path, name, stage }: { path: string; name: string; sta
   }, [path]);
 
   const locked = reader && FULL_ONLY.includes(stage);
+  // The steps before and after this one, for the links at the end of the screen.
+  const at = stage === "overview" ? -1 : JOURNEY.indexOf(stage);
+  const before = at > 0 ? JOURNEY[at - 1] : null;
+  const after = at >= 0 && at < JOURNEY.length - 1 ? JOURNEY[at + 1] : null;
 
   return (
     <div className="space-y-6">
@@ -68,19 +71,13 @@ export function Project({ path, name, stage }: { path: string; name: string; sta
             {path}
           </p>
         </div>
-        {stage !== "overview" && (
-          <LinkButton href={projectHref(path)} icon={LayoutDashboard}>
-            {t("overview.title")}
-          </LinkButton>
-        )}
       </div>
 
-      <JourneyStepper path={path} stage={stage} journey={journey} />
-
       {stage !== "overview" && (
-        <div>
-          <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">{t(`journey.${stage}.title`)}</h2>
-          <p className="mt-0.5 max-w-3xl text-sm text-zinc-500 dark:text-zinc-400">{t(`journey.${stage}.what`)}</p>
+        <div className="border-t border-zinc-200 pt-5 dark:border-zinc-800">
+          <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">{t("journey.stepOf", { n: JOURNEY.indexOf(stage) + 1, total: JOURNEY.length })}</p>
+          <h2 className="mt-1 text-xl font-semibold text-zinc-900 dark:text-zinc-50">{t(`journey.${stage}.title`)}</h2>
+          <p className="mt-1 max-w-3xl text-sm text-zinc-500 dark:text-zinc-400">{t(`journey.${stage}.what`)}</p>
         </div>
       )}
 
@@ -93,6 +90,23 @@ export function Project({ path, name, stage }: { path: string; name: string; sta
       {!locked && stage === "launch" && <Launch path={path} />}
       {!locked && stage === "metrics" && <MetricsStage path={path} facts={facts} onChanged={() => void load()} />}
       {!locked && stage === "grow" && <GrowStage path={path} onChanged={() => void load()} />}
+
+      {stage !== "overview" && (
+        <div className="flex items-center justify-between gap-3 border-t border-zinc-200 pt-5 dark:border-zinc-800">
+          {before ? (
+            <LinkButton href={before === "idea" ? projectHref(path) : projectHref(path, before)} variant="ghost" icon={ArrowLeft}>
+              {before === "idea" ? t("overview.title") : t(`journey.${before}.title`)}
+            </LinkButton>
+          ) : (
+            <span />
+          )}
+          {after && (
+            <LinkButton href={stepHref(path, after)} trailing={ArrowRight}>
+              {t("journey.then", { step: t(`journey.${after}.title`) })}
+            </LinkButton>
+          )}
+        </div>
+      )}
     </div>
   );
 }

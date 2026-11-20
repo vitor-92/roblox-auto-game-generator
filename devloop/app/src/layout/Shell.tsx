@@ -1,12 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import clsx from "clsx";
-import { Bell, Download, Gamepad2, Home, Lightbulb, Menu, Moon, Plus, Settings, Sun, X, type LucideIcon } from "lucide-react";
+import { Bell, Check, Download, Gamepad2, Home, Lightbulb, Menu, Moon, Plus, Settings, Sun, X, type LucideIcon } from "lucide-react";
 import logo from "../assets/logo.png";
 import { useEffect, useState, type ReactNode } from "react";
 import { core, type BridgeState, type ProjectRow } from "../core";
 import { useErrorText, useLanguage } from "../language";
 import { ApprovalDialog } from "./ApprovalDialog";
-import { projectHref, settingsHref, type Route } from "../routes";
+import { useJourney } from "../journey";
+import { JOURNEY, projectHref, settingsHref, type Route, type Stage } from "../routes";
 import { useTheme } from "../theme";
 import { Button, Dot } from "../ui";
 
@@ -81,6 +82,45 @@ function NavItem({ href, icon: Icon, label, active, onClick, trailing }: { href:
   );
 }
 
+/** The open game's steps, in order, right under its name: one click from anywhere. */
+function GameSteps({ path, stage, onClick }: { path: string; stage: Stage; onClick: () => void }) {
+  const { t } = useLanguage();
+  const { journey } = useJourney(path);
+  return (
+    <ol className="mb-2 ml-[1.15rem] mt-0.5 space-y-0.5 border-l border-white/10 pl-2">
+      {JOURNEY.map((step, index) => {
+        if (step === "idea") return null;
+        const state = journey?.steps[index].state;
+        const active = stage === step;
+        return (
+          <li key={step}>
+            <a
+              href={projectHref(path, step)}
+              onClick={onClick}
+              aria-current={active ? "page" : undefined}
+              className={clsx(
+                "focus-ring flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors focus-visible:ring-brand-yellow focus-visible:ring-offset-indigo-950",
+                active ? "bg-white/10 font-medium text-white" : "text-indigo-100/70 hover:bg-white/5 hover:text-white",
+              )}
+            >
+              <span
+                className={clsx(
+                  "flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold",
+                  state === "done" ? "bg-emerald-500 text-white" : state === "next" ? "bg-brand-yellow text-zinc-950" : "bg-white/10 text-indigo-100/70",
+                )}
+              >
+                {state === "done" ? <Check className="h-3 w-3" strokeWidth={3.5} /> : index + 1}
+              </span>
+              <span className="truncate">{t(`journey.${step}.title`)}</span>
+              {state === "next" && <span className="ml-auto text-[10px] font-semibold uppercase tracking-wide text-brand-yellow">{t("journey.state.next")}</span>}
+            </a>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 /** A newer signed version on the update feed: checked at start and every 12 hours (F5.4). */
 function useUpdate(): { version: string } | null {
   const [update, setUpdate] = useState<{ version: string } | null>(null);
@@ -142,17 +182,22 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
         </div>
         <div className="space-y-0.5">
           <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-indigo-200/50">{t("nav.games")}</p>
-          {projects?.map((project) => (
-            <NavItem
-              key={project.path}
-              href={projectHref(project.path)}
-              icon={Gamepad2}
-              label={project.name}
-              active={route.page === "project" && route.path === project.path}
-              onClick={close}
-              trailing={<Dot tone={!project.exists ? "red" : project.uncommitted > 0 ? "amber" : "green"} />}
-            />
-          ))}
+          {projects?.map((project) => {
+            const open = route.page === "project" && route.path === project.path;
+            return (
+              <div key={project.path}>
+                <NavItem
+                  href={projectHref(project.path)}
+                  icon={Gamepad2}
+                  label={project.name}
+                  active={open && route.stage === "overview"}
+                  onClick={close}
+                  trailing={<Dot tone={!project.exists ? "red" : project.uncommitted > 0 ? "amber" : "green"} />}
+                />
+                {open && <GameSteps path={project.path} stage={route.stage} onClick={close} />}
+              </div>
+            );
+          })}
           <NavItem href="#/new" icon={Plus} label={t("projects.new")} active={false} onClick={close} />
         </div>
       </nav>

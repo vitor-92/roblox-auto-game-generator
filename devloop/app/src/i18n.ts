@@ -614,6 +614,7 @@ const en = {
   "settings.theme": "Theme",
   "ideas.build": "Create a game from this idea",
   "ideas.buildTask": "Build the first playable version of this game.\nTitle: {title}\nPitch: {pitch}\nCore action: {coreAction}\nFirst minute: {firstMinute}\nLoop: {loop}\nStart with the core action only, playable in the first minute, then run the checks.",
+  "journey.then": "Then: {step}",
   "error.unknown": "Something went wrong: {message}",
 } as const;
 
@@ -1228,6 +1229,7 @@ const es: Dictionary = {
   "settings.theme": "Tema",
   "ideas.build": "Crear un juego con esta idea",
   "ideas.buildTask": "Construye la primera versión jugable de este juego.\nTítulo: {title}\nResumen: {pitch}\nAcción principal: {coreAction}\nPrimer minuto: {firstMinute}\nCiclo: {loop}\nEmpieza solo por la acción principal, jugable en el primer minuto, y luego corre las verificaciones.",
+  "journey.then": "Después: {step}",
   "error.unknown": "Algo salió mal: {message}",
 };
 
@@ -1839,6 +1841,7 @@ const pt: Dictionary = {
   "settings.theme": "Tema",
   "ideas.build": "Criar um jogo com esta ideia",
   "ideas.buildTask": "Construa a primeira versão jogável deste jogo.\nTítulo: {title}\nResumo: {pitch}\nAção principal: {coreAction}\nPrimeiro minuto: {firstMinute}\nCiclo: {loop}\nComece só pela ação principal, jogável no primeiro minuto, e depois rode as verificações.",
+  "journey.then": "Depois: {step}",
   "error.unknown": "Algo deu errado: {message}",
 };
 
@@ -2450,6 +2453,7 @@ const zh: Dictionary = {
   "settings.theme": "主题",
   "ideas.build": "用这个创意创建游戏",
   "ideas.buildTask": "构建这个游戏的第一个可玩版本。\n标题：{title}\n简介：{pitch}\n核心操作：{coreAction}\n第一分钟：{firstMinute}\n循环：{loop}\n先只做核心操作，让它在第一分钟内可玩，然后运行检查。",
+  "journey.then": "然后：{step}",
   "error.unknown": "出错了：{message}",
 };
 

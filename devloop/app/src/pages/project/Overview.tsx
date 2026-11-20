@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { ArrowRight, Check, ChevronRight, CircleDot, KeyRound, PartyPopper, Save, UserRound } from "lucide-react";
-import { STEP_ICON } from "../../components/JourneyStepper";
+import { STEP_ICON } from "../../components/stepIcons";
 import type { CommitSummary } from "../../core";
 import type { Facts, JourneyView } from "../../journey";
 import { useLanguage } from "../../language";

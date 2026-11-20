@@ -2,7 +2,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import clsx from "clsx";
 import { AlertTriangle, ArrowRight, Check, ChevronRight, FolderOpen, FolderPlus, Gamepad2, KeyRound, Lightbulb, Plus, Trash2, UserRound, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { STEP_ICON } from "../components/JourneyStepper";
+import { STEP_ICON } from "../components/stepIcons";
 import { core, type ProjectRow } from "../core";
 import { clearIdea, pendingIdea, type IdeaBrief } from "../handoff";
 import { useJourney } from "../journey";

@@ -51,6 +51,7 @@ export function journeyOf(facts: Facts): JourneyView {
 }
 
 const PUBLISHED_KEY = "pilotblox.published";
+const CHANGED = "pilotblox:journey";
 
 function publishedHere(path: string): boolean {
   try {
@@ -105,9 +106,19 @@ async function gather(path: string): Promise<Facts> {
 /** The game's journey, reloaded when `reload` is called. */
 export function useJourney(path: string): { facts: Facts | null; journey: JourneyView | null; reload: () => void } {
   const [facts, setFacts] = useState<Facts | null>(null);
-  const reload = useCallback(() => {
-    gather(path).then(setFacts, () => setFacts(EMPTY));
+  useEffect(() => {
+    let alive = true;
+    const load = () => gather(path).then((next) => alive && setFacts(next), () => alive && setFacts(EMPTY));
+    void load();
+    window.addEventListener(CHANGED, load);
+    return () => {
+      alive = false;
+      window.removeEventListener(CHANGED, load);
+    };
   }, [path]);
-  useEffect(reload, [reload]);
+  // The page and the sidebar show the same game: one reload reaches both.
+  const reload = useCallback(() => {
+    window.dispatchEvent(new Event(CHANGED));
+  }, []);
   return { facts, journey: facts ? journeyOf(facts) : null, reload };
 }
