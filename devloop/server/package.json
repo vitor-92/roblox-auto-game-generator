@@ -8,7 +8,8 @@
                     "start":  "tsx src/index.ts",
                     "test":  "vitest run",
                     "agent":  "tsx src/agent-cli.ts",
-                    "migrate":  "tsx src/migrate.ts"
+                    "migrate":  "tsx src/migrate.ts",
+                    "spend":  "tsx src/spend.ts"
                 },
     "devDependencies":  {
                             "@electric-sql/pglite":  "^0.5.17",
