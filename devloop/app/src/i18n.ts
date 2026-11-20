@@ -341,6 +341,10 @@ const en = {
   "notice.retention_falling.body": "Day-1 retention was {d1} on {day}, against {average} on the days before.",
   "notice.no_data.title": "{game}: no telemetry is arriving",
   "notice.no_data.body": "Nothing for {hours} hours: the game may be down or its token may have changed.",
+  "notice.version_worse.title": "{game}: version {version} looks worse",
+  "notice.version_worse.body": "{reason}. Open DevLoop to decide whether to put version {previous} back live.",
+  "notice.rolled_back.title": "{game}: back to version {previous}",
+  "notice.rolled_back.body": "Version {version} was worse ({reason}), so the build of version {previous} is live again.",
   "error.unknown": "Something went wrong: {message}",
 } as const;
 
@@ -682,6 +686,10 @@ const es: Dictionary = {
   "notice.retention_falling.body": "La retención del día 1 fue {d1} el {day}, contra {average} en los días anteriores.",
   "notice.no_data.title": "{game}: no llega telemetría",
   "notice.no_data.body": "Nada en {hours} horas: el juego puede estar caído o su token puede haber cambiado.",
+  "notice.version_worse.title": "{game}: la versión {version} parece peor",
+  "notice.version_worse.body": "{reason}. Abre DevLoop para decidir si vuelves a poner en vivo la versión {previous}.",
+  "notice.rolled_back.title": "{game}: de vuelta a la versión {previous}",
+  "notice.rolled_back.body": "La versión {version} era peor ({reason}), así que el build de la versión {previous} está en vivo de nuevo.",
   "error.unknown": "Algo salió mal: {message}",
 };
 
@@ -1020,6 +1028,10 @@ const pt: Dictionary = {
   "notice.retention_falling.body": "A retenção do dia 1 foi {d1} em {day}, contra {average} nos dias anteriores.",
   "notice.no_data.title": "{game}: não está chegando telemetria",
   "notice.no_data.body": "Nada há {hours} horas: o jogo pode estar fora do ar ou o token pode ter mudado.",
+  "notice.version_worse.title": "{game}: a versão {version} parece pior",
+  "notice.version_worse.body": "{reason}. Abra o DevLoop para decidir se a versão {previous} volta ao ar.",
+  "notice.rolled_back.title": "{game}: de volta à versão {previous}",
+  "notice.rolled_back.body": "A versão {version} estava pior ({reason}), então o build da versão {previous} voltou ao ar.",
   "error.unknown": "Algo deu errado: {message}",
 };
 
@@ -1358,6 +1370,10 @@ const zh: Dictionary = {
   "notice.retention_falling.body": "{day} 的次日留存为 {d1}，此前几天为 {average}。",
   "notice.no_data.title": "{game}：没有收到遥测数据",
   "notice.no_data.body": "已有 {hours} 小时没有数据：游戏可能已停止运行，或令牌已更换。",
+  "notice.version_worse.title": "{game}：版本 {version} 看起来更差",
+  "notice.version_worse.body": "{reason}。打开 DevLoop 决定是否让版本 {previous} 重新上线。",
+  "notice.rolled_back.title": "{game}：已回到版本 {previous}",
+  "notice.rolled_back.body": "版本 {version} 更差（{reason}），因此版本 {previous} 的构建已重新上线。",
   "error.unknown": "出错了：{message}",
 };
 

@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { AlertTriangle, Bell, CheckCheck, Rocket, ShieldQuestion } from "lucide-react";
+import { AlertTriangle, Bell, CheckCheck, Rocket, RotateCcw, ShieldQuestion } from "lucide-react";
 import { useEffect, useState } from "react";
 import { core, type Notice, type Notices } from "../core";
 import { isMessageKey, type MessageKey } from "../i18n";
@@ -12,6 +12,8 @@ const ICONS: Record<string, typeof Bell> = {
   errors_rising: AlertTriangle,
   retention_falling: AlertTriangle,
   no_data: AlertTriangle,
+  version_worse: AlertTriangle,
+  rolled_back: RotateCcw,
 };
 
 /** The translation key of a notice: its kind, plus the variant some kinds have. */
@@ -71,7 +73,7 @@ export function Notifications() {
           <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {notices.notifications.map((notice) => {
               const Icon = ICONS[notice.kind] ?? Bell;
-              const alert = notice.kind === "errors_rising" || notice.kind === "retention_falling" || notice.kind === "no_data";
+              const alert = ["errors_rising", "retention_falling", "no_data", "version_worse", "rolled_back"].includes(notice.kind);
               const { title, body } = text(notice);
               return (
                 <li key={notice.id} className={clsx("flex gap-3 px-5 py-4", !notice.read && "bg-amber-50/60 dark:bg-amber-500/5")}>

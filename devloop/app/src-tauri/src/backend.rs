@@ -86,6 +86,24 @@ impl From<VaultError> for CommandError {
 
 pub type Result<T> = std::result::Result<T, CommandError>;
 
+/// Builds that went live, kept per project for rollbacks.
+const KEEP_LIVE_BUILDS: usize = 5;
+
+/// The error code the app shows for a failed publish.
+fn publish_error(error: PublishError) -> CommandError {
+    let code = match &error {
+        PublishError::ConfirmationMismatch => "not_confirmed",
+        PublishError::KeyRejected => "key_rejected",
+        PublishError::NotAllowed(_) => "publish_not_allowed",
+        PublishError::NotFound => "publish_not_found",
+        PublishError::Busy(_) => "publish_busy",
+        PublishError::Unavailable { .. } => "publish_unavailable",
+        PublishError::Http(_) => "network",
+        _ => "publish_refused",
+    };
+    CommandError::new(code, error)
+}
+
 /// How many recent tool replies are kept for repeated call ids.
 const RECENT_REPLIES: usize = 256;
 
@@ -346,7 +364,7 @@ impl<S: SecretStore> Backend<S> {
             universe_id,
             place_id,
         };
-        publish_place(
+        let done = publish_place(
             transport,
             &key,
             target,
@@ -355,19 +373,106 @@ impl<S: SecretStore> Backend<S> {
             &devloop_roblox::publish::RETRY_WAITS,
             sleep,
         )
-        .map_err(|error| {
-            let code = match &error {
-                PublishError::ConfirmationMismatch => "not_confirmed",
-                PublishError::KeyRejected => "key_rejected",
-                PublishError::NotAllowed(_) => "publish_not_allowed",
-                PublishError::NotFound => "publish_not_found",
-                PublishError::Busy(_) => "publish_busy",
-                PublishError::Unavailable { .. } => "publish_unavailable",
-                PublishError::Http(_) => "network",
-                _ => "publish_refused",
-            };
-            CommandError::new(code, error)
-        })
+        .map_err(publish_error)?;
+        if done.live {
+            self.keep_live_build(&root, &place, done.version_number);
+        }
+        Ok(done)
+    }
+
+    /// Where DevLoop keeps the builds that went live for a project (app data,
+    /// never inside the project): `live/<project id>/v<version>.rbxl`.
+    fn live_dir(&self, root: &Path) -> PathBuf {
+        self.registry_file
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .join("live")
+            .join(Self::project_id(root))
+    }
+
+    /// Copies a build that just went live, keeping the newest `KEEP_LIVE_BUILDS`.
+    /// A failure here never fails the publish: it only means no rollback to it.
+    fn keep_live_build(&self, root: &Path, place: &Path, version: u64) {
+        let dir = self.live_dir(root);
+        if std::fs::create_dir_all(&dir).is_err()
+            || std::fs::copy(place, dir.join(format!("v{version}.rbxl"))).is_err()
+        {
+            return;
+        }
+        let mut versions: Vec<u64> = std::fs::read_dir(&dir)
+            .map(|entries| {
+                entries
+                    .filter_map(|e| e.ok())
+                    .filter_map(|e| {
+                        let name = e.file_name().to_string_lossy().into_owned();
+                        name.strip_prefix('v')?.strip_suffix(".rbxl")?.parse().ok()
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        versions.sort_unstable_by(|a, b| b.cmp(a));
+        for old in versions.iter().skip(KEEP_LIVE_BUILDS) {
+            let _ = std::fs::remove_file(dir.join(format!("v{old}.rbxl")));
+        }
+    }
+
+    /// Puts a build that was live before back live (post-publish watch, gap
+    /// 6), after the creator's approval like any live publish.
+    fn rollback_with_approval(
+        &self,
+        root: &Path,
+        input: &serde_json::Value,
+        transport: &dyn Transport,
+        wait: Duration,
+        sleep: &dyn Fn(Duration),
+    ) -> Result<serde_json::Value> {
+        let version = input
+            .get("version")
+            .and_then(serde_json::Value::as_u64)
+            .ok_or_else(|| CommandError::new("bad_input", "version is required"))?;
+        let file = self.live_dir(root).join(format!("v{version}.rbxl"));
+        if !file.is_file() {
+            return Err(CommandError::new(
+                "no_build",
+                format!("DevLoop has no copy of version {version} on this computer"),
+            ));
+        }
+        let settings = ProjectSettings::load(root)?;
+        let (Some(universe_id), Some(place_id)) = (settings.universe_id, settings.place_id) else {
+            return Err(CommandError::new(
+                "no_ids",
+                "the project has no Roblox experience and place ids yet",
+            ));
+        };
+        let reason = input
+            .get("reason")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("the new version looks worse");
+        let details = vec![
+            format!("Experience {universe_id}, place {place_id}"),
+            format!("LIVE: put version {version} back for players (DevLoop's copy of that build)"),
+            format!("Why: {reason}"),
+        ];
+        self.ask("publish_live", root, details, input, wait)?;
+        let key = self
+            .vault
+            .open_cloud_key()?
+            .ok_or_else(|| CommandError::new("no_key", "save an Open Cloud key first"))?;
+        let done = publish_place(
+            transport,
+            &key,
+            PlaceTarget {
+                universe_id,
+                place_id,
+            },
+            PublishMode::Live(LiveConfirmation::confirmed_for(place_id)),
+            &file,
+            &devloop_roblox::publish::RETRY_WAITS,
+            sleep,
+        )
+        .map_err(publish_error)?;
+        self.keep_live_build(root, &file, done.version_number);
+        Ok(serde_json::to_value(done).unwrap_or_default())
     }
 
     pub fn account_status(
@@ -501,6 +606,9 @@ impl<S: SecretStore> Backend<S> {
             }
             Some("create_products") => {
                 reply(self.products_with_approval(path, &input, transport, wait, sleep))
+            }
+            Some("rollback_live") => {
+                reply(self.rollback_with_approval(path, &input, transport, wait, sleep))
             }
             _ => crate::tools::handle(root, &self.toolchain_exe, raw),
         }
@@ -1454,6 +1562,61 @@ mod tests {
         assert!(
             app.working_changes(&made.path).unwrap().is_empty(),
             "the built place is ignored by git"
+        );
+    }
+
+    #[test]
+    fn live_builds_are_kept_per_project_and_a_rollback_needs_one_and_an_approval() {
+        let dir = TempDir::new().unwrap();
+        let app = backend(&dir);
+        let made = app.create_project(dir.path(), "Roll").unwrap();
+        let place = dir.path().join("built.rbxl");
+        fs::write(&place, b"build").unwrap();
+        for version in 1..=7 {
+            app.keep_live_build(&made.path, &place, version);
+        }
+        let live = app.live_dir(&made.path);
+        assert!(
+            live.starts_with(dir.path().join("data")),
+            "kept in app data, not in the project"
+        );
+        let mut kept: Vec<String> = fs::read_dir(&live)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        kept.sort();
+        assert_eq!(
+            kept,
+            ["v3.rbxl", "v4.rbxl", "v5.rbxl", "v6.rbxl", "v7.rbxl"]
+        );
+
+        app.set_agent_project(&made.path).unwrap();
+        let net = OneAnswer(500, "{}", Default::default());
+        let rollback = |version: u64| -> serde_json::Value {
+            let raw = serde_json::json!({ "id": format!("r{version}"), "tool": "rollback_live", "input": { "projectId": "x", "version": version, "reason": "errors went up" } });
+            serde_json::from_str(&app.answer_tool_call_with(
+                &raw.to_string(),
+                &net,
+                Duration::from_millis(30),
+                &|_| {},
+            ))
+            .unwrap()
+        };
+        assert_eq!(rollback(1)["error"]["code"], "no_build");
+        assert_eq!(rollback(6)["error"]["code"], "no_ids");
+        app.save_project_settings(
+            &made.path,
+            ProjectSettings {
+                universe_id: Some(111),
+                place_id: Some(222),
+            },
+        )
+        .unwrap();
+        // Nobody clicked: the rollback is a live publish, so it waits for approval and gives up.
+        assert_eq!(rollback(7)["error"]["code"], "no_answer");
+        assert!(
+            net.2.borrow().is_empty(),
+            "nothing reached Roblox without a yes"
         );
     }
 

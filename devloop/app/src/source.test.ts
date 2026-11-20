@@ -61,6 +61,8 @@ describe("notices", () => {
       { kind: "errors_rising", params: { game: "Fish", errors: 20, sessions: 50, day: "2026-11-20", rate: "0.40", usual: "0.02" } },
       { kind: "retention_falling", params: { game: "Fish", d1: "10%", average: "35%", day: "2026-11-20" } },
       { kind: "no_data", params: { game: "Fish", hours: 8 } },
+      { kind: "version_worse", params: { game: "Fish", version: 24, previous: 23, reason: "errors per session went from 0.01 to 0.3" } },
+      { kind: "rolled_back", params: { game: "Fish", version: 24, previous: 23, reason: "errors per session went from 0.01 to 0.3" } },
     ];
     for (const n of kinds) {
       const key = noticeKey(n);
