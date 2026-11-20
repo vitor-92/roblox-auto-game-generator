@@ -72,3 +72,24 @@ fn publishing_with_a_made_up_key_is_rejected() {
     );
     println!("{error}");
 }
+
+#[test]
+#[ignore = "calls apis.roblox.com"]
+fn listing_products_with_a_made_up_key_is_rejected() {
+    use devloop_roblox::{ProductError, ProductSpec, plan_products};
+    let key = OpenCloudKey::parse("devloop-made-up-key-0000000000000000").unwrap();
+    let catalog = [ProductSpec {
+        key: "a".into(),
+        name: "A".into(),
+        price: 5,
+        description: String::new(),
+    }];
+    let error = plan_products(&UreqTransport::new(), &key, 1, &catalog).unwrap_err();
+    assert!(
+        matches!(
+            error,
+            ProductError::KeyRejected | ProductError::NotAllowed(_)
+        ),
+        "{error:?}"
+    );
+}

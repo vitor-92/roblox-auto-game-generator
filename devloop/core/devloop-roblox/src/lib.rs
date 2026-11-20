@@ -4,11 +4,15 @@
 
 pub mod http;
 pub mod keycheck;
+pub mod products;
 pub mod publish;
 pub mod vault;
 
 pub use http::{Transport, UreqTransport};
 pub use keycheck::{Action, KeyReport, Problem, check_key};
+pub use products::{
+    ProductError, ProductPlan, ProductSpec, ProductsConfirmation, apply_plan, plan_products,
+};
 pub use publish::{
     LiveConfirmation, PlaceTarget, PublishError, PublishMode, Published, publish_place,
 };
