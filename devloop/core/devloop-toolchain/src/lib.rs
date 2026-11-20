@@ -7,6 +7,7 @@
 //! binary in a child process ([`run_luau_isolated`]), never in the app itself.
 
 pub mod checks;
+pub mod lint;
 
 use std::io::Read;
 use std::path::{Path, PathBuf};

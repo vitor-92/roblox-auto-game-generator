@@ -235,3 +235,88 @@ mod checks {
         );
     }
 }
+
+mod lint {
+    use super::*;
+    use devloop_toolchain::checks::{Outcome, Severity};
+    use devloop_toolchain::lint::check_lint;
+
+    #[test]
+    fn lint_warnings_pass_and_errors_fail() {
+        let parent = tempfile::TempDir::new().unwrap();
+        let root = devloop_projects::create_project(parent.path(), "Lint")
+            .unwrap()
+            .path;
+        let clean = check_lint(&root);
+        assert_eq!(clean.outcome, Outcome::Passed, "{:?}", clean.diagnostics);
+        assert!(clean.diagnostics.is_empty(), "{:?}", clean.diagnostics);
+
+        write(
+            &root.join("src/shared/Unused.luau"),
+            "local unused = 1\nlocal part = Instance.new(\"Part\")\nreturn part\n",
+        );
+        let warned = check_lint(&root);
+        assert_eq!(warned.outcome, Outcome::Passed);
+        let warning = &warned.diagnostics[0];
+        assert_eq!(
+            (warning.severity, warning.file.as_deref(), warning.line),
+            (Severity::Warning, Some("src/shared/Unused.luau"), Some(1))
+        );
+        assert!(
+            warning.message.starts_with("[unused_variable]"),
+            "{}",
+            warning.message
+        );
+
+        write(
+            &root.join("src/shared/Bad.luau"),
+            "\n\nreturn notDefinedAnywhere()\n",
+        );
+        let failed = check_lint(&root);
+        assert_eq!(failed.outcome, Outcome::Failed);
+        let error = failed
+            .diagnostics
+            .iter()
+            .find(|d| d.severity == Severity::Error)
+            .unwrap();
+        assert_eq!(
+            (error.file.as_deref(), error.line),
+            (Some("src/shared/Bad.luau"), Some(3))
+        );
+        assert!(
+            error.message.contains("undefined_variable"),
+            "{}",
+            error.message
+        );
+
+        write(&root.join("src/shared/Bad.luau"), "local function (\n");
+        assert!(
+            check_lint(&root)
+                .diagnostics
+                .iter()
+                .any(|d| d.message.starts_with("parse error"))
+        );
+
+        write(
+            &root.join("selene.toml"),
+            "std = \"roblox\"\n[lints]\nunused_variable = \"allow\"\n",
+        );
+        fs::remove_file(root.join("src/shared/Bad.luau")).unwrap();
+        assert!(
+            check_lint(&root).diagnostics.is_empty(),
+            "project selene.toml honoured"
+        );
+    }
+
+    #[test]
+    fn bait_buddy_lints_like_the_selene_cli() {
+        // The selene 0.32 CLI reports 0 errors and 0 warnings for this game.
+        let game: PathBuf = [env!("CARGO_MANIFEST_DIR"), "../../../games/06-bait-buddy"]
+            .iter()
+            .collect();
+        let step = check_lint(&game);
+        assert_eq!(step.outcome, Outcome::Passed, "{:?}", step.diagnostics);
+        assert!(step.diagnostics.is_empty(), "{:#?}", step.diagnostics);
+        println!("{} in {} ms", step.summary, step.millis);
+    }
+}

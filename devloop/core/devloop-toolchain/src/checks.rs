@@ -1,6 +1,7 @@
 //! The checks the agent and the interface run on a project, each returning
 //! a structured [`StepReport`] instead of raw console text: build (Rojo),
-//! format (StyLua, in process) and tests (Lune, in a child process).
+//! format (StyLua, in process), lint (selene, in process, see [`crate::lint`])
+//! and tests (Lune, in a child process).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -20,7 +21,15 @@ pub const TEST_SCRIPT: &str = "tests/run.luau";
 pub enum StepKind {
     Build,
     Format,
+    Lint,
     Test,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Severity {
+    Error,
+    Warning,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -34,6 +43,7 @@ pub enum Outcome {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Diagnostic {
+    pub severity: Severity,
     /// Path relative to the project, with `/`.
     pub file: Option<String>,
     pub line: Option<u32>,
@@ -52,7 +62,12 @@ pub struct StepReport {
     pub output: String,
 }
 
-fn report(kind: StepKind, started: Instant, outcome: Outcome, summary: String) -> StepReport {
+pub(crate) fn report(
+    kind: StepKind,
+    started: Instant,
+    outcome: Outcome,
+    summary: String,
+) -> StepReport {
     StepReport {
         kind,
         outcome,
@@ -75,7 +90,7 @@ fn tail(text: &str, max: usize) -> String {
     format!("…{}", &text[start..])
 }
 
-fn relative(project: &Path, file: &Path) -> String {
+pub(crate) fn relative(project: &Path, file: &Path) -> String {
     file.strip_prefix(project)
         .unwrap_or(file)
         .to_string_lossy()
@@ -103,6 +118,7 @@ pub fn check_build(project: &Path, output: &Path) -> StepReport {
                 "the build failed".to_owned(),
             );
             step.diagnostics.push(Diagnostic {
+                severity: Severity::Error,
                 file: None,
                 line: None,
                 message: error.to_string(),
@@ -168,6 +184,7 @@ pub fn check_format(project: &Path, write: bool) -> StepReport {
                 "the StyLua settings are invalid".to_owned(),
             );
             step.diagnostics.push(Diagnostic {
+                severity: Severity::Error,
                 file: None,
                 line: None,
                 message,
@@ -191,6 +208,7 @@ pub fn check_format(project: &Path, write: bool) -> StepReport {
         let shown = relative(project, file);
         let Ok(code) = fs::read_to_string(file) else {
             diagnostics.push(Diagnostic {
+                severity: Severity::Error,
                 file: Some(shown),
                 line: None,
                 message: "could not read the file as text".to_owned(),
@@ -204,6 +222,7 @@ pub fn check_format(project: &Path, write: bool) -> StepReport {
                     rewritten += 1;
                 } else {
                     diagnostics.push(Diagnostic {
+                        severity: Severity::Error,
                         file: Some(shown),
                         line: None,
                         message: "not formatted".to_owned(),
@@ -211,6 +230,7 @@ pub fn check_format(project: &Path, write: bool) -> StepReport {
                 }
             }
             Err(error) => diagnostics.push(Diagnostic {
+                severity: Severity::Error,
                 file: Some(shown),
                 line: None,
                 message: format!("could not be parsed: {error}"),
@@ -299,6 +319,7 @@ pub fn check_tests(exe: &Path, project: &Path, timeout: Duration) -> StepReport 
             };
             let mut step = report(StepKind::Test, started, Outcome::Failed, summary);
             step.diagnostics.push(Diagnostic {
+                severity: Severity::Error,
                 file: None,
                 line: None,
                 message: error.to_string(),

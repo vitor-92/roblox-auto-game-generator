@@ -32,6 +32,20 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 debug = false
 
+# The embedded Roblox std (800 KB of YAML) and selene's tree walk take 15 s
+# per lint unoptimized; these crates are optimized even in debug builds.
+[profile.dev.package.unsafe-libyaml]
+opt-level = 3
+
+[profile.dev.package.serde_yaml]
+opt-level = 3
+
+[profile.dev.package.full_moon]
+opt-level = 3
+
+[profile.dev.package.selene-lib]
+opt-level = 3
+
 [profile.release]
 codegen-units = 1
 lto = true
