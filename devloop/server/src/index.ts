@@ -1,12 +1,13 @@
 // DevLoop server entry point. Prompts, skills and our secrets live only on
 // this side; secrets come from environment variables, never from files.
+import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { attachBridge } from "./bridge.js";
 import { readConfig } from "./config.js";
 import { databaseUp, migrate, postgres, type Db } from "./db.js";
 import { health, healthStatus } from "./health.js";
 
-const VERSION = "0.1.0";
+const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const config = readConfig(process.env);
 const db: Db | null = config.databaseUrl ? postgres(config.databaseUrl) : null;
 
