@@ -129,6 +129,15 @@ Critério da fase: alguém paga o segundo mês.
 
 Importar jogo existente (brecha 13), macOS, iOS companheiro, executor na nuvem, comparativos entre jogos, Pix, backup do projeto no GitHub do cliente.
 
+## Autorizações para trabalho sem supervisão (usuário, 2026-11-20)
+
+O usuário deixou o loop rodando as fases 2 a 6 sem poder responder. Valem até ele voltar:
+
+- Gasto com a API da Anthropic em testes reais: até US$ 10 no total, somado em `server/runs.jsonl` e no banco. Perto do teto, só modelo simulado.
+- `ANTHROPIC_API_KEY` no serviço `server` do Railway: o usuário colocou pelo painel. Localmente, carregar só essa variável do `.env`, sem imprimir.
+- Revendedor de pagamento da fase 4: Paddle (sandbox depende de conta criada pelo usuário; até lá, simulado no formato do Paddle).
+- Bait Buddy: publicar versões salvas (nunca ao vivo) para testar telemetria na fase 3.
+- Não autorizado: publicar ao vivo, criar universo, gastar Robux ou dinheiro em anúncios, comprar certificado ou domínio, publicar site, convidar pessoas. Tarefa que dependa disso fica registrada e o loop segue para a próxima.
 ## Decisões técnicas
 
 (Preencher conforme os protótipos: biblioteca ou binário para rojo e lune, formato das mensagens do WebSocket, modelo do banco.)
