@@ -78,6 +78,8 @@ export type ManagerOptions = {
   requireRojo?: boolean;
   /** Map the project with the small model before a new session (the server turns it on; tests with fake apps leave it off). */
   projectMaps?: boolean;
+  /** Let the agent read files by line range (DEVLOOP_READ_RANGES=1; off by default after the 2026-11-21 measurement). */
+  readRanges?: boolean;
   /** Sessions one account may run at the same time (on different computers). */
   maxSessionsPerAccount?: number;
 };
@@ -199,6 +201,7 @@ export class SessionManager {
         bridge,
         createMessage: this.queued(accountId, { onWait: () => void this.setStatus(id, "queued"), onStart: () => void this.setStatus(id, "running") }),
         budgetUsd,
+        readRanges: this.options.readRanges,
         shouldStop: () => entry.stop,
         skill: loadSkill("cycle"),
         guard: new SessionGuard(serverDetector([SYSTEM]), (leak) => this.recordLeak(leak, { sessionId: id })),

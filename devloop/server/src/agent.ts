@@ -191,6 +191,32 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
   },
 ];
 
+/**
+ * Reading by line range (off by default). Measured on 2026-11-21: half the
+ * cost on a task in small files, but on a task in a 2 400-line file the agent
+ * read in many small pieces and took 17 to 20 turns instead of 12, at the
+ * turn limit, once cut off. `readRanges` turns it on for more tests.
+ */
+const RANGE_READ: Anthropic.Beta.BetaTool = {
+  name: "read_file",
+  description:
+    "Read a UTF-8 text file from the game project. `path` is relative to the project root, with forward slashes (for example `src/server/Main.server.luau`). The reply has the content and `total_lines`. To read part of a file, set `start_line` (1 is the first line) and `line_count`; `line_count` 0 reads to the end. A range is at least 150 lines, widened around the lines asked for. A file too long for one reply comes back in parts, and the reply says where to continue.",
+  strict: true,
+  input_schema: {
+    type: "object",
+    properties: {
+      path: { type: "string", description: "Path relative to the project root." },
+      start_line: { type: "integer", description: "First line to read, from 1. Use 1 for the whole file." },
+      line_count: { type: "integer", description: "How many lines to read; 0 reads to the end of the file." },
+    },
+    required: ["path", "start_line", "line_count"],
+    additionalProperties: false,
+  },
+};
+export const RANGE_TOOLS: Anthropic.Beta.BetaTool[] = TOOLS.map((tool) => (tool.name === "read_file" ? RANGE_READ : tool));
+const RANGE_HINT =
+  "Read small files whole. In a large file, find the place with search_text first, then read a generous range around it (a few hundred lines): enough to understand the code you change and what calls it, in one read rather than many small ones.";
+
 /** Tools that wait for the creator's click in the app: up to 15 minutes. */
 export const APPROVAL_TOOLS = new Set(["publish_place", "create_products", "cloud_test"]);
 export const APPROVAL_TIMEOUT_MS = 16 * 60 * 1000;
@@ -261,6 +287,8 @@ export type AgentOptions = {
   budgetUsd?: number;
   /** The skill's instructions, appended to the system prompt (server only). */
   skill?: string;
+  /** Let the model read files by line range (off by default; see RANGE_READ). */
+  readRanges?: boolean;
 };
 
 export type AgentRun = {
@@ -284,7 +312,6 @@ function addTokens(a: Tokens, b: Tokens): Tokens {
   return { input: a.input + b.input, output: a.output + b.output, cacheWrite: a.cacheWrite + b.cacheWrite, cacheRead: a.cacheRead + b.cacheRead };
 }
 
-/** The text a tool result carries back to the model. */
 /**
  * Most characters of one tool result sent to the model (about 7 500 tokens).
  * A whole big file or a broad search once cost US$ 0.29 in a single turn;
@@ -296,6 +323,48 @@ export function toolResultContent(result: ToolResult): string {
   const text = result.ok ? JSON.stringify(result.output) : `${result.error.code}: ${result.error.message}`;
   if (text.length <= MAX_RESULT_CHARS) return text;
   return `${text.slice(0, MAX_RESULT_CHARS)}\n[PilotBlox cut this result: ${text.length - MAX_RESULT_CHARS} more characters. Search for what you need, or list and read smaller files.]`;
+}
+
+/** Most characters of file text in one read_file reply; a longer read comes back in parts. */
+export const READ_MAX_CHARS = MAX_RESULT_CHARS - 2_000;
+/** A range read always returns at least this many lines (or the whole file). */
+export const MIN_READ_LINES = 150;
+
+/**
+ * The lines of a file the model asked for. The app always sends the whole
+ * file (any app version accepts `{ path }`); the model gets only the range,
+ * because every character it reads is billed in this turn and carried in
+ * every later one. Pure.
+ */
+export function fileLines(result: ToolResult, startLine: unknown, lineCount: unknown): ToolResult {
+  if (!result.ok || typeof result.output.content !== "string") return result;
+  const path = result.output.path;
+  const content = result.output.content;
+  const lines = content.split("\n");
+  if (lines.at(-1) === "") lines.pop();
+  const total = lines.length;
+  let start = Math.max(1, Math.floor(Number(startLine)) || 1);
+  const count = Math.max(0, Math.floor(Number(lineCount)) || 0);
+  if (total === 0 || (start === 1 && count === 0 && content.length <= READ_MAX_CHARS)) return { ...result, output: { path, content, total_lines: total } };
+  if (start > total) return { id: result.id, ok: false, error: { code: "bad_request", message: `${String(path)} has ${total} lines; start_line ${start} is past the end` } };
+  let end = count === 0 ? total : Math.min(total, start + count - 1);
+  // A small range grows around itself: many tiny reads cost more turns (and
+  // a cycle cut off by the turn limit is lost) than one read with context.
+  if (count > 0 && count < MIN_READ_LINES) {
+    start = Math.max(1, start - Math.floor((MIN_READ_LINES - count) / 2));
+    end = Math.min(total, start + MIN_READ_LINES - 1);
+  }
+  let size = 0;
+  for (let line = start; line <= end; line++) {
+    size += lines[line - 1].length + 1;
+    if (size > READ_MAX_CHARS && line > start) {
+      end = line - 1;
+      break;
+    }
+  }
+  const output: Record<string, unknown> = { path, content: lines.slice(start - 1, end).join("\n"), start_line: start, end_line: end, total_lines: total };
+  if (end < total) output.more = `Lines ${end + 1} to ${total} are not shown; read them with start_line ${end + 1} if you need them.`;
+  return { ...result, output };
 }
 
 export type SessionOptions = Omit<AgentOptions, "task"> & {
@@ -355,7 +424,8 @@ export async function runSession(options: SessionOptions): Promise<AgentRun> {
   const maxIterations = options.maxIterations ?? 20;
   const budgetUsd = options.budgetUsd ?? 1;
   const guard = options.guard ?? new SessionGuard(serverDetector([SYSTEM]));
-  const system = [SYSTEM, options.skill, confidentialNote()].filter(Boolean).join("\n\n");
+  const system = [options.readRanges ? `${SYSTEM}\n${RANGE_HINT}` : SYSTEM, options.skill, confidentialNote()].filter(Boolean).join("\n\n");
+  const tools = options.readRanges ? RANGE_TOOLS : TOOLS;
   const run = ((await store.run()) as AgentRun | undefined) ?? emptyRun();
   const messages = await store.messages();
 
@@ -393,7 +463,14 @@ export async function runSession(options: SessionOptions): Promise<AgentRun> {
             await save(APPROVAL_TOOLS.has(use.name) ? "waiting_approval" : "waiting_tool");
             if (APPROVAL_TOOLS.has(use.name)) void options.onApprovalWait?.(use.name).catch(() => undefined);
             try {
-              result = await options.bridge.call(use.name as ToolName, use.input as Record<string, unknown>, APPROVAL_TOOLS.has(use.name) ? APPROVAL_TIMEOUT_MS : undefined, use.id);
+              const input = use.input as Record<string, unknown>;
+              if (use.name === "read_file") {
+                // The app reads the whole file; the range is cut here.
+                const whole = await options.bridge.call("read_file", { path: input.path }, undefined, use.id);
+                result = options.readRanges ? fileLines(whole, input.start_line, input.line_count) : whole;
+              } else {
+                result = await options.bridge.call(use.name as ToolName, input, APPROVAL_TOOLS.has(use.name) ? APPROVAL_TIMEOUT_MS : undefined, use.id);
+              }
             } catch (error) {
               // The app went away: nothing is recorded, and the session waits
               // to send this same call again when the app is back.
@@ -441,7 +518,7 @@ export async function runSession(options: SessionOptions): Promise<AgentRun> {
       // session of every creator: one explicit breakpoint with the 1-hour
       // TTL lets sessions started within the hour read it from the cache.
       system: [{ type: "text", text: system, cache_control: { type: "ephemeral", ttl: "1h" } }],
-      tools: TOOLS,
+      tools,
       messages,
       output_config: { effort: options.effort ?? "medium" },
       // Caches the growing conversation between turns (5 minutes, refreshed by every turn).

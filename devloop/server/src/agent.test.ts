@@ -3,7 +3,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { costUsd, MAX_RESULT_CHARS, runAgent, toolResultContent, TOOLS, type CreateMessage } from "./agent.js";
+import { costUsd, fileLines, MAX_RESULT_CHARS, MIN_READ_LINES, READ_MAX_CHARS, runAgent, toolResultContent, TOOLS, type CreateMessage } from "./agent.js";
+import type { ToolResult } from "./bridge.js";
 import { startBridge, type LiveBridge } from "./testkit.js";
 
 type Block = Record<string, unknown>;
@@ -45,6 +46,37 @@ describe("cost", () => {
     expect(big.length).toBeLessThan(MAX_RESULT_CHARS + 200);
     expect(big).toContain("PilotBlox cut this result");
     expect(toolResultContent({ id: "c", ok: false, error: { code: "not_found", message: "no file" } })).toBe("not_found: no file");
+  });
+
+  it("gives the model only the lines it asked for, in parts when a file is long", () => {
+    const file = (content: string) => ({ id: "r", ok: true as const, output: { path: "a.luau", content } });
+    const out = (r: ToolResult): Record<string, unknown> => (r.ok ? r.output : r.error);
+    const text = "one\ntwo\nthree\nfour\n";
+    expect(out(fileLines(file(text), 1, 0))).toEqual({ path: "a.luau", content: text, total_lines: 4 });
+    const numbered = Array.from({ length: 1000 }, (_, i) => `l${i + 1}`).join("\n") + "\n";
+    const rows = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `l${from + i}`).join("\n");
+    expect(out(fileLines(file(numbered), 301, 200))).toEqual({ path: "a.luau", content: rows(301, 500), start_line: 301, end_line: 500, total_lines: 1000, more: "Lines 501 to 1000 are not shown; read them with start_line 501 if you need them." });
+    expect(out(fileLines(file(numbered), 901, 999))).toMatchObject({ content: rows(901, 1000), end_line: 1000 });
+    expect(out(fileLines(file(numbered), 901, 999)).more).toBeUndefined();
+    // A tiny range grows to MIN_READ_LINES around the lines asked for.
+    expect(out(fileLines(file(numbered), 500, 10))).toMatchObject({ start_line: 430, end_line: 430 + MIN_READ_LINES - 1 });
+    expect(out(fileLines(file(numbered), 2, 3))).toMatchObject({ start_line: 1, end_line: MIN_READ_LINES });
+    expect(out(fileLines(file(text), 2, 2))).toMatchObject({ content: "one\ntwo\nthree\nfour", start_line: 1, end_line: 4 });
+    const past = fileLines(file(text), 9, 1);
+    expect(past.ok).toBe(false);
+    expect(out(fileLines(file(""), 5, 5))).toEqual({ path: "a.luau", content: "", total_lines: 0 });
+    // Bad numbers fall back to the whole file instead of failing.
+    expect(out(fileLines(file(text), -3, Number.NaN))).toMatchObject({ content: text, total_lines: 4 });
+
+    const long = Array.from({ length: 2000 }, (_, i) => `line ${i + 1} ${"x".repeat(40)}`).join("\n");
+    const first = out(fileLines(file(long), 1, 0));
+    expect(String(first.content).length).toBeLessThanOrEqual(READ_MAX_CHARS);
+    expect(first.start_line).toBe(1);
+    expect(first.more).toContain(`start_line ${Number(first.end_line) + 1}`);
+    expect(toolResultContent({ id: "r", ok: true, output: first })).not.toContain("PilotBlox cut this result");
+
+    const failed = { id: "r", ok: false as const, error: { code: "not_found", message: "x" } };
+    expect(fileLines(failed, 1, 1)).toBe(failed);
   });
 
   it("tools are strict and closed", () => {
@@ -174,6 +206,34 @@ describe("agent loop through the Rust core", () => {
     expect(readFileSync(join(project, "src", "Bonus.luau"), "utf8")).toBe("return 10\n");
     const listing = (model.requests[2].messages.at(-1)?.content as unknown as Block[])[1];
     expect(String(listing.content)).toContain("Bonus.luau");
+  });
+
+  it("reads whole files by default: no range fields, no range hint, the app's reply as it is", async () => {
+    writeFileSync(join(project, "src", "Short.luau"), "return 1\n");
+    const model = scripted([reply("tool_use", [toolUse("r0", "read_file", { path: "src/Short.luau" })]), reply("end_turn", [{ type: "text", text: "done" }])]);
+    await runAgent({ task: "x", bridge: live.bridge, createMessage: model.create });
+    const readTool = model.requests[0].tools?.find((t) => "name" in t && t.name === "read_file") as Anthropic.Beta.BetaTool;
+    expect(Object.keys(readTool.input_schema.properties ?? {})).toEqual(["path"]);
+    expect(JSON.stringify(model.requests[0].system)).not.toContain("generous range");
+    const result = (model.requests[1].messages.at(-1)?.content as unknown as Block[])[0];
+    expect(JSON.parse(String(result.content))).toEqual({ path: "src/Short.luau", content: "return 1\n" });
+  });
+
+  it("reads a range of lines through the core, which only ever gets the path", async () => {
+    writeFileSync(join(project, "src", "Long.luau"), Array.from({ length: 400 }, (_, i) => `v${i + 1} = ${i + 1}`).join("\n"));
+    const model = scripted([
+      reply("tool_use", [toolUse("r1", "read_file", { path: "src/Long.luau", start_line: 201, line_count: 150 })]),
+      reply("end_turn", [{ type: "text", text: "done" }]),
+    ]);
+    const run = await runAgent({ task: "x", bridge: live.bridge, createMessage: model.create, readRanges: true });
+    const readTool = (params: Params) => params.tools?.find((t) => "name" in t && t.name === "read_file") as Anthropic.Beta.BetaTool;
+    expect(Object.keys(readTool(model.requests[0]).input_schema.properties ?? {})).toEqual(["path", "start_line", "line_count"]);
+    expect(JSON.stringify(model.requests[0].system)).toContain("generous range");
+    expect(run.toolCalls).toEqual([{ name: "read_file", ok: true }]);
+    const result = (model.requests[1].messages.at(-1)?.content as unknown as Block[])[0];
+    const output = JSON.parse(String(result.content));
+    expect(output).toMatchObject({ path: "src/Long.luau", start_line: 201, end_line: 350, total_lines: 400, more: "Lines 351 to 400 are not shown; read them with start_line 351 if you need them." });
+    expect(output.content.split("\n")[0]).toBe("v201 = 201");
   });
 });
 
