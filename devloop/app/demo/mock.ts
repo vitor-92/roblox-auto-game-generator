@@ -238,7 +238,12 @@ const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
           page: { name: "Pet Bakery Rush", description: "Bake, serve and grow the busiest pet bakery in town.", languages: ["pt", "es", "zh-cn"], icon: "assets/icon.png", thumbnails: [{ file: "assets/thumbnail-1.png", altText: "A busy bakery full of pets" }] },
           pageProblem: null,
           questionnaireAnswers: 0,
-          kit: [],
+          kit: [
+            { id: "name", title: "Name", copy: "Pet Bakery Rush", link: "https://create.roblox.com/dashboard/creations/experiences/6841230951/overview", steps: [], warnings: [] },
+            { id: "description", title: "Description", copy: "Bake, serve and grow the busiest pet bakery in town.", link: "https://create.roblox.com/dashboard/creations/experiences/6841230951/overview", steps: [], warnings: [] },
+            { id: "translation:pt", title: "pt", copy: "Pet Bakery Rush\nAsse, sirva e faça crescer a padaria de bichos mais movimentada da cidade.", link: "https://create.roblox.com/dashboard/creations/experiences/6841230951/localization", steps: [], warnings: [] },
+            { id: "go_public", title: "Public", copy: null, link: "https://create.roblox.com/dashboard/creations/experiences/6841230951/overview", steps: [], warnings: [] },
+          ],
         }
       : { universeId: null, placeId: null, products: null, productsProblem: "missing", page: null, pageProblem: "missing", questionnaireAnswers: 0, kit: [] },
   launch_image: () => Promise.reject({ code: "not_found", message: "demo" }),

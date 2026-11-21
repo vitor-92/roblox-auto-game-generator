@@ -1,4 +1,5 @@
-import { Bot, ClipboardCopy, ExternalLink, Image as ImageIcon, Package, Rocket } from "lucide-react";
+import clsx from "clsx";
+import { ArrowLeft, ArrowRight, Bot, Check, ClipboardCopy, ExternalLink, Image as ImageIcon, Package, Rocket } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { core, type KitItem, type LaunchOverview, type ProductsPlan } from "../core";
 import type { MessageKey } from "../i18n";
@@ -8,6 +9,7 @@ import { projectHref } from "../routes";
 import { Badge, Button, Callout, Card, CardBody, CardHeader, LinkButton, Skeleton } from "../ui";
 import { ImageMaker } from "../components/ImageMaker";
 import { Term } from "../components/Term";
+import { LAUNCH_STEPS, launchStepsOf, useLaunchMarks, type LaunchMarks, type LaunchStep, type LaunchStepView } from "../launchSteps";
 
 /** Roblox's limits for the page text (what the kit warns about). */
 export const NAME_LIMIT = 50;
@@ -33,18 +35,21 @@ const KIT_STEPS: Record<string, number> = { name: 2, description: 2, translation
 export const PREPARE_TASK =
   "Prepare this game's Roblox page for launch. Write page.json at the project root with: name (at most 50 characters), description (at most 1000 characters, what the game is and why it is fun), translations for pt, es and zh-cn (languageCode, name, description), icon and thumbnails (files under assets/, with altText) if images exist, and serverSize if the game design says it. If products.json is missing and the game sells developer products, write it from the code (key, name, price in Robux, description). Do not invent features the game does not have. Run the checks and update STATE.md.";
 
-/** The game's launch (F5.5): products, icon and thumbnails, and the copy-and-paste kit. */
+/** The game's launch (F5.5), in numbered parts like the journey: one part on screen at a time. */
 export function Launch({ path }: { path: string }) {
   const { t } = useLanguage();
   const errorText = useErrorText();
   const [view, setView] = useState<LaunchOverview | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const { marks, mark } = useLaunchMarks(path);
+  const [picked, setPicked] = useState<LaunchStep | null>(null);
 
   const load = useCallback(() => {
     core.launchOverview(path).then(setView, (reason) => setError(errorText(reason)));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path]);
   useEffect(load, [load]);
+  useEffect(() => setPicked(null), [path]);
 
   const prepare = async () => {
     try {
@@ -56,10 +61,21 @@ export function Launch({ path }: { path: string }) {
     }
   };
 
+  const steps = view ? launchStepsOf(view, marks) : null;
+  // The part the creator picked, or the first one still open.
+  const current: LaunchStep = picked ?? steps?.next ?? "prepare";
+  const at = LAUNCH_STEPS.indexOf(current);
+  const before = at > 0 ? LAUNCH_STEPS[at - 1] : null;
+  const after = at < LAUNCH_STEPS.length - 1 ? LAUNCH_STEPS[at + 1] : null;
+  const go = (step: LaunchStep) => {
+    setPicked(step);
+    document.getElementById("launch-steps")?.scrollIntoView({ block: "nearest" });
+  };
+
   return (
     <div className="space-y-6">
       {error && <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-950/40 dark:text-red-300">{error}</p>}
-      {!view ? (
+      {!view || !steps ? (
         !error && <Skeleton className="h-64" />
       ) : (
         <>
@@ -68,27 +84,88 @@ export function Launch({ path }: { path: string }) {
               {t("launch.noIds")}
             </Callout>
           )}
-          <Card>
-            <CardHeader title={t("launch.prepare.title")} description={t("launch.prepare.hint")} icon={Bot} />
-            <CardBody className="flex flex-wrap items-center gap-3">
-              <Badge tone={view.page ? "green" : "amber"}>{t(view.page ? "launch.page.ready" : `launch.page.${view.pageProblem ?? "missing"}` as MessageKey)}</Badge>
-              <Badge tone={view.products ? "green" : "neutral"}>{t(view.products ? "launch.products.ready" : `launch.products.${view.productsProblem ?? "missing"}` as MessageKey)}</Badge>
-              <Button variant="primary" icon={Bot} onClick={() => void prepare()}>
-                {t("launch.prepare.run")}
+          <LaunchStepper steps={steps.steps} current={current} onPick={go} />
+          <div className="space-y-3">
+            <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">{t("launch.step.of", { n: at + 1, total: LAUNCH_STEPS.length })}</p>
+            {current === "prepare" && (
+              <Card>
+                <CardHeader title={t("launch.prepare.title")} description={t("launch.prepare.hint")} icon={Bot} />
+                <CardBody className="flex flex-wrap items-center gap-3">
+                  <Badge tone={view.page ? "green" : "amber"}>{t(view.page ? "launch.page.ready" : (`launch.page.${view.pageProblem ?? "missing"}` as MessageKey))}</Badge>
+                  <Badge tone={view.products ? "green" : "neutral"}>{t(view.products ? "launch.products.ready" : (`launch.products.${view.productsProblem ?? "missing"}` as MessageKey))}</Badge>
+                  <Button variant="primary" icon={Bot} onClick={() => void prepare()}>
+                    {t("launch.prepare.run")}
+                  </Button>
+                </CardBody>
+              </Card>
+            )}
+            {current === "images" && <ImagesCard path={path} view={view} onChanged={load} onSent={() => mark({ imagesSent: true })} />}
+            {current === "products" && <ProductsCard path={path} view={view} onDone={load} onAllThere={() => mark({ productsDone: true })} />}
+            {current === "paste" && <KitCard view={view} marks={marks} mark={mark} />}
+            {current === "ads" && <AdsCard path={path} />}
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            {before ? (
+              <Button variant="ghost" icon={ArrowLeft} onClick={() => go(before)}>
+                {t("launch.step.back", { step: t(`launch.step.${before}.title`) })}
               </Button>
-            </CardBody>
-          </Card>
-          <ImagesCard path={path} view={view} onChanged={load} />
-          <ProductsCard path={path} view={view} onDone={load} />
-          <KitCard view={view} />
-          <AdsCard path={path} />
+            ) : (
+              <span />
+            )}
+            {after && (
+              <Button onClick={() => go(after)}>
+                {t("launch.step.next", { step: t(`launch.step.${after}.title`) })}
+                <ArrowRight className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
         </>
       )}
     </div>
   );
 }
 
-function ImagesCard({ path, view, onChanged }: { path: string; view: LaunchOverview; onChanged: () => void }) {
+/** The launch parts in a row, numbered, with what closes each one. */
+function LaunchStepper({ steps, current, onPick }: { steps: LaunchStepView[]; current: LaunchStep; onPick: (step: LaunchStep) => void }) {
+  const { t } = useLanguage();
+  return (
+    <ol id="launch-steps" aria-label={t("launch.steps.label")} className="grid grid-cols-1 gap-2 sm:grid-cols-5">
+      {steps.map((view, index) => {
+        const active = view.step === current;
+        return (
+          <li key={view.step}>
+            <button
+              type="button"
+              onClick={() => onPick(view.step)}
+              aria-current={active ? "step" : undefined}
+              className={clsx(
+                "focus-ring flex h-full w-full items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors",
+                active
+                  ? "border-indigo-500 bg-indigo-50 dark:border-indigo-400 dark:bg-indigo-500/10"
+                  : "border-zinc-200 bg-white hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:hover:border-zinc-700 dark:hover:bg-zinc-800/60",
+              )}
+            >
+              <span
+                className={clsx(
+                  "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold",
+                  view.state === "done" ? "bg-emerald-500 text-white" : view.state === "next" ? "bg-brand-yellow text-zinc-950" : "bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400",
+                )}
+              >
+                {view.state === "done" ? <Check className="h-3.5 w-3.5" strokeWidth={3.5} /> : index + 1}
+              </span>
+              <span className="min-w-0">
+                <span className="block text-sm font-medium text-zinc-900 dark:text-zinc-100">{t(`launch.step.${view.step}.title`)}</span>
+                <span className={clsx("block text-xs", view.state === "next" ? "font-medium text-amber-700 dark:text-brand-yellow" : "text-zinc-500 dark:text-zinc-400")}>{t(view.status, view.params)}</span>
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function ImagesCard({ path, view, onChanged, onSent }: { path: string; view: LaunchOverview; onChanged: () => void; onSent: () => void }) {
   const { t } = useLanguage();
   const errorText = useErrorText();
   const [previews, setPreviews] = useState<Record<string, string>>({});
@@ -108,6 +185,7 @@ function ImagesCard({ path, view, onChanged }: { path: string; view: LaunchOverv
     try {
       const done = await core.launchImages(path, view.placeId);
       setMessage({ ok: true, text: t("launch.images.done", { n: (done.icon ? 1 : 0) + done.thumbnails.length }) });
+      onSent();
     } catch (reason) {
       setMessage({ ok: false, text: errorText(reason) });
     } finally {
@@ -141,7 +219,7 @@ function ImagesCard({ path, view, onChanged }: { path: string; view: LaunchOverv
   );
 }
 
-function ProductsCard({ path, view, onDone }: { path: string; view: LaunchOverview; onDone: () => void }) {
+function ProductsCard({ path, view, onDone, onAllThere }: { path: string; view: LaunchOverview; onDone: () => void; onAllThere: () => void }) {
   const { t } = useLanguage();
   const errorText = useErrorText();
   const [plan, setPlan] = useState<ProductsPlan | null>(null);
@@ -166,6 +244,7 @@ function ProductsCard({ path, view, onDone }: { path: string; view: LaunchOvervi
       const done = await core.launchProductsApply(path, plan.token);
       setMessage({ ok: true, text: t("launch.products.done", { created: done.created, reused: done.reused }) });
       setPlan(null);
+      onAllThere();
       onDone();
     });
 
@@ -190,7 +269,11 @@ function ProductsCard({ path, view, onDone }: { path: string; view: LaunchOvervi
           </ul>
         )}
         <div className="flex flex-wrap gap-2">
-          <Button disabled={busy || !view.products || !view.universeId} onClick={() => void run(async () => setPlan(await core.launchProductsPlan(path)))}>
+          <Button disabled={busy || !view.products || !view.universeId} onClick={() => void run(async () => {
+                const checked = await core.launchProductsPlan(path);
+                setPlan(checked);
+                if (checked.create.length === 0) onAllThere();
+              })}>
             {t("launch.products.check")}
           </Button>
           {plan && plan.create.length > 0 && (
@@ -206,7 +289,7 @@ function ProductsCard({ path, view, onDone }: { path: string; view: LaunchOvervi
   );
 }
 
-function KitCard({ view }: { view: LaunchOverview }) {
+function KitCard({ view, marks, mark }: { view: LaunchOverview; marks: LaunchMarks; mark: (change: Partial<LaunchMarks>) => void }) {
   const { t } = useLanguage();
   const errorText = useErrorText();
   const [copied, setCopied] = useState<string | null>(null);
@@ -238,6 +321,7 @@ function KitCard({ view }: { view: LaunchOverview }) {
             const { kind, language } = kitKind(item);
             const steps = Array.from({ length: KIT_STEPS[kind] ?? 0 }, (_, i) => t(`launch.kit.${kind}.step${i + 1}` as MessageKey, { language: language ?? "" }));
             const issues = problems(item);
+            const pasted = marks.pasted.includes(item.id);
             return (
               <div key={item.id} className="space-y-2 rounded-lg border border-zinc-100 p-3 dark:border-zinc-800">
                 <div className="flex flex-wrap items-center gap-2">
@@ -252,6 +336,15 @@ function KitCard({ view }: { view: LaunchOverview }) {
                   </Button>
                 </div>
                 <ol className="list-decimal space-y-0.5 pl-5 text-sm text-zinc-600 dark:text-zinc-400">{(steps.length ? steps : item.steps).map((step, i) => <li key={i}>{step}</li>)}</ol>
+                <label className="flex w-fit cursor-pointer items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500 dark:border-zinc-700"
+                    checked={pasted}
+                    onChange={(event) => mark({ pasted: event.target.checked ? [...marks.pasted, item.id] : marks.pasted.filter((id) => id !== item.id) })}
+                  />
+                  {t("launch.kit.pasted")}
+                </label>
                 {issues.map((issue) => (
                   <p key={issue} className="text-sm text-amber-700 dark:text-amber-300">
                     {issue}
