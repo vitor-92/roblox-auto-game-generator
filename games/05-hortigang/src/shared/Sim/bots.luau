@@ -33,7 +33,7 @@ return function(S)
 			focusWeak = false,
 		},
 		medium = {
-			aimJitter = 0.15,
+			aimJitter = 0.2,
 			fireChance = 1,
 			superChance = 1,
 			retreatHp = 0.3,

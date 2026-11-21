@@ -1,0 +1,16 @@
+{
+  "sums": {
+    "match_end": 9,
+    "match_food-fight": 20,
+    "session_seconds": 6240,
+    "sessions": 12,
+    "dau": 8,
+    "match_training": 2,
+    "match_tutorial": 1,
+    "new_players": 7
+  },
+  "maxes": {
+    "ccu": 3
+  },
+  "errors": {}
+}
