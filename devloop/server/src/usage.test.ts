@@ -66,9 +66,10 @@ describe("usage ledger", () => {
     await insert(yesterday, 1);
     await insert(lastMonth, 100);
     const spent = await usage.spent(account.id);
-    expect(spent.todayUsd).toBeCloseTo(0.5);
+    // Spent is a price: the real cost with the margin (x1.3).
+    expect(spent.todayUsd).toBeCloseTo(0.65);
     // Yesterday counts in this month unless today is the 1st (UTC).
-    expect(spent.monthUsd).toBeCloseTo(now.getUTCDate() === 1 ? 0.5 : 1.5);
+    expect(spent.monthUsd).toBeCloseTo(now.getUTCDate() === 1 ? 0.65 : 1.95);
     expect(await usage.blocker(account.id)).toBeNull();
     await usage.setLimits(account.id, { sessionUsd: 0.1, dailyUsd: 0.5, monthlyUsd: 20 });
     expect(await usage.blocker(account.id)).toBe("daily_limit");
@@ -125,9 +126,9 @@ describe("limits over HTTP", () => {
     const h = await harness({ script: async () => listTurn(turn++) });
     const me = await h.signIn("daily@devloop.test");
     const account = await h.accountOf("daily@devloop.test");
-    await h.http("POST", "/limits", me.accessToken, { sessionUsd: 0.1, dailyUsd: 0.1, monthlyUsd: 10 });
-    // Already spent today: two more turns cross the daily cap.
-    await db.query("INSERT INTO usage_events (account_id, kind, model, cost_usd) VALUES ($1, 'idea', 'claude-opus-5-5', $2)", [account, 0.1 - 1.5 * TURN_USD]);
+    expect((await h.http("POST", "/limits", me.accessToken, { sessionUsd: 0.1, dailyUsd: 0.2, monthlyUsd: 10 })).status).toBe(200);
+    // Already spent today: two more turns cross the daily cap (caps are prices: real cost x1.3).
+    await db.query("INSERT INTO usage_events (account_id, kind, model, cost_usd) VALUES ($1, 'idea', 'claude-opus-5-5', $2)", [account, 0.2 / 1.3 - 1.5 * TURN_USD]);
 
     const started = await h.http("POST", "/sessions", me.accessToken, { task: "work" });
     await h.manager.settled(started.body.id);
@@ -146,10 +147,10 @@ describe("limits over HTTP", () => {
 
   it("stops a session at the creator's per-session cap", async () => {
     let turn = 0;
-    // 20 000 input tokens a turn: US$ 0.082.
+    // 20 000 input tokens a turn: US$ 0.082 real cost; a cap of 15 credits (US$ 0.15) pays for US$ 0.115.
     const h = await harness({ script: async () => listTurn(turn++, 20_000) });
     const me = await h.signIn("session@devloop.test");
-    await h.http("POST", "/limits", me.accessToken, { sessionUsd: 0.1, dailyUsd: 5, monthlyUsd: 50 });
+    await h.http("POST", "/limits", me.accessToken, { sessionUsd: 0.15, dailyUsd: 5, monthlyUsd: 50 });
     const started = await h.http("POST", "/sessions", me.accessToken, { task: "work" });
     await h.manager.settled(started.body.id);
     expect((await h.http("GET", `/sessions/${started.body.id}`, me.accessToken)).body).toMatchObject({ status: "stopped", stopCode: "session_limit", iterations: 2 });

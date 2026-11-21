@@ -1,5 +1,6 @@
 import clsx from "clsx";
-import { Check, Coins } from "lucide-react";
+import { Check } from "lucide-react";
+import creditIcon from "../assets/credit.png";
 import type { MessageKey } from "../i18n";
 import { useLanguage } from "../language";
 import { Card, CardBody, CardHeader, Page, PageHeader } from "../ui";
@@ -39,7 +40,14 @@ export function Pricing() {
         ))}
       </div>
       <Card>
-        <CardHeader title={t("credits.title")} icon={Coins} />
+        <CardHeader
+          title={
+            <span className="inline-flex items-center gap-2">
+              <img src={creditIcon} alt="" className="h-6 w-6" />
+              {t("credits.title")}
+            </span>
+          }
+        />
         <CardBody>
           <ul className="space-y-2 text-sm leading-relaxed text-zinc-700 dark:text-zinc-300">
             {([1, 2, 3, 4] as const).map((n) => (

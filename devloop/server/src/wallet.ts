@@ -52,6 +52,19 @@ export function priceMicros(costUsd: number): number {
 
 export const usd = (micros: number) => Math.round(micros) / MICROS;
 
+/**
+ * What the creator pays for a real cost, in dollars (the app shows it as
+ * credits, 100 to the dollar). The real cost and the margin never leave the
+ * server: every amount the app or the site gets is a price.
+ */
+export const priceUsd = (costUsd: number) => usd(priceMicros(costUsd));
+
+/** The real cost a price pays for, in dollars (a spending cap set in credits, as a session budget). */
+export function costForPrice(priceUsdValue: number): number {
+  if (!Number.isFinite(priceUsdValue) || priceUsdValue <= 0) return 0;
+  return Math.floor((priceUsdValue * MICROS * 10) / MARGIN_TENTHS) / MICROS;
+}
+
 /** What a balance can pay for in real cost (the session's budget), in dollars. */
 export function payableUsd(balanceMicros: number): number {
   return Math.floor((balanceMicros * 10) / MARGIN_TENTHS) / MICROS;

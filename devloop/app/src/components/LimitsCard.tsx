@@ -3,17 +3,14 @@ import { useEffect, useState, type FormEvent } from "react";
 import { core, type SpendLimits, type UsageSummary } from "../core";
 import { useErrorText, useLanguage } from "../language";
 import { Button, Card, CardBody, CardHeader, Progress, Skeleton } from "../ui";
+import { CREDITS_PER_USD, formatCredits } from "../credits";
+import { CreditIcon } from "./Credits";
 
 const FIELDS: (keyof SpendLimits)[] = ["sessionUsd", "dailyUsd", "monthlyUsd"];
 
-/** Dollars with two decimals; usage below a cent still shows. */
-export function money(value: number): string {
-  return value > 0 && value < 0.01 ? "< 0.01" : value.toFixed(2);
-}
-
-/** The creator's spending caps (per run, day and month) and what was spent. */
+/** The creator's spending caps (per run, day and month) and what was spent, in credits (the server keeps them as dollar prices). */
 export function LimitsCard() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const errorText = useErrorText();
   const [summary, setSummary] = useState<UsageSummary | null>(null);
   const [draft, setDraft] = useState<Record<keyof SpendLimits, string> | null>(null);
@@ -22,7 +19,8 @@ export function LimitsCard() {
 
   const show = (next: UsageSummary) => {
     setSummary(next);
-    setDraft({ sessionUsd: String(next.limits.sessionUsd), dailyUsd: String(next.limits.dailyUsd), monthlyUsd: String(next.limits.monthlyUsd) });
+    const credits = (usd: number) => String(Math.round(usd * CREDITS_PER_USD));
+    setDraft({ sessionUsd: credits(next.limits.sessionUsd), dailyUsd: credits(next.limits.dailyUsd), monthlyUsd: credits(next.limits.monthlyUsd) });
   };
 
   useEffect(() => {
@@ -36,7 +34,8 @@ export function LimitsCard() {
     setBusy(true);
     setMessage(null);
     try {
-      const limits = { sessionUsd: Number(draft.sessionUsd), dailyUsd: Number(draft.dailyUsd), monthlyUsd: Number(draft.monthlyUsd) };
+      const usd = (credits: string) => Number(credits) / CREDITS_PER_USD;
+      const limits = { sessionUsd: usd(draft.sessionUsd), dailyUsd: usd(draft.dailyUsd), monthlyUsd: usd(draft.monthlyUsd) };
       show(await core.setLimits(limits));
       setMessage({ ok: true, text: t("limits.saved") });
     } catch (reason) {
@@ -62,8 +61,9 @@ export function LimitsCard() {
                 <div key={row.label} className="space-y-1.5">
                   <div className="flex justify-between text-sm">
                     <span className="text-zinc-600 dark:text-zinc-400">{row.label}</span>
-                    <span className="tabular-nums text-zinc-900 dark:text-zinc-100">
-                      US$ {money(row.spent)} / {money(row.cap)}
+                    <span className="inline-flex items-center gap-1 tabular-nums text-zinc-900 dark:text-zinc-100">
+                      <CreditIcon />
+                      {formatCredits(row.spent, language)} / {formatCredits(row.cap, language)}
                     </span>
                   </div>
                   <Progress value={row.cap > 0 ? row.spent / row.cap : 0} />
@@ -76,14 +76,14 @@ export function LimitsCard() {
                   <label key={field} className="block">
                     <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t(`limits.${field}`)}</span>
                     <span className="mt-1 flex items-center gap-1.5">
-                      <span className="text-sm text-zinc-500">US$</span>
+                      <CreditIcon />
                       <input
                         className="input w-full tabular-nums"
                         type="number"
-                        inputMode="decimal"
-                        step="0.05"
-                        min={summary.ranges[field][0]}
-                        max={summary.ranges[field][1]}
+                        inputMode="numeric"
+                        step="1"
+                        min={Math.round(summary.ranges[field][0] * CREDITS_PER_USD)}
+                        max={Math.round(summary.ranges[field][1] * CREDITS_PER_USD)}
                         value={draft[field]}
                         onChange={(e) => setDraft({ ...draft, [field]: e.target.value })}
                       />

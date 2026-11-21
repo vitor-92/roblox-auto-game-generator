@@ -1,3 +1,4 @@
+import { formatCredits } from "../credits";
 import clsx from "clsx";
 import { Check, Loader2, Sparkles, Wand2 } from "lucide-react";
 import { useState } from "react";
@@ -41,7 +42,7 @@ export function freeName(kind: Kind, used: string[]): string {
 
 /** Makes an icon or a thumbnail with AI and adds it to the game page (page.json). */
 export function ImageMaker({ path, view, onSaved }: { path: string; view: LaunchOverview; onSaved: () => void }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const errorText = useErrorText();
   const [kind, setKind] = useState<Kind>(view.page?.icon ? "thumbnail" : "icon");
   const [scene, setScene] = useState("");
@@ -130,7 +131,7 @@ export function ImageMaker({ path, view, onSaved }: { path: string; view: Launch
             <Button variant="ghost" disabled={busy} onClick={() => void generate()}>
               {t("images.again")}
             </Button>
-            <span className="text-xs text-zinc-500">{t("images.charged", { price: made.priceUsd.toFixed(2) })}</span>
+            <span className="text-xs text-zinc-500">{t("images.charged", { price: formatCredits(made.priceUsd, language) })}</span>
           </div>
         </div>
       )}

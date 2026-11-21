@@ -1,11 +1,12 @@
-import { CreditCard, Wallet } from "lucide-react";
+import { CreditCard } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { core, type AutoTopUp, type TopUpRow, type TopUps, type WalletSummary } from "../core";
 import { useErrorText, useLanguage } from "../language";
 import { Badge, Button, Card, CardBody, CardHeader, Skeleton } from "../ui";
-import { money } from "./LimitsCard";
+import { CREDITS_PER_USD, formatCredits, formatUsd } from "../credits";
+import { CreditIcon, Credits } from "./Credits";
 
-/** The AI credit balance (F4.4): what is left, what a run usually costs, what expires and the latest entries. */
+/** The credit balance (F4.4): what is left, what a run usually uses, what expires and the latest entries. Amounts in credits (100 = US$ 1). */
 export function WalletCard() {
   const { t, language } = useLanguage();
   const errorText = useErrorText();
@@ -22,7 +23,15 @@ export function WalletCard() {
 
   return (
     <Card>
-      <CardHeader title={t("wallet.title")} description={t("wallet.hint")} icon={Wallet} />
+      <CardHeader
+        title={
+          <span className="inline-flex items-center gap-1.5">
+            <CreditIcon className="h-5 w-5" />
+            {t("wallet.title")}
+          </span>
+        }
+        description={t("wallet.hint")}
+      />
       <CardBody className="space-y-4">
         {!wallet ? (
           error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : <Skeleton className="h-20" />
@@ -32,18 +41,18 @@ export function WalletCard() {
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <p className="text-sm text-zinc-600 dark:text-zinc-400">{t("wallet.balance")}</p>
-                <p className="text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">US$ {wallet.balanceUsd.toFixed(2)}</p>
+                <Credits usd={wallet.balanceUsd} className="text-2xl font-semibold text-zinc-900 dark:text-zinc-100" iconClassName="h-6 w-6" />
               </div>
               <div>
                 <p className="text-sm text-zinc-600 dark:text-zinc-400">{t("wallet.estimate")}</p>
-                <p className="text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">US$ {money(wallet.estimateUsd)}</p>
+                <Credits usd={wallet.estimateUsd} className="text-2xl font-semibold text-zinc-900 dark:text-zinc-100" iconClassName="h-6 w-6" />
               </div>
             </div>
             {wallet.topUps && <TopUpSection topUps={wallet.topUps} onChanged={() => void load()} />}
             {wallet.lots.length > 0 && (
               <ul className="space-y-1 text-xs text-zinc-500">
                 {wallet.lots.map((lot) => (
-                  <li key={lot.expiresAt + lot.source}>{t("wallet.expires", { amount: lot.remainingUsd.toFixed(2), date: date(lot.expiresAt) })}</li>
+                  <li key={lot.expiresAt + lot.source}>{t("wallet.expires", { amount: formatCredits(lot.remainingUsd, language), date: date(lot.expiresAt) })}</li>
                 ))}
               </ul>
             )}
@@ -60,10 +69,8 @@ export function WalletCard() {
                         {entry.usage && <span className="text-zinc-500"> · {t(`wallet.usage.${entry.usage}`)}</span>}
                       </span>
                       <span className="text-xs text-zinc-500">{new Date(entry.createdAt).toLocaleString(language, { dateStyle: "short", timeStyle: "short" })}</span>
-                      <span className={`ml-auto tabular-nums ${entry.amountUsd >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-zinc-700 dark:text-zinc-300"}`}>
-                        {entry.amountUsd >= 0 ? "+" : "−"}US$ {money(Math.abs(entry.amountUsd))}
-                      </span>
-                      {entry.unpaidUsd > 0 && <span className="w-full text-xs text-amber-700 dark:text-amber-300">{t("wallet.unpaid", { amount: money(entry.unpaidUsd) })}</span>}
+                      <Credits usd={entry.amountUsd} sign className={`ml-auto ${entry.amountUsd >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-zinc-700 dark:text-zinc-300"}`} />
+                      {entry.unpaidUsd > 0 && <span className="w-full text-xs text-amber-700 dark:text-amber-300">{t("wallet.unpaid", { amount: formatCredits(entry.unpaidUsd, language) })}</span>}
                     </li>
                   ))}
                 </ul>
@@ -82,7 +89,8 @@ export function WalletCard() {
  * not refundable; unused credit of a recent top-up can be refunded here.
  */
 function TopUpSection({ topUps, onChanged }: { topUps: TopUps; onChanged: () => void }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const credits = (amountUsd: number) => new Intl.NumberFormat(language).format(amountUsd * CREDITS_PER_USD);
   const errorText = useErrorText();
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -135,11 +143,11 @@ function TopUpSection({ topUps, onChanged }: { topUps: TopUps; onChanged: () => 
             <div className="flex flex-wrap gap-2">
               {topUps.amountsUsd.map((amount) => (
                 <Button key={amount} icon={CreditCard} disabled={busy || !consent || topUps.frozen || amount > topUps.cap.perTopUpUsd || amount > left} onClick={() => void buy(amount)}>
-                  {t("wallet.topup.button", { amount })}
+                  {t("wallet.topup.button", { credits: credits(amount), amount })}
                 </Button>
               ))}
             </div>
-            <p className="text-xs text-zinc-500">{t("wallet.topup.cap", { per: topUps.cap.perTopUpUsd, window: topUps.cap.windowUsd, used: topUps.cap.usedUsd.toFixed(2) })}</p>
+            <p className="text-xs text-zinc-500">{t("wallet.topup.cap", { per: topUps.cap.perTopUpUsd, window: topUps.cap.windowUsd, used: formatUsd(topUps.cap.usedUsd, language) })}</p>
           </div>
           <form className="space-y-2" onSubmit={saveAuto}>
             <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t("wallet.auto.title")}</p>
@@ -150,14 +158,14 @@ function TopUpSection({ topUps, onChanged }: { topUps: TopUps; onChanged: () => 
             <div className="flex flex-wrap items-end gap-3">
               <label className="block">
                 <span className="text-xs text-zinc-500">{t("wallet.auto.threshold")}</span>
-                <input className="input mt-1 block w-28 tabular-nums" type="number" min={1} max={50} step="1" value={auto.thresholdUsd} onChange={(e) => setAuto({ ...auto, thresholdUsd: Number(e.target.value) })} />
+                <input className="input mt-1 block w-28 tabular-nums" type="number" min={100} max={5000} step="100" value={Math.round(auto.thresholdUsd * CREDITS_PER_USD)} onChange={(e) => setAuto({ ...auto, thresholdUsd: Number(e.target.value) / CREDITS_PER_USD })} />
               </label>
               <label className="block">
                 <span className="text-xs text-zinc-500">{t("wallet.auto.amount")}</span>
-                <select className="input mt-1 block w-28" value={auto.amountUsd} onChange={(e) => setAuto({ ...auto, amountUsd: Number(e.target.value) })}>
+                <select className="input mt-1 block w-60" value={auto.amountUsd} onChange={(e) => setAuto({ ...auto, amountUsd: Number(e.target.value) })}>
                   {topUps.amountsUsd.filter((a) => a <= topUps.cap.perTopUpUsd).map((a) => (
                     <option key={a} value={a}>
-                      US$ {a}
+                      {t("wallet.auto.option", { credits: credits(a), amount: a })}
                     </option>
                   ))}
                 </select>
@@ -205,14 +213,15 @@ function RefundRow({
   const errorText = useErrorText();
   const [confirming, setConfirming] = useState(false);
   const date = (iso: string) => new Date(iso).toLocaleDateString(language, { dateStyle: "medium" });
-  const amount = money(row.refundableUsd);
+  const amount = formatCredits(row.refundableUsd, language);
+  const usd = formatUsd(row.refundableUsd, language);
 
   const refund = async () => {
     setBusy(true);
     setMessage(null);
     try {
       const done = await core.refundTopup(row.id);
-      setMessage({ ok: true, text: t("wallet.refunds.done", { amount: money(done.refundUsd) }) });
+      setMessage({ ok: true, text: t("wallet.refunds.done", { amount: formatUsd(done.refundUsd, language) }) });
       onChanged();
     } catch (reason) {
       setMessage({ ok: false, text: errorText(reason) });
@@ -225,14 +234,14 @@ function RefundRow({
 
   return (
     <li className="flex flex-wrap items-center gap-2 py-2">
-      <span className="text-zinc-900 dark:text-zinc-100">{t("wallet.refunds.row", { amount: money(row.amountUsd), date: date(row.createdAt) })}</span>
+      <span className="text-zinc-900 dark:text-zinc-100">{t("wallet.refunds.row", { amount: formatCredits(row.amountUsd, language), usd: formatUsd(row.amountUsd, language), date: date(row.createdAt) })}</span>
       {row.refund && (row.refund.status === "requested" || row.refund.status === "approved" || row.refundableUsd === 0) && (
-        <span className="text-xs text-zinc-500">{t(`wallet.refunds.status.${row.refund.status}`, { amount: money(row.refund.amountUsd) })}</span>
+        <span className="text-xs text-zinc-500">{t(`wallet.refunds.status.${row.refund.status}`, { amount: formatUsd(row.refund.amountUsd, language) })}</span>
       )}
       {row.refundableUsd > 0 &&
         (confirming ? (
           <span className="flex w-full flex-wrap items-center gap-2">
-            <span className="text-xs text-zinc-600 dark:text-zinc-400">{t("wallet.refunds.confirm", { amount })}</span>
+            <span className="text-xs text-zinc-600 dark:text-zinc-400">{t("wallet.refunds.confirm", { amount, usd })}</span>
             <Button variant="primary" disabled={busy} onClick={() => void refund()}>
               {t("wallet.refunds.yes")}
             </Button>
@@ -244,7 +253,7 @@ function RefundRow({
           <span className="ml-auto flex items-center gap-2">
             {row.refundUntil && <span className="text-xs text-zinc-500">{t("wallet.refunds.until", { date: date(row.refundUntil) })}</span>}
             <Button disabled={busy} onClick={() => setConfirming(true)}>
-              {t("wallet.refunds.button", { amount })}
+              {t("wallet.refunds.button", { amount, usd })}
             </Button>
           </span>
         ))}

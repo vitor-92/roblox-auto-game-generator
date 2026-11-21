@@ -99,7 +99,7 @@ const SESSIONS: SessionProgress[] = [
     task: "Add a daily order streak: serving 5 orders in a day grows a reward that resets if a day is missed.",
     status: "done",
     iterations: 14,
-    costUsd: 0.31,
+    priceUsd: 0.41,
     chargedUsd: 0.41,
     projectId: "p1",
     createdAt: new Date(Date.now() - 2 * 3600_000).toISOString(),
@@ -113,8 +113,8 @@ const SESSIONS: SessionProgress[] = [
       { tool: "commit", ok: true },
     ],
   },
-  { id: "s2", task: "Customers should queue outside when all tables are taken.", status: "done", iterations: 9, costUsd: 0.22, chargedUsd: 0.29, projectId: "p1", createdAt: new Date(Date.now() - 9 * 3600_000).toISOString(), finalText: "", steps: [] },
-  { id: "s1", task: "The oven timer keeps running after a player leaves. Find and fix it.", status: "done", iterations: 6, costUsd: 0.12, chargedUsd: 0.16, projectId: "p1", createdAt: new Date(Date.now() - 26 * 3600_000).toISOString(), finalText: "", steps: [] },
+  { id: "s2", task: "Customers should queue outside when all tables are taken.", status: "done", iterations: 9, priceUsd: 0.29, chargedUsd: 0.29, projectId: "p1", createdAt: new Date(Date.now() - 9 * 3600_000).toISOString(), finalText: "", steps: [] },
+  { id: "s1", task: "The oven timer keeps running after a player leaves. Find and fix it.", status: "done", iterations: 6, priceUsd: 0.16, chargedUsd: 0.16, projectId: "p1", createdAt: new Date(Date.now() - 26 * 3600_000).toISOString(), finalText: "", steps: [] },
 ];
 
 const criterion = (id: string, label: string, score: number, reason: string) => ({ id, label, score, reason });
@@ -220,7 +220,7 @@ const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
       { kind: "charge", amountUsd: -0.29, balanceAfterUsd: 18.81, unpaidUsd: 0, sessionId: "s2", usage: "agent_turn", createdAt: iso(9) },
       { kind: "topup", amountUsd: 20, balanceAfterUsd: 25, unpaidUsd: 0, sessionId: null, usage: null, createdAt: iso(90) },
     ],
-    topUps: { configured: true, amountsUsd: [10, 20, 50], cap: { perTopUpUsd: 25, windowUsd: 50, usedUsd: 20, established: false }, auto: { enabled: false, thresholdUsd: 5, amountUsd: 20 }, blocked: false, frozen: false, refundDays: 14, recent: [{ id: "8f0c2a1e-0000-4000-8000-000000000001", kind: "manual", amountUsd: 20, status: "paid", createdAt: iso(90), refundableUsd: 13.4, refundUntil: iso(-24 * 10), refund: null }] },
+    topUps: { configured: true, amountsUsd: [10, 25, 50, 100], cap: { perTopUpUsd: 25, windowUsd: 50, usedUsd: 20, established: false }, auto: { enabled: false, thresholdUsd: 5, amountUsd: 25 }, blocked: false, frozen: false, refundDays: 14, recent: [{ id: "8f0c2a1e-0000-4000-8000-000000000001", kind: "manual", amountUsd: 20, status: "paid", createdAt: iso(90), refundableUsd: 13.4, refundUntil: iso(-24 * 10), refund: null }] },
   }),
   license_status: () => (fresh ? { mode: "reader", plan: null, features: [], expiresAt: null, reason: "signed_out", offline: false } : { mode: "full", plan: "creator", features: ["agent"], expiresAt: now + 6 * 86400, reason: null, offline: false }),
   launch_overview: (a) =>

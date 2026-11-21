@@ -6,10 +6,15 @@
 // a session or an idea starts and again before every agent turn.
 import type { Tokens } from "./agent.js";
 import type { Db } from "./db.js";
+import { MARGIN_TENTHS } from "./wallet.js";
 
+/**
+ * The creator's spending caps, as prices in dollars (the app shows credits,
+ * 100 to the dollar): what runs cost the creator, never the real AI cost.
+ */
 export type Limits = { sessionUsd: number; dailyUsd: number; monthlyUsd: number };
-export const DEFAULT_LIMITS: Limits = { sessionUsd: 0.5, dailyUsd: 2, monthlyUsd: 20 };
-export const LIMIT_RANGES: Record<keyof Limits, [number, number]> = { sessionUsd: [0.05, 5], dailyUsd: [0.1, 50], monthlyUsd: [1, 500] };
+export const DEFAULT_LIMITS: Limits = { sessionUsd: 1, dailyUsd: 3, monthlyUsd: 30 };
+export const LIMIT_RANGES: Record<keyof Limits, [number, number]> = { sessionUsd: [0.1, 10], dailyUsd: [0.2, 75], monthlyUsd: [1, 750] };
 
 export type LimitCode = "daily_limit" | "monthly_limit";
 
@@ -62,14 +67,15 @@ export class Usage {
     );
   }
 
-  /** Real cost spent today and this month (UTC). */
+  /** What the creator spent today and this month (UTC), at our prices: the real cost with the margin. */
   async spent(accountId: string): Promise<{ todayUsd: number; monthUsd: number }> {
     const now = this.now();
     const [row] = await this.db.query<{ today: number; month: number }>(
       "SELECT coalesce(sum(cost_usd) FILTER (WHERE created_at >= $2), 0) AS today, coalesce(sum(cost_usd), 0) AS month FROM usage_events WHERE account_id = $1 AND created_at >= $3",
       [accountId, startOfDay(now).toISOString(), startOfMonth(now).toISOString()],
     );
-    return { todayUsd: Number(row?.today ?? 0), monthUsd: Number(row?.month ?? 0) };
+    const price = (cost: unknown) => (Number(cost ?? 0) * MARGIN_TENTHS) / 10;
+    return { todayUsd: price(row?.today), monthUsd: price(row?.month) };
   }
 
   /** The cap that is already used up, if any. */

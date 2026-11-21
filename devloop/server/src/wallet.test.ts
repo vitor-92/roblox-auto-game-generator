@@ -251,7 +251,7 @@ describe("wallet in sessions", () => {
     expect(progress.stopCode).toBe("session_limit");
     expect(progress.chargedUsd).toBeGreaterThan(0.09);
     expect(progress.chargedUsd).toBeLessThanOrEqual(0.1003 + TURN_PRICE / MICROS);
-    expect(progress.chargedUsd).toBeCloseTo(progress.costUsd * 1.3, 3);
+    expect(progress.chargedUsd).toBeCloseTo(progress.priceUsd, 3);
     const unpaid = await d.query<{ s: string }>("SELECT coalesce(sum(unpaid_micros), 0)::text AS s FROM wallet_entries");
     expect(Number(unpaid[0].s)).toBeLessThanOrEqual(TURN_PRICE);
 

@@ -129,7 +129,7 @@ describe("phase 4 journey (F4.9a)", () => {
     await manager.settled(session.body.id);
     const progress = (await http("GET", `/sessions/${session.body.id}`, token)).body;
     expect(progress.status).toBe("done");
-    expect(progress.chargedUsd).toBeCloseTo(progress.costUsd * 1.3, 4);
+    expect(progress.chargedUsd).toBeCloseTo(progress.priceUsd, 4);
     expect(calls).toContain("git_commit");
     const balanceAfterCycle = (await http("GET", "/wallet", token)).body.balanceUsd as number;
     expect(balanceAfterCycle).toBeCloseTo(15 - progress.chargedUsd, 5);

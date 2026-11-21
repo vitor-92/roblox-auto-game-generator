@@ -1,3 +1,4 @@
+import { formatCredits } from "../credits";
 import { Loader2, Play, Repeat, Square, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { core, type AutonomyCycle, type AutonomyRun } from "../core";
@@ -8,7 +9,7 @@ import { Badge, Button, Card, CardBody, CardHeader, type Tone } from "../ui";
 const RUN_TONE: Record<AutonomyRun["status"], Tone> = { running: "blue", done: "green", stopped: "amber" };
 
 function CycleRow({ path, cycle, onUndone }: { path: string; cycle: AutonomyCycle; onUndone: () => void }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const errorText = useErrorText();
   const [confirming, setConfirming] = useState(false);
   const [state, setState] = useState<{ ok: boolean; text: string } | null>(null);
@@ -32,7 +33,7 @@ function CycleRow({ path, cycle, onUndone }: { path: string; cycle: AutonomyCycl
         <span className="font-medium text-zinc-800 dark:text-zinc-200">{t("autonomy.cycle", { n: cycle.seq })}</span>
         <Badge tone={cycle.outcome === "done" ? "green" : "amber"}>{cycle.outcome === "done" ? t("status.done") : t("status.stopped")}</Badge>
         {cycle.commit && <span className="font-mono text-xs text-zinc-500">{cycle.commit.shortId}</span>}
-        <span className="ml-auto text-xs text-zinc-500">{t("agent.cost", { cost: cycle.costUsd.toFixed(4) })}</span>
+        <span className="ml-auto text-xs text-zinc-500">{t("agent.cost", { cost: formatCredits(cycle.priceUsd, language) })}</span>
         {cycle.commit &&
           !state?.ok &&
           (confirming ? (

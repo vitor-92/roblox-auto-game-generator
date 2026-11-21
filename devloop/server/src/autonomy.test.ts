@@ -133,10 +133,10 @@ describe("autonomous mode", () => {
 
   it("stops at the daily spending cap, and does not start once it is used up", async () => {
     const h = await harness(async () => done("ok"));
-    await h.http("POST", "/limits", h.me.accessToken, { sessionUsd: 0.1, dailyUsd: 0.1, monthlyUsd: 10 });
+    expect((await h.http("POST", "/limits", h.me.accessToken, { sessionUsd: 0.1, dailyUsd: 0.2, monthlyUsd: 10 })).status).toBe(200);
     const [account] = await db.query<{ id: string }>("SELECT id FROM accounts WHERE email = 'auto@devloop.test'");
-    // One cycle (US$ 0.006) crosses the cap.
-    await db.query("INSERT INTO usage_events (account_id, kind, model, cost_usd) VALUES ($1, 'idea', 'claude-opus-5-5', 0.097)", [account.id]);
+    // Spent so far: US$ 0.149 real, 19.37 credits; one cycle (US$ 0.006 real, 0.78 credit) crosses the 20-credit cap.
+    await db.query("INSERT INTO usage_events (account_id, kind, model, cost_usd) VALUES ($1, 'idea', 'claude-opus-5-5', 0.149)", [account.id]);
     await h.run(3);
     const [summary] = await h.runs();
     expect(summary).toMatchObject({ status: "stopped", stopReason: "daily_limit" });

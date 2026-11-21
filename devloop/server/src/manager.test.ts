@@ -98,7 +98,9 @@ describe("agent sessions over HTTP", () => {
       finalText: "Added a bonus module.",
       steps: [{ tool: "write_file", path: "src/Bonus.luau", ok: true }],
     });
-    expect(progress.body.costUsd).toBeCloseTo((2 * 1000 * 4 + 2 * 100 * 20) / 1_000_000);
+    // The app gets the price (real cost x1.3), never the real cost.
+    expect(progress.body.priceUsd).toBeCloseTo(((2 * 1000 * 4 + 2 * 100 * 20) / 1_000_000) * 1.3, 4);
+    expect(progress.body).not.toHaveProperty("costUsd");
     const text = JSON.stringify(progress.body);
     expect(text).not.toContain("secret plan");
     expect(text).not.toContain("coding agent");

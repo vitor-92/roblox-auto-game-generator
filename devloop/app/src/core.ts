@@ -65,7 +65,8 @@ export type SessionProgress = {
   task: string;
   status: SessionStatus;
   iterations: number;
-  costUsd: number;
+  /** What the run costs the creator, in dollars (shown as credits). */
+  priceUsd: number;
   steps: { tool: string; path?: string; ok: boolean; code?: string }[];
   finalText: string;
   stopCode?: "session_limit" | "daily_limit" | "monthly_limit" | "no_credits" | "max_iterations";
@@ -90,7 +91,7 @@ export type ScheduleRow = {
 };
 export type ScheduleInput = { kind: ScheduleKind; hour: number; minute: number; weekday: number | null; timezone: string; enabled: boolean };
 
-export type AutonomyCycle = { seq: number; sessionId: string | null; outcome: string | null; summary: string; costUsd: number; commit: { id: string; shortId: string; summary: string } | null };
+export type AutonomyCycle = { seq: number; sessionId: string | null; outcome: string | null; summary: string; priceUsd: number; commit: { id: string; shortId: string; summary: string } | null };
 export type AutonomyRun = {
   id: string;
   projectId: string;

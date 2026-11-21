@@ -49,13 +49,16 @@ describe("account data lifecycle (LGPD)", () => {
     const exported = (await call("GET", "/account/export", me.accessToken)).body;
     expect(exported.account.email).toBe("life@devloop.test");
     expect(exported.devices).toMatchObject([{ name: "PC" }]);
-    expect(exported.sessions).toMatchObject([{ task: "add a bonus", summary: "Added it.", cost_usd: 0.05 }]);
+    expect(exported.sessions).toMatchObject([{ task: "add a bonus", summary: "Added it.", price_usd: 0.065 }]);
+    expect(exported.usage).toMatchObject([{ kind: "idea", price_usd: 0.26 }]);
     expect(exported.usage).toHaveLength(1);
     expect(exported.notifications).toHaveLength(1);
     expect(exported.telemetry.map((r: { day: string }) => r.day)).toContain(today);
     const text = JSON.stringify(exported);
     expect(text).not.toContain(made.token);
     expect(text).not.toMatch(/refresh_hash|token_hash|code_hash/);
+    // Prices only: never our real AI cost or token counts (they would give the margin away).
+    expect(text).not.toMatch(/cost_usd|cost_micros|input_tokens|output_tokens|cache_read/);
 
     // 90 days of telemetry are kept, older days go.
     expect(await purgeOldMetrics(db)).toBe(1);

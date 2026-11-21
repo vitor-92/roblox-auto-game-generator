@@ -1,4 +1,5 @@
-import { Coins, CreditCard, LogOut, Monitor, ShieldCheck } from "lucide-react";
+import { CreditCard, LogOut, Monitor, ShieldCheck } from "lucide-react";
+import creditIcon from "../assets/credit.png";
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, signedIn } from "../api";
 import type { MessageKey } from "../i18n";
@@ -88,7 +89,15 @@ export function Account() {
             </>
           }
         />
-        <Stat label={<span className="inline-flex items-center gap-1.5"><Coins className="h-4 w-4" />{t("account.balance")}</span>} value={`US$ ${(wallet?.balanceUsd ?? 0).toFixed(2)}`} />
+        <Stat
+          label={t("account.balance")}
+          value={
+            <span className="inline-flex items-center gap-2">
+              <img src={creditIcon} alt="" className="h-7 w-7" />
+              {new Intl.NumberFormat(language).format(Math.round((wallet?.balanceUsd ?? 0) * 100))}
+            </span>
+          }
+        />
       </div>
 
       {!beta && (

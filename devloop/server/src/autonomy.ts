@@ -17,6 +17,7 @@ import { SessionError, type SessionManager } from "./manager.js";
 import { PlanError } from "./plans.js";
 import type { Usage } from "./usage.js";
 import { brief } from "./retention.js";
+import { priceUsd } from "./wallet.js";
 
 export const MAX_CYCLES = 10;
 
@@ -134,7 +135,7 @@ export class Autonomy {
           sessionId: c.session_id,
           outcome: c.outcome,
           summary: String(c.run?.finalText ?? "").slice(0, 600),
-          costUsd: Math.round(Number(c.run?.costUsd ?? 0) * 10_000) / 10_000,
+          priceUsd: priceUsd(Number(c.run?.costUsd ?? 0)),
           commit: c.run?.commit ?? null,
         })),
       });

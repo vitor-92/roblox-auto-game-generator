@@ -3,7 +3,7 @@ import { Bot, CheckCircle2, Loader2, Square, XCircle } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { core, type SessionProgress, type SessionStatus, type WalletSummary } from "../core";
 import { clearTask, pendingTask } from "../handoff";
-import { money } from "./LimitsCard";
+import { formatCredits } from "../credits";
 import { useErrorText, useLanguage } from "../language";
 import { Badge, Button, Card, CardBody, CardHeader, type Tone } from "../ui";
 
@@ -25,7 +25,7 @@ const OPEN: SessionStatus[] = ["queued", "running", "waiting_tool", "waiting_app
 
 /** Ask the agent for something in this project and follow it live. */
 export function AgentCard({ path, onFinished }: { path: string; onFinished: () => void }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const errorText = useErrorText();
   // A game created from an idea arrives with its first request written.
   const [task, setTask] = useState(() => pendingTask(path));
@@ -92,7 +92,7 @@ export function AgentCard({ path, onFinished }: { path: string; onFinished: () =
 
   const open = current && OPEN.includes(current.status);
   // What the credits paid, once they are charged; the AI's cost during the beta.
-  const chargeText = (s: SessionProgress) => (s.chargedUsd != null ? t("agent.charged", { cost: money(s.chargedUsd) }) : t("agent.cost", { cost: s.costUsd.toFixed(4) }));
+  const chargeText = (s: SessionProgress) => (s.chargedUsd != null ? t("agent.charged", { cost: formatCredits(s.chargedUsd, language) }) : t("agent.cost", { cost: formatCredits(s.priceUsd, language) }));
 
   return (
     <Card>
@@ -122,7 +122,7 @@ export function AgentCard({ path, onFinished }: { path: string; onFinished: () =
           <Button type="submit" variant="primary" icon={Bot} disabled={busy || Boolean(open) || !task.trim()}>
             {t("agent.run")}
           </Button>
-          {wallet?.enforced && <p className="text-xs text-zinc-500">{t("agent.estimate", { cost: money(wallet.estimateUsd), balance: wallet.balanceUsd.toFixed(2) })}</p>}
+          {wallet?.enforced && <p className="text-xs text-zinc-500">{t("agent.estimate", { cost: formatCredits(wallet.estimateUsd, language), balance: formatCredits(wallet.balanceUsd, language) })}</p>}
         </form>
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 

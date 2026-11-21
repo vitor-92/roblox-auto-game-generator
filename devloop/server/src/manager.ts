@@ -22,7 +22,7 @@ import type { Entitlements } from "./plans.js";
 import { ModelQueue, type QueueHooks } from "./queue.js";
 import { Usage, validateLimits } from "./usage.js";
 import { brief } from "./retention.js";
-import { MIN_START_MICROS, payableUsd, priceMicros, usd, type Wallet } from "./wallet.js";
+import { costForPrice, MIN_START_MICROS, payableUsd, priceMicros, priceUsd, usd, type Wallet } from "./wallet.js";
 
 export class SessionError extends Error {
   constructor(
@@ -38,7 +38,8 @@ export type Progress = {
   task: string;
   status: SessionStatus;
   iterations: number;
-  costUsd: number;
+  /** What the run costs the creator (real cost plus margin), in dollars; the app shows credits. */
+  priceUsd: number;
   steps: { tool: string; path?: string; ok: boolean; code?: string }[];
   finalText: string;
   /** The game it ran in (the app's project id), when known. */
@@ -188,7 +189,8 @@ export class SessionManager {
       // the wrap-up notice at 60% of it lets the cycle end cleanly.
       const wallet = this.options.wallet;
       const balance = wallet?.enforced ? await wallet.balance(accountId) : Number.POSITIVE_INFINITY;
-      const budgetUsd = Math.min(this.options.sessionBudgetUsd ?? limits.sessionUsd, payableUsd(balance));
+      // The per-run cap is set in credits (a price): the budget is the real cost it pays for.
+      const budgetUsd = Math.min(this.options.sessionBudgetUsd ?? costForPrice(limits.sessionUsd), payableUsd(balance));
       const [own] = await this.options.db.query<{ project_id: string | null }>("SELECT project_id FROM agent_sessions WHERE id = $1", [id]);
       const store = this.sessions.store(id);
       const recordUsage = async (usage: { model: string; tokens: Tokens; costUsd: number }) => {
@@ -467,7 +469,7 @@ function toProgress(
     task: row.task,
     status: row.status,
     iterations: run.iterations ?? 0,
-    costUsd: Math.round((run.costUsd ?? 0) * 10_000) / 10_000,
+    priceUsd: priceUsd(run.costUsd ?? 0),
     // A blocked call's path is not shown: it could carry what the guard stopped (F5.11).
     steps: (run.toolCalls ?? []).map((call, i) => ({ tool: call.name, path: call.code === "blocked" ? undefined : paths[i], ok: call.ok, code: call.code })),
     finalText: run.finalText ?? "",
