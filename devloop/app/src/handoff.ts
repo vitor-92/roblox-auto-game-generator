@@ -2,6 +2,8 @@
 // first request waiting for the agent on that game's Build step. Session
 // storage, so nothing survives closing the app.
 
+import { saveConcept, type Concept } from "./notebook";
+
 const IDEA_KEY = "pilotblox.idea";
 const TASK_KEY = "pilotblox.task";
 
@@ -26,18 +28,31 @@ function write(key: string, value: unknown): void {
 }
 
 /** Keeps the idea (its title and the request for the agent) until the game is created. */
-export function offerIdea(title: string, task: string): void {
-  write(IDEA_KEY, { title, task });
+export function offerIdea(title: string, task: string, idea: Concept["idea"]): void {
+  write(IDEA_KEY, { title, task, idea });
 }
 
 /** The idea waiting to become a game. */
 export function pendingIdea(): IdeaBrief | null {
-  const idea = read<{ title: string; task: string }>(IDEA_KEY);
-  return idea ? { title: idea.title, handTo: (path) => write(TASK_KEY, { path, task: idea.task }) } : null;
+  const idea = read<{ title: string; task: string; idea: Concept["idea"] }>(IDEA_KEY);
+  if (!idea) return null;
+  return {
+    title: idea.title,
+    // The new game keeps the idea as its concept (step 1) and opens Build with the request written.
+    handTo: (path) => {
+      saveConcept(path, { idea: idea.idea ?? null, note: "" });
+      write(TASK_KEY, { path, task: idea.task });
+    },
+  };
 }
 
 export function clearIdea(): void {
   write(IDEA_KEY, null);
+}
+
+/** Writes a request for this game's agent, to be found on its Build step. */
+export function offerTask(path: string, task: string): void {
+  write(TASK_KEY, { path, task });
 }
 
 /** The request written for this game's agent. */

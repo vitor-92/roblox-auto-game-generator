@@ -1,12 +1,17 @@
-// Where a game is on its journey (idea, build, publish, launch, measure,
+// Where a game is on its journey (idea, build, test, publish, launch, measure,
 // grow), worked out from what the core and the server already know. The
 // rules are a pure function so they can be tested; the hook gathers the facts.
 import { useCallback, useEffect, useState } from "react";
 import { core } from "./core";
 import type { MessageKey } from "./i18n";
+import { hasConcept, readPlaytest, testState, type TestState } from "./notebook";
 import { JOURNEY, type JourneyStep } from "./routes";
 
 export type Facts = {
+  /** The concept is written: the idea the game came from, or the creator's notes. */
+  concept: boolean;
+  /** The checks and the creator's own play, on this computer. */
+  tested: TestState;
   /** Saved changes in the game's history. */
   commits: number;
   uncommitted: number;
@@ -27,13 +32,18 @@ export type StepState = "done" | "next" | "todo";
 export type StepView = { step: JourneyStep; state: StepState; status: MessageKey };
 export type JourneyView = { steps: StepView[]; next: JourneyStep | null; done: number };
 
-const EMPTY: Facts = { commits: 0, uncommitted: 0, ids: false, published: false, page: false, icon: false, telemetry: "none", schedules: 0, runs: 0, signedIn: false, keySaved: false };
+const EMPTY: Facts = { concept: false, tested: "none", commits: 0, uncommitted: 0, ids: false, published: false, page: false, icon: false, telemetry: "none", schedules: 0, runs: 0, signedIn: false, keySaved: false };
 
 /** One line on each step, and which one comes next. */
 export function journeyOf(facts: Facts): JourneyView {
   const status: Record<JourneyStep, { done: boolean; key: MessageKey }> = {
-    idea: { done: true, key: "journey.idea.status.done" },
+    // A game that exists has its idea behind it, written down or not.
+    idea: { done: true, key: facts.concept ? "journey.idea.status.done" : "journey.idea.status.none" },
     build: facts.commits >= 2 ? { done: true, key: "journey.build.status.done" } : { done: false, key: "journey.build.status.todo" },
+    test:
+      facts.tested === "played"
+        ? { done: true, key: "journey.test.status.done" }
+        : { done: false, key: facts.tested === "checked" ? "journey.test.status.checked" : facts.tested === "failed" ? "journey.test.status.failed" : "journey.test.status.todo" },
     publish:
       facts.ids && (facts.published || facts.telemetry === "data")
         ? { done: true, key: "journey.publish.status.done" }
@@ -89,6 +99,8 @@ async function gather(path: string): Promise<Facts> {
   ]);
   const game = games.games.find((g) => g.projectId === id && !g.revoked);
   return {
+    concept: hasConcept(path),
+    tested: testState(readPlaytest(path)),
     commits: history.length,
     uncommitted: changes.length,
     ids: settings.universeId !== null && settings.placeId !== null,

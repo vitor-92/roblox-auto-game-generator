@@ -1,11 +1,11 @@
-// The app's screens, by hash. A game's screens follow the journey: build,
-// publish, launch, measure, grow (the idea comes before the game exists).
+// The app's screens, by hash. A game's screens follow the journey: idea,
+// build, test, publish, launch, measure, grow.
 
-export const STAGES = ["overview", "build", "publish", "launch", "metrics", "grow"] as const;
+export const STAGES = ["overview", "idea", "build", "test", "publish", "launch", "metrics", "grow"] as const;
 export type Stage = (typeof STAGES)[number];
 
-/** The numbered steps of a game's journey; "idea" lives outside the game. */
-export const JOURNEY = ["idea", "build", "publish", "launch", "metrics", "grow"] as const;
+/** The numbered steps of a game's journey. */
+export const JOURNEY = ["idea", "build", "test", "publish", "launch", "metrics", "grow"] as const;
 export type JourneyStep = (typeof JOURNEY)[number];
 
 export const SETTINGS_TABS = ["account", "key", "appearance"] as const;
@@ -65,5 +65,5 @@ export function settingsHref(tab: SettingsTab): string {
 
 /** Where a journey step opens for a game. */
 export function stepHref(path: string, step: JourneyStep): string {
-  return step === "idea" ? "#/ideas" : projectHref(path, step);
+  return projectHref(path, step);
 }

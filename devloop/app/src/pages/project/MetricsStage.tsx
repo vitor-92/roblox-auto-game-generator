@@ -1,8 +1,9 @@
-import { BarChart3 } from "lucide-react";
+import { ArrowRight, BarChart3, Hammer } from "lucide-react";
 import { TelemetryCard } from "../../components/TelemetryCard";
 import type { Facts } from "../../journey";
 import { useLanguage } from "../../language";
-import { Callout } from "../../ui";
+import { projectHref } from "../../routes";
+import { Callout, LinkButton } from "../../ui";
 import { Dashboard } from "../Dashboard";
 
 /** Step 5: turn the game's numbers on, then read them. */
@@ -19,6 +20,18 @@ export function MetricsStage({ path, facts, onChanged }: { path: string; facts: 
       )}
       {/* Remounts when telemetry turns on, so the numbers load without leaving the screen. */}
       {!off && <Dashboard key={facts?.telemetry ?? "loading"} path={path} />}
+      {!off && (
+        <Callout
+          icon={Hammer}
+          action={
+            <LinkButton href={projectHref(path, "grow")} trailing={ArrowRight}>
+              {t("metrics.change.action")}
+            </LinkButton>
+          }
+        >
+          {t("metrics.change")}
+        </Callout>
+      )}
       <TelemetryCard path={path} onChanged={onChanged} />
     </div>
   );

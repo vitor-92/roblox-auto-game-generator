@@ -1,20 +1,11 @@
 import clsx from "clsx";
-import { CheckCircle2, CircleSlash, FileDiff, History, Play, Save, Undo2, XCircle } from "lucide-react";
+import { ArrowRight, FileDiff, FlaskConical, History, Save, Undo2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { AgentCard } from "../../components/AgentCard";
-import { core, type CommitDiff, type CommitSummary, type StepReport, type WorkingChange } from "../../core";
-import { isMessageKey, type MessageKey } from "../../i18n";
+import { core, type CommitDiff, type CommitSummary, type WorkingChange } from "../../core";
 import { useErrorText, useLanguage } from "../../language";
-import { Badge, Button, Card, CardBody, CardHeader, EmptyState, Skeleton, type Tone } from "../../ui";
-
-/** A check's one-line result in the creator's language; the core's English line for codes this app does not know. */
-export function summaryText(step: Pick<StepReport, "summary" | "code" | "params">, t: (key: MessageKey, vars?: Record<string, string | number>) => string): string {
-  const key = `check.summary.${step.code ?? ""}`;
-  return step.code && isMessageKey(key) ? t(key, step.params) : step.summary;
-}
-
-const OUTCOME_TONE: Record<StepReport["outcome"], Tone> = { passed: "green", failed: "red", skipped: "neutral" };
-const OUTCOME_ICON = { passed: CheckCircle2, failed: XCircle, skipped: CircleSlash };
+import { projectHref } from "../../routes";
+import { Badge, Button, Callout, Card, CardBody, CardHeader, EmptyState, LinkButton, Skeleton } from "../../ui";
 
 function when(seconds: number, language: string): string {
   return new Date(seconds * 1000).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" });
@@ -59,71 +50,6 @@ function DiffView({ diff }: { diff: CommitDiff }) {
         </div>
       ))}
     </div>
-  );
-}
-
-function Checks({ path }: { path: string }) {
-  const { t } = useLanguage();
-  const errorText = useErrorText();
-  const [steps, setSteps] = useState<StepReport[] | null>(null);
-  const [running, setRunning] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const run = async () => {
-    setRunning(true);
-    setError(null);
-    try {
-      setSteps(await core.runChecks(path));
-    } catch (reason) {
-      setError(errorText(reason));
-    } finally {
-      setRunning(false);
-    }
-  };
-
-  return (
-    <Card>
-      <CardHeader
-        title={t("project.checks")}
-        description={t("project.checksHint")}
-        icon={Play}
-        action={
-          <Button size="sm" variant="primary" icon={Play} onClick={() => void run()} disabled={running}>
-            {running ? t("project.running") : t("project.runChecks")}
-          </Button>
-        }
-      />
-      {(steps || error) && (
-        <CardBody className="space-y-3">
-          {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-          {steps?.map((step) => {
-            const Icon = OUTCOME_ICON[step.outcome];
-            return (
-              <div key={step.kind} className="rounded-lg border border-zinc-100 p-3 dark:border-zinc-800">
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                  <Icon className={clsx("h-4 w-4", step.outcome === "passed" ? "text-emerald-500" : step.outcome === "failed" ? "text-red-500" : "text-zinc-400")} />
-                  <span className="font-medium text-zinc-900 dark:text-zinc-100">{t(`check.${step.kind}`)}</span>
-                  <Badge tone={OUTCOME_TONE[step.outcome]}>{t(`outcome.${step.outcome}`)}</Badge>
-                  <span className="text-zinc-500 dark:text-zinc-400">{summaryText(step, t)}</span>
-                  <span className="ml-auto text-xs text-zinc-400">{(step.millis / 1000).toFixed(1)} s</span>
-                </div>
-                {step.diagnostics.length > 0 && (
-                  <ul className="mt-2 space-y-1 font-mono text-xs">
-                    {step.diagnostics.slice(0, 50).map((d, i) => (
-                      <li key={i} className={d.severity === "error" ? "text-red-700 dark:text-red-400" : "text-amber-700 dark:text-amber-400"}>
-                        {d.file ? `${d.file}${d.line ? `:${d.line}` : ""} ` : ""}
-                        {d.message}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {step.outcome === "failed" && step.output && <pre className="mt-2 max-h-48 overflow-auto rounded bg-zinc-50 p-2 font-mono text-xs dark:bg-zinc-950">{step.output}</pre>}
-              </div>
-            );
-          })}
-        </CardBody>
-      )}
-    </Card>
   );
 }
 
@@ -177,7 +103,7 @@ function Changes({ path, changes, onSaved }: { path: string; changes: WorkingCha
   );
 }
 
-/** Step 2: ask the agent, review what changed, run the checks, undo if needed. */
+/** Step 2: ask the agent, review what changed, undo if needed; then on to the test. */
 export function BuildStage({ path, reader, history, changes, onChanged, onError }: { path: string; reader: boolean; history: CommitSummary[] | null; changes: WorkingChange[]; onChanged: () => void; onError: (text: string) => void }) {
   const { t, language } = useLanguage();
   const errorText = useErrorText();
@@ -206,10 +132,17 @@ export function BuildStage({ path, reader, history, changes, onChanged, onError 
   return (
     <div className="space-y-6">
       {!reader && <AgentCard path={path} onFinished={onChanged} />}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <Changes path={path} changes={changes} onSaved={onChanged} />
-        <Checks path={path} />
-      </div>
+      <Changes path={path} changes={changes} onSaved={onChanged} />
+      <Callout
+        icon={FlaskConical}
+        action={
+          <LinkButton href={projectHref(path, "test")} trailing={ArrowRight}>
+            {t("journey.test.cta")}
+          </LinkButton>
+        }
+      >
+        {t("build.thenTest")}
+      </Callout>
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
         <Card className="xl:col-span-2">
           <CardHeader title={t("project.history")} description={t("project.historyHint")} icon={History} />

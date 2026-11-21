@@ -264,6 +264,21 @@ const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
 };
 
 localStorage.setItem("pilotblox.published", JSON.stringify({ [GAME]: 24 }));
+const CONCEPT = {
+  title: "Pet Bakery Rush",
+  pitch: "Run a bakery where pets do the baking: serve orders against the clock with friends.",
+  sections: {
+    coreAction: "Pick up an order, send a pet to the right oven and deliver the cake before the timer ends.",
+    firstMinute: "A customer is already waiting when you spawn. One pet, one oven, first coins in 30 seconds.",
+    loop: "Serve orders, earn coins, unlock pets and ovens, open bigger rooms with harder orders.",
+    comeBack: "A daily order streak and pets that keep baking a little while you are away.",
+    social: "Friends share one kitchen: orders are split and a full table pays a bonus.",
+    monetization: "Pet skins, an extra oven slot and a rush pass. Nothing that sells the order itself.",
+    risks: "Orders must stay readable on phones; the timer cannot feel unfair for new players.",
+  },
+};
+localStorage.setItem("pilotblox.concept", JSON.stringify({ [GAME]: { idea: CONCEPT, note: "" } }));
+localStorage.setItem("pilotblox.playtest", JSON.stringify({ [GAME]: query.get("test") === "open" ? { checks: "passed", played: ["opens", "core"] } : { checks: "passed", played: ["opens", "core", "shop", "saves", "phone"] } }));
 
 (window as unknown as { __TAURI_INTERNALS__: unknown }).__TAURI_INTERNALS__ = {
   invoke: async (command: string, args: Record<string, unknown> = {}) => {

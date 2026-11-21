@@ -90,8 +90,8 @@ function GameSteps({ path, stage, onClick }: { path: string; stage: Stage; onCli
   return (
     <ol className="mb-2 ml-[1.15rem] mt-0.5 space-y-0.5 border-l border-white/10 pl-2">
       {JOURNEY.map((step, index) => {
-        if (step === "idea") return null;
-        const state = journey?.steps[index].state;
+        const view = journey?.steps[index];
+        const state = view?.state;
         const active = stage === step;
         return (
           <li key={step}>
@@ -99,6 +99,7 @@ function GameSteps({ path, stage, onClick }: { path: string; stage: Stage; onCli
               href={projectHref(path, step)}
               onClick={onClick}
               aria-current={active ? "page" : undefined}
+              title={view ? t(view.status) : undefined}
               className={clsx(
                 "focus-ring flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors focus-visible:ring-brand-yellow focus-visible:ring-offset-indigo-950",
                 active ? "bg-white/10 font-medium text-white" : "text-indigo-100/70 hover:bg-white/5 hover:text-white",

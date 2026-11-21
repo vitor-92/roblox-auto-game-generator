@@ -1,18 +1,21 @@
-import { ArrowLeft, ArrowRight, Gamepad2 } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, CircleDashed, Gamepad2 } from "lucide-react";
+import clsx from "clsx";
 import { useCallback, useEffect, useState } from "react";
 import { ReaderNotice } from "../components/ReaderNotice";
 import { core, type CommitSummary, type WorkingChange } from "../core";
 import { useJourney } from "../journey";
 import { useErrorText, useLanguage } from "../language";
 import { isReader, useLicense } from "../license";
-import { JOURNEY, projectHref, stepHref, type Stage } from "../routes";
+import { JOURNEY, projectHref, type Stage } from "../routes";
 import { Badge, LinkButton } from "../ui";
 import { Launch } from "./Launch";
 import { BuildStage } from "./project/BuildStage";
 import { GrowStage } from "./project/GrowStage";
+import { IdeaStage } from "./project/IdeaStage";
 import { MetricsStage } from "./project/MetricsStage";
 import { Overview } from "./project/Overview";
 import { PublishStage } from "./project/PublishStage";
+import { TestStage } from "./project/TestStage";
 
 /** Stages that need the server or Roblox: off in reader mode. */
 const FULL_ONLY: Stage[] = ["publish", "launch", "metrics", "grow"];
@@ -55,6 +58,7 @@ export function Project({ path, name, stage }: { path: string; name: string; sta
   const at = stage === "overview" ? -1 : JOURNEY.indexOf(stage);
   const before = at > 0 ? JOURNEY[at - 1] : null;
   const after = at >= 0 && at < JOURNEY.length - 1 ? JOURNEY[at + 1] : null;
+  const view = at >= 0 ? journey?.steps[at] : undefined;
 
   return (
     <div className="space-y-6">
@@ -78,6 +82,21 @@ export function Project({ path, name, stage }: { path: string; name: string; sta
           <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">{t("journey.stepOf", { n: JOURNEY.indexOf(stage) + 1, total: JOURNEY.length })}</p>
           <h2 className="mt-1 text-xl font-semibold text-zinc-900 dark:text-zinc-50">{t(`journey.${stage}.title`)}</h2>
           <p className="mt-1 max-w-3xl text-sm text-zinc-500 dark:text-zinc-400">{t(`journey.${stage}.what`)}</p>
+          {/* What closes this step, or what is still missing. */}
+          {view && (
+            <p
+              className={clsx(
+                "mt-3 inline-flex items-center gap-2 rounded-full px-3 py-1 text-sm font-medium ring-1 ring-inset",
+                view.state === "done"
+                  ? "bg-emerald-50 text-emerald-800 ring-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-200 dark:ring-emerald-500/30"
+                  : "bg-amber-50 text-amber-900 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-100 dark:ring-amber-500/30",
+              )}
+            >
+              {view.state === "done" ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : <CircleDashed className="h-3.5 w-3.5" />}
+              <span className="opacity-70">{t(view.state === "done" ? "journey.state.done" : "journey.state.missing")}</span>
+              {t(view.status)}
+            </p>
+          )}
         </div>
       )}
 
@@ -85,6 +104,8 @@ export function Project({ path, name, stage }: { path: string; name: string; sta
       {reader && (stage === "overview" || stage === "build" || locked) && <ReaderNotice reason={license?.reason ?? null} />}
 
       {stage === "overview" && <Overview path={path} facts={facts} journey={journey} lastChange={history?.[0] ?? null} />}
+      {stage === "idea" && <IdeaStage path={path} onChanged={reload} />}
+      {stage === "test" && <TestStage path={path} onChanged={reload} />}
       {stage === "build" && <BuildStage path={path} reader={reader} history={history} changes={changes} onChanged={() => void load()} onError={setError} />}
       {!locked && stage === "publish" && <PublishStage path={path} keySaved={facts?.keySaved ?? true} onChanged={() => void load()} />}
       {!locked && stage === "launch" && <Launch path={path} />}
@@ -94,14 +115,14 @@ export function Project({ path, name, stage }: { path: string; name: string; sta
       {stage !== "overview" && (
         <div className="flex items-center justify-between gap-3 border-t border-zinc-200 pt-5 dark:border-zinc-800">
           {before ? (
-            <LinkButton href={before === "idea" ? projectHref(path) : projectHref(path, before)} variant="ghost" icon={ArrowLeft}>
-              {before === "idea" ? t("overview.title") : t(`journey.${before}.title`)}
+            <LinkButton href={projectHref(path, before)} variant="ghost" icon={ArrowLeft}>
+              {t(`journey.${before}.title`)}
             </LinkButton>
           ) : (
             <span />
           )}
           {after && (
-            <LinkButton href={stepHref(path, after)} trailing={ArrowRight}>
+            <LinkButton href={projectHref(path, after)} trailing={ArrowRight}>
               {t("journey.then", { step: t(`journey.${after}.title`) })}
             </LinkButton>
           )}

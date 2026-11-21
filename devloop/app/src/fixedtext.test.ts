@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import { summaryText } from "./pages/project/BuildStage";
+import { summaryText } from "./pages/project/TestStage";
 import { isMessageKey, translate } from "./i18n";
 
 const READ_ATTRIBUTES = new Set(["placeholder", "title", "aria-label", "alt", "label"]);

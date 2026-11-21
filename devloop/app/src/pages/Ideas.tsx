@@ -5,6 +5,7 @@ import { core, type GameIdea, type IdeaVerdict, type ScoredIdea } from "../core"
 import { offerIdea } from "../handoff";
 import { isMessageKey } from "../i18n";
 import { useErrorText, useLanguage } from "../language";
+import { JOURNEY } from "../routes";
 import { Badge, Button, Card, CardBody, CardHeader, EmptyState, PageHeader, Skeleton, type Tone } from "../ui";
 
 export const VERDICT_TONE: Record<IdeaVerdict, Tone> = {
@@ -32,7 +33,11 @@ function IdeaDetail({ idea }: { idea: ScoredIdea }) {
   const { t } = useLanguage();
   // Step 1 hands over to step 2: the new game opens on Build with this request written.
   const build = () => {
-    offerIdea(idea.idea.title, t("ideas.buildTask", { title: idea.idea.title, pitch: idea.idea.pitch, coreAction: idea.idea.coreAction, firstMinute: idea.idea.firstMinute, loop: idea.idea.loop }));
+    offerIdea(idea.idea.title, t("ideas.buildTask", { title: idea.idea.title, pitch: idea.idea.pitch, coreAction: idea.idea.coreAction, firstMinute: idea.idea.firstMinute, loop: idea.idea.loop }), {
+      title: idea.idea.title,
+      pitch: idea.idea.pitch,
+      sections: Object.fromEntries(SECTIONS.map((section) => [section, idea.idea[section]])),
+    });
     window.location.hash = "#/new";
   };
   const label = (id: string, fallback: string) => {
@@ -129,7 +134,7 @@ export function Ideas() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow={t("journey.stepOf", { n: 1, total: 6 })} title={t("ideas.title")} description={t("ideas.subtitle")} />
+      <PageHeader eyebrow={t("journey.stepOf", { n: 1, total: JOURNEY.length })} title={t("ideas.title")} description={t("ideas.subtitle")} />
       <Card>
         <CardBody>
           <form className="flex flex-col gap-2 sm:flex-row" onSubmit={generate}>
