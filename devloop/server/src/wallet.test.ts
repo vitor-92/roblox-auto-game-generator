@@ -134,7 +134,9 @@ describe("wallet", () => {
     // Runs of 0.13, 0.26, 0.39 and 2.60 (with the margin): median 0.325.
     expect(await wallet.estimate(accountId)).toBe(325_000);
     const summary = await wallet.summary(accountId);
-    expect(summary).toMatchObject({ enforced: true, estimateUsd: 0.325, marginPercent: 30 });
+    expect(summary).toMatchObject({ enforced: true, estimateUsd: 0.325 });
+    // The margin is ours: the app gets prices, not the percentage.
+    expect(summary).not.toHaveProperty("marginPercent");
     expect(summary.balanceUsd).toBeCloseTo(10 - 3.38, 6);
     expect(summary.entries[0]).toMatchObject({ kind: "charge", usage: "agent_turn" });
   });

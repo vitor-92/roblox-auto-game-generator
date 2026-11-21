@@ -139,7 +139,6 @@ export type WalletSummary = {
   enforced: boolean;
   balanceUsd: number;
   estimateUsd: number;
-  marginPercent: number;
   lots: { source: "topup" | "bonus"; amountUsd: number; remainingUsd: number; expiresAt: string }[];
   entries: WalletEntry[];
   topUps: TopUps | null;

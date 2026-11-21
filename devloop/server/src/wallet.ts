@@ -277,7 +277,6 @@ export class Wallet {
       enforced: this.enforced,
       balanceUsd: usd(balance),
       estimateUsd: usd(estimate),
-      marginPercent: (MARGIN_TENTHS - 10) * 10,
       lots: lots.map((l) => ({ source: l.source, amountUsd: usd(Number(l.amount_micros)), remainingUsd: usd(Number(l.remaining_micros)), expiresAt: new Date(l.expires_at).toISOString() })),
       entries: entries.map((e) => ({
         kind: e.kind,

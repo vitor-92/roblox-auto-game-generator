@@ -22,7 +22,7 @@ export function WalletCard() {
 
   return (
     <Card>
-      <CardHeader title={t("wallet.title")} description={t("wallet.hint", { margin: wallet?.marginPercent ?? 30 })} icon={Wallet} />
+      <CardHeader title={t("wallet.title")} description={t("wallet.hint")} icon={Wallet} />
       <CardBody className="space-y-4">
         {!wallet ? (
           error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : <Skeleton className="h-20" />

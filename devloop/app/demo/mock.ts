@@ -214,7 +214,6 @@ const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
     enforced: true,
     balanceUsd: 18.4,
     estimateUsd: 0.45,
-    marginPercent: 30,
     lots: [{ source: "topup", amountUsd: 20, remainingUsd: 13.4, expiresAt: iso(-24 * 300) }, { source: "bonus", amountUsd: 5, remainingUsd: 5, expiresAt: iso(-24 * 340) }],
     entries: [
       { kind: "charge", amountUsd: -0.41, balanceAfterUsd: 18.4, unpaidUsd: 0, sessionId: "s3", usage: "agent_turn", createdAt: iso(2) },

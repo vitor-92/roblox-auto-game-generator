@@ -219,7 +219,7 @@ Jogos por plano: como a IA é paga pelo cliente, o nosso custo por jogo é só g
 
 **Carteira de créditos de IA:**
 - Recarga avulsa pelo Stripe (por exemplo US$ 10, 25, 50, 100) e recarga automática opcional quando o saldo baixa de um valor.
-- Cada execução desconta o custo real dos tokens mais uma margem (proposta: 30%, para cobrir cobrança, impostos e variação de preço da Anthropic). O app mostra a estimativa antes e o gasto depois, em dólar.
+- Cada execução desconta o custo real dos tokens mais uma margem (proposta: 30%, para cobrir cobrança, impostos e variação de preço da Anthropic). O app mostra a estimativa antes e o gasto depois, em dólar. **A margem não aparece para o cliente (decisão do usuário, 2026-11-21):** site, termos e app falam só em crédito usado por execução, com estimativa antes e cobrança depois; nada diz "a preço de custo"; o servidor não manda o percentual ao app.
 - Sem saldo, o agente não inicia; um ciclo em andamento termina a etapa atual e para limpo.
 - Tetos por dia e por mês definidos pelo cliente continuam valendo, principalmente no modo autônomo.
 - Um crédito de boas-vindas pequeno na primeira assinatura, para o cliente ver o agente trabalhar antes de recarregar.
