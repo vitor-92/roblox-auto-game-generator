@@ -13,6 +13,7 @@ import { commitMessage, loadSkill } from "./skills.js";
 import { randomUUID } from "node:crypto";
 import { serverDetector, SessionGuard, stringsOf, type Leak } from "./guard.js";
 import { IdeaStore, languageOf, newIdea } from "./ideas.js";
+import { IMAGE_SIZE, imageCost, imagePrompt, readBrief, type GenerateImage, type ImagePrices } from "./images.js";
 import { gameMetrics } from "./gamemetrics.js";
 import type { Notifier } from "./alerts.js";
 import type { LiveWatch } from "./watch.js";
@@ -20,11 +21,11 @@ import type { Entitlements } from "./plans.js";
 import { ModelQueue, type QueueHooks } from "./queue.js";
 import { Usage, validateLimits } from "./usage.js";
 import { brief } from "./retention.js";
-import { MIN_START_MICROS, payableUsd, usd, type Wallet } from "./wallet.js";
+import { MIN_START_MICROS, payableUsd, priceMicros, usd, type Wallet } from "./wallet.js";
 
 export class SessionError extends Error {
   constructor(
-    readonly code: "app_not_connected" | "busy" | "spend_cap" | "not_found" | "invalid_task" | "not_configured" | "account_review" | "blocked" | "daily_limit" | "monthly_limit" | "no_credits" | "billing_blocked" | "too_many_sessions" | "invalid_limits" | "too_many_schedules" | "invalid_schedule" | "not_roblox_project",
+    readonly code: "app_not_connected" | "busy" | "spend_cap" | "not_found" | "invalid_task" | "not_configured" | "account_review" | "blocked" | "daily_limit" | "monthly_limit" | "no_credits" | "billing_blocked" | "too_many_sessions" | "invalid_limits" | "too_many_schedules" | "invalid_schedule" | "not_roblox_project" | "invalid_image" | "image_refused",
     message: string,
   ) {
     super(message);
@@ -68,6 +69,10 @@ export type ManagerOptions = {
   wallet?: Wallet;
   /** Sends notices to the creator's channels (F3.6). */
   notifier?: Notifier;
+  /** Game page images (U5); null when the server has no OpenAI key. */
+  generateImage?: GenerateImage | null;
+  imageModel?: string;
+  imagePrices?: ImagePrices;
   /** Check that the folder is a Rojo project before a session (tests with fake apps turn it off). */
   requireRojo?: boolean;
   /** Sessions one account may run at the same time (on different computers). */
@@ -84,6 +89,7 @@ export class SessionManager {
   readonly usage: Usage;
   readonly queue: ModelQueue;
   private readonly ideasRunning = new Set<string>();
+  private readonly imagesRunning = new Set<string>();
 
   constructor(private readonly options: ManagerOptions) {
     this.sessions = new PgSessions(options.db);
@@ -119,7 +125,7 @@ export class SessionManager {
 
   async spentUsd(): Promise<number> {
     const rows = await this.options.db.query<{ total: number | null }>(
-      "SELECT coalesce((SELECT sum((run->>'costUsd')::float8) FROM agent_sessions), 0) + coalesce((SELECT sum(cost_usd) FROM ideas), 0) AS total",
+      "SELECT coalesce((SELECT sum((run->>'costUsd')::float8) FROM agent_sessions), 0) + coalesce((SELECT sum(cost_usd) FROM ideas), 0) + coalesce((SELECT sum(cost_usd) FROM usage_events WHERE kind = 'image'), 0) AS total",
     );
     return Number(rows[0]?.total ?? 0);
   }
@@ -304,6 +310,46 @@ export class SessionManager {
     const { costUsd: _cost, model: _model, tokens: _tokens, ...shown } = scored;
     void _cost, _model, _tokens;
     return { id, ...shown };
+  }
+
+  /**
+   * One icon or thumbnail for the creator's game, charged from the credits
+   * (cost plus margin). The image comes back as base64; the app saves it in
+   * the project. One at a time per account.
+   */
+  async newImage(principal: Principal, raw: Record<string, unknown>) {
+    const generate = this.options.generateImage;
+    if (!generate) throw new SessionError("not_configured", "image generation is not configured on this server");
+    const brief = readBrief(raw);
+    if (!brief) throw new SessionError("invalid_image", "say which image (icon or thumbnail) and what the game is");
+    if (this.imagesRunning.has(principal.accountId)) throw new SessionError("busy", "an image is already being made for this account");
+    this.imagesRunning.add(principal.accountId);
+    try {
+      if ((await this.spentUsd()) >= this.options.spendCapUsd) throw new SessionError("spend_cap", "the testing spend cap was reached");
+      await this.checkStanding(principal.accountId);
+      await this.checkLimits(principal.accountId);
+      await this.checkCredit(principal.accountId);
+      const model = this.options.imageModel ?? "gpt-image-2.5-flare";
+      let result;
+      try {
+        result = await generate({ model, prompt: imagePrompt(brief), size: IMAGE_SIZE[brief.kind], quality: "medium" });
+      } catch (error) {
+        if ((error as { refused?: boolean }).refused) throw new SessionError("image_refused", "the image model refused this description; describe the scene differently");
+        if ((error as { unavailable?: boolean }).unavailable) {
+          console.error(`images: the image model is unavailable: ${(error as Error).message}`);
+          throw new SessionError("not_configured", "image generation is not available right now; try again later");
+        }
+        throw error;
+      }
+      const prices = this.options.imagePrices ?? { inputPerM: 5, outputPerM: 30, fallbackUsd: 0.06 };
+      const costUsd = imageCost(result.usage, prices);
+      const tokens = { input: result.usage?.inputTokens ?? 0, output: result.usage?.outputTokens ?? 0, cacheWrite: 0, cacheRead: 0 };
+      await this.usage.record(principal.accountId, { kind: "image", model, tokens, costUsd });
+      await this.options.wallet?.charge(principal.accountId, costUsd, { kind: "image" });
+      return { kind: brief.kind, size: IMAGE_SIZE[brief.kind], png: result.b64, priceUsd: usd(priceMicros(costUsd)) };
+    } finally {
+      this.imagesRunning.delete(principal.accountId);
+    }
   }
 
   /** The creator's caps and what was spent today and this month. */

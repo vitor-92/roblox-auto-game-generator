@@ -1,8 +1,9 @@
-import { Activity, Copy, Download, KeyRound, Trash2 } from "lucide-react";
+import { Activity, Copy, Download, ExternalLink, KeyRound, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { core, type TelemetryGame } from "../core";
 import { useErrorText, useLanguage } from "../language";
 import { Badge, Button, Card, CardBody, CardHeader } from "../ui";
+import { Term } from "./Term";
 
 /** The game's telemetry token (created, replaced, revoked) and the kit install. */
 export function TelemetryCard({ path, onChanged }: { path: string; onChanged: () => void }) {
@@ -28,6 +29,15 @@ export function TelemetryCard({ path, onChanged }: { path: string; onChanged: ()
     void load();
   }, [load]);
 
+  // The Secret's domain and the experience's Secrets page, for the steps.
+  const [host, setHost] = useState("");
+  const [universe, setUniverse] = useState<number | null>(null);
+  useEffect(() => {
+    core.serverHost().then(setHost, () => undefined);
+    core.projectSettings(path).then((s) => setUniverse(s.universeId), () => undefined);
+  }, [path]);
+  const copy = (text: string) => void navigator.clipboard.writeText(text).then(() => setMessage({ ok: true, text: t("telemetry.copied") }));
+
   const run = async (action: () => Promise<string | void>) => {
     setBusy(true);
     setMessage(null);
@@ -47,7 +57,7 @@ export function TelemetryCard({ path, onChanged }: { path: string; onChanged: ()
 
   return (
     <Card>
-      <CardHeader title={t("telemetry.title")} description={t("telemetry.hint")} icon={Activity} />
+      <CardHeader title={<Term id="telemetry">{t("telemetry.title")}</Term>} description={t("telemetry.hint")} icon={Activity} />
       <CardBody className="space-y-4">
         {active ? (
           <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -102,11 +112,41 @@ export function TelemetryCard({ path, onChanged }: { path: string; onChanged: ()
                 {t("telemetry.copy")}
               </Button>
             </div>
-            <ol className="list-decimal space-y-1 pl-5 text-amber-900 dark:text-amber-200">
-              <li>{t("telemetry.step1")}</li>
-              <li>{t("telemetry.step2")}</li>
-              <li>{t("telemetry.step3")}</li>
+            <ol className="list-decimal space-y-3 pl-5 text-amber-900 dark:text-amber-200">
+              <li className="space-y-1.5">
+                <p>
+                  {t("telemetry.guide.open")} <Term id="secret">{t("glossary.secret.term")}</Term>
+                </p>
+                {universe && (
+                  <Button size="sm" icon={ExternalLink} onClick={() => void core.openCreatorHub(`https://create.roblox.com/dashboard/creations/experiences/${universe}/secrets`)}>
+                    {t("telemetry.guide.openButton")}
+                  </Button>
+                )}
+              </li>
+              <li className="space-y-1.5">
+                <p>{t("telemetry.guide.fill")}</p>
+                <dl className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1.5 text-xs">
+                  {[
+                    { label: t("telemetry.guide.name"), value: "pilotblox_telemetry" },
+                    { label: t("telemetry.guide.secret"), value: token },
+                    { label: t("telemetry.guide.domain"), value: host },
+                  ].map((row) => (
+                    <div key={row.label} className="contents">
+                      <dt className="font-medium">{row.label}</dt>
+                      <dd className="min-w-0 truncate rounded bg-white px-2 py-1 font-mono dark:bg-zinc-900">{row.value}</dd>
+                      <dd>
+                        <Button size="sm" variant="ghost" icon={Copy} onClick={() => copy(row.value)}>
+                          {t("telemetry.copy")}
+                        </Button>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+              <li>{t("telemetry.guide.install")}</li>
+              <li>{t("telemetry.guide.publish")}</li>
             </ol>
+            <p className="text-xs text-amber-800/80 dark:text-amber-200/70">{t("telemetry.guide.studio")}</p>
           </div>
         )}
         {message && <p className={message.ok ? "text-sm text-emerald-700 dark:text-emerald-300" : "text-sm text-red-600 dark:text-red-400"}>{message.text}</p>}

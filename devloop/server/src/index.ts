@@ -26,6 +26,7 @@ import { Licenses, licenseKeys } from "./license.js";
 import { Admin, adminEmails, SpendAlarm } from "./admin.js";
 import { Entitlements } from "./plans.js";
 import { Wallet } from "./wallet.js";
+import { imagePrices, openAiImages } from "./images.js";
 
 const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const config = readConfig(process.env);
@@ -53,6 +54,9 @@ const bridges = new BridgeRegistry();
 const anthropic = process.env.ANTHROPIC_API_KEY ? new Anthropic() : null;
 const createMessage: CreateMessage | null = anthropic ? (params) => anthropic.beta.messages.create(params) : null;
 const spendCapUsd = Number(process.env.DEVLOOP_SPEND_CAP_USD ?? "10");
+// Game page images run only with our OpenAI key (U5); without it, asking for one answers `not_configured`.
+const generateImage = process.env.OPENAI_API_KEY ? openAiImages(process.env.OPENAI_API_KEY) : null;
+const imageModel = process.env.DEVLOOP_IMAGE_MODEL?.trim() || "gpt-image-2.5-flare";
 // Model calls in flight at once on our Anthropic account (gap 9); the rest wait in line.
 const concurrency = Number(process.env.DEVLOOP_MODEL_CONCURRENCY ?? "4");
 const queue = new ModelQueue({ global: Number.isInteger(concurrency) && concurrency > 0 ? concurrency : 4 });
@@ -83,7 +87,7 @@ const licenses = db && licenseKeyPair ? new Licenses(db, licenseKeyPair, entitle
 const liveWatch = db ? new LiveWatch({ db, notifier, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge }) : undefined;
 liveWatch?.startTimer();
 const manager = db
-  ? new SessionManager({ db, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge, createMessage, spendCapUsd: Number.isFinite(spendCapUsd) ? spendCapUsd : 10, queue, notifier, liveWatch, entitlements, wallet })
+  ? new SessionManager({ db, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge, createMessage, generateImage, imageModel, imagePrices: imagePrices(process.env), spendCapUsd: Number.isFinite(spendCapUsd) ? spendCapUsd : 10, queue, notifier, liveWatch, entitlements, wallet })
   : undefined;
 
 // Autonomous mode: cycles in a row within the creator's limits.

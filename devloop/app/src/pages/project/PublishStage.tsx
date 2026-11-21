@@ -5,7 +5,9 @@ import { core } from "../../core";
 import { rememberPublished } from "../../journey";
 import { useErrorText, useLanguage } from "../../language";
 import { settingsHref } from "../../routes";
+import { Term } from "../../components/Term";
 import { Button, Callout, Card, CardBody, CardHeader, LinkButton } from "../../ui";
+import { ConnectGuide } from "./ConnectGuide";
 
 function idText(value: number | null): string {
   return value === null ? "" : String(value);
@@ -16,7 +18,7 @@ function parseId(text: string): number | null {
   return /^\d{1,19}$/.test(trimmed) ? Number(trimmed) : null;
 }
 
-function RobloxCard({ path, onPublished }: { path: string; onPublished: () => void }) {
+function RobloxCard({ path, onPublished, refresh }: { path: string; onPublished: () => void; refresh: number }) {
   const { t } = useLanguage();
   const errorText = useErrorText();
   const [universe, setUniverse] = useState("");
@@ -35,7 +37,7 @@ function RobloxCard({ path, onPublished }: { path: string; onPublished: () => vo
       (reason) => setNotice({ ok: false, text: errorText(reason) }),
     );
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path]);
+  }, [path, refresh]);
 
   const dirty = idText(saved?.universeId ?? null) !== universe.trim() || idText(saved?.placeId ?? null) !== place.trim();
   const valid = parseId(universe) !== null && parseId(place) !== null;
@@ -73,11 +75,15 @@ function RobloxCard({ path, onPublished }: { path: string; onPublished: () => vo
       <CardBody className="space-y-4">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="block">
-            <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t("roblox.universe")}</span>
+            <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+              <Term id="ids">{t("roblox.universe")}</Term>
+            </span>
             <input className="input mt-1 w-full font-mono" inputMode="numeric" value={universe} onChange={(e) => setUniverse(e.target.value)} />
           </label>
           <label className="block">
-            <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t("roblox.place")}</span>
+            <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+              <Term id="place">{t("roblox.place")}</Term>
+            </span>
             <input className="input mt-1 w-full font-mono" inputMode="numeric" value={place} onChange={(e) => setPlace(e.target.value)} />
           </label>
         </div>
@@ -101,16 +107,28 @@ function RobloxCard({ path, onPublished }: { path: string; onPublished: () => vo
 }
 
 /** Step 3: tell PilotBlox which experience this is and send versions to Roblox. */
-export function PublishStage({ path, keySaved, onChanged }: { path: string; keySaved: boolean; onChanged: () => void }) {
+export function PublishStage({ path, keySaved, idsSet, onChanged }: { path: string; keySaved: boolean; idsSet: boolean; onChanged: () => void }) {
   const { t } = useLanguage();
+  const [refresh, setRefresh] = useState(0);
   return (
     <div className="space-y-6">
-      {!keySaved && (
+      {(!idsSet || !keySaved) && (
+        <ConnectGuide
+          path={path}
+          idsSet={idsSet}
+          keySaved={keySaved}
+          onConnected={() => {
+            setRefresh((n) => n + 1);
+            onChanged();
+          }}
+        />
+      )}
+      {idsSet && !keySaved && (
         <Callout tone="amber" icon={KeyRound} action={<LinkButton href={settingsHref("key")}>{t("setup.key.action")}</LinkButton>}>
           {t("journey.publish.needsKey")}
         </Callout>
       )}
-      <RobloxCard path={path} onPublished={onChanged} />
+      <RobloxCard path={path} onPublished={onChanged} refresh={refresh} />
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { core, type KeyProblem, type KeyReport, type KeyStatus } from "../core";
 import { useErrorText, useLanguage } from "../language";
 import { Button, Card, CardBody, CardHeader } from "../ui";
+import { KeyGuide } from "../components/KeyGuide";
 
 function ProblemLine({ problem }: { problem: KeyProblem }) {
   const { t } = useLanguage();
@@ -90,7 +91,7 @@ export function KeySettings() {
               {t("key.save")}
             </Button>
           </form>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">{t("key.how")}</p>
+          <KeyGuide />
           {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         </CardBody>
       </Card>

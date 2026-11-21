@@ -119,7 +119,7 @@ export function Project({ path, name, stage, file }: { path: string; name: strin
       {stage === "idea" && <IdeaStage path={path} onChanged={reload} />}
       {stage === "test" && <TestStage path={path} onChanged={reload} />}
       {stage === "build" && <BuildStage path={path} reader={reader} history={history} changes={changes} onChanged={() => void load()} onError={setError} />}
-      {!locked && stage === "publish" && <PublishStage path={path} keySaved={facts?.keySaved ?? true} onChanged={() => void load()} />}
+      {!locked && stage === "publish" && <PublishStage path={path} keySaved={facts?.keySaved ?? true} idsSet={facts?.ids ?? true} onChanged={() => void load()} />}
       {!locked && stage === "launch" && <Launch path={path} />}
       {!locked && stage === "metrics" && <MetricsStage path={path} facts={facts} onChanged={() => void load()} />}
       {!locked && stage === "grow" && <GrowStage path={path} onChanged={() => void load()} />}

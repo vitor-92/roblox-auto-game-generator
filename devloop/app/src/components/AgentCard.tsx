@@ -18,6 +18,9 @@ const STATUS_TONE: Record<SessionStatus, Tone> = {
   stopped: "neutral",
 };
 
+/** Requests a new creator can start from, one click to fill the box. */
+const SUGGESTIONS = ["firstMinute", "map", "shop", "save", "leaderboard", "phone", "sounds", "daily"] as const;
+
 const OPEN: SessionStatus[] = ["queued", "running", "waiting_tool", "waiting_approval", "paused"];
 
 /** Ask the agent for something in this project and follow it live. */
@@ -104,6 +107,18 @@ export function AgentCard({ path, onFinished }: { path: string; onFinished: () =
             onChange={(e) => setTask(e.target.value)}
             disabled={Boolean(open)}
           />
+          {!task.trim() && !open && (
+            <div className="space-y-1.5">
+              <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{t("agent.suggest.title")}</p>
+              <div className="flex flex-wrap gap-1.5">
+                {SUGGESTIONS.map((key) => (
+                  <button key={key} type="button" onClick={() => setTask(t(`agent.suggest.${key}`))} className="focus-ring rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs text-zinc-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-100">
+                    {t(`agent.suggest.${key}.label`)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <Button type="submit" variant="primary" icon={Bot} disabled={busy || Boolean(open) || !task.trim()}>
             {t("agent.run")}
           </Button>

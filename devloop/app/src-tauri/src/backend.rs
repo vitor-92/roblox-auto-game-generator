@@ -276,6 +276,10 @@ struct StoredLicense {
     last_seen: u64,
 }
 
+fn studio_error(error: crate::studio::StudioError) -> CommandError {
+    CommandError::new(error.code, error.message)
+}
+
 /// Vault entry of the access token for the creator's git repositories.
 const GIT_TOKEN: &str = "git-token";
 
@@ -659,6 +663,89 @@ impl<S: SecretStore> Backend<S> {
             saved: false,
             hint: None,
         })
+    }
+
+    /// An icon or thumbnail made by PilotBlox's server (charged from the
+    /// credits). The PNG comes back as base64; nothing is saved yet.
+    pub fn new_image(
+        &self,
+        transport: &dyn Transport,
+        kind: &str,
+        title: &str,
+        about: &str,
+        scene: &str,
+    ) -> Result<serde_json::Value> {
+        if kind != "icon" && kind != "thumbnail" {
+            return Err(CommandError::new("invalid_image", "icon or thumbnail"));
+        }
+        self.account.authed(
+            transport,
+            &self.vault,
+            pilotblox_roblox::http::Method::Post,
+            "/images",
+            Some(
+                serde_json::json!({ "kind": kind, "title": title, "about": about, "scene": scene }),
+            ),
+        )
+    }
+
+    /// Saves a PNG the creator chose into the project's `assets/` folder.
+    pub fn save_project_image(&self, path: &Path, file: &str, png_base64: &str) -> Result<String> {
+        use base64::Engine as _;
+        let relative = Self::git_path(file)?;
+        let allowed = relative.starts_with("assets/")
+            && relative.to_ascii_lowercase().ends_with(".png")
+            && !relative[7..].contains('/');
+        if !allowed {
+            return Err(CommandError::new(
+                "invalid_path",
+                "images go straight into assets/, as .png",
+            ));
+        }
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(png_base64.trim())
+            .map_err(|_| CommandError::new("not_png", "the image is not a PNG"))?;
+        if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+            return Err(CommandError::new("not_png", "the image is not a PNG"));
+        }
+        if bytes.len() > 10 * 1024 * 1024 {
+            return Err(CommandError::new("too_large", "the image is over 10 MB"));
+        }
+        let root = self.root(path)?;
+        let target = root
+            .resolve_for_write(&relative)
+            .map_err(|e| CommandError::new("invalid_path", e))?;
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent).map_err(ProjectError::from)?;
+        }
+        std::fs::write(&target, bytes).map_err(ProjectError::from)?;
+        Ok(relative)
+    }
+
+    /// The experience's ids from a link the creator copied (public Roblox lookups).
+    pub fn resolve_experience(
+        &self,
+        transport: &dyn Transport,
+        link: &str,
+    ) -> Result<crate::experience::Experience> {
+        crate::experience::resolve(transport, link)
+    }
+
+    fn studio_place(&self, path: &Path) -> Result<Option<u64>> {
+        Ok(ProjectSettings::load(&self.listed(path)?)?.place_id)
+    }
+
+    /// Whether this game is open in Roblox Studio (the creator's own play test).
+    pub fn studio_status(&self, path: &Path) -> Result<serde_json::Value> {
+        crate::studio::state(self.studio_place(path)?).map_err(studio_error)
+    }
+
+    pub fn studio_play(&self, path: &Path, start: bool) -> Result<serde_json::Value> {
+        crate::studio::play(self.studio_place(path)?, start).map_err(studio_error)
+    }
+
+    pub fn studio_output(&self, path: &Path) -> Result<serde_json::Value> {
+        crate::studio::output(self.studio_place(path)?).map_err(studio_error)
     }
 
     pub fn revert_commit(&self, path: &Path, id: &str) -> Result<CommitSummary> {
@@ -2386,6 +2473,49 @@ mod tests {
         app.discard_change(path, "src/New.luau").unwrap();
         app.discard_change(path, "default.project.json").unwrap();
         assert!(app.working_changes(path).unwrap().is_empty());
+    }
+
+    #[test]
+    fn generated_images_land_only_in_assets_as_png() {
+        use base64::Engine as _;
+        let dir = TempDir::new().unwrap();
+        let app = backend(&dir);
+        let made = app.create_project(dir.path(), "Pictures").unwrap();
+        let path = made.path.as_path();
+        let png =
+            base64::engine::general_purpose::STANDARD.encode(b"\x89PNG\r\n\x1a\nrest-of-image");
+        assert_eq!(
+            app.save_project_image(path, "assets/icon-ai.png", &png)
+                .unwrap(),
+            "assets/icon-ai.png"
+        );
+        assert!(made.path.join("assets/icon-ai.png").is_file());
+        for bad in [
+            "src/icon.png",
+            "assets/sub/icon.png",
+            "assets/icon.txt",
+            "../assets/icon.png",
+            "assets/../x.png",
+        ] {
+            assert_eq!(
+                app.save_project_image(path, bad, &png).unwrap_err().code,
+                "invalid_path",
+                "{bad}"
+            );
+        }
+        let text = base64::engine::general_purpose::STANDARD.encode(b"not a picture");
+        assert_eq!(
+            app.save_project_image(path, "assets/x.png", &text)
+                .unwrap_err()
+                .code,
+            "not_png"
+        );
+        assert_eq!(
+            app.save_project_image(path, "assets/x.png", "%%%")
+                .unwrap_err()
+                .code,
+            "not_png"
+        );
     }
 
     #[test]

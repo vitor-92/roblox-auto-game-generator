@@ -1,6 +1,7 @@
 mod account;
 mod approvals;
 mod backend;
+mod experience;
 mod launch;
 mod license;
 mod studio;
@@ -197,6 +198,50 @@ fn save_git_token(app: App<'_>, token: String) -> Answer<KeyStatus> {
 #[tauri::command(async)]
 fn forget_git_token(app: App<'_>) -> Answer<KeyStatus> {
     app.forget_git_token()
+}
+
+#[tauri::command(async)]
+fn new_image(
+    app: App<'_>,
+    kind: String,
+    title: String,
+    about: String,
+    scene: String,
+) -> Answer<serde_json::Value> {
+    app.new_image(&UreqTransport::new(), &kind, &title, &about, &scene)
+}
+
+#[tauri::command(async)]
+fn save_project_image(app: App<'_>, path: PathBuf, file: String, png: String) -> Answer<String> {
+    app.save_project_image(&path, &file, &png)
+}
+
+#[tauri::command(async)]
+fn resolve_experience(app: App<'_>, link: String) -> Answer<experience::Experience> {
+    app.resolve_experience(&UreqTransport::new(), &link)
+}
+
+#[tauri::command(async)]
+fn studio_status(app: App<'_>, path: PathBuf) -> Answer<serde_json::Value> {
+    app.studio_status(&path)
+}
+
+#[tauri::command(async)]
+fn studio_play(app: App<'_>, path: PathBuf, start: bool) -> Answer<serde_json::Value> {
+    app.studio_play(&path, start)
+}
+
+#[tauri::command(async)]
+fn studio_output(app: App<'_>, path: PathBuf) -> Answer<serde_json::Value> {
+    app.studio_output(&path)
+}
+
+/// The host of PilotBlox's server, for the telemetry Secret's domain.
+#[tauri::command]
+fn server_host() -> String {
+    let url = account::server_url();
+    let rest = url.split("://").nth(1).unwrap_or(&url);
+    rest.split(['/', ':']).next().unwrap_or(rest).to_owned()
 }
 
 #[tauri::command(async)]
@@ -776,6 +821,13 @@ pub fn run() {
             git_token_status,
             save_git_token,
             forget_git_token,
+            new_image,
+            save_project_image,
+            resolve_experience,
+            studio_status,
+            studio_play,
+            studio_output,
+            server_host,
         ])
         .run(tauri::generate_context!())
         .expect("error while running the PilotBlox app");

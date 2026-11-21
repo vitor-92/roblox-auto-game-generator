@@ -1,12 +1,14 @@
 import clsx from "clsx";
-import { Check, CheckCircle2, CircleSlash, Gamepad2, Play, RotateCcw, XCircle } from "lucide-react";
+import { Bot, Check, CheckCircle2, CircleSlash, Play, RotateCcw, XCircle } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { core, type StepReport } from "../../core";
 import { isMessageKey, type MessageKey } from "../../i18n";
 import { useErrorText, useLanguage } from "../../language";
 import { PLAY_ITEMS, readPlaytest, savePlaytest, type PlayItem, type Playtest } from "../../notebook";
 import { projectHref } from "../../routes";
+import { Term } from "../../components/Term";
 import { Badge, Button, Card, CardBody, LinkButton, Progress, type Tone } from "../../ui";
+import { askAgentToFix, StudioPlay } from "./StudioPlay";
 
 /** A check's one-line result in the creator's language; the core's English line for codes this app does not know. */
 export function summaryText(step: Pick<StepReport, "summary" | "code" | "params">, t: (key: MessageKey, vars?: Record<string, string | number>) => string): string {
@@ -18,7 +20,7 @@ const OUTCOME_TONE: Record<StepReport["outcome"], Tone> = { passed: "green", fai
 const OUTCOME_ICON = { passed: CheckCircle2, failed: XCircle, skipped: CircleSlash };
 
 /** One numbered part of the step, with its own state. */
-function Part({ n, done, title, hint, action, children }: { n: number; done: boolean; title: string; hint: string; action?: ReactNode; children?: ReactNode }) {
+function Part({ n, done, title, hint, action, children }: { n: number; done: boolean; title: ReactNode; hint: string; action?: ReactNode; children?: ReactNode }) {
   return (
     <Card>
       <div className="flex flex-wrap items-center gap-4 px-5 py-4">
@@ -71,6 +73,15 @@ export function TestStage({ path, onChanged }: { path: string; onChanged: () => 
     }
   };
 
+  // The failed checks, written as a request the agent can act on.
+  const fixRequest = (report: StepReport[]) =>
+    t("test.fixTask", {
+      problems: report
+        .filter((step) => step.outcome === "failed")
+        .map((step) => [`${t(`check.${step.kind}`)}: ${summaryText(step, t)}`, ...step.diagnostics.slice(0, 15).map((d) => `  ${d.file ? `${d.file}${d.line ? `:${d.line}` : ""} ` : ""}${d.message}`)].join("\n"))
+        .join("\n"),
+    });
+
   const toggle = (item: PlayItem) => keep({ ...playtest, played: playtest.played.includes(item) ? playtest.played.filter((other) => other !== item) : [...playtest.played, item] });
   const played = PLAY_ITEMS.filter((item) => playtest.played.includes(item)).length;
 
@@ -79,7 +90,7 @@ export function TestStage({ path, onChanged }: { path: string; onChanged: () => 
       <Part
         n={1}
         done={playtest.checks === "passed"}
-        title={t("project.checks")}
+        title={<Term id="checks">{t("project.checks")}</Term>}
         hint={t("project.checksHint")}
         action={
           <div className="flex items-center gap-3">
@@ -118,17 +129,28 @@ export function TestStage({ path, onChanged }: { path: string; onChanged: () => 
                 </div>
               );
             })}
-            {playtest.checks === "failed" && (
-              <LinkButton href={projectHref(path, "build")} size="sm">
-                {t("test.fix")}
-              </LinkButton>
+            {playtest.checks === "failed" && steps && (
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="primary" icon={Bot} onClick={() => askAgentToFix(path, fixRequest(steps))}>
+                  {t("test.askFix")}
+                </Button>
+                <LinkButton href={projectHref(path, "build")} size="sm" variant="ghost">
+                  {t("test.fix")}
+                </LinkButton>
+              </div>
             )}
           </CardBody>
         )}
       </Part>
 
+      <Part n={2} done={played > 0} title={t("play.title")} hint={t("play.hint")}>
+        <CardBody className="border-t border-zinc-100 dark:border-zinc-800">
+          <StudioPlay path={path} />
+        </CardBody>
+      </Part>
+
       <Part
-        n={2}
+        n={3}
         done={played === PLAY_ITEMS.length}
         title={t("test.play.title")}
         hint={t("test.play.hint")}
@@ -141,13 +163,6 @@ export function TestStage({ path, onChanged }: { path: string; onChanged: () => 
         }
       >
         <CardBody className="space-y-4 border-t border-zinc-100 dark:border-zinc-800">
-          <div className="flex flex-wrap items-center gap-3 rounded-xl bg-indigo-50 px-4 py-3 text-sm text-indigo-900 dark:bg-indigo-500/10 dark:text-indigo-100">
-            <Gamepad2 className="h-4 w-4 shrink-0" />
-            <p className="min-w-0 flex-1">{t("test.play.how")}</p>
-            <LinkButton href={projectHref(path, "publish")} size="sm">
-              {t("test.play.send")}
-            </LinkButton>
-          </div>
           <ul className="space-y-1">
             {PLAY_ITEMS.map((item) => {
               const on = playtest.played.includes(item);

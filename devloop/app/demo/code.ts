@@ -98,6 +98,18 @@ const FILES: Record<string, string | null> = {
   "assets/thumbnail-2.png": null,
 };
 
+/** The app's logo as base64, standing in for a generated image. */
+async function demoPng(): Promise<string> {
+  const { default: url } = await import("../src/assets/logo.png");
+  const blob = await (await fetch(url)).blob();
+  const text = await new Promise<string>((done) => {
+    const reader = new FileReader();
+    reader.onload = () => done(String(reader.result));
+    reader.readAsDataURL(blob);
+  });
+  return text.split(",")[1] ?? "";
+}
+
 const added = ORDER_BOARD.split("\n").length - ORDER_BOARD_BEFORE.split("\n").length;
 
 export function codeAnswers(game: string, fresh: boolean): Record<string, (args: Record<string, unknown>) => unknown> {
@@ -125,5 +137,15 @@ export function codeAnswers(game: string, fresh: boolean): Record<string, (args:
     git_token_status: () => (fresh ? { saved: false, hint: null } : { saved: true, hint: "…7fQe" }),
     save_git_token: () => ({ saved: true, hint: "…7fQe" }),
     forget_git_token: () => ({ saved: false, hint: null }),
+    resolve_experience: () => ({ universeId: 6543210987, placeId: 1234567890, name: "Pet Bakery Rush" }),
+    studio_status: () => ({ studios: [{ id: "s1", placeId: 1234567890 }], chosen: "s1", state: "Edit" }),
+    studio_play: (a) => ({ playing: a.start, message: "" }),
+    studio_output: () => ({
+      output: ["  Pet Bakery Rush started", "  Orders.start", "ServerScriptService.Server.Streak:14: attempt to index nil with 'days'", "Stack Begin", "Script 'ServerScriptService.Server.Streak', Line 14", "Stack End"].join("\n"),
+      truncated: false,
+    }),
+    server_host: () => "api.pilotblox.com",
+    new_image: async (a) => ({ kind: a.kind, size: a.kind === "icon" ? "1024x1024" : "1536x1024", png: await demoPng(), priceUsd: 0.06 }),
+    save_project_image: (a) => a.file,
   };
 }

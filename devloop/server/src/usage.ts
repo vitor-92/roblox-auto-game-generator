@@ -29,7 +29,7 @@ export function validateLimits(raw: unknown): Limits | string {
   return limits;
 }
 
-export type UsageEntry = { sessionId?: string; kind: "agent_turn" | "idea"; model: string; tokens: Tokens; costUsd: number };
+export type UsageEntry = { sessionId?: string; kind: "agent_turn" | "idea" | "image"; model: string; tokens: Tokens; costUsd: number };
 
 const startOfDay = (now: Date) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 const startOfMonth = (now: Date) => new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));

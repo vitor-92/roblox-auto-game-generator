@@ -1,0 +1,118 @@
+import clsx from "clsx";
+import { Check, ExternalLink, Link2, Loader2, Search } from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { KeyGuide } from "../../components/KeyGuide";
+import { Term } from "../../components/Term";
+import { core, type Experience } from "../../core";
+import { useErrorText, useLanguage } from "../../language";
+import { settingsHref } from "../../routes";
+import { Button, Card, CardBody, CardHeader, LinkButton } from "../../ui";
+
+const CREATIONS_URL = "https://create.roblox.com/dashboard/creations";
+
+function Step({ n, done, title, children }: { n: number; done: boolean; title: ReactNode; children: ReactNode }) {
+  return (
+    <li className="flex gap-4">
+      <span className={clsx("flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-semibold", done ? "bg-emerald-500 text-white" : "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/10 dark:text-indigo-300")}>
+        {done ? <Check className="h-4 w-4" strokeWidth={3} /> : n}
+      </span>
+      <div className="min-w-0 flex-1 pb-6">
+        <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{title}</h3>
+        <div className="mt-1.5 space-y-3 text-sm text-zinc-600 dark:text-zinc-400">{children}</div>
+      </div>
+    </li>
+  );
+}
+
+/**
+ * Connecting a game to Roblox for someone who never did it: create the
+ * experience, paste its link (the ids come from it), create the key.
+ */
+export function ConnectGuide({ path, idsSet, keySaved, onConnected }: { path: string; idsSet: boolean; keySaved: boolean; onConnected: () => void }) {
+  const { t } = useLanguage();
+  const errorText = useErrorText();
+  const [link, setLink] = useState("");
+  const [found, setFound] = useState<Experience | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  const look = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    setFound(null);
+    try {
+      setFound(await core.resolveExperience(link));
+    } catch (reason) {
+      setError(errorText(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const use = async () => {
+    if (!found) return;
+    try {
+      const current = await core.projectSettings(path);
+      await core.saveProjectSettings(path, { ...current, universeId: found.universeId, placeId: found.placeId });
+      setDone(true);
+      onConnected();
+    } catch (reason) {
+      setError(errorText(reason));
+    }
+  };
+
+  const connected = idsSet || done;
+  return (
+    <Card>
+      <CardHeader title={t("connect.title")} description={t("connect.hint")} icon={Link2} />
+      <CardBody>
+        <ol>
+          <Step n={1} done={connected} title={<>{t("connect.create.title")} <Term id="experience">{t("glossary.experience.term")}</Term></>}>
+            <p>{t("connect.create.how")}</p>
+            <Button size="sm" icon={ExternalLink} onClick={() => void core.openCreatorHub(CREATIONS_URL)}>
+              {t("connect.create.open")}
+            </Button>
+          </Step>
+          <Step n={2} done={connected} title={t("connect.link.title")}>
+            <p>{t("connect.link.how")}</p>
+            <form className="flex flex-col gap-2 sm:flex-row" onSubmit={look}>
+              <input className="input flex-1 font-mono text-xs" placeholder={t("connect.link.placeholder")} value={link} onChange={(e) => setLink(e.target.value)} />
+              <Button type="submit" icon={busy ? Loader2 : Search} disabled={busy || !link.trim()}>
+                {t("connect.link.find")}
+              </Button>
+            </form>
+            {found && (
+              <div className="flex flex-wrap items-center gap-3 rounded-lg bg-emerald-50 px-3 py-2 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-100">
+                <span className="min-w-0 flex-1">
+                  <span className="font-medium">{found.name ?? t("connect.link.unnamed")}</span>
+                  <span className="ml-2 font-mono text-xs opacity-70">{t("connect.link.ids", { universe: found.universeId, place: found.placeId })}</span>
+                </span>
+                {!done && (
+                  <Button size="sm" variant="primary" icon={Check} onClick={() => void use()}>
+                    {t("connect.link.use")}
+                  </Button>
+                )}
+              </div>
+            )}
+            {done && <p className="text-emerald-700 dark:text-emerald-400">{t("connect.link.saved")}</p>}
+            {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
+          </Step>
+          <Step n={3} done={keySaved} title={<>{t("connect.key.title")} <Term id="openCloud">{t("glossary.openCloud.term")}</Term></>}>
+            {keySaved ? (
+              <p>{t("connect.key.saved")}</p>
+            ) : (
+              <>
+                <KeyGuide />
+                <LinkButton href={settingsHref("key")} size="sm" variant="primary">
+                  {t("connect.key.paste")}
+                </LinkButton>
+              </>
+            )}
+          </Step>
+        </ol>
+      </CardBody>
+    </Card>
+  );
+}

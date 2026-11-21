@@ -121,7 +121,7 @@ export class Wallet {
    * first. Never takes the balance below zero; what it cannot cover is kept
    * as unpaid. Does nothing when not enforced.
    */
-  async charge(accountId: string, costUsd: number, from: { sessionId?: string; kind: "agent_turn" | "idea" }): Promise<{ chargedMicros: number; unpaidMicros: number; balanceMicros: number } | null> {
+  async charge(accountId: string, costUsd: number, from: { sessionId?: string; kind: "agent_turn" | "idea" | "image" }): Promise<{ chargedMicros: number; unpaidMicros: number; balanceMicros: number } | null> {
     if (!this.enforced) return null;
     const price = priceMicros(costUsd);
     if (price === 0) return null;

@@ -49,7 +49,7 @@ const AUTH_STATUS: Record<AuthError["code"], number> = {
 };
 
 /** Routes a website session may not use: the agent, its schedules and tools run from the app. */
-const WEB_FORBIDDEN = new Set(["POST /sessions", "POST /ideas", "POST /autonomy", "POST /schedules"]);
+const WEB_FORBIDDEN = new Set(["POST /sessions", "POST /ideas", "POST /images", "POST /autonomy", "POST /schedules"]);
 
 /**
  * The client's address. Railway's proxy appends the real one to
@@ -119,12 +119,15 @@ const SESSION_STATUS: Record<SessionError["code"], number> = {
   too_many_schedules: 409,
   invalid_schedule: 400,
   not_roblox_project: 422,
+  invalid_image: 400,
+  image_refused: 422,
 };
 
 export function app({ version, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements, wallet, topUps, licenses, siteOrigins = [], admin }: AppDeps): RequestListener {
   const waitlistLimiter = new RateLimiter(5);
   const codeLimiter = new RateLimiter(10);
   const ideaLimiter = new RateLimiter(6);
+  const imageLimiter = new RateLimiter(10);
   return (req, res) => {
     // The website calls the API from its own origin (bearer token, no cookies).
     const origin = typeof req.headers.origin === "string" ? req.headers.origin : "";
@@ -380,6 +383,11 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
       if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
       if (route === "GET /usage") return send(res, 200, await manager.usageSummary(principal));
       return send(res, 200, await manager.setLimits(principal, await readJson(req)));
+    }
+    if (route === "POST /images") {
+      if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
+      if (!imageLimiter.allow(principal.accountId)) throw new HttpError(429, "rate_limited", "too many images at once; try again in a minute");
+      return send(res, 201, await manager.newImage(principal, await readJson(req)));
     }
     if (route === "POST /ideas" && !ideaLimiter.allow(principal.accountId)) throw new HttpError(429, "rate_limited", "too many ideas at once; try again in a minute");
     if (route === "POST /ideas" || route === "GET /ideas") {

@@ -6,6 +6,8 @@ import { useErrorText, useLanguage } from "../language";
 import { AdsCard } from "../components/AdsCard";
 import { projectHref } from "../routes";
 import { Badge, Button, Callout, Card, CardBody, CardHeader, LinkButton, Skeleton } from "../ui";
+import { ImageMaker } from "../components/ImageMaker";
+import { Term } from "../components/Term";
 
 /** Roblox's limits for the page text (what the kit warns about). */
 export const NAME_LIMIT = 50;
@@ -76,7 +78,7 @@ export function Launch({ path }: { path: string }) {
               </Button>
             </CardBody>
           </Card>
-          <ImagesCard path={path} view={view} />
+          <ImagesCard path={path} view={view} onChanged={load} />
           <ProductsCard path={path} view={view} onDone={load} />
           <KitCard view={view} />
           <AdsCard path={path} />
@@ -86,7 +88,7 @@ export function Launch({ path }: { path: string }) {
   );
 }
 
-function ImagesCard({ path, view }: { path: string; view: LaunchOverview }) {
+function ImagesCard({ path, view, onChanged }: { path: string; view: LaunchOverview; onChanged: () => void }) {
   const { t } = useLanguage();
   const errorText = useErrorText();
   const [previews, setPreviews] = useState<Record<string, string>>({});
@@ -129,6 +131,7 @@ function ImagesCard({ path, view }: { path: string; view: LaunchOverview }) {
             ))}
           </div>
         )}
+        <ImageMaker path={path} view={view} onSaved={onChanged} />
         <Button variant="primary" icon={Rocket} disabled={busy || files.length === 0 || !view.placeId} onClick={() => void send()}>
           {t("launch.images.send")}
         </Button>
@@ -168,7 +171,7 @@ function ProductsCard({ path, view, onDone }: { path: string; view: LaunchOvervi
 
   return (
     <Card>
-      <CardHeader title={t("launch.products.title")} description={t("launch.products.hint")} icon={Package} />
+      <CardHeader title={<Term id="devProduct">{t("launch.products.title")}</Term>} description={t("launch.products.hint")} icon={Package} />
       <CardBody className="space-y-3">
         {!view.products ? (
           <p className="text-sm text-zinc-500">{t(`launch.products.${view.productsProblem ?? "missing"}` as MessageKey)}</p>

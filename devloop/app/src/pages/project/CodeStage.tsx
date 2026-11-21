@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { CodeView, DiffView } from "../../components/CodeEditor";
+import { Term } from "../../components/Term";
 import { buildTree, CHANGE_LETTER, changedFolders, type TreeNode } from "../../codeTree";
 import { asCoreError, core, type ChangeKind, type FileChange, type FileList, type FileText as OpenText, type KeyStatus, type RemoteStatus } from "../../core";
 import { useErrorText, useLanguage } from "../../language";
@@ -215,7 +216,9 @@ function RepositoryBar({ path, remote, token, onChanged, onNotice }: { path: str
 
       {editing && (
         <form onSubmit={save} className="space-y-4 border-t border-zinc-100 px-4 py-4 dark:border-zinc-800">
-          <p className="max-w-3xl text-sm text-zinc-600 dark:text-zinc-400">{t("code.repo.hint")}</p>
+          <p className="max-w-3xl text-sm text-zinc-600 dark:text-zinc-400">
+            <Term id="repository">{t("glossary.repository.term")}</Term>: {t("code.repo.hint")}
+          </p>
           <div className="grid gap-4 lg:grid-cols-2">
             <label className="block">
               <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t("code.repo.url")}</span>
@@ -223,7 +226,9 @@ function RepositoryBar({ path, remote, token, onChanged, onNotice }: { path: str
               <span className="mt-1 block text-xs text-zinc-500 dark:text-zinc-400">{t("code.repo.empty")}</span>
             </label>
             <div>
-              <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t("code.repo.token")}</span>
+              <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                <Term id="token">{t("code.repo.token")}</Term>
+              </span>
               {token?.saved && !secret ? (
                 <div className="mt-1 flex h-9 items-center gap-2 text-sm">
                   <KeyRound className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />

@@ -217,7 +217,18 @@ pub fn plan_token(universe_id: u64, create: &[ProductSpec]) -> String {
 }
 
 /// Creator Hub pages the launch kit links to: https, Roblox's Creator Hub, one experience.
+/// Creator Hub and Roblox pages the setup guides open, besides an experience's own pages.
+const GUIDE_PAGES: [&str; 4] = [
+    "https://create.roblox.com/dashboard/creations",
+    "https://create.roblox.com/dashboard/credentials",
+    "https://create.roblox.com/docs/studio/setup",
+    "https://www.roblox.com/create",
+];
+
 pub fn creator_hub_url_ok(url: &str) -> bool {
+    if GUIDE_PAGES.contains(&url) {
+        return true;
+    }
     let Some(rest) = url.strip_prefix("https://create.roblox.com/dashboard/creations/experiences/")
     else {
         return false;
