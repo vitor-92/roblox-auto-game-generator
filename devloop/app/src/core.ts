@@ -168,7 +168,18 @@ export type LicenseStatus = {
   reason: "signed_out" | "no_plan" | "expired" | "invalid" | null;
   offline: boolean;
 };
-export type AutoTopUp = { enabled: boolean; thresholdUsd: number; amountUsd: number };
+export type AutoTopUp = { enabled: boolean; thresholdUsd: number; amountUsd: number; acceptUsedCredit?: boolean };
+export type TopUpRow = {
+  id: string;
+  kind: "manual" | "auto";
+  amountUsd: number;
+  status: "pending" | "paid" | "failed" | "reversed";
+  createdAt: string;
+  /** What of it can be refunded now (unused credit, within the refund window); 0 when nothing. */
+  refundableUsd: number;
+  refundUntil: string | null;
+  refund: { status: "requested" | "approved" | "rejected" | "failed"; amountUsd: number } | null;
+};
 export type TopUps = {
   configured: boolean;
   amountsUsd: number[];
@@ -176,7 +187,8 @@ export type TopUps = {
   auto: AutoTopUp;
   blocked: boolean;
   frozen: boolean;
-  recent: { kind: "manual" | "auto"; amountUsd: number; status: "pending" | "paid" | "failed" | "reversed"; createdAt: string }[];
+  refundDays: number;
+  recent: TopUpRow[];
 };
 export type UsageSummary = { limits: SpendLimits; todayUsd: number; monthUsd: number; ranges: Record<keyof SpendLimits, [number, number]> };
 
@@ -262,7 +274,8 @@ export const core = {
   adsSetStatus: (path: string, campaignId: string, active: boolean) => invoke<AdCampaign>("ads_set_status", { path, campaignId, active }),
   checkUpdate: () => invoke<{ version: string; notes: string | null } | null>("check_update"),
   installUpdate: () => invoke<void>("install_update"),
-  walletTopup: (amountUsd: number) => invoke<string>("wallet_topup", { amountUsd }),
+  walletTopup: (amountUsd: number, acceptUsedCredit: boolean) => invoke<string>("wallet_topup", { amountUsd, acceptUsedCredit }),
+  refundTopup: (topupId: string) => invoke<{ refundUsd: number; status: string }>("refund_topup", { topupId }),
   setAutoTopup: (settings: AutoTopUp) => invoke<AutoTopUp>("set_auto_topup", { settings }),
   setLimits: (limits: SpendLimits) => invoke<UsageSummary>("set_limits", { limits }),
   projectId: (path: string) => invoke<string>("project_id", { path }),

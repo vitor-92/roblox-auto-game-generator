@@ -1,6 +1,6 @@
 import { CreditCard, Wallet } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
-import { core, type AutoTopUp, type TopUps, type WalletSummary } from "../core";
+import { core, type AutoTopUp, type TopUpRow, type TopUps, type WalletSummary } from "../core";
 import { useErrorText, useLanguage } from "../language";
 import { Badge, Button, Card, CardBody, CardHeader, Skeleton } from "../ui";
 import { money } from "./LimitsCard";
@@ -12,8 +12,9 @@ export function WalletCard() {
   const [wallet, setWallet] = useState<WalletSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const load = () => core.wallet().then(setWallet, (reason) => setError(errorText(reason)));
   useEffect(() => {
-    core.wallet().then(setWallet, (reason) => setError(errorText(reason)));
+    void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -38,7 +39,7 @@ export function WalletCard() {
                 <p className="text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">US$ {money(wallet.estimateUsd)}</p>
               </div>
             </div>
-            {wallet.topUps && <TopUpSection topUps={wallet.topUps} />}
+            {wallet.topUps && <TopUpSection topUps={wallet.topUps} onChanged={() => void load()} />}
             {wallet.lots.length > 0 && (
               <ul className="space-y-1 text-xs text-zinc-500">
                 {wallet.lots.map((lot) => (
@@ -75,20 +76,26 @@ export function WalletCard() {
   );
 }
 
-/** Buying credit (F4.5): Paddle's checkout opens in the browser; the automatic top-up charges the subscription. */
-function TopUpSection({ topUps }: { topUps: TopUps }) {
+/**
+ * Buying credit (F4.5): Paddle's checkout opens in the browser; the automatic
+ * top-up charges the subscription. Both need the consent that used credit is
+ * not refundable; unused credit of a recent top-up can be refunded here.
+ */
+function TopUpSection({ topUps, onChanged }: { topUps: TopUps; onChanged: () => void }) {
   const { t } = useLanguage();
   const errorText = useErrorText();
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [auto, setAuto] = useState<AutoTopUp>(topUps.auto);
+  const [consent, setConsent] = useState(false);
   const left = topUps.cap.windowUsd - topUps.cap.usedUsd;
+  const refundRows = topUps.recent.filter((row) => row.refundableUsd > 0 || row.refund);
 
   const buy = async (amount: number) => {
     setBusy(true);
     setMessage(null);
     try {
-      await core.walletTopup(amount);
+      await core.walletTopup(amount, consent);
       setMessage({ ok: true, text: t("wallet.topup.opened") });
     } catch (reason) {
       setMessage({ ok: false, text: errorText(reason) });
@@ -102,7 +109,7 @@ function TopUpSection({ topUps }: { topUps: TopUps }) {
     setBusy(true);
     setMessage(null);
     try {
-      setAuto(await core.setAutoTopup({ ...auto, thresholdUsd: Number(auto.thresholdUsd) }));
+      setAuto(await core.setAutoTopup({ ...auto, thresholdUsd: Number(auto.thresholdUsd), acceptUsedCredit: consent }));
       setMessage({ ok: true, text: t("wallet.auto.saved") });
     } catch (reason) {
       setMessage({ ok: false, text: errorText(reason) });
@@ -121,9 +128,13 @@ function TopUpSection({ topUps }: { topUps: TopUps }) {
         <>
           <div className="space-y-2">
             <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t("wallet.topup.title")}</p>
+            <label className="flex items-start gap-2 text-sm text-zinc-700 dark:text-zinc-300">
+              <input type="checkbox" className="mt-0.5" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+              <span>{t("wallet.consent", { days: topUps.refundDays })}</span>
+            </label>
             <div className="flex flex-wrap gap-2">
               {topUps.amountsUsd.map((amount) => (
-                <Button key={amount} icon={CreditCard} disabled={busy || topUps.frozen || amount > topUps.cap.perTopUpUsd || amount > left} onClick={() => void buy(amount)}>
+                <Button key={amount} icon={CreditCard} disabled={busy || !consent || topUps.frozen || amount > topUps.cap.perTopUpUsd || amount > left} onClick={() => void buy(amount)}>
                   {t("wallet.topup.button", { amount })}
                 </Button>
               ))}
@@ -151,15 +162,92 @@ function TopUpSection({ topUps }: { topUps: TopUps }) {
                   ))}
                 </select>
               </label>
-              <Button type="submit" variant="primary" disabled={busy}>
+              <Button type="submit" variant="primary" disabled={busy || (auto.enabled && !consent)}>
                 {t("wallet.auto.save")}
               </Button>
             </div>
             <p className="text-xs text-zinc-500">{t("wallet.auto.hint")}</p>
+            {auto.enabled && !consent && <p className="text-xs text-amber-700 dark:text-amber-300">{t("wallet.consent.needed")}</p>}
           </form>
+          {refundRows.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t("wallet.refunds.title")}</p>
+              <p className="text-xs text-zinc-500">{t("wallet.refunds.hint", { days: topUps.refundDays })}</p>
+              <ul className="divide-y divide-zinc-100 text-sm dark:divide-zinc-800">
+                {refundRows.map((row) => (
+                  <RefundRow key={row.id} row={row} busy={busy} setBusy={setBusy} setMessage={setMessage} onChanged={onChanged} />
+                ))}
+              </ul>
+            </div>
+          )}
         </>
       )}
       {message && <p className={message.ok ? "text-sm text-emerald-700 dark:text-emerald-300" : "text-sm text-red-600 dark:text-red-400"}>{message.text}</p>}
     </div>
+  );
+}
+
+/** One recent top-up whose unused credit can be refunded, or whose refund is under way: refunding asks for a confirmation first. */
+function RefundRow({
+  row,
+  busy,
+  setBusy,
+  setMessage,
+  onChanged,
+}: {
+  row: TopUpRow;
+  busy: boolean;
+  setBusy: (busy: boolean) => void;
+  setMessage: (message: { ok: boolean; text: string } | null) => void;
+  onChanged: () => void;
+}) {
+  const { t, language } = useLanguage();
+  const errorText = useErrorText();
+  const [confirming, setConfirming] = useState(false);
+  const date = (iso: string) => new Date(iso).toLocaleDateString(language, { dateStyle: "medium" });
+  const amount = money(row.refundableUsd);
+
+  const refund = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const done = await core.refundTopup(row.id);
+      setMessage({ ok: true, text: t("wallet.refunds.done", { amount: money(done.refundUsd) }) });
+      onChanged();
+    } catch (reason) {
+      setMessage({ ok: false, text: errorText(reason) });
+      onChanged();
+    } finally {
+      setBusy(false);
+      setConfirming(false);
+    }
+  };
+
+  return (
+    <li className="flex flex-wrap items-center gap-2 py-2">
+      <span className="text-zinc-900 dark:text-zinc-100">{t("wallet.refunds.row", { amount: money(row.amountUsd), date: date(row.createdAt) })}</span>
+      {row.refund && (row.refund.status === "requested" || row.refund.status === "approved" || row.refundableUsd === 0) && (
+        <span className="text-xs text-zinc-500">{t(`wallet.refunds.status.${row.refund.status}`, { amount: money(row.refund.amountUsd) })}</span>
+      )}
+      {row.refundableUsd > 0 &&
+        (confirming ? (
+          <span className="flex w-full flex-wrap items-center gap-2">
+            <span className="text-xs text-zinc-600 dark:text-zinc-400">{t("wallet.refunds.confirm", { amount })}</span>
+            <Button variant="primary" disabled={busy} onClick={() => void refund()}>
+              {t("wallet.refunds.yes")}
+            </Button>
+            <Button disabled={busy} onClick={() => setConfirming(false)}>
+              {t("wallet.refunds.no")}
+            </Button>
+          </span>
+        ) : (
+          <span className="ml-auto flex items-center gap-2">
+            {row.refundUntil && <span className="text-xs text-zinc-500">{t("wallet.refunds.until", { date: date(row.refundUntil) })}</span>}
+            <Button disabled={busy} onClick={() => setConfirming(true)}>
+              {t("wallet.refunds.button", { amount })}
+            </Button>
+          </span>
+        ))}
+    </li>
   );
 }

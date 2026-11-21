@@ -373,10 +373,11 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
       if (!wallet) throw new HttpError(503, "not_configured", "the wallet is not configured on this server");
       return send(res, 200, { ...(await wallet.summary(principal.accountId)), topUps: topUps ? await topUps.summary(principal.accountId) : null });
     }
-    if (route === "POST /wallet/topup" || route === "POST /wallet/auto") {
+    if (route === "POST /wallet/topup" || route === "POST /wallet/auto" || route === "POST /wallet/refund") {
       if (!topUps) throw new TopUpError(503, "not_configured", "top-ups are not configured on this server");
       const body = await readJson(req);
-      if (route === "POST /wallet/topup") return send(res, 201, await topUps.start(principal.accountId, body.amountUsd));
+      if (route === "POST /wallet/topup") return send(res, 201, await topUps.start(principal.accountId, body.amountUsd, body.acceptUsedCredit));
+      if (route === "POST /wallet/refund") return send(res, 200, await topUps.refundUnused(principal.accountId, body.topupId));
       return send(res, 200, await topUps.setAuto(principal.accountId, body));
     }
     if (route === "GET /usage" || route === "POST /limits") {

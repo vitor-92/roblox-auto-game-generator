@@ -209,6 +209,7 @@ const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
   session_progress: (a) => SESSIONS.find((s) => s.id === a.id) ?? SESSIONS[0],
   list_ideas: () => ({ ideas: fresh ? [] : IDEAS }),
   usage: () => ({ limits: { sessionUsd: 2, dailyUsd: 10, monthlyUsd: 60 }, todayUsd: 0.86, monthUsd: 14.2, ranges: { sessionUsd: [0.5, 20], dailyUsd: [1, 100], monthlyUsd: [5, 1000] } }),
+  refund_topup: () => ({ refundUsd: 13.4, status: "requested" }),
   wallet: () => ({
     enforced: true,
     balanceUsd: 18.4,
@@ -220,7 +221,7 @@ const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
       { kind: "charge", amountUsd: -0.29, balanceAfterUsd: 18.81, unpaidUsd: 0, sessionId: "s2", usage: "agent_turn", createdAt: iso(9) },
       { kind: "topup", amountUsd: 20, balanceAfterUsd: 25, unpaidUsd: 0, sessionId: null, usage: null, createdAt: iso(90) },
     ],
-    topUps: { configured: true, amountsUsd: [10, 20, 50], cap: { perTopUpUsd: 25, windowUsd: 50, usedUsd: 20, established: false }, auto: { enabled: false, thresholdUsd: 5, amountUsd: 20 }, blocked: false, frozen: false, recent: [] },
+    topUps: { configured: true, amountsUsd: [10, 20, 50], cap: { perTopUpUsd: 25, windowUsd: 50, usedUsd: 20, established: false }, auto: { enabled: false, thresholdUsd: 5, amountUsd: 20 }, blocked: false, frozen: false, refundDays: 14, recent: [{ id: "8f0c2a1e-0000-4000-8000-000000000001", kind: "manual", amountUsd: 20, status: "paid", createdAt: iso(90), refundableUsd: 13.4, refundUntil: iso(-24 * 10), refund: null }] },
   }),
   license_status: () => (fresh ? { mode: "reader", plan: null, features: [], expiresAt: null, reason: "signed_out", offline: false } : { mode: "full", plan: "creator", features: ["agent"], expiresAt: now + 6 * 86400, reason: null, offline: false }),
   launch_overview: (a) =>

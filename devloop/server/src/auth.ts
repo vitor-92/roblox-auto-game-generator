@@ -17,7 +17,7 @@ export const MAX_DEVICES = 3;
 /** Browsers signed in to the website at once; the oldest is signed out first. */
 export const MAX_WEB_SESSIONS = 3;
 /** The terms and privacy policy in force (same as LEGAL_VERSION in site/src/legal.ts). */
-export const TERMS_VERSION = "2026-11-20";
+export const TERMS_VERSION = "2026-11-21";
 
 export class AuthError extends Error {
   constructor(
@@ -85,7 +85,7 @@ export class Auth {
 
   /** Step 2: the code signs in (creating the account the first time) and registers this device. */
   async verify(rawEmail: unknown, rawCode: unknown, rawDeviceName: unknown, rawMachine?: unknown, rawKind?: unknown, rawAcceptTerms?: unknown): Promise<Tokens> {
-    // Accepting the terms (18+, credits not refundable...) is required to create an account.
+    // Accepting the terms (18+, used credit not refundable...) is required to create an account.
     const acceptTerms = rawAcceptTerms === true;
     // The website signs in as a "web" device: not one of the 3 computers.
     const web = rawKind === "web";

@@ -41,7 +41,7 @@ export const MIN_START_MICROS = 50_000;
 export const DEFAULT_ESTIMATE_MICROS = 150_000;
 
 export type Query = Pick<Db, "query">;
-export type EntryKind = "topup" | "bonus" | "charge" | "expire" | "reversal";
+export type EntryKind = "topup" | "bonus" | "charge" | "expire" | "reversal" | "restored";
 
 /** Real cost in dollars to the price charged, in micro-dollars: cost x 1.3, rounded up. */
 export function priceMicros(costUsd: number): number {
@@ -194,6 +194,34 @@ export class Wallet {
     await this.setBalance(tx, accountId, balance);
     await tx.query("INSERT INTO wallet_entries (account_id, kind, amount_micros, balance_after_micros, lot_id) VALUES ($1, 'reversal', $2, $3, $4)", [accountId, -take, balance, lot.id]);
     return take;
+  }
+
+  /**
+   * Puts credit taken from one lot back into it (a refund that did not go
+   * through), at most what was taken from it. Returns what was put back.
+   */
+  async restore(accountId: string, ref: string, micros: number, tx: Query): Promise<number> {
+    let balance = await this.lock(tx, accountId);
+    const [lot] = await tx.query<{ id: string; amount_micros: string | number; remaining_micros: string | number }>(
+      "SELECT id, amount_micros, remaining_micros FROM wallet_lots WHERE ref = $1 AND account_id = $2",
+      [ref, accountId],
+    );
+    if (!lot) return 0;
+    const give = Math.min(micros, Number(lot.amount_micros) - Number(lot.remaining_micros));
+    if (give <= 0) return 0;
+    await tx.query("UPDATE wallet_lots SET remaining_micros = remaining_micros + $2 WHERE id = $1", [lot.id, give]);
+    balance += give;
+    await this.setBalance(tx, accountId, balance);
+    await tx.query("INSERT INTO wallet_entries (account_id, kind, amount_micros, balance_after_micros, lot_id) VALUES ($1, 'restored', $2, $3, $4)", [accountId, give, balance, lot.id]);
+    return give;
+  }
+
+  /** What is left of one lot (a top-up's credit), at most the balance, read under the wallet's lock. */
+  async unused(accountId: string, ref: string, tx: Query): Promise<{ micros: number; expiresAt: Date | null }> {
+    const balance = await this.lock(tx, accountId);
+    const [lot] = await tx.query<{ remaining_micros: string | number; expires_at: Date }>("SELECT remaining_micros, expires_at FROM wallet_lots WHERE ref = $1 AND account_id = $2", [ref, accountId]);
+    if (!lot) return { micros: 0, expiresAt: null };
+    return { micros: Math.max(0, Math.min(Number(lot.remaining_micros), balance)), expiresAt: new Date(lot.expires_at) };
   }
 
   /** The current balance, after moving out what expired. */

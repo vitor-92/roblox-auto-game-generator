@@ -12,6 +12,12 @@
 // takes back what is left of that credit and blocks the account (no agent,
 // ideas or top-ups) until support looks; a refund takes back its amount.
 //
+// Refunds of unused credit: every top-up needs the creator's consent that
+// credit already used is not refundable; within 14 days, what is left of a
+// top-up can be refunded from the app. The credit leaves the balance first,
+// then Paddle is asked for a partial refund of that amount (before tax); if
+// Paddle fails or rejects it, the credit comes back.
+//
 // Credit only works with a paid plan: on cancel the balance is frozen (kept,
 // still expiring 12 months after purchase) and works again on resubscribing.
 import { BillingError, type PaddleCredits, type PaddleEvent } from "./billing.js";
@@ -28,13 +34,31 @@ export const TRUST_DAYS = 30;
 export const AUTO_THRESHOLD_RANGE: [number, number] = [1, 50];
 /** At most one automatic top-up a day. */
 export const AUTO_EVERY_HOURS = 24;
+/** Unused credit of a top-up can be refunded for this many days after it was paid. */
+export const REFUND_DAYS = 14;
+/** Smallest refund, in cents: below it the refund is not worth Paddle's work. */
+export const REFUND_MIN_CENTS = 100;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const CONSENT_MESSAGE = "accept that credit already used is not refundable (unused credit can be refunded within 14 days)";
+
 /** A pending top-up older than this no longer counts against the 30-day ceiling. */
 const PENDING_COUNTS_HOURS = 24;
 
 export class TopUpError extends Error {
   constructor(
     readonly status: number,
-    readonly code: "not_configured" | "invalid_amount" | "topup_limit" | "billing_blocked" | "invalid_settings",
+    readonly code:
+      | "not_configured"
+      | "invalid_amount"
+      | "topup_limit"
+      | "billing_blocked"
+      | "invalid_settings"
+      | "consent_required"
+      | "not_refundable"
+      | "refund_window"
+      | "refund_exists"
+      | "nothing_to_refund"
+      | "refund_failed",
     message: string,
   ) {
     super(message);
@@ -116,12 +140,14 @@ export class TopUps {
   }
 
   /** A top-up the creator asked for: a pending row and Paddle's checkout to pay it. */
-  async start(accountId: string, rawAmount: unknown): Promise<{ id: string; url: string }> {
+  async start(accountId: string, rawAmount: unknown, consent: unknown): Promise<{ id: string; url: string }> {
     const paddle = this.options.paddle;
     if (!paddle) throw new TopUpError(503, "not_configured", "top-ups are not configured on this server");
+    if (consent !== true) throw new TopUpError(400, "consent_required", CONSENT_MESSAGE);
     const amountUsd = typeof rawAmount === "number" ? rawAmount : Number.NaN;
     await this.allow(accountId, amountUsd);
-    const [row] = await this.db.query<{ id: string }>("INSERT INTO wallet_topups (account_id, kind, amount_micros, created_at) VALUES ($1, 'manual', $2, $3) RETURNING id", [accountId, amountUsd * MICROS, this.now().toISOString()]);
+    const at = this.now().toISOString();
+    const [row] = await this.db.query<{ id: string }>("INSERT INTO wallet_topups (account_id, kind, amount_micros, created_at, consent_at) VALUES ($1, 'manual', $2, $3, $3) RETURNING id", [accountId, amountUsd * MICROS, at]);
     try {
       const { customerId } = await this.customer(accountId);
       const { url, txnId } = await paddle.checkout({ accountId, topupId: row.id, customerId, cents: amountUsd * 100 });
@@ -131,6 +157,79 @@ export class TopUps {
       await this.db.query("UPDATE wallet_topups SET status = 'failed' WHERE id = $1", [row.id]);
       throw error instanceof BillingError ? error : new BillingError(502, "checkout_failed", "the checkout could not be created");
     }
+  }
+
+  /**
+   * Refunds what is left of a paid top-up, within REFUND_DAYS. The credit
+   * leaves the balance first (it cannot be spent while Paddle works), then
+   * Paddle is asked for the refund; if that request fails, the credit comes back.
+   */
+  async refundUnused(accountId: string, topupId: unknown): Promise<{ refundUsd: number; status: string }> {
+    const paddle = this.options.paddle;
+    if (!paddle) throw new TopUpError(503, "not_configured", "top-ups are not configured on this server");
+    if (typeof topupId !== "string" || !UUID.test(topupId)) throw new TopUpError(400, "not_refundable", "send the top-up's id");
+    if (await this.blocked(accountId)) throw new TopUpError(403, "billing_blocked", "this account is blocked after a payment dispute; contact PilotBlox support");
+    const held = await this.db.transaction(async (tx) => {
+      const [topup] = await tx.query<{ paddle_txn_id: string | null; paid_at: Date | null; status: string }>(
+        "SELECT paddle_txn_id, paid_at, status FROM wallet_topups WHERE id = $1 AND account_id = $2 FOR UPDATE",
+        [topupId, accountId],
+      );
+      if (!topup || topup.status !== "paid" || !topup.paddle_txn_id || !topup.paid_at) throw new TopUpError(404, "not_refundable", "no paid top-up with this id");
+      if (this.now().getTime() - new Date(topup.paid_at).getTime() > REFUND_DAYS * 86_400_000) throw new TopUpError(400, "refund_window", `unused credit can be refunded within ${REFUND_DAYS} days of the top-up`);
+      const [open] = await tx.query("SELECT 1 FROM credit_refunds WHERE topup_id = $1 AND status IN ('requested', 'approved')", [topupId]);
+      if (open) throw new TopUpError(409, "refund_exists", "this top-up already has a refund");
+      const { micros } = await this.options.wallet.unused(accountId, topup.paddle_txn_id, tx);
+      const cents = Math.floor(micros / 10_000);
+      if (cents < REFUND_MIN_CENTS) throw new TopUpError(400, "nothing_to_refund", `less than US$ ${REFUND_MIN_CENTS / 100} of this top-up is left`);
+      await this.options.wallet.reverse(accountId, topup.paddle_txn_id, cents * 10_000, tx);
+      const [row] = await tx.query<{ id: string }>("INSERT INTO credit_refunds (account_id, topup_id, amount_micros, created_at) VALUES ($1, $2, $3, $4) RETURNING id", [
+        accountId,
+        topupId,
+        cents * 10_000,
+        this.now().toISOString(),
+      ]);
+      return { refundId: row.id, txnId: topup.paddle_txn_id, cents };
+    });
+    let adjustment: { id: string; status: string };
+    try {
+      adjustment = await paddle.refund({ txnId: held.txnId, cents: held.cents, reason: "Unused PilotBlox AI credit, refunded at the creator's request" });
+    } catch (error) {
+      await this.db.transaction(async (tx) => {
+        const [row] = await tx.query<{ id: string }>("UPDATE credit_refunds SET status = 'failed', decided_at = $2 WHERE id = $1 AND status = 'requested' AND adjustment_id IS NULL RETURNING id", [
+          held.refundId,
+          this.now().toISOString(),
+        ]);
+        if (row) await this.giveBack(tx, held.refundId);
+      });
+      console.error(`topups: refund of ${held.txnId} failed:`, error instanceof Error ? error.message : error);
+      throw new TopUpError(502, "refund_failed", "Paddle did not take the refund; the credit is back in the balance");
+    }
+    const status = await this.db.transaction(async (tx) => {
+      // The webhook may have come first and set the adjustment, or even decided it.
+      await tx.query("UPDATE credit_refunds SET adjustment_id = coalesce(adjustment_id, $2) WHERE id = $1", [held.refundId, adjustment.id]);
+      await this.decide(tx, held.refundId, adjustment.status);
+      const [row] = await tx.query<{ status: string }>("SELECT status FROM credit_refunds WHERE id = $1", [held.refundId]);
+      return row?.status ?? "requested";
+    });
+    return { refundUsd: held.cents / 100, status };
+  }
+
+  /** Paddle's answer to one of our refunds: approved is final; rejected gives the credit back. Whether it changed anything. */
+  private async decide(tx: Query, refundId: string, status: string): Promise<boolean> {
+    if (status !== "approved" && status !== "rejected") return false;
+    const [row] = await tx.query<{ id: string }>("UPDATE credit_refunds SET status = $2, decided_at = $3 WHERE id = $1 AND status = 'requested' RETURNING id", [refundId, status, this.now().toISOString()]);
+    if (!row) return false;
+    if (status === "rejected") await this.giveBack(tx, refundId);
+    return true;
+  }
+
+  /** Puts a refund's credit back into its top-up (still refundable, same expiry). */
+  private async giveBack(tx: Query, refundId: string) {
+    const [row] = await tx.query<{ account_id: string; amount_micros: string | number; paddle_txn_id: string }>(
+      "SELECT r.account_id, r.amount_micros, t.paddle_txn_id FROM credit_refunds r JOIN wallet_topups t ON t.id = r.topup_id WHERE r.id = $1",
+      [refundId],
+    );
+    if (row) await this.options.wallet.restore(row.account_id, row.paddle_txn_id, Number(row.amount_micros), tx);
   }
 
   async auto(accountId: string): Promise<AutoTopUp> {
@@ -144,10 +243,14 @@ export class TopUps {
   async setAuto(accountId: string, raw: unknown): Promise<AutoTopUp> {
     const settings = validateAuto(raw, (await this.cap(accountId)).perTopUpUsd);
     if (typeof settings === "string") throw new TopUpError(400, "invalid_settings", settings);
+    // Turning it on is consenting for every top-up it will make.
+    const consent = (raw as Record<string, unknown>).acceptUsedCredit === true;
+    if (settings.enabled && !consent) throw new TopUpError(400, "consent_required", CONSENT_MESSAGE);
     await this.db.query(
-      `INSERT INTO wallet_settings (account_id, auto_enabled, auto_threshold_micros, auto_amount_micros) VALUES ($1, $2, $3, $4)
-       ON CONFLICT (account_id) DO UPDATE SET auto_enabled = $2, auto_threshold_micros = $3, auto_amount_micros = $4, updated_at = now()`,
-      [accountId, settings.enabled, Math.round(settings.thresholdUsd * MICROS), settings.amountUsd * MICROS],
+      `INSERT INTO wallet_settings (account_id, auto_enabled, auto_threshold_micros, auto_amount_micros, consent_at) VALUES ($1, $2, $3, $4, $5)
+       ON CONFLICT (account_id) DO UPDATE SET auto_enabled = $2, auto_threshold_micros = $3, auto_amount_micros = $4,
+         consent_at = CASE WHEN $2 THEN $5 ELSE wallet_settings.consent_at END, updated_at = now()`,
+      [accountId, settings.enabled, Math.round(settings.thresholdUsd * MICROS), settings.amountUsd * MICROS, settings.enabled ? this.now().toISOString() : null],
     );
     return settings;
   }
@@ -162,6 +265,8 @@ export class TopUps {
     if (!paddle) return false;
     const settings = await this.auto(accountId);
     if (!settings.enabled || balanceMicros >= settings.thresholdUsd * MICROS) return false;
+    const [consent] = await this.db.query<{ consent_at: Date | null }>("SELECT consent_at FROM wallet_settings WHERE account_id = $1", [accountId]);
+    if (!consent?.consent_at) return false;
     const [recent] = await this.db.query("SELECT 1 FROM wallet_topups WHERE account_id = $1 AND kind = 'auto' AND status IN ('pending', 'paid') AND created_at >= $2 LIMIT 1", [
       accountId,
       new Date(this.now().getTime() - AUTO_EVERY_HOURS * 3_600_000).toISOString(),
@@ -176,7 +281,12 @@ export class TopUps {
     if (!subscriptionId) return false;
     // The unique index lets only one pending automatic top-up exist: two charges at once fire one.
     const inserted = await this.db
-      .query<{ id: string }>("INSERT INTO wallet_topups (account_id, kind, amount_micros, created_at) VALUES ($1, 'auto', $2, $3) ON CONFLICT DO NOTHING RETURNING id", [accountId, settings.amountUsd * MICROS, this.now().toISOString()])
+      .query<{ id: string }>("INSERT INTO wallet_topups (account_id, kind, amount_micros, created_at, consent_at) VALUES ($1, 'auto', $2, $3, $4) ON CONFLICT DO NOTHING RETURNING id", [
+        accountId,
+        settings.amountUsd * MICROS,
+        this.now().toISOString(),
+        new Date(consent.consent_at).toISOString(),
+      ])
       .catch(() => []);
     if (inserted.length === 0) return false;
     try {
@@ -243,6 +353,20 @@ export class TopUps {
   private async adjustment(tx: Query, data: NonNullable<PaddleEvent["data"]>): Promise<"applied" | "ignored"> {
     const txnId = data.transaction_id;
     if (!txnId) return "ignored";
+    if (data.action === "refund" && data.id) {
+      // One of our refunds of unused credit: its credit already left the balance.
+      // Matched by id, or by transaction while our request has no answer yet.
+      const [ours] = await tx.query<{ id: string }>(
+        `SELECT r.id FROM credit_refunds r JOIN wallet_topups t ON t.id = r.topup_id
+         WHERE r.adjustment_id = $1 OR (r.adjustment_id IS NULL AND r.status = 'requested' AND t.paddle_txn_id = $2)
+         ORDER BY r.adjustment_id IS NULL LIMIT 1 FOR UPDATE OF r`,
+        [data.id, txnId],
+      );
+      if (ours) {
+        await tx.query("UPDATE credit_refunds SET adjustment_id = coalesce(adjustment_id, $2) WHERE id = $1", [ours.id, data.id]);
+        return (await this.decide(tx, ours.id, data.status ?? "")) ? "applied" : "ignored";
+      }
+    }
     const [topup] = await tx.query<{ id: string; account_id: string; amount_micros: string | number }>("SELECT id, account_id, amount_micros FROM wallet_topups WHERE paddle_txn_id = $1 AND status IN ('paid', 'reversed')", [txnId]);
     if (data.action === "chargeback") {
       // A disputed charge, of credits or of the plan: the account stops until support looks.
@@ -273,16 +397,40 @@ export class TopUps {
 
   /** For the app: amounts, ceilings, the automatic top-up and the latest top-ups. */
   async summary(accountId: string) {
-    const [cap, auto, recent, blocked, plan] = await Promise.all([
+    type Recent = {
+      id: string;
+      kind: string;
+      amount_micros: string;
+      status: string;
+      created_at: Date;
+      paid_at: Date | null;
+      remaining_micros: string | null;
+      refund_status: string | null;
+      refund_micros: string | null;
+    };
+    const [cap, auto, recent, blocked, plan, balance] = await Promise.all([
       this.cap(accountId),
       this.auto(accountId),
-      this.db.query<{ kind: string; amount_micros: string; status: string; created_at: Date }>(
-        "SELECT kind, amount_micros, status, created_at FROM wallet_topups WHERE account_id = $1 ORDER BY created_at DESC LIMIT 10",
+      this.db.query<Recent>(
+        `SELECT t.id, t.kind, t.amount_micros, t.status, t.created_at, t.paid_at, l.remaining_micros, r.status AS refund_status, r.amount_micros AS refund_micros
+         FROM wallet_topups t
+         LEFT JOIN wallet_lots l ON l.ref = t.paddle_txn_id AND l.account_id = t.account_id
+         LEFT JOIN LATERAL (SELECT status, amount_micros FROM credit_refunds WHERE topup_id = t.id ORDER BY created_at DESC, status IN ('requested', 'approved') DESC LIMIT 1) r ON true
+         WHERE t.account_id = $1 ORDER BY t.created_at DESC LIMIT 10`,
         [accountId],
       ),
       this.blocked(accountId),
       this.options.entitlements?.plan(accountId),
+      this.options.wallet.balance(accountId),
     ]);
+    const now = this.now().getTime();
+    /** What of a top-up the creator can ask back now, in dollars (0 when nothing). */
+    const refundable = (r: Recent) => {
+      if (r.status !== "paid" || !r.paid_at || blocked || r.refund_status === "requested" || r.refund_status === "approved") return 0;
+      if (now - new Date(r.paid_at).getTime() > REFUND_DAYS * 86_400_000) return 0;
+      const cents = Math.floor(Math.min(Number(r.remaining_micros ?? 0), balance) / 10_000);
+      return cents >= REFUND_MIN_CENTS ? cents / 100 : 0;
+    };
     return {
       configured: Boolean(this.options.paddle),
       amountsUsd: [...TOPUP_AMOUNTS_USD],
@@ -291,7 +439,17 @@ export class TopUps {
       blocked,
       // Without a paid plan the balance is kept but cannot be used.
       frozen: plan === "free",
-      recent: recent.map((r) => ({ kind: r.kind, amountUsd: Number(r.amount_micros) / MICROS, status: r.status, createdAt: new Date(r.created_at).toISOString() })),
+      refundDays: REFUND_DAYS,
+      recent: recent.map((r) => ({
+        id: r.id,
+        kind: r.kind,
+        amountUsd: Number(r.amount_micros) / MICROS,
+        status: r.status,
+        createdAt: new Date(r.created_at).toISOString(),
+        refundableUsd: refundable(r),
+        refundUntil: r.paid_at ? new Date(new Date(r.paid_at).getTime() + REFUND_DAYS * 86_400_000).toISOString() : null,
+        refund: r.refund_status ? { status: r.refund_status, amountUsd: Number(r.refund_micros) / MICROS } : null,
+      })),
     };
   }
 }

@@ -6,7 +6,7 @@
 // of substance: accounts accept the version in force when they sign up.
 import type { Language } from "./i18n";
 
-export const LEGAL_VERSION = "2026-11-20";
+export const LEGAL_VERSION = "2026-11-21";
 
 export type LegalDoc = { title: string; updated: string; draft: string; sections: { heading: string; body: string[] }[] };
 export type LegalKind = "terms" | "privacy";
@@ -50,7 +50,7 @@ const TERMS_EN: LegalDoc = {
       heading: "6. AI credits",
       body: [
         "The AI is paid from a prepaid credit balance. Each run is charged at the real cost of the AI plus a margin shown before you buy (30% when these terms were written). The app shows an estimate before a run and the charge after it.",
-        "Credits are valid for 12 months from purchase and are not refundable, except where the law requires it. Credits do not expire faster when you cancel: they are kept frozen and can be used again if you subscribe again within their validity. Credits have no cash value and cannot be transferred.",
+        "Credits are valid for 12 months from purchase. Credit you have used is not refundable, except where the law requires it; you agree to this, and to the credit being available at once, each time you buy credit. Credit you have not used can be refunded: within 14 days of a top-up, ask in the app, and what is left of that top-up leaves your balance and goes back to your payment method through Paddle (a refund below US$ 1 is not possible). Credits do not expire faster when you cancel: they are kept frozen and can be used again if you subscribe again within their validity. Credits have no cash value and cannot be transferred.",
         "Without enough credit the agent does not start, and a running cycle stops before its next step. A small welcome credit may be given with the first subscription.",
         "If a payment is disputed (chargeback), the credit from that payment is removed and the account may be blocked until the matter is resolved.",
       ],
@@ -127,7 +127,7 @@ const TERMS_PT: LegalDoc = {
       heading: "6. Créditos de IA",
       body: [
         "A IA é paga com um saldo de créditos pré-pago. Cada execução é cobrada pelo custo real da IA mais uma margem informada antes da compra (30% quando estes termos foram escritos). O app mostra a estimativa antes da execução e a cobrança depois.",
-        "Os créditos valem 12 meses a partir da compra e não são reembolsáveis, exceto quando a lei exigir. Cancelar não faz os créditos vencerem antes: eles ficam congelados e voltam a valer se você assinar de novo dentro da validade. Créditos não têm valor em dinheiro e não podem ser transferidos.",
+        "Os créditos valem 12 meses a partir da compra. O crédito que você já usou não é reembolsável, exceto quando a lei exigir; você concorda com isso, e com o crédito ficar disponível na hora, a cada compra de crédito. O crédito que você não usou pode ser devolvido: em até 14 dias depois de uma recarga, peça no app, e o que sobrou dela sai do seu saldo e volta para o seu meio de pagamento pelo Paddle (não há devolução abaixo de US$ 1). Cancelar não faz os créditos vencerem antes: eles ficam congelados e voltam a valer se você assinar de novo dentro da validade. Créditos não têm valor em dinheiro e não podem ser transferidos.",
         "Sem crédito suficiente o agente não começa, e um ciclo em andamento para antes do próximo passo. Um pequeno crédito de boas-vindas pode vir com a primeira assinatura.",
         "Se um pagamento for contestado (chargeback), o crédito daquele pagamento é retirado e a conta pode ser bloqueada até a questão ser resolvida.",
       ],

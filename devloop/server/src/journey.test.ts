@@ -45,6 +45,7 @@ describe("phase 4 journey (F4.9a)", () => {
     const paddle: PaddleCredits = {
       checkout: async ({ cents }) => (paddleCalls.push(`checkout ${cents}`), { url: "https://devloop.test/pay?_ptxn=txn_top1", txnId: "txn_top1" }),
       charge: async () => void paddleCalls.push("charge"),
+      refund: async ({ cents }) => (paddleCalls.push(`refund ${cents}`), { id: "adj_journey", status: "pending_approval" }),
     };
     const topUps = new TopUps({ db: d, wallet, entitlements, paddle });
     billing.onActive = (tx, accountId) => wallet.welcome(accountId, tx);
@@ -115,7 +116,9 @@ describe("phase 4 journey (F4.9a)", () => {
     expect((await http("GET", "/wallet", token)).body.balanceUsd).toBe(5);
 
     // 3. Top up US$ 10 through the checkout; credited when Paddle says it is paid.
-    const topup = await http("POST", "/wallet/topup", token, { amountUsd: 10 });
+    // Buying needs the consent that used credit is not refundable.
+    expect(await http("POST", "/wallet/topup", token, { amountUsd: 10 })).toMatchObject({ status: 400, body: { error: "consent_required" } });
+    const topup = await http("POST", "/wallet/topup", token, { amountUsd: 10, acceptUsedCredit: true });
     expect(topup).toMatchObject({ status: 201, body: { url: "https://devloop.test/pay?_ptxn=txn_top1" } });
     await webhook("transaction.completed", { id: "txn_top1", status: "completed", currency_code: "USD", custom_data: { accountId, topupId: topup.body.id }, details: { totals: { subtotal: "1000", discount: "0", tax: "0", total: "1000", currency_code: "USD" } } });
     expect((await http("GET", "/wallet", token)).body.balanceUsd).toBe(15);
@@ -148,7 +151,7 @@ describe("phase 4 journey (F4.9a)", () => {
     const after = (await http("GET", "/wallet", token)).body;
     expect(after.balanceUsd).toBe(balanceAfterCycle);
     expect(after.topUps.frozen).toBe(true);
-    expect(await http("POST", "/wallet/topup", token, { amountUsd: 10 })).toMatchObject({ status: 402, body: { error: "plan_required" } });
+    expect(await http("POST", "/wallet/topup", token, { amountUsd: 10, acceptUsedCredit: true })).toMatchObject({ status: 402, body: { error: "plan_required" } });
     expect(calls.length).toBe(toolsBefore);
     expect(await wallet.balance(accountId)).toBe(Math.round(balanceAfterCycle * MICROS));
     // The account, its history and its export are still there.

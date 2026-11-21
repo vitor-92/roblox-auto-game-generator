@@ -22,7 +22,7 @@ export const SIGNATURE_TOLERANCE_S = 300;
 export class BillingError extends Error {
   constructor(
     readonly status: number,
-    readonly code: "bad_signature" | "bad_event" | "not_configured" | "invalid_plan" | "checkout_failed",
+    readonly code: "bad_signature" | "bad_event" | "not_configured" | "invalid_plan" | "checkout_failed" | "refund_failed",
     message: string,
   ) {
     super(message);
@@ -212,6 +212,8 @@ export type PaddleCredits = {
   checkout(input: { accountId: string; topupId: string; customerId: string | null; cents: number }): Promise<{ url: string; txnId: string }>;
   /** The automatic top-up: a one-time charge on the subscription, billed now. */
   charge(input: { subscriptionId: string; cents: number }): Promise<void>;
+  /** Refunds part of a credits transaction: `cents` before tax (Paddle adds the tax it charged). */
+  refund(input: { txnId: string; cents: number; reason: string }): Promise<{ id: string; status: string }>;
 };
 
 /**
@@ -234,11 +236,11 @@ export function paddleCredits(apiKey: string | undefined, productId: string | un
       unit_price: { amount: String(cents), currency_code: "USD" },
     },
   });
-  const call = async (path: string, body: unknown) => {
+  const call = async (path: string, body?: unknown) => {
     const res = await send(`${base}${path}`, {
-      method: "POST",
+      method: body === undefined ? "GET" : "POST",
       headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-      body: JSON.stringify(body),
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       signal: AbortSignal.timeout(15_000),
     });
     const json = (await res.json().catch(() => ({}))) as { data?: { id?: string; checkout?: { url?: string | null } | null } };
@@ -256,6 +258,25 @@ export function paddleCredits(apiKey: string | undefined, productId: string | un
     async charge({ subscriptionId, cents }) {
       if (!/^sub_[a-z0-9]+$/.test(subscriptionId)) throw new BillingError(400, "bad_event", "not a Paddle subscription id");
       await call(`/subscriptions/${subscriptionId}/charge`, { effective_from: "immediately", items: [item(cents)] });
+    },
+    async refund({ txnId, cents, reason }) {
+      if (!/^txn_[a-z0-9]+$/.test(txnId)) throw new BillingError(400, "bad_event", "not a Paddle transaction id");
+      if (!Number.isSafeInteger(cents) || cents <= 0) throw new BillingError(400, "bad_event", "refund a positive number of cents");
+      // A credits transaction has one line item: ours.
+      const txn = (await call(`/transactions/${txnId}`)) as { data?: { details?: { line_items?: { id?: string }[] } } };
+      const itemId = txn.data?.details?.line_items?.[0]?.id;
+      if (!itemId) throw new BillingError(502, "refund_failed", "Paddle did not return the transaction's item");
+      // tax_mode external: the amount is before tax, like the credit; Paddle refunds the tax on top.
+      const body = (await call("/adjustments", {
+        action: "refund",
+        type: "partial",
+        transaction_id: txnId,
+        reason,
+        tax_mode: "external",
+        items: [{ item_id: itemId, type: "partial", amount: String(cents) }],
+      })) as { data?: { id?: string; status?: string } };
+      if (!body.data?.id) throw new BillingError(502, "refund_failed", "Paddle did not return the refund");
+      return { id: body.data.id, status: body.data.status ?? "pending_approval" };
     },
   };
 }

@@ -38,6 +38,9 @@ pub struct AutoTopUp {
     pub enabled: bool,
     pub threshold_usd: f64,
     pub amount_usd: u32,
+    /// Turning it on needs the consent that used credit is not refundable.
+    #[serde(default)]
+    pub accept_used_credit: bool,
 }
 
 /// Where a checkout may open (F5.11: a compromised server must not send the
@@ -2048,13 +2051,19 @@ impl<S: SecretStore> Backend<S> {
 
     /// Starts a top-up: the server creates Paddle's checkout and this opens it
     /// in the browser, where the creator pays (or gives up). Returns the URL.
-    pub fn wallet_topup(&self, transport: &dyn Transport, amount_usd: u32) -> Result<String> {
+    /// `accept_used_credit`: the creator ticked that used credit is not refundable.
+    pub fn wallet_topup(
+        &self,
+        transport: &dyn Transport,
+        amount_usd: u32,
+        accept_used_credit: bool,
+    ) -> Result<String> {
         let answer = self.account.authed(
             transport,
             &self.vault,
             pilotblox_roblox::http::Method::Post,
             "/wallet/topup",
-            Some(serde_json::json!({ "amountUsd": amount_usd })),
+            Some(serde_json::json!({ "amountUsd": amount_usd, "acceptUsedCredit": accept_used_credit })),
         )?;
         let url = answer
             .get("url")
@@ -2069,6 +2078,22 @@ impl<S: SecretStore> Backend<S> {
             .to_string();
         open_in_browser(&url)?;
         Ok(url)
+    }
+
+    /// Asks for a refund of a top-up's unused credit (within 14 days; the
+    /// server takes the credit out and asks Paddle to refund it).
+    pub fn refund_topup(
+        &self,
+        transport: &dyn Transport,
+        topup_id: &str,
+    ) -> Result<serde_json::Value> {
+        self.account.authed(
+            transport,
+            &self.vault,
+            pilotblox_roblox::http::Method::Post,
+            "/wallet/refund",
+            Some(serde_json::json!({ "topupId": topup_id })),
+        )
     }
 
     /// Saves the automatic top-up (off by default; the server checks the amount and the ceiling).
