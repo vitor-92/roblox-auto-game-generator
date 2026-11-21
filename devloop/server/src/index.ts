@@ -93,7 +93,7 @@ const licenses = db && licenseKeyPair ? new Licenses(db, licenseKeyPair, entitle
 const liveWatch = db ? new LiveWatch({ db, notifier, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge }) : undefined;
 liveWatch?.startTimer();
 const manager = db
-  ? new SessionManager({ db, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge, createMessage, projectMaps: true, generateImage, imageModel, imagePrices: imagePrices(process.env), spendCapUsd: Number.isFinite(spendCapUsd) ? spendCapUsd : 10, queue, notifier, liveWatch, entitlements, wallet })
+  ? new SessionManager({ db, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge, createMessage, projectMaps: process.env.DEVLOOP_PROJECT_MAPS === "1", generateImage, imageModel, imagePrices: imagePrices(process.env), spendCapUsd: Number.isFinite(spendCapUsd) ? spendCapUsd : 10, queue, notifier, liveWatch, entitlements, wallet })
   : undefined;
 
 // Autonomous mode: cycles in a row within the creator's limits.
