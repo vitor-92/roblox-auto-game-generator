@@ -9,9 +9,10 @@
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use pilotblox_projects::remote::{RemoteStatus, SyncReport};
 use pilotblox_projects::{
-    CommitDiff, CommitSummary, ProjectError, ProjectInfo, ProjectSettings, Registry, RegistryEntry,
-    Repo, WorkingChange,
+    CommitDiff, CommitSummary, FileChange, FileList, FileText, ProjectError, ProjectInfo,
+    ProjectSettings, Registry, RegistryEntry, Repo, WorkingChange,
 };
 use pilotblox_roblox::{
     KeyReport, LiveConfirmation, PlaceTarget, PublishError, PublishMode, Published, SecretStore,
@@ -167,6 +168,12 @@ impl From<ProjectError> for CommandError {
             ProjectError::EmptyHistory => "empty_history",
             ProjectError::BadRegistry(_) => "bad_registry",
             ProjectError::BadSettings(_) => "bad_settings",
+            ProjectError::BadRemoteUrl => "bad_remote_url",
+            ProjectError::NoRemote => "no_remote",
+            ProjectError::RemoteAuth => "remote_auth",
+            ProjectError::RemoteUnreachable(_) => "remote_unreachable",
+            ProjectError::RemoteRejected(_) => "remote_rejected",
+            ProjectError::Diverged => "diverged",
             ProjectError::Git(_) => "git",
             ProjectError::Io(_) => "io",
         };
@@ -267,6 +274,16 @@ struct StoredLicense {
     token: String,
     /// The latest clock time seen, so setting the clock back does not extend the license.
     last_seen: u64,
+}
+
+/// Vault entry of the access token for the creator's git repositories.
+const GIT_TOKEN: &str = "git-token";
+
+/// Last 4 characters, to tell tokens apart without showing them.
+fn hint_of(secret: &str) -> String {
+    let chars: Vec<char> = secret.chars().collect();
+    let tail: String = chars[chars.len().saturating_sub(4)..].iter().collect();
+    format!("…{tail}")
 }
 
 fn now() -> i64 {
@@ -482,6 +499,166 @@ impl<S: SecretStore> Backend<S> {
             ));
         }
         Ok(self.repo(path)?.commit_all(message)?)
+    }
+
+    /// The project folder, checked once, for the code screen's file commands.
+    fn root(&self, path: &Path) -> Result<pilotblox_core::project::ProjectRoot> {
+        pilotblox_core::project::ProjectRoot::new(&self.listed(path)?)
+            .map_err(|e| CommandError::new("not_listed", e))
+    }
+
+    pub fn project_files(&self, path: &Path) -> Result<FileList> {
+        Ok(pilotblox_projects::list_files(&self.listed(path)?)?)
+    }
+
+    pub fn read_project_file(&self, path: &Path, file: &str) -> Result<FileText> {
+        let real = self
+            .root(path)?
+            .resolve_existing(file)
+            .map_err(|e| CommandError::new("invalid_path", e))?;
+        Ok(pilotblox_projects::read_file(&real, file)?)
+    }
+
+    /// Saves the editor's text. `expected` is the fingerprint the editor
+    /// loaded (`None` for a new file): if the file changed on disk since,
+    /// nothing is written, so a change by the agent is never lost.
+    pub fn write_project_file(
+        &self,
+        path: &Path,
+        file: &str,
+        text: &str,
+        expected: Option<&str>,
+    ) -> Result<FileText> {
+        if text.len() as u64 > pilotblox_projects::MAX_TEXT_BYTES {
+            return Err(CommandError::new("too_large", "the file is over 1 MB"));
+        }
+        let root = self.root(path)?;
+        let target = root
+            .resolve_for_write(file)
+            .map_err(|e| CommandError::new("invalid_path", e))?;
+        root.check_writable(&target, file)
+            .map_err(|e| CommandError::new("protected_file", e))?;
+        let current = match std::fs::read(&target) {
+            Ok(bytes) => Some(pilotblox_projects::fingerprint(&bytes)?),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
+            Err(error) => return Err(ProjectError::from(error).into()),
+        };
+        if current.as_deref() != expected {
+            return Err(CommandError::new(
+                "file_changed",
+                "the file changed on disk since it was opened",
+            ));
+        }
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent).map_err(ProjectError::from)?;
+        }
+        // Write next to the file, then rename: a crash never leaves half a file.
+        let temp = target.with_extension("pilotblox-tmp");
+        std::fs::write(&temp, text).map_err(ProjectError::from)?;
+        if let Err(error) = std::fs::rename(&temp, &target) {
+            let _ = std::fs::remove_file(&temp);
+            return Err(ProjectError::from(error).into());
+        }
+        Ok(pilotblox_projects::read_file(&target, file)?)
+    }
+
+    /// A project-relative path in git's form (`/`), checked.
+    fn git_path(file: &str) -> Result<String> {
+        Ok(pilotblox_core::project::check_relative(file)
+            .map_err(|e| CommandError::new("invalid_path", e))?
+            .to_string_lossy()
+            .replace('\\', "/"))
+    }
+
+    /// The file's text in the last commit, for the side-by-side diff.
+    pub fn head_file(&self, path: &Path, file: &str) -> Result<Option<String>> {
+        let bytes = self.repo(path)?.file_at_head(&Self::git_path(file)?)?;
+        Ok(bytes.and_then(|b| pilotblox_projects::files_as_text(&b)))
+    }
+
+    pub fn working_diff(&self, path: &Path) -> Result<Vec<FileChange>> {
+        Ok(self.repo(path)?.working_diff()?)
+    }
+
+    /// Puts one file back as it was in the last commit.
+    pub fn discard_change(&self, path: &Path, file: &str) -> Result<()> {
+        let real = self
+            .root(path)?
+            .resolve_for_write(file)
+            .map_err(|e| CommandError::new("invalid_path", e))?;
+        Ok(self.repo(path)?.discard(&Self::git_path(file)?, &real)?)
+    }
+
+    pub fn repo_remote(&self, path: &Path) -> Result<RemoteStatus> {
+        self.repo(path)?;
+        Ok(pilotblox_projects::remote::status(&self.listed(path)?)?)
+    }
+
+    pub fn set_repo_remote(
+        &self,
+        path: &Path,
+        url: Option<&str>,
+        auto_sync: bool,
+    ) -> Result<RemoteStatus> {
+        self.repo(path)?;
+        let url = url.map(str::trim).filter(|u| !u.is_empty());
+        Ok(pilotblox_projects::remote::configure(
+            &self.listed(path)?,
+            url,
+            auto_sync,
+        )?)
+    }
+
+    /// Syncs with the creator's repository. With `auto`, only when the
+    /// creator turned automatic sync on and there are saved changes to send.
+    pub fn sync_repo(&self, path: &Path, auto: bool) -> Result<Option<SyncReport>> {
+        let root = self.listed(path)?;
+        self.repo(path)?;
+        if auto {
+            let status = pilotblox_projects::remote::status(&root)?;
+            if status.url.is_none() || !status.auto_sync || status.ahead == 0 {
+                return Ok(None);
+            }
+        }
+        let token = self.vault.read_secret(GIT_TOKEN)?;
+        Ok(Some(pilotblox_projects::remote::sync(
+            &root,
+            token.as_deref().map(String::as_str),
+        )?))
+    }
+
+    pub fn git_token_status(&self) -> Result<KeyStatus> {
+        let token = self.vault.read_secret(GIT_TOKEN)?;
+        Ok(KeyStatus {
+            saved: token.is_some(),
+            hint: token.map(|t| hint_of(&t)),
+        })
+    }
+
+    /// The access token for the creator's repositories, kept in the system vault.
+    pub fn save_git_token(&self, pasted: &str) -> Result<KeyStatus> {
+        let token = pasted.trim();
+        let valid =
+            (20..=255).contains(&token.len()) && token.chars().all(|c| c.is_ascii_graphic());
+        if !valid {
+            return Err(CommandError::new(
+                "invalid_git_token",
+                "that does not look like an access token",
+            ));
+        }
+        self.vault.write_secret(GIT_TOKEN, token)?;
+        Ok(KeyStatus {
+            saved: true,
+            hint: Some(hint_of(token)),
+        })
+    }
+
+    pub fn forget_git_token(&self) -> Result<KeyStatus> {
+        self.vault.forget_secret(GIT_TOKEN)?;
+        Ok(KeyStatus {
+            saved: false,
+            hint: None,
+        })
     }
 
     pub fn revert_commit(&self, path: &Path, id: &str) -> Result<CommitSummary> {
@@ -2145,6 +2322,103 @@ mod tests {
                 .code,
             "no_key"
         );
+    }
+
+    #[test]
+    fn code_screen_reads_saves_and_never_overwrites_a_newer_file() {
+        let dir = TempDir::new().unwrap();
+        let app = backend(&dir);
+        let made = app.create_project(dir.path(), "Code Game").unwrap();
+        let path = made.path.as_path();
+        let files = app.project_files(path).unwrap();
+        assert!(files.files.iter().any(|f| f.path == "default.project.json"));
+        assert!(files.files.iter().all(|f| !f.path.starts_with(".git/")));
+
+        let opened = app.read_project_file(path, "default.project.json").unwrap();
+        let text = opened.text.clone().unwrap();
+        let saved = app
+            .write_project_file(
+                path,
+                "default.project.json",
+                &format!("{text}\n"),
+                Some(&opened.hash),
+            )
+            .unwrap();
+        assert_ne!(saved.hash, opened.hash);
+        // The editor still holds the old fingerprint: the newer file wins.
+        let stale = app.write_project_file(path, "default.project.json", "{}", Some(&opened.hash));
+        assert_eq!(stale.unwrap_err().code, "file_changed");
+        // A new file needs no fingerprint; an existing one does.
+        app.write_project_file(path, "src/New.luau", "return 1\n", None)
+            .unwrap();
+        assert_eq!(
+            app.write_project_file(path, "src/New.luau", "x", None)
+                .unwrap_err()
+                .code,
+            "file_changed"
+        );
+        for bad in ["../outside.txt", ".git/config", "C:/Windows/x"] {
+            assert_eq!(
+                app.write_project_file(path, bad, "x", None)
+                    .unwrap_err()
+                    .code,
+                "invalid_path",
+                "{bad}"
+            );
+            assert!(app.read_project_file(path, bad).is_err(), "{bad}");
+        }
+        assert_eq!(
+            app.write_project_file(path, "pilotblox.json", "{}", None)
+                .unwrap_err()
+                .code,
+            "protected_file"
+        );
+
+        let diff = app.working_diff(path).unwrap();
+        assert_eq!(diff.len(), 2);
+        assert_eq!(app.head_file(path, "src/New.luau").unwrap(), None);
+        assert_eq!(
+            app.head_file(path, "default.project.json")
+                .unwrap()
+                .as_deref(),
+            Some(text.as_str())
+        );
+        app.discard_change(path, "src/New.luau").unwrap();
+        app.discard_change(path, "default.project.json").unwrap();
+        assert!(app.working_changes(path).unwrap().is_empty());
+    }
+
+    #[test]
+    fn repository_settings_and_token_stay_out_of_answers() {
+        let dir = TempDir::new().unwrap();
+        let app = backend(&dir);
+        let made = app.create_project(dir.path(), "Synced").unwrap();
+        let path = made.path.as_path();
+        assert_eq!(app.repo_remote(path).unwrap().url, None);
+        assert_eq!(app.sync_repo(path, true).unwrap(), None);
+        assert_eq!(app.sync_repo(path, false).unwrap_err().code, "no_remote");
+        assert_eq!(
+            app.set_repo_remote(path, Some("http://github.com/a/b"), true)
+                .unwrap_err()
+                .code,
+            "bad_remote_url"
+        );
+        let set = app
+            .set_repo_remote(path, Some("https://github.com/ana/synced.git"), true)
+            .unwrap();
+        assert!(set.auto_sync && set.ahead >= 1);
+
+        assert_eq!(
+            app.save_git_token("short").unwrap_err().code,
+            "invalid_git_token"
+        );
+        let saved = app
+            .save_git_token("ghp_abcdefghijklmnopqrstuvwxyz0123")
+            .unwrap();
+        assert_eq!(saved.hint.as_deref(), Some("…0123"));
+        let json = serde_json::to_string(&app.git_token_status().unwrap()).unwrap();
+        assert!(!json.contains("ghp_abc"), "{json}");
+        assert!(!app.forget_git_token().unwrap().saved);
     }
 
     #[test]

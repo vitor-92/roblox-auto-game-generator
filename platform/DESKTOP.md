@@ -104,6 +104,7 @@ Camadas no servidor: autenticação por conta; limite de aparelhos por conta (3)
 ## 6. Segurança do usuário
 
 - Chave Roblox no cofre do sistema (Credential Manager, Keychain, Secret Service); nunca em arquivo, log ou no servidor.
+- Token do repositório git do cliente (GitHub, GitLab; para sincronizar o jogo, 2026-11-20) segue a mesma regra: cofre do sistema, enviado só ao servidor git do próprio cliente por HTTPS, nunca ao PilotBlox. O endereço do repositório fica no `.git/config` do projeto (`origin`), sem usuário nem senha.
 - Tela de configuração confere os escopos da chave e explica cada um; pedir o mínimo.
 - O executor só age dentro da pasta do projeto, com lista fixa de ferramentas; nada de shell livre.
 - Ações com efeito externo (publicar ao vivo, criar produto, mudar a página, gastar Robux) pedem confirmação na tela, com o resumo do que vai acontecer.

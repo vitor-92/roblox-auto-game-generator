@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { ArrowRight, FileDiff, FlaskConical, History, Save, Undo2 } from "lucide-react";
+import { ArrowRight, Code2, FileDiff, FlaskConical, History, Save, Undo2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { AgentCard } from "../../components/AgentCard";
 import { core, type CommitDiff, type CommitSummary, type WorkingChange } from "../../core";
@@ -77,7 +77,15 @@ function Changes({ path, changes, onSaved }: { path: string; changes: WorkingCha
 
   return (
     <Card>
-      <CardHeader title={t("project.changes")} icon={Save} />
+      <CardHeader
+        title={t("project.changes")}
+        icon={Save}
+        action={
+          <LinkButton href={projectHref(path, "code")} size="sm" icon={Code2}>
+            {t("code.open")}
+          </LinkButton>
+        }
+      />
       <CardBody>
         {changes.length === 0 ? (
           <p className="text-sm text-zinc-500 dark:text-zinc-400">{t("project.noChanges")}</p>
@@ -87,7 +95,9 @@ function Changes({ path, changes, onSaved }: { path: string; changes: WorkingCha
               {changes.map((change) => (
                 <li key={change.path} className="flex items-center gap-2">
                   <Badge tone={change.kind === "deleted" ? "red" : change.kind === "added" ? "green" : "amber"}>{t(`change.${change.kind}`)}</Badge>
-                  <span className="truncate font-mono text-xs">{change.path}</span>
+                  <a href={projectHref(path, "code", change.path)} className="focus-ring truncate rounded font-mono text-xs hover:text-indigo-600 hover:underline dark:hover:text-indigo-300">
+                    {change.path}
+                  </a>
                 </li>
               ))}
             </ul>

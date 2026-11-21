@@ -34,6 +34,8 @@ describe("routes", () => {
     const path = "C:\\Users\\Ana Maria\\games\\fish #1";
     expect(parseRoute(projectHref(path))).toEqual({ page: "project", path, stage: "overview" });
     expect(parseRoute(projectHref(path, "launch"))).toEqual({ page: "project", path, stage: "launch" });
+    expect(parseRoute(projectHref(path, "code", "src/client/Order Board.luau"))).toEqual({ page: "project", path, stage: "code", file: "src/client/Order Board.luau" });
+    expect(parseRoute(projectHref(path, "launch", "ignored.luau"))).toEqual({ page: "project", path, stage: "launch" });
     expect(parseRoute(`#/project/${encodeURIComponent(path)}/nonsense`)).toEqual({ page: "project", path, stage: "overview" });
     expect(parseRoute("#/key")).toEqual({ page: "settings", tab: "key" });
     expect(parseRoute("#/account")).toEqual({ page: "settings", tab: "account" });

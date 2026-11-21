@@ -6,10 +6,11 @@ import { core, type CommitSummary, type WorkingChange } from "../core";
 import { useJourney } from "../journey";
 import { useErrorText, useLanguage } from "../language";
 import { isReader, useLicense } from "../license";
-import { JOURNEY, projectHref, type Stage } from "../routes";
+import { isJourneyStep, JOURNEY, projectHref, type Stage } from "../routes";
 import { Badge, LinkButton } from "../ui";
 import { Launch } from "./Launch";
 import { BuildStage } from "./project/BuildStage";
+import { CodeStage } from "./project/CodeStage";
 import { GrowStage } from "./project/GrowStage";
 import { IdeaStage } from "./project/IdeaStage";
 import { MetricsStage } from "./project/MetricsStage";
@@ -21,7 +22,7 @@ import { TestStage } from "./project/TestStage";
 const FULL_ONLY: Stage[] = ["publish", "launch", "metrics", "grow"];
 
 /** One game: its journey on top, and the stage the creator is working on below. */
-export function Project({ path, name, stage }: { path: string; name: string; stage: Stage }) {
+export function Project({ path, name, stage, file }: { path: string; name: string; stage: Stage; file?: string }) {
   const { t } = useLanguage();
   const errorText = useErrorText();
   const license = useLicense();
@@ -41,6 +42,8 @@ export function Project({ path, name, stage }: { path: string; name: string; sta
       setError(errorText(reason));
     }
     reload();
+    // Saved changes go up to the creator's repository when automatic sync is on.
+    core.syncRepo(path, true).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path, reload]);
 
@@ -55,7 +58,8 @@ export function Project({ path, name, stage }: { path: string; name: string; sta
 
   const locked = reader && FULL_ONLY.includes(stage);
   // The steps before and after this one, for the links at the end of the screen.
-  const at = stage === "overview" ? -1 : JOURNEY.indexOf(stage);
+  const step = isJourneyStep(stage) ? stage : null;
+  const at = step ? JOURNEY.indexOf(step) : -1;
   const before = at > 0 ? JOURNEY[at - 1] : null;
   const after = at >= 0 && at < JOURNEY.length - 1 ? JOURNEY[at + 1] : null;
   const view = at >= 0 ? journey?.steps[at] : undefined;
@@ -77,11 +81,18 @@ export function Project({ path, name, stage }: { path: string; name: string; sta
         </div>
       </div>
 
-      {stage !== "overview" && (
+      {stage === "code" && (
+        <div className="border-t border-zinc-200 pt-4 dark:border-zinc-800">
+          <h2 className="text-xl font-semibold text-zinc-900 dark:text-zinc-50">{t("code.title")}</h2>
+          <p className="mt-1 max-w-3xl text-sm text-zinc-500 dark:text-zinc-400">{t("code.what")}</p>
+        </div>
+      )}
+
+      {step && (
         <div className="border-t border-zinc-200 pt-5 dark:border-zinc-800">
-          <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">{t("journey.stepOf", { n: JOURNEY.indexOf(stage) + 1, total: JOURNEY.length })}</p>
-          <h2 className="mt-1 text-xl font-semibold text-zinc-900 dark:text-zinc-50">{t(`journey.${stage}.title`)}</h2>
-          <p className="mt-1 max-w-3xl text-sm text-zinc-500 dark:text-zinc-400">{t(`journey.${stage}.what`)}</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">{t("journey.stepOf", { n: at + 1, total: JOURNEY.length })}</p>
+          <h2 className="mt-1 text-xl font-semibold text-zinc-900 dark:text-zinc-50">{t(`journey.${step}.title`)}</h2>
+          <p className="mt-1 max-w-3xl text-sm text-zinc-500 dark:text-zinc-400">{t(`journey.${step}.what`)}</p>
           {/* What closes this step, or what is still missing. */}
           {view && (
             <p
@@ -104,6 +115,7 @@ export function Project({ path, name, stage }: { path: string; name: string; sta
       {reader && (stage === "overview" || stage === "build" || locked) && <ReaderNotice reason={license?.reason ?? null} />}
 
       {stage === "overview" && <Overview path={path} facts={facts} journey={journey} lastChange={history?.[0] ?? null} />}
+      {stage === "code" && <CodeStage path={path} file={file} onChanged={() => void load()} />}
       {stage === "idea" && <IdeaStage path={path} onChanged={reload} />}
       {stage === "test" && <TestStage path={path} onChanged={reload} />}
       {stage === "build" && <BuildStage path={path} reader={reader} history={history} changes={changes} onChanged={() => void load()} onError={setError} />}
@@ -112,7 +124,7 @@ export function Project({ path, name, stage }: { path: string; name: string; sta
       {!locked && stage === "metrics" && <MetricsStage path={path} facts={facts} onChanged={() => void load()} />}
       {!locked && stage === "grow" && <GrowStage path={path} onChanged={() => void load()} />}
 
-      {stage !== "overview" && (
+      {step && (
         <div className="flex items-center justify-between gap-3 border-t border-zinc-200 pt-5 dark:border-zinc-800">
           {before ? (
             <LinkButton href={projectHref(path, before)} variant="ghost" icon={ArrowLeft}>

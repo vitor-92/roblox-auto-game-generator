@@ -196,6 +196,10 @@ export type IdeaCriterion = { id: string; label: string; score: number; reason: 
 export type ScoredIdea = { id: string; idea: GameIdea; total: number; verdict: IdeaVerdict; criteria: IdeaCriterion[]; failedRequirements: string[]; createdAt?: string };
 
 export type KeyStatus = { saved: boolean; hint: string | null };
+export type FileList = { files: { path: string; size: number }[]; truncated: boolean };
+export type FileText = { path: string; text: string | null; size: number; binary: boolean; tooLarge: boolean; hash: string };
+export type RemoteStatus = { url: string | null; branch: string | null; autoSync: boolean; ahead: number; behind: number };
+export type SyncReport = { outcome: "up_to_date" | "pushed" | "pulled"; commits: number };
 export type KeyAction = "publish_place" | "developer_products" | "game_page_images";
 export type KeyProblem =
   | { code: "rejected" | "disabled" | "expired" }
@@ -286,5 +290,17 @@ export const core = {
   keyStatus: () => invoke<KeyStatus>("key_status"),
   saveKey: (key: string) => invoke<KeyStatus>("save_key", { key }),
   forgetKey: () => invoke<KeyStatus>("forget_key"),
+  projectFiles: (path: string) => invoke<FileList>("project_files", { path }),
+  readProjectFile: (path: string, file: string) => invoke<FileText>("read_project_file", { path, file }),
+  writeProjectFile: (path: string, file: string, text: string, expected: string | null) => invoke<FileText>("write_project_file", { path, file, text, expected }),
+  headFile: (path: string, file: string) => invoke<string | null>("head_file", { path, file }),
+  workingDiff: (path: string) => invoke<FileChange[]>("working_diff", { path }),
+  discardChange: (path: string, file: string) => invoke<void>("discard_change", { path, file }),
+  repoRemote: (path: string) => invoke<RemoteStatus>("repo_remote", { path }),
+  setRepoRemote: (path: string, url: string | null, autoSync: boolean) => invoke<RemoteStatus>("set_repo_remote", { path, url, autoSync }),
+  syncRepo: (path: string, auto: boolean) => invoke<SyncReport | null>("sync_repo", { path, auto }),
+  gitTokenStatus: () => invoke<KeyStatus>("git_token_status"),
+  saveGitToken: (token: string) => invoke<KeyStatus>("save_git_token", { token }),
+  forgetGitToken: () => invoke<KeyStatus>("forget_git_token"),
   checkKey: () => invoke<KeyReport>("check_key"),
 };

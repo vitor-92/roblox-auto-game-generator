@@ -46,7 +46,7 @@ export function App() {
     page = <Notifications />;
   } else if (route.page === "project") {
     const row = projects?.find((p) => p.path === route.path);
-    page = <Project key={route.path} path={route.path} stage={route.stage} name={row?.name ?? route.path.split(/[\\/]/).pop() ?? route.path} />;
+    page = <Project key={route.path} path={route.path} stage={route.stage} file={route.file} name={row?.name ?? route.path.split(/[\\/]/).pop() ?? route.path} />;
   } else {
     page = <Projects create={route.create === true} onChanged={refresh} />;
   }

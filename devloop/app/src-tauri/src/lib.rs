@@ -11,7 +11,11 @@ use std::path::PathBuf;
 
 use backend::{Backend, CommandError, KeyStatus, ProjectRow, SpendLimits};
 use pilotblox_core::CoreInfo;
-use pilotblox_projects::{CommitDiff, CommitSummary, ProjectInfo, ProjectSettings, WorkingChange};
+use pilotblox_projects::remote::{RemoteStatus, SyncReport};
+use pilotblox_projects::{
+    CommitDiff, CommitSummary, FileChange, FileList, FileText, ProjectInfo, ProjectSettings,
+    WorkingChange,
+};
 use pilotblox_roblox::{KeyReport, Published, SystemStore, UreqTransport};
 use pilotblox_toolchain::checks::StepReport;
 use std::sync::atomic::AtomicBool;
@@ -122,6 +126,77 @@ fn working_changes(app: App<'_>, path: PathBuf) -> Answer<Vec<WorkingChange>> {
 #[tauri::command(async)]
 fn commit_changes(app: App<'_>, path: PathBuf, message: String) -> Answer<Option<CommitSummary>> {
     app.commit_changes(&path, &message)
+}
+
+#[tauri::command(async)]
+fn project_files(app: App<'_>, path: PathBuf) -> Answer<FileList> {
+    app.project_files(&path)
+}
+
+#[tauri::command(async)]
+fn read_project_file(app: App<'_>, path: PathBuf, file: String) -> Answer<FileText> {
+    app.read_project_file(&path, &file)
+}
+
+#[tauri::command(async)]
+fn write_project_file(
+    app: App<'_>,
+    path: PathBuf,
+    file: String,
+    text: String,
+    expected: Option<String>,
+) -> Answer<FileText> {
+    app.write_project_file(&path, &file, &text, expected.as_deref())
+}
+
+#[tauri::command(async)]
+fn head_file(app: App<'_>, path: PathBuf, file: String) -> Answer<Option<String>> {
+    app.head_file(&path, &file)
+}
+
+#[tauri::command(async)]
+fn working_diff(app: App<'_>, path: PathBuf) -> Answer<Vec<FileChange>> {
+    app.working_diff(&path)
+}
+
+#[tauri::command(async)]
+fn discard_change(app: App<'_>, path: PathBuf, file: String) -> Answer<()> {
+    app.discard_change(&path, &file)
+}
+
+#[tauri::command(async)]
+fn repo_remote(app: App<'_>, path: PathBuf) -> Answer<RemoteStatus> {
+    app.repo_remote(&path)
+}
+
+#[tauri::command(async)]
+fn set_repo_remote(
+    app: App<'_>,
+    path: PathBuf,
+    url: Option<String>,
+    auto_sync: bool,
+) -> Answer<RemoteStatus> {
+    app.set_repo_remote(&path, url.as_deref(), auto_sync)
+}
+
+#[tauri::command(async)]
+fn sync_repo(app: App<'_>, path: PathBuf, auto: bool) -> Answer<Option<SyncReport>> {
+    app.sync_repo(&path, auto)
+}
+
+#[tauri::command(async)]
+fn git_token_status(app: App<'_>) -> Answer<KeyStatus> {
+    app.git_token_status()
+}
+
+#[tauri::command(async)]
+fn save_git_token(app: App<'_>, token: String) -> Answer<KeyStatus> {
+    app.save_git_token(&token)
+}
+
+#[tauri::command(async)]
+fn forget_git_token(app: App<'_>) -> Answer<KeyStatus> {
+    app.forget_git_token()
 }
 
 #[tauri::command(async)]
@@ -689,6 +764,18 @@ pub fn run() {
             save_key,
             forget_key,
             check_key,
+            project_files,
+            read_project_file,
+            write_project_file,
+            head_file,
+            working_diff,
+            discard_change,
+            repo_remote,
+            set_repo_remote,
+            sync_repo,
+            git_token_status,
+            save_git_token,
+            forget_git_token,
         ])
         .run(tauri::generate_context!())
         .expect("error while running the PilotBlox app");

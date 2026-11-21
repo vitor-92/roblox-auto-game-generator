@@ -29,3 +29,11 @@
     @apply px-4 py-3 text-sm;
   }
 }
+
+/* Scrolls without showing a bar (the sidebar): wheel, touch and keyboard still work. */
+.scrollbar-none {
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}

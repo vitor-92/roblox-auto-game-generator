@@ -212,58 +212,68 @@ impl Repo {
                 .diff_tree_to_tree(old_tree.as_ref(), Some(&new_tree), Some(&mut options))?;
         diff.find_similar(Some(DiffFindOptions::new().renames(true)))?;
 
-        let mut files = Vec::new();
-        for index in 0..diff.deltas().len() {
-            let Some(delta) = diff.get_delta(index) else {
-                continue;
-            };
-            let kind = match delta.status() {
-                Delta::Added | Delta::Copied => ChangeKind::Added,
-                Delta::Deleted => ChangeKind::Deleted,
-                Delta::Renamed => ChangeKind::Renamed,
-                _ => ChangeKind::Modified,
-            };
-            let new_path = delta
-                .new_file()
-                .path()
-                .map(|p| p.to_string_lossy().replace('\\', "/"));
-            let old_path = delta
-                .old_file()
-                .path()
-                .map(|p| p.to_string_lossy().replace('\\', "/"));
-            let path = new_path
-                .clone()
-                .or_else(|| old_path.clone())
-                .unwrap_or_default();
-
-            let mut change = FileChange {
-                path,
-                old_path: (kind == ChangeKind::Renamed).then_some(old_path).flatten(),
-                kind,
-                additions: 0,
-                deletions: 0,
-                binary: delta.flags().is_binary(),
-                patch: String::new(),
-                truncated: false,
-            };
-            if let Some(mut patch) = Patch::from_diff(&diff, index)? {
-                change.binary |= patch.delta().flags().is_binary();
-                let (_, additions, deletions) = patch.line_stats()?;
-                change.additions = additions;
-                change.deletions = deletions;
-                if !change.binary {
-                    let buf = patch.to_buf()?;
-                    let (text, truncated) = cut(&String::from_utf8_lossy(&buf), MAX_PATCH_BYTES);
-                    change.patch = text;
-                    change.truncated = truncated;
-                }
-            }
-            files.push(change);
-        }
+        let files = files_of(&diff)?;
         Ok(CommitDiff {
             commit: summarize(&commit),
             files,
         })
+    }
+
+    /// What changed since the last commit, file by file, new files included.
+    pub fn working_diff(&self) -> Result<Vec<FileChange>> {
+        let head = self.head_commit()?;
+        let tree = match &head {
+            Some(commit) => Some(commit.tree()?),
+            None => None,
+        };
+        let mut options = DiffOptions::new();
+        options
+            .context_lines(3)
+            .include_untracked(true)
+            .recurse_untracked_dirs(true)
+            .show_untracked_content(true);
+        let mut diff = self
+            .inner
+            .diff_tree_to_workdir_with_index(tree.as_ref(), Some(&mut options))?;
+        diff.find_similar(Some(DiffFindOptions::new().renames(true)))?;
+        files_of(&diff)
+    }
+
+    /// A file's bytes in the last commit; `None` when it was not there.
+    pub fn file_at_head(&self, path: &str) -> Result<Option<Vec<u8>>> {
+        let Some(commit) = self.head_commit()? else {
+            return Ok(None);
+        };
+        let entry = match commit.tree()?.get_path(Path::new(path)) {
+            Ok(entry) => entry,
+            Err(error) if error.code() == ErrorCode::NotFound => return Ok(None),
+            Err(error) => return Err(error.into()),
+        };
+        let blob = entry.to_object(&self.inner)?.peel_to_blob()?;
+        Ok(Some(blob.content().to_vec()))
+    }
+
+    /// Puts one file back as it was in the last commit; a file the last
+    /// commit did not have is deleted. `real` is the checked path on disk.
+    pub fn discard(&self, path: &str, real: &Path) -> Result<()> {
+        match self.file_at_head(path)? {
+            Some(bytes) => {
+                if let Some(parent) = real.parent() {
+                    std::fs::create_dir_all(parent)?;
+                }
+                std::fs::write(real, bytes)?;
+            }
+            None => {
+                if real.is_file() {
+                    std::fs::remove_file(real)?;
+                }
+            }
+        }
+        // Drop anything staged for it, so the file matches the commit again.
+        if let Some(commit) = self.head_commit()? {
+            self.inner.reset_default(Some(commit.as_object()), [path])?;
+        }
+        Ok(())
     }
 
     /// Undoes one commit with a new commit. Needs a clean working folder;
@@ -317,6 +327,59 @@ impl Repo {
         self.inner.cleanup_state()?;
         Ok(summarize(&self.inner.find_commit(id)?))
     }
+}
+
+/// One entry per file of a diff, with its patch cut at [`MAX_PATCH_BYTES`].
+fn files_of(diff: &git2::Diff<'_>) -> Result<Vec<FileChange>> {
+    let mut files = Vec::new();
+    for index in 0..diff.deltas().len() {
+        let Some(delta) = diff.get_delta(index) else {
+            continue;
+        };
+        let kind = match delta.status() {
+            Delta::Added | Delta::Copied | Delta::Untracked => ChangeKind::Added,
+            Delta::Deleted => ChangeKind::Deleted,
+            Delta::Renamed => ChangeKind::Renamed,
+            _ => ChangeKind::Modified,
+        };
+        let new_path = delta
+            .new_file()
+            .path()
+            .map(|p| p.to_string_lossy().replace('\\', "/"));
+        let old_path = delta
+            .old_file()
+            .path()
+            .map(|p| p.to_string_lossy().replace('\\', "/"));
+        let path = new_path
+            .clone()
+            .or_else(|| old_path.clone())
+            .unwrap_or_default();
+
+        let mut change = FileChange {
+            path,
+            old_path: (kind == ChangeKind::Renamed).then_some(old_path).flatten(),
+            kind,
+            additions: 0,
+            deletions: 0,
+            binary: delta.flags().is_binary(),
+            patch: String::new(),
+            truncated: false,
+        };
+        if let Some(mut patch) = Patch::from_diff(diff, index)? {
+            change.binary |= patch.delta().flags().is_binary();
+            let (_, additions, deletions) = patch.line_stats()?;
+            change.additions = additions;
+            change.deletions = deletions;
+            if !change.binary {
+                let buf = patch.to_buf()?;
+                let (text, truncated) = cut(&String::from_utf8_lossy(&buf), MAX_PATCH_BYTES);
+                change.patch = text;
+                change.truncated = truncated;
+            }
+        }
+        files.push(change);
+    }
+    Ok(files)
 }
 
 fn summarize(commit: &Commit<'_>) -> CommitSummary {
@@ -379,5 +442,56 @@ mod tests {
         assert_eq!(cut("abc", 5), ("abc".to_owned(), false));
         assert_eq!(cut("ééé", 3), ("é".to_owned(), true));
         assert_eq!(cut("ab", 2), ("ab".to_owned(), false));
+    }
+
+    #[test]
+    fn working_diff_head_file_and_discard() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let root = dir.path();
+        let repo = Repo::init(root).unwrap();
+        std::fs::write(
+            root.join("a.luau"),
+            "local a = 1
+",
+        )
+        .unwrap();
+        repo.commit_all("first").unwrap();
+        std::fs::write(
+            root.join("a.luau"),
+            "local a = 2
+",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("b.luau"),
+            "local b = 1
+",
+        )
+        .unwrap();
+        let diff = repo.working_diff().unwrap();
+        let kinds: Vec<_> = diff
+            .iter()
+            .map(|f| (f.path.as_str(), f.kind, f.additions, f.deletions))
+            .collect();
+        assert_eq!(
+            kinds,
+            [
+                ("a.luau", ChangeKind::Modified, 1, 1),
+                ("b.luau", ChangeKind::Added, 1, 0)
+            ]
+        );
+        assert!(diff[0].patch.contains("+local a = 2"));
+        assert_eq!(
+            repo.file_at_head("a.luau").unwrap().as_deref(),
+            Some(
+                &b"local a = 1
+"[..]
+            )
+        );
+        assert_eq!(repo.file_at_head("b.luau").unwrap(), None);
+        repo.discard("a.luau", &root.join("a.luau")).unwrap();
+        repo.discard("b.luau", &root.join("b.luau")).unwrap();
+        assert!(repo.working_changes().unwrap().is_empty());
+        assert!(!root.join("b.luau").exists());
     }
 }

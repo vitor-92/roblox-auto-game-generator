@@ -32,6 +32,20 @@ pub enum ProjectError {
     BadSettings(String),
     #[error("project list file is invalid: {0}")]
     BadRegistry(String),
+    #[error("the repository address must start with https:// and have no user or password in it")]
+    BadRemoteUrl,
+    #[error("no repository is set for this project")]
+    NoRemote,
+    #[error("the repository refused the access token")]
+    RemoteAuth,
+    #[error("the repository could not be reached: {0}")]
+    RemoteUnreachable(String),
+    #[error("the repository refused the update: {0}")]
+    RemoteRejected(String),
+    #[error(
+        "this project and the repository have different changes; they cannot be combined automatically"
+    )]
+    Diverged,
     #[error("git: {0}")]
     Git(#[from] git2::Error),
     #[error("i/o: {0}")]

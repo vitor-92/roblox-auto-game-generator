@@ -1,19 +1,24 @@
 // The app's screens, by hash. A game's screens follow the journey: idea,
 // build, test, publish, launch, measure, grow.
 
-export const STAGES = ["overview", "idea", "build", "test", "publish", "launch", "metrics", "grow"] as const;
+/** "code" is the game's files, open from any step; the others follow the journey. */
+export const STAGES = ["overview", "idea", "build", "test", "publish", "launch", "metrics", "grow", "code"] as const;
 export type Stage = (typeof STAGES)[number];
 
 /** The numbered steps of a game's journey. */
 export const JOURNEY = ["idea", "build", "test", "publish", "launch", "metrics", "grow"] as const;
 export type JourneyStep = (typeof JOURNEY)[number];
 
+export function isJourneyStep(stage: string): stage is JourneyStep {
+  return (JOURNEY as readonly string[]).includes(stage);
+}
+
 export const SETTINGS_TABS = ["account", "key", "appearance"] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 export type Route =
   | { page: "home"; create?: boolean }
-  | { page: "project"; path: string; stage: Stage }
+  | { page: "project"; path: string; stage: Stage; file?: string }
   | { page: "settings"; tab: SettingsTab }
   | { page: "ideas" }
   | { page: "notifications" }
@@ -28,11 +33,14 @@ function decode(text: string): string | null {
 }
 
 export function parseRoute(hash: string): Route {
-  const project = /^#\/project\/([^/]+)(?:\/([a-z]+))?$/.exec(hash);
+  const project = /^#\/project\/([^/]+)(?:\/([a-z]+)(?:\/([^/]+))?)?$/.exec(hash);
   if (project) {
     const path = decode(project[1]);
     const stage = (STAGES as readonly string[]).includes(project[2] ?? "") ? (project[2] as Stage) : "overview";
-    return path === null ? { page: "home" } : { page: "project", path, stage };
+    if (path === null) return { page: "home" };
+    // The code screen can open on one file.
+    const file = stage === "code" && project[3] ? decode(project[3]) : null;
+    return file ? { page: "project", path, stage, file } : { page: "project", path, stage };
   }
   // Older links (notices, bookmarks) to the launch screen and the dashboard.
   const old = /^#\/(launch|dashboard)\/(.+)$/.exec(hash);
@@ -54,9 +62,10 @@ export function parseRoute(hash: string): Route {
   return { page: "home" };
 }
 
-export function projectHref(path: string, stage: Stage = "overview"): string {
+export function projectHref(path: string, stage: Stage = "overview", file?: string): string {
   const base = `#/project/${encodeURIComponent(path)}`;
-  return stage === "overview" ? base : `${base}/${stage}`;
+  if (stage === "overview") return base;
+  return file && stage === "code" ? `${base}/code/${encodeURIComponent(file)}` : `${base}/${stage}`;
 }
 
 export function settingsHref(tab: SettingsTab): string {

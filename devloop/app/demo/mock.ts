@@ -3,6 +3,7 @@
 // ?demo=fresh for a first run; &lang=pt, &theme=dark). Loaded only by the dev
 // server (see main.tsx); it is not part of the app that ships.
 import type { CommitSummary, DaySummary, MetricsSummary, ScoredIdea, SessionProgress } from "../src/core";
+import { codeAnswers } from "./code";
 
 const query = new URLSearchParams(window.location.search);
 const fresh = query.get("demo") === "fresh";
@@ -163,6 +164,7 @@ const IDEAS: ScoredIdea[] = [
 const iso = (hoursAgo: number) => new Date(Date.now() - hoursAgo * 3600_000).toISOString();
 
 const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
+  ...codeAnswers(GAME, fresh),
   core_info: () => ({ name: "pilotblox", version: "0.1.0" }),
   list_projects: () =>
     fresh

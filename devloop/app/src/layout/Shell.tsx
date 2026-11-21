@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import clsx from "clsx";
-import { Bell, Check, Download, Gamepad2, Home, Lightbulb, Menu, Moon, Plus, Settings, Sun, X, type LucideIcon } from "lucide-react";
+import { Bell, Check, Code2, Download, Gamepad2, Home, Lightbulb, Menu, Moon, Plus, Settings, Sun, X, type LucideIcon } from "lucide-react";
 import logo from "../assets/logo.png";
 import logoOnDark from "../assets/logo-on-dark.png";
 import { useEffect, useState, type ReactNode } from "react";
@@ -84,7 +84,7 @@ function NavItem({ href, icon: Icon, label, active, onClick, trailing }: { href:
 }
 
 /** The open game's steps, in order, right under its name: one click from anywhere. */
-function GameSteps({ path, stage, onClick }: { path: string; stage: Stage; onClick: () => void }) {
+function GameSteps({ path, stage, changed, onClick }: { path: string; stage: Stage; changed: number; onClick: () => void }) {
   const { t } = useLanguage();
   const { journey } = useJourney(path);
   return (
@@ -119,6 +119,22 @@ function GameSteps({ path, stage, onClick }: { path: string; stage: Stage; onCli
           </li>
         );
       })}
+      {/* The game's files: not a step, open from any of them. */}
+      <li className="mt-1 border-t border-white/10 pt-1">
+        <a
+          href={projectHref(path, "code")}
+          onClick={onClick}
+          aria-current={stage === "code" ? "page" : undefined}
+          className={clsx(
+            "focus-ring flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors focus-visible:ring-brand-yellow focus-visible:ring-offset-indigo-950",
+            stage === "code" ? "bg-white/10 font-medium text-white" : "text-indigo-100/70 hover:bg-white/5 hover:text-white",
+          )}
+        >
+          <Code2 className="h-5 w-5 shrink-0 p-0.5" />
+          <span className="truncate">{t("nav.code")}</span>
+          {changed > 0 && <span className="ml-auto rounded-full bg-amber-400/20 px-1.5 text-[11px] font-semibold text-amber-200">{changed}</span>}
+        </a>
+      </li>
     </ol>
   );
 }
@@ -177,7 +193,7 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
         <img src={logoOnDark} alt="" className="h-9 w-9 shrink-0" draggable={false} />
         <span className="text-base font-semibold tracking-tight">PilotBlox</span>
       </a>
-      <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-3">
+      <nav className="scrollbar-none flex-1 space-y-6 overflow-y-auto px-3 py-3">
         <div className="space-y-0.5">
           <NavItem href="#/" icon={Home} label={t("nav.home")} active={route.page === "home"} onClick={close} />
           <NavItem href="#/ideas" icon={Lightbulb} label={t("nav.ideas")} active={route.page === "ideas"} onClick={close} />
@@ -196,7 +212,7 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
                   onClick={close}
                   trailing={<Dot tone={!project.exists ? "red" : project.uncommitted > 0 ? "amber" : "green"} />}
                 />
-                {open && <GameSteps path={project.path} stage={route.stage} onClick={close} />}
+                {open && <GameSteps path={project.path} stage={route.stage} changed={project.uncommitted} onClick={close} />}
               </div>
             );
           })}
@@ -264,7 +280,7 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
           <img src={logoOnDark} alt="" className="hidden h-7 w-7 dark:block" draggable={false} />
           <span className="text-sm font-semibold">PilotBlox</span>
         </header>
-        <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-10">{children}</main>
+        <main className={clsx("mx-auto px-4 py-8 sm:px-6 lg:px-10", route.page === "project" && route.stage === "code" ? "max-w-[100rem]" : "max-w-6xl")}>{children}</main>
       </div>
     </div>
   );
