@@ -86,10 +86,11 @@ export async function authed<T>(method: string, path: string, body?: unknown): P
 }
 
 export const api = {
-  waitlist: (email: string, language: string) => call<{ ok: true }>("POST", "/waitlist", { email, language }),
+  waitlist: (email: string, language: string, source?: Record<string, string>) => call<{ ok: true }>("POST", "/waitlist", { email, language, source }),
+  visit: (source: Record<string, string>) => call<{ ok: true }>("POST", "/visit", { source }),
   startSignIn: (email: string) => call<{ ok: true }>("POST", "/auth/start", { email }),
-  async verify(email: string, code: string, acceptTerms: boolean) {
-    keep(await call("POST", "/auth/verify", { email, code, deviceName: browserName(), kind: "web", acceptTerms }));
+  async verify(email: string, code: string, acceptTerms: boolean, source?: Record<string, string>) {
+    keep(await call("POST", "/auth/verify", { email, code, deviceName: browserName(), kind: "web", acceptTerms, source }));
   },
   async signOut() {
     try {
@@ -107,6 +108,7 @@ export const api = {
       perDay: { day: string; sessions: number; failed: number; ideas: number; costUsd: number; chargedUsd: number; marginUsd: number }[];
       guard: { kind: string; n: number }[];
       topAccounts: { account: string; usd: number }[];
+      sources?: { source: string; visits: number; waitlist: number; accounts: number; paying: number }[];
     }>("GET", "/admin/overview"),
   removeDevice: (id: string) => authed("DELETE", `/devices/${id}`),
   billing: () => authed<{ plan: string; status: string; periodEnd: string | null; enforced?: boolean }>("GET", "/billing"),

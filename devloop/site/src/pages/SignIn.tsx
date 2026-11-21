@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import { api } from "../api";
 import { useErrorText, useLanguage } from "../language";
+import { currentSource } from "../source";
+import { Card, CardBody, Page, PageHeader } from "../ui";
 
 export function SignIn() {
   const { t } = useLanguage();
@@ -26,12 +28,10 @@ export function SignIn() {
   };
 
   return (
-    <section className="mx-auto max-w-md space-y-6 px-4 py-16 sm:px-6">
-      <div className="space-y-2">
-        <h1 className="text-3xl font-bold text-zinc-900 dark:text-zinc-50">{t("signin.title")}</h1>
-        <p className="text-zinc-600 dark:text-zinc-400">{t("signin.body")}</p>
-      </div>
-      <div className="card space-y-4 p-6">
+    <Page width="narrow">
+      <PageHeader title={t("signin.title")} description={t("signin.body")} />
+      <Card>
+        <CardBody className="space-y-4 p-6">
         {!sentTo ? (
           <form
             className="space-y-3"
@@ -44,7 +44,7 @@ export function SignIn() {
               <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">{t("signin.email")}</span>
               <input className="input w-full" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
             </label>
-            <button type="submit" className="btn-primary" disabled={busy}>
+            <button type="submit" className="btn-primary w-full" disabled={busy}>
               {t("signin.send")}
             </button>
           </form>
@@ -52,7 +52,7 @@ export function SignIn() {
           <form
             className="space-y-3"
             onSubmit={run(async () => {
-              await api.verify(sentTo, code, accept);
+              await api.verify(sentTo, code, accept, currentSource());
               window.location.hash = "#/account";
             })}
           >
@@ -70,14 +70,14 @@ export function SignIn() {
               />
             </label>
             <label className="flex items-start gap-2 text-sm text-zinc-700 dark:text-zinc-300">
-              <input type="checkbox" className="mt-0.5" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
+              <input type="checkbox" className="mt-0.5 h-4 w-4 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500" checked={accept} onChange={(e) => setAccept(e.target.checked)} />
               <span>
                 {t("legal.accept.before")}{" "}
-                <a href="#/terms" target="_blank" className="text-indigo-600 underline dark:text-indigo-300">
+                <a href="#/terms" target="_blank" className="link">
                   {t("legal.terms")}
                 </a>{" "}
                 {t("legal.accept.and")}{" "}
-                <a href="#/privacy" target="_blank" className="text-indigo-600 underline dark:text-indigo-300">
+                <a href="#/privacy" target="_blank" className="link">
                   {t("legal.privacy")}
                 </a>
                 {t("legal.accept.after")}
@@ -94,7 +94,8 @@ export function SignIn() {
           </form>
         )}
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-      </div>
-    </section>
+        </CardBody>
+      </Card>
+    </Page>
   );
 }

@@ -184,7 +184,7 @@ const PRIVACY_EN: LegalDoc = {
         "Use and billing: which features you use, sessions of the agent (the task you wrote, the steps, the result, the cost), credit and payment records. Card details are handled by Paddle; we never see them.",
         "Project content: the parts of your project the agent reads or writes during a session travel through our servers and to our AI provider.",
         "Game telemetry (only if you install the kit in your game): numbers per day such as sessions, play time, players, returns and short error messages. The kit never sends a player's id or name; per-player counting happens inside your game.",
-        "Website: the session token and your language are kept in your browser's storage. We use no advertising or tracking cookies.",
+        "Website: the session token and your language are kept in your browser's storage. So we know which links bring people, the site also keeps for 30 days where your first visit came from (the tag in the link, such as ?ref= or utm_source, or the site that linked to us) and sends it with your waiting-list sign-up or new account, where it is stored. Visits are counted per day and origin only, with nothing about you. We use no advertising or tracking cookies.",
       ],
     },
     {
@@ -233,7 +233,7 @@ const PRIVACY_PT: LegalDoc = {
         "Uso e cobrança: quais funções você usa, as sessões do agente (a tarefa que você escreveu, os passos, o resultado, o custo), registros de créditos e pagamentos. Os dados do cartão ficam com a Paddle; nunca os vemos.",
         "Conteúdo do projeto: as partes do projeto que o agente lê ou escreve numa sessão passam pelos nossos servidores e vão ao nosso fornecedor de IA.",
         "Telemetria do jogo (só se você instalar o kit no jogo): números por dia, como sessões, tempo de jogo, jogadores, retornos e mensagens de erro curtas. O kit nunca envia o id ou o nome de um jogador; a contagem por jogador acontece dentro do seu jogo.",
-        "Site: o token de sessão e seu idioma ficam guardados no armazenamento do navegador. Não usamos cookies de publicidade ou de rastreamento.",
+        "Site: o token de sessão e seu idioma ficam guardados no armazenamento do navegador. Para sabermos quais links trazem pessoas, o site também guarda por 30 dias de onde veio a sua primeira visita (a marca do link, como ?ref= ou utm_source, ou o site que nos indicou) e a envia junto com a sua inscrição na lista de espera ou com a conta nova, onde fica guardada. As visitas são contadas só por dia e origem, sem nada sobre você. Não usamos cookies de publicidade ou de rastreamento.",
       ],
     },
     {

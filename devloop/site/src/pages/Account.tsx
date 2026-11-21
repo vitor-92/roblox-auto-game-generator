@@ -1,9 +1,10 @@
-import { LogOut, Monitor } from "lucide-react";
+import { Coins, CreditCard, LogOut, Monitor, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, signedIn } from "../api";
 import type { MessageKey } from "../i18n";
 import { useErrorText, useLanguage } from "../language";
 import { PLANS } from "./Pricing";
+import { Badge, Callout, Card, CardBody, CardHeader, Page, PageHeader, Skeleton, Stat } from "../ui";
 
 type State = {
   me: Awaited<ReturnType<typeof api.me>>;
@@ -48,7 +49,12 @@ export function Account() {
     }
   };
 
-  if (!state) return <section className="mx-auto max-w-3xl px-4 py-16 sm:px-6">{message ? <p className="text-red-600">{message.text}</p> : <div className="card h-40 animate-pulse" />}</section>;
+  if (!state)
+    return (
+      <Page width="medium">
+        {message ? <p className="text-red-600">{message.text}</p> : <Skeleton className="h-40" />}
+      </Page>
+    );
 
   const { me, billing, wallet } = state;
   const status = billing?.status ?? "free";
@@ -56,35 +62,39 @@ export function Account() {
   const beta = billing?.enforced === false;
 
   return (
-    <section className="mx-auto max-w-3xl space-y-6 px-4 py-16 sm:px-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="mr-auto">
-          <h1 className="text-3xl font-bold text-zinc-900 dark:text-zinc-50">{t("account.title")}</h1>
-          <p className="text-zinc-500">{me.email}</p>
-        </div>
-        <button className="btn-secondary" onClick={() => void act(async () => { await api.signOut(); window.location.hash = "#/"; })}>
-          <LogOut className="h-4 w-4" />
-          {t("account.signout")}
-        </button>
-      </div>
+    <Page width="medium">
+      <PageHeader
+        eyebrow={t("account.eyebrow")}
+        title={t("account.title")}
+        description={me.email}
+        actions={
+          <button className="btn-secondary" onClick={() => void act(async () => { await api.signOut(); window.location.hash = "#/"; })}>
+            <LogOut className="h-4 w-4" />
+            {t("account.signout")}
+          </button>
+        }
+      />
 
-      {beta && <p className="rounded-lg bg-brand-yellow/20 px-4 py-3 text-sm text-amber-900 ring-1 ring-brand-yellow/60 dark:text-brand-yellow">{t("account.beta")}</p>}
+      {beta && <Callout tone="amber">{t("account.beta")}</Callout>}
 
-      <div className="grid gap-6 sm:grid-cols-2">
-        <div className="card space-y-2 p-6">
-          <p className="text-sm text-zinc-500">{t("account.plan")}</p>
-          <p className="text-2xl font-semibold capitalize text-zinc-900 dark:text-zinc-50">{billing?.plan ?? "free"}</p>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">{t(`account.status.${status}` as MessageKey)}</p>
-          {billing?.periodEnd && <p className="text-xs text-zinc-500">{t("account.renews", { date: new Date(billing.periodEnd).toLocaleDateString(language, { dateStyle: "medium" }) })}</p>}
-        </div>
-        <div className="card space-y-2 p-6">
-          <p className="text-sm text-zinc-500">{t("account.balance")}</p>
-          <p className="text-2xl font-semibold text-zinc-900 dark:text-zinc-50">US$ {(wallet?.balanceUsd ?? 0).toFixed(2)}</p>
-        </div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Stat
+          label={t("account.plan")}
+          value={<span className="capitalize">{billing?.plan ?? "free"}</span>}
+          hint={
+            <>
+              {t(`account.status.${status}` as MessageKey)}
+              {billing?.periodEnd && ` · ${t("account.renews", { date: new Date(billing.periodEnd).toLocaleDateString(language, { dateStyle: "medium" }) })}`}
+            </>
+          }
+        />
+        <Stat label={<span className="inline-flex items-center gap-1.5"><Coins className="h-4 w-4" />{t("account.balance")}</span>} value={`US$ ${(wallet?.balanceUsd ?? 0).toFixed(2)}`} />
       </div>
 
       {!beta && (
-        <div className="card flex flex-wrap gap-3 p-6">
+        <Card>
+          <CardHeader title={t("account.plan")} icon={CreditCard} />
+          <CardBody className="flex flex-wrap gap-3">
           {!paid &&
             PLANS.filter((p) => p.id !== "free").map((plan) => (
               <button key={plan.id} className="btn-primary" disabled={busy} onClick={() => void act(async () => { window.location.href = (await api.checkout(plan.id)).url; })}>
@@ -106,11 +116,13 @@ export function Account() {
               {t("account.cancel")}
             </button>
           )}
-        </div>
+          </CardBody>
+        </Card>
       )}
 
-      <div className="card space-y-3 p-6">
-        <p className="font-semibold text-zinc-900 dark:text-zinc-50">{t("account.computers", { n: me.devices.length })}</p>
+      <Card>
+        <CardHeader title={t("account.computers", { n: me.devices.length })} description={t("account.devicesHint")} icon={Monitor} />
+        <CardBody>
         {me.devices.length === 0 ? (
           <p className="text-sm text-zinc-500">{t("account.none")}</p>
         ) : (
@@ -126,13 +138,16 @@ export function Account() {
             ))}
           </ul>
         )}
-      </div>
+        </CardBody>
+      </Card>
       {me.admin && (
         <a href="#/admin" className="btn-secondary">
+          <ShieldCheck className="h-4 w-4" />
           {t("admin.title")}
+          <Badge tone="brand">{t("admin.eyebrow")}</Badge>
         </a>
       )}
       {message && <p className={message.ok ? "text-emerald-700 dark:text-emerald-300" : "text-red-600 dark:text-red-400"}>{message.text}</p>}
-    </section>
+    </Page>
   );
 }
