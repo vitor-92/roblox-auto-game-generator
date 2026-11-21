@@ -8,6 +8,7 @@
 //   hash and rotated on every use; revoking the device ends its access.
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import type { Db } from "./db.js";
+import { attribution } from "./sources.js";
 
 export const ACCESS_TTL_SECONDS = 15 * 60;
 export const CODE_TTL_SECONDS = 10 * 60;
@@ -84,7 +85,7 @@ export class Auth {
   }
 
   /** Step 2: the code signs in (creating the account the first time) and registers this device. */
-  async verify(rawEmail: unknown, rawCode: unknown, rawDeviceName: unknown, rawMachine?: unknown, rawKind?: unknown, rawAcceptTerms?: unknown): Promise<Tokens> {
+  async verify(rawEmail: unknown, rawCode: unknown, rawDeviceName: unknown, rawMachine?: unknown, rawKind?: unknown, rawAcceptTerms?: unknown, rawSource?: unknown): Promise<Tokens> {
     // Accepting the terms (18+, used credit not refundable...) is required to create an account.
     const acceptTerms = rawAcceptTerms === true;
     // The website signs in as a "web" device: not one of the 3 computers.
@@ -120,8 +121,15 @@ export class Auth {
     if (!accepted) throw new AuthError("invalid_code", "the code is wrong or expired; ask for a new one");
 
     return this.db.transaction(async (tx) => {
-      await tx.query("INSERT INTO accounts (email) VALUES ($1) ON CONFLICT (email) DO NOTHING", [email]);
+      const created = await tx.query<{ id: string }>("INSERT INTO accounts (email) VALUES ($1) ON CONFLICT (email) DO NOTHING RETURNING id", [email]);
       const account = (await tx.query<{ id: string }>("SELECT id FROM accounts WHERE email = $1", [email]))[0];
+      if (created.length) {
+        // Where the new account came from (U4): the site's tags, else the waiting list's.
+        const given = rawSource === undefined ? null : attribution(rawSource);
+        const listed = (await tx.query<{ source: string | null; utm: unknown }>("SELECT source, utm FROM waitlist WHERE email = $1", [email]))[0];
+        const origin = given && given.source !== "direct" ? given : listed?.source ? listed : given;
+        if (origin) await tx.query("UPDATE accounts SET source = $2, utm = $3 WHERE id = $1", [account.id, origin.source, origin.utm ? JSON.stringify(origin.utm) : null]);
+      }
       if (acceptTerms) await tx.query("UPDATE accounts SET terms_version = $2, terms_accepted_at = $3 WHERE id = $1", [account.id, TERMS_VERSION, now]);
       if (web) {
         // Keep the newest web sessions: sign out the oldest beyond the limit.

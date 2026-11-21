@@ -5,6 +5,7 @@ import { Auth, MAX_DEVICES } from "./auth.js";
 import { Billing, priceMap } from "./billing.js";
 import { migrate, type Db } from "./db.js";
 import { app } from "./http.js";
+import { attribution, sourcesSince } from "./sources.js";
 import { testDb } from "./testdb.js";
 
 let db: Db | undefined;
@@ -49,7 +50,7 @@ async function harness() {
     await http("POST", "/auth/start", { body: { email } });
     return http("POST", "/auth/verify", { body: { email, code: outbox.at(-1), deviceName: kind ? "Browser" : "PC", kind, acceptTerms: true } });
   };
-  return { d, http, signIn, billing, cancelled };
+  return { d, http, signIn, billing, cancelled, outbox };
 }
 
 describe("website support (F4.7)", () => {
@@ -96,6 +97,47 @@ describe("website support (F4.7)", () => {
     await h.http("POST", "/waitlist", { body: { email: "c@devloop.test" }, ip: "1.1.1.1" });
     expect((await h.http("POST", "/waitlist", { body: { email: "d@devloop.test" }, ip: "1.1.1.1" })).status).toBe(429);
     expect((await h.http("POST", "/waitlist", { body: { email: "d@devloop.test" }, ip: "2.2.2.2" })).status).toBe(202);
+  });
+
+  it("origins (U4): tags cleaned, visits counted, sign-ups keep where they came from", async () => {
+    expect(attribution({ ref: " YouTube-Ana ", utm_source: "x", utm_campaign: "Launch Week" })).toEqual({ source: "youtube-ana", utm: { utm_source: "x", utm_campaign: "launch week" } });
+    expect(attribution({ utm_source: "reddit", utm_medium: "<script>" })).toEqual({ source: "reddit", utm: { utm_source: "reddit" } });
+    expect(attribution({ referrer: "www.Google.com" })).toEqual({ source: "google.com", utm: null });
+    expect(attribution({ referrer: "https://evil/<x>", ref: "a".repeat(65) })).toEqual({ source: "direct", utm: null });
+    expect(attribution(undefined)).toEqual({ source: "direct", utm: null });
+
+    const h = await harness();
+    for (const source of [{ ref: "yt" }, { ref: "yt" }, {}, undefined]) expect((await h.http("POST", "/visit", { body: { source }, ip: "3.3.3.3" })).status).toBe(202);
+    await h.http("POST", "/waitlist", { body: { email: "w1@devloop.test", source: { ref: "yt", utm_campaign: "beta" } }, ip: "4.4.4.4" });
+    await h.http("POST", "/waitlist", { body: { email: "w2@devloop.test" }, ip: "4.4.4.4" });
+    expect(await h.d.query("SELECT email, source, utm FROM waitlist ORDER BY email")).toEqual([
+      { email: "w1@devloop.test", source: "yt", utm: { utm_campaign: "beta" } },
+      { email: "w2@devloop.test", source: "direct", utm: null },
+    ]);
+
+    // A new account takes the site's tags; without them, the waiting list's origin; the app sends none.
+    const verify = async (email: string, source?: unknown) => {
+      await h.http("POST", "/auth/start", { body: { email } });
+      const { outbox } = h;
+      return h.http("POST", "/auth/verify", { body: { email, code: outbox.at(-1), deviceName: "Browser", kind: "web", acceptTerms: true, source } });
+    };
+    expect((await verify("w1@devloop.test", {})).status).toBe(200);
+    expect((await verify("n1@devloop.test", { utm_source: "tiktok" })).status).toBe(200);
+    expect((await verify("n2@devloop.test")).status).toBe(200);
+    // Signing in again does not change the origin.
+    expect((await verify("n1@devloop.test", { ref: "other" })).status).toBe(200);
+    expect(await h.d.query("SELECT email, source FROM accounts ORDER BY email")).toEqual([
+      { email: "n1@devloop.test", source: "tiktok" },
+      { email: "n2@devloop.test", source: null },
+      { email: "w1@devloop.test", source: "yt" },
+    ]);
+
+    const rows = await sourcesSince(h.d, new Date(Date.now() - 86_400_000).toISOString());
+    expect(rows).toEqual([
+      { source: "direct", visits: 2, waitlist: 1, accounts: 1, paying: 0 },
+      { source: "yt", visits: 2, waitlist: 1, accounts: 1, paying: 0 },
+      { source: "tiktok", visits: 0, waitlist: 0, accounts: 1, paying: 0 },
+    ]);
   });
 
   it("cancels the account's subscription at the end of the period", async () => {

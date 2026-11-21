@@ -24,6 +24,7 @@ import type { Db } from "./db.js";
 import { databaseUp } from "./db.js";
 import { health, healthStatus } from "./health.js";
 import { brief } from "./retention.js";
+import { attribution, countVisit } from "./sources.js";
 
 const MAX_BODY = 16 * 1024;
 
@@ -125,6 +126,7 @@ const SESSION_STATUS: Record<SessionError["code"], number> = {
 
 export function app({ version, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements, wallet, topUps, licenses, siteOrigins = [], admin }: AppDeps): RequestListener {
   const waitlistLimiter = new RateLimiter(5);
+  const visitLimiter = new RateLimiter(20);
   const codeLimiter = new RateLimiter(10);
   const ideaLimiter = new RateLimiter(6);
   const imageLimiter = new RateLimiter(10);
@@ -208,7 +210,17 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
       const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
       if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, "invalid_email", "enter a valid e-mail");
       const language = typeof body.language === "string" && ["en", "es", "pt", "zh"].includes(body.language) ? body.language : "en";
-      await db.query("INSERT INTO waitlist (email, language) VALUES ($1, $2) ON CONFLICT (email) DO NOTHING", [email, language]);
+      const origin = attribution(body.source);
+      await db.query("INSERT INTO waitlist (email, language, source, utm) VALUES ($1, $2, $3, $4) ON CONFLICT (email) DO NOTHING", [email, language, origin.source, origin.utm ? JSON.stringify(origin.utm) : null]);
+      return send(res, 202, { ok: true });
+    }
+
+    // A landing visit (U4), counted per day and origin: once per browser session, nothing about the visitor.
+    if (route === "POST /visit") {
+      if (!db) throw new HttpError(503, "not_configured", "the database is not configured");
+      if (!visitLimiter.allow(clientIp(req))) throw new HttpError(429, "rate_limited", "too many visits; try again in a minute");
+      const body = await readJson(req, 2048);
+      await countVisit(db, attribution(body.source).source);
       return send(res, 202, { ok: true });
     }
 
@@ -228,7 +240,7 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
     }
     if (route === "POST /auth/verify") {
       const body = await readJson(req);
-      return send(res, 200, await auth.verify(body.email, body.code, body.deviceName, body.machine, body.kind, body.acceptTerms));
+      return send(res, 200, await auth.verify(body.email, body.code, body.deviceName, body.machine, body.kind, body.acceptTerms, body.source));
     }
     if (route === "POST /auth/refresh") {
       const body = await readJson(req);

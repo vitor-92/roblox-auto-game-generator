@@ -6,6 +6,7 @@
 // No customer content (tasks, code, ideas) is shown here.
 import type { Db } from "./db.js";
 import type { Notifier } from "./alerts.js";
+import { sourcesSince } from "./sources.js";
 
 export function adminEmails(raw: string | undefined): Set<string> {
   return new Set(
@@ -95,6 +96,8 @@ export class Admin {
       guard,
       // Account ids cut to 8 characters: enough to look one up, not an e-mail.
       topAccounts: topAccounts.map((a) => ({ account: a.account, usd: round(a.usd) })),
+      // Visits, waiting list, accounts and paying accounts per origin (U4).
+      sources: await sourcesSince(this.db, from),
     };
   }
 }
