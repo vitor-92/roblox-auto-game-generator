@@ -36,3 +36,14 @@ describe("landing page (U4)", () => {
     for (const language of LANGUAGES) for (const { shot } of FEATURES) expect(shotUrl(shot, language)).toMatch(new RegExp(`${shot}-${language}`));
   });
 });
+
+describe("checkout page (F4.5b)", () => {
+  it("opens only for a Paddle transaction id in the address", async () => {
+    const { transactionFrom, isSandbox, PADDLE_CLIENT_TOKEN } = await import("./paddle");
+    expect(transactionFrom("?_ptxn=txn_01m800p8q3w5fvksj2rr8dth1h")).toBe("txn_01m800p8q3w5fvksj2rr8dth1h");
+    expect(transactionFrom("?ref=x")).toBeNull();
+    expect(transactionFrom("?_ptxn=<script>")).toBeNull();
+    // Sandbox until the live account is approved.
+    expect(isSandbox(PADDLE_CLIENT_TOKEN)).toBe(true);
+  });
+});

@@ -226,6 +226,20 @@ const en = {
   "admin.days": "Day by day",
   "admin.other": "Guard and payments",
   "journey.step": "Step {n} · {title}",
+  "checkout.eyebrow": "Payment",
+  "checkout.title": "Checkout",
+  "checkout.sandbox": "Test environment: no real charge. Pay with the test card 4242 4242 4242 4242, any future date and any 3-digit code.",
+  "checkout.opening": "Opening the checkout…",
+  "checkout.opening.hint": "Paddle, our reseller, handles the payment in a window over this page.",
+  "checkout.open": "Checkout open",
+  "checkout.open.hint": "Finish the payment in the Paddle window.",
+  "checkout.done": "Payment done",
+  "checkout.done.hint": "Thank you! Go back to the PilotBlox app: your plan or credit shows up in a few seconds.",
+  "checkout.closed": "Checkout closed",
+  "checkout.closed.hint": "Nothing was charged. Open it again to pay, or go back to the app.",
+  "checkout.failed": "The checkout did not open",
+  "checkout.failed.hint": "Check your connection or blockers for paddle.com and try again.",
+  "checkout.reopen": "Open the checkout again",
 };
 
 export type MessageKey = keyof typeof en;
@@ -454,6 +468,20 @@ const es: Dictionary = {
   "admin.days": "Día a día",
   "admin.other": "Protección y pagos",
   "journey.step": "Paso {n} · {title}",
+  "checkout.eyebrow": "Pago",
+  "checkout.title": "Pagar",
+  "checkout.sandbox": "Entorno de prueba: sin cobro real. Paga con la tarjeta de prueba 4242 4242 4242 4242, cualquier fecha futura y cualquier código de 3 dígitos.",
+  "checkout.opening": "Abriendo el pago…",
+  "checkout.opening.hint": "Paddle, nuestro revendedor, procesa el pago en una ventana sobre esta página.",
+  "checkout.open": "Pago abierto",
+  "checkout.open.hint": "Termina el pago en la ventana de Paddle.",
+  "checkout.done": "Pago hecho",
+  "checkout.done.hint": "¡Gracias! Vuelve a la app PilotBlox: tu plan o crédito aparece en unos segundos.",
+  "checkout.closed": "Pago cerrado",
+  "checkout.closed.hint": "No se cobró nada. Ábrelo de nuevo para pagar, o vuelve a la app.",
+  "checkout.failed": "El pago no se abrió",
+  "checkout.failed.hint": "Revisa tu conexión o los bloqueadores para paddle.com e inténtalo de nuevo.",
+  "checkout.reopen": "Abrir el pago de nuevo",
 };
 
 const pt: Dictionary = {
@@ -679,6 +707,20 @@ const pt: Dictionary = {
   "admin.days": "Dia a dia",
   "admin.other": "Proteção e pagamentos",
   "journey.step": "Passo {n} · {title}",
+  "checkout.eyebrow": "Pagamento",
+  "checkout.title": "Pagar",
+  "checkout.sandbox": "Ambiente de teste: nenhuma cobrança real. Pague com o cartão de teste 4242 4242 4242 4242, qualquer data futura e qualquer código de 3 dígitos.",
+  "checkout.opening": "Abrindo o pagamento…",
+  "checkout.opening.hint": "O Paddle, nosso revendedor, processa o pagamento numa janela sobre esta página.",
+  "checkout.open": "Pagamento aberto",
+  "checkout.open.hint": "Termine o pagamento na janela do Paddle.",
+  "checkout.done": "Pagamento feito",
+  "checkout.done.hint": "Obrigado! Volte ao app PilotBlox: seu plano ou crédito aparece em alguns segundos.",
+  "checkout.closed": "Pagamento fechado",
+  "checkout.closed.hint": "Nada foi cobrado. Abra de novo para pagar, ou volte ao app.",
+  "checkout.failed": "O pagamento não abriu",
+  "checkout.failed.hint": "Confira a conexão ou bloqueadores para paddle.com e tente de novo.",
+  "checkout.reopen": "Abrir o pagamento de novo",
 };
 
 const zh: Dictionary = {
@@ -904,6 +946,20 @@ const zh: Dictionary = {
   "admin.days": "每日",
   "admin.other": "防护与付款",
   "journey.step": "第 {n} 步 · {title}",
+  "checkout.eyebrow": "付款",
+  "checkout.title": "结账",
+  "checkout.sandbox": "测试环境：不会真实扣款。使用测试卡 4242 4242 4242 4242、任意未来日期和任意 3 位安全码付款。",
+  "checkout.opening": "正在打开结账…",
+  "checkout.opening.hint": "我们的经销商 Paddle 会在本页上方的窗口中处理付款。",
+  "checkout.open": "结账已打开",
+  "checkout.open.hint": "请在 Paddle 窗口中完成付款。",
+  "checkout.done": "付款完成",
+  "checkout.done.hint": "谢谢！回到 PilotBlox 应用：几秒钟后会显示你的方案或额度。",
+  "checkout.closed": "结账已关闭",
+  "checkout.closed.hint": "没有扣款。可以重新打开付款，或回到应用。",
+  "checkout.failed": "结账没有打开",
+  "checkout.failed.hint": "请检查网络连接或对 paddle.com 的拦截，然后重试。",
+  "checkout.reopen": "重新打开结账",
 };
 
 export const MESSAGES: Record<Language, Dictionary> = { en, es, pt, zh };

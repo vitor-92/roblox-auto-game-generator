@@ -13,6 +13,8 @@ import { Start } from "./pages/Start";
 import { Legal } from "./pages/Legal";
 import { Pricing } from "./pages/Pricing";
 import { SignIn } from "./pages/SignIn";
+import { Checkout } from "./pages/Checkout";
+import { transactionFrom } from "./paddle";
 
 export type Page = "home" | "pricing" | "download" | "signin" | "account" | "terms" | "privacy" | "admin" | "start";
 
@@ -41,6 +43,8 @@ export function App() {
   const page = usePage();
   const { t, language, setLanguage } = useLanguage();
   const [open, setOpen] = useState(false);
+  // Paddle sends the buyer here with ?_ptxn=txn_... (our default payment link).
+  const [transaction] = useState(() => transactionFrom(window.location.search));
   useEffect(() => setOpen(false), [page]);
   const links: { page: Page; label: string; href: string }[] = [
     { page: "home", label: t("nav.product"), href: "#/" },
@@ -95,15 +99,16 @@ export function App() {
         )}
       </header>
       <main className="flex-1">
-        {page === "home" && <Home />}
-        {page === "pricing" && <Pricing />}
-        {page === "download" && <Download />}
-        {page === "signin" && <SignIn />}
-        {page === "account" && <Account />}
-        {page === "terms" && <Legal kind="terms" />}
-        {page === "admin" && <Admin />}
-        {page === "start" && <Start />}
-        {page === "privacy" && <Legal kind="privacy" />}
+        {transaction && <Checkout transaction={transaction} />}
+        {!transaction && page === "home" && <Home />}
+        {!transaction && page === "pricing" && <Pricing />}
+        {!transaction && page === "download" && <Download />}
+        {!transaction && page === "signin" && <SignIn />}
+        {!transaction && page === "account" && <Account />}
+        {!transaction && page === "terms" && <Legal kind="terms" />}
+        {!transaction && page === "admin" && <Admin />}
+        {!transaction && page === "start" && <Start />}
+        {!transaction && page === "privacy" && <Legal kind="privacy" />}
       </main>
       <footer className="bg-indigo-950 text-indigo-100/70">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 text-sm sm:px-6 md:flex-row md:items-center">
