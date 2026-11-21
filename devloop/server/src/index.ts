@@ -27,17 +27,21 @@ import { Admin, adminEmails, SpendAlarm } from "./admin.js";
 import { Entitlements } from "./plans.js";
 import { MICROS, planCredits, Wallet } from "./wallet.js";
 import { imagePrices, openAiImages } from "./images.js";
+import { DEFAULT_FROM, resendMailer } from "./mail.js";
 
 const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
 const config = readConfig(process.env);
 const db: Db | null = config.databaseUrl ? postgres(config.databaseUrl) : null;
 
-// No e-mail provider yet: codes go to the log only when allowed
-// (operators read it); otherwise sign-in answers that e-mail is not set up.
-const mailer: Mailer = async (email, code) => {
-  if (!config.logLoginCodes) throw new Error("e-mail delivery is not configured");
-  console.log(`login code for ${email}: ${code}`);
-};
+// Codes go by e-mail through Resend when RESEND_API_KEY is set; without it
+// they go to the log only when allowed (operators read it), otherwise
+// sign-in answers that e-mail is not set up.
+const mailer: Mailer = process.env.RESEND_API_KEY
+  ? resendMailer(process.env.RESEND_API_KEY, process.env.DEVLOOP_MAIL_FROM || DEFAULT_FROM)
+  : async (email, code) => {
+      if (!config.logLoginCodes) throw new Error("e-mail delivery is not configured");
+      console.log(`login code for ${email}: ${code}`);
+    };
 const auth = db && config.authSecret ? new Auth(db, config.authSecret, mailer) : null;
 
 // Migrations run before the port opens: a failure exits, the health check
