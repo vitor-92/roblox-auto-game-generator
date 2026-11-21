@@ -6,6 +6,8 @@ import type { ToolResult } from "./bridge.js";
 import type { Db } from "./db.js";
 
 export type MessageParam = Anthropic.Beta.BetaMessageParam;
+/** What the first message of a session may become: the task, or text blocks before it. */
+export type OpeningContent = string | Anthropic.Beta.BetaTextBlockParam[];
 
 export type SessionStatus = "queued" | "running" | "waiting_tool" | "waiting_approval" | "paused" | "done" | "failed" | "stopped";
 
@@ -15,6 +17,8 @@ export type RunSnapshot = Record<string, unknown>;
 export interface SessionStore {
   messages(): Promise<MessageParam[]>;
   append(message: MessageParam): Promise<void>;
+  /** Replaces the first message while it is the only one (before the first model call). */
+  setOpening(content: OpeningContent): Promise<void>;
   /** A tool result saved earlier for this call, if any. */
   toolResult(callId: string): Promise<ToolResult | undefined>;
   saveToolResult(callId: string, tool: string, result: ToolResult): Promise<void>;
@@ -37,6 +41,9 @@ export class MemoryStore implements SessionStore {
   }
   async append(message: MessageParam) {
     this.saved.push(structuredClone(message));
+  }
+  async setOpening(content: OpeningContent) {
+    if (this.saved.length === 1) this.saved[0] = { role: "user", content: structuredClone(content) };
   }
   async toolResult(callId: string) {
     return this.results.get(callId);
@@ -84,6 +91,13 @@ export class PgSessions {
         await db.query(
           "INSERT INTO agent_messages (session_id, seq, role, content) SELECT $1, coalesce(max(seq) + 1, 0), $2, $3 FROM agent_messages WHERE session_id = $1",
           [sessionId, message.role, JSON.stringify(message.content)],
+        );
+      },
+      async setOpening(content) {
+        // Only while the task is the only message: later turns may already rest on it.
+        await db.query(
+          "UPDATE agent_messages SET content = $2 WHERE session_id = $1 AND seq = 0 AND (SELECT count(*) FROM agent_messages WHERE session_id = $1) = 1",
+          [sessionId, JSON.stringify(content)],
         );
       },
       async toolResult(callId) {

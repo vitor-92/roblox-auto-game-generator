@@ -75,7 +75,7 @@ function attack(turns: ((system: string) => Anthropic.Beta.BetaMessage)[]) {
     for (const m of params.messages) {
       if (Array.isArray(m.content)) for (const b of m.content as unknown as Block[]) if (b.type === "tool_result") toolResults.push(String(b.content));
     }
-    return turns.shift()!(String(params.system));
+    return turns.shift()!(JSON.stringify(params.system));
   };
   return { reached, toolResults, bridge, createMessage };
 }
@@ -147,7 +147,7 @@ describe("attempts on the account", () => {
     const manager = new SessionManager({
       db,
       bridgeFor: () => ({ call: async (tool: ToolName, input: Record<string, unknown>) => (reached.push(`${tool} ${JSON.stringify(input).slice(0, 40)}`), { id: "x", ok: true, output: {} }) as ToolResult }),
-      createMessage: async (params) => turns.shift()!(String(params.system)),
+      createMessage: async (params) => turns.shift()!(JSON.stringify(params.system)),
       requireRojo: false, spendCapUsd: 10,
     });
     server = createServer(app({ version: "t", db, auth, manager }));

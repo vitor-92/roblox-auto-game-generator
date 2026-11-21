@@ -19,6 +19,21 @@ export const MICROS = 1_000_000;
 /** Real token cost plus 30% (decision 12.6). In tenths, for integer math. */
 export const MARGIN_TENTHS = 13;
 export const WELCOME_MICROS = 5 * MICROS;
+
+/** AI credit included in each plan per billing period, in dollars. */
+export type PlanCredits = Record<"creator" | "pro" | "studio", number>;
+export const DEFAULT_PLAN_CREDITS: PlanCredits = { creator: 5, pro: 15, studio: 40 };
+
+/** Reads `creator=5,pro=15,studio=40` (DEVLOOP_PLAN_CREDITS_USD); a missing or bad entry keeps its default. */
+export function planCredits(raw: string | undefined): PlanCredits {
+  const out = { ...DEFAULT_PLAN_CREDITS };
+  for (const part of (raw ?? "").split(",")) {
+    const [name, value] = part.split("=").map((s) => s.trim());
+    const usdValue = Number(value);
+    if (name in out && value !== "" && Number.isFinite(usdValue) && usdValue >= 0 && usdValue <= 500) out[name as keyof PlanCredits] = usdValue;
+  }
+  return out;
+}
 export const VALID_MONTHS = 12;
 /** Below this the agent does not start (a turn on a real game costs more). */
 export const MIN_START_MICROS = 50_000;
@@ -93,14 +108,14 @@ export class Wallet {
    * Adds a lot of credit. `ref` makes it idempotent (a repeated webhook or a
    * second welcome adds nothing). Runs in the caller's transaction if given.
    */
-  async grant(accountId: string, source: "topup" | "bonus", micros: number, ref: string, tx?: Query): Promise<"granted" | "repeat"> {
+  async grant(accountId: string, source: "topup" | "bonus", micros: number, ref: string, tx?: Query, expiresAt?: Date): Promise<"granted" | "repeat"> {
     if (!Number.isSafeInteger(micros) || micros <= 0) throw new Error("grant must be a positive whole number of micro-dollars");
     const body = async (q: Query) => {
       let balance = await this.lock(q, accountId);
       balance = await this.expireIn(q, accountId, balance);
       const [lot] = await q.query<{ id: string }>(
         "INSERT INTO wallet_lots (account_id, source, amount_micros, remaining_micros, ref, expires_at) VALUES ($1, $2, $3, $3, $4, $5) ON CONFLICT (ref) DO NOTHING RETURNING id",
-        [accountId, source, micros, ref, addMonths(this.now(), VALID_MONTHS).toISOString()],
+        [accountId, source, micros, ref, (expiresAt ?? addMonths(this.now(), VALID_MONTHS)).toISOString()],
       );
       if (!lot) return "repeat" as const;
       balance += micros;
@@ -109,6 +124,17 @@ export class Wallet {
       return "granted" as const;
     };
     return tx ? body(tx) : this.db.transaction(body);
+  }
+
+  /**
+   * The AI credit a plan includes for one billing period: once per period
+   * (the period's end is in the ref), and it expires with the period, so
+   * unused credit does not pile up.
+   */
+  planCredit(accountId: string, micros: number, periodEnd: string, tx?: Query) {
+    const end = new Date(periodEnd);
+    if (micros <= 0 || Number.isNaN(end.getTime()) || end <= this.now()) return Promise.resolve("repeat" as const);
+    return this.grant(accountId, "bonus", micros, `plan:${accountId}:${end.toISOString()}`, tx, end);
   }
 
   /** The US$ 5 welcome credit, once per account, on its first subscription. */

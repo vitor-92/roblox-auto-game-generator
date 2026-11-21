@@ -174,8 +174,9 @@ export class ScheduleStore {
     return rows.map(fromRow);
   }
 
-  async recordRun(scheduleId: string, status: "started" | "missed" | "refused", code: string | null, sessionId: string | null) {
-    await this.db.query("INSERT INTO schedule_runs (schedule_id, status, code, session_id) VALUES ($1, $2, $3, $4)", [scheduleId, status, code, sessionId]);
+  /** `at` is the scheduler's clock, so "already ran today" compares like with like. */
+  async recordRun(scheduleId: string, status: "started" | "missed" | "refused", code: string | null, sessionId: string | null, at: Date = new Date()) {
+    await this.db.query("INSERT INTO schedule_runs (schedule_id, status, code, session_id, created_at) VALUES ($1, $2, $3, $4, $5)", [scheduleId, status, code, sessionId, at]);
   }
 }
 
@@ -211,7 +212,7 @@ export class Scheduler {
       for (const { schedule, lastRun } of await this.deps.store.enabled()) {
         if (!isDue(schedule, now, lastRun ? new Date(lastRun.at) : null)) continue;
         const outcome = await this.fire(schedule);
-        await this.deps.store.recordRun(schedule.id, outcome.status, outcome.code, outcome.sessionId);
+        await this.deps.store.recordRun(schedule.id, outcome.status, outcome.code, outcome.sessionId, now);
         results.push({ id: schedule.id, status: outcome.status, code: outcome.code });
       }
       return results;

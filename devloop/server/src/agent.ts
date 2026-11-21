@@ -225,6 +225,8 @@ export const PRICES: Record<string, Price> = {
   "claude-opus-4-8": { input: 5, output: 25, cacheWrite: 6.25, cacheRead: 0.5 },
   "claude-sonnet-5-5": { input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.1 },
   "claude-sonnet-5": { input: 2, output: 10, cacheWrite: 2.5, cacheRead: 0.2 },
+  // Prompts up to 100K tokens (the project map keeps each call well under it).
+  "claude-haiku-5-5": { input: 0.1, output: 0.5, cacheWrite: 0.125, cacheRead: 0.01 },
 };
 
 export type Tokens = { input: number; output: number; cacheWrite: number; cacheRead: number };
@@ -435,11 +437,14 @@ export async function runSession(options: SessionOptions): Promise<AgentRun> {
     const response = await options.createMessage({
       model,
       max_tokens: 16000,
-      system,
+      // The system prompt (with the tools before it) is the same for every
+      // session of every creator: one explicit breakpoint with the 1-hour
+      // TTL lets sessions started within the hour read it from the cache.
+      system: [{ type: "text", text: system, cache_control: { type: "ephemeral", ttl: "1h" } }],
       tools: TOOLS,
       messages,
       output_config: { effort: options.effort ?? "medium" },
-      // Caches the growing prefix (system, tools, history) between turns.
+      // Caches the growing conversation between turns (5 minutes, refreshed by every turn).
       cache_control: { type: "ephemeral" },
       // On a refusal the API reruns the turn on a fallback model it picks.
       betas: ["server-side-fallback-2026-07-01"],

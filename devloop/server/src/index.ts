@@ -25,7 +25,7 @@ import { TopUps } from "./topups.js";
 import { Licenses, licenseKeys } from "./license.js";
 import { Admin, adminEmails, SpendAlarm } from "./admin.js";
 import { Entitlements } from "./plans.js";
-import { Wallet } from "./wallet.js";
+import { MICROS, planCredits, Wallet } from "./wallet.js";
 import { imagePrices, openAiImages } from "./images.js";
 
 const VERSION: string = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
@@ -69,7 +69,13 @@ const billing = db
 const entitlements = db ? new Entitlements(db, billing && billing.webhookSecret ? billing.billing : null) : undefined;
 // AI credits: charged and required only when plans are (Paddle set up); the welcome credit comes with the first subscription.
 const wallet = db ? new Wallet(db, Boolean(entitlements?.enforced)) : undefined;
-if (billing && wallet) billing.billing.onActive = (tx, accountId) => wallet.welcome(accountId, tx);
+// A first subscription brings the welcome credit; every paid period, the AI credit its plan includes.
+const includedCredits = planCredits(process.env.DEVLOOP_PLAN_CREDITS_USD);
+if (billing && wallet)
+  billing.billing.onActive = async (tx, accountId, period) => {
+    await wallet.welcome(accountId, tx);
+    if (period.periodEnd) await wallet.planCredit(accountId, Math.round(includedCredits[period.plan] * MICROS), period.periodEnd, tx);
+  };
 // Top-ups: Paddle checkout for the credits product, and the optional automatic top-up after a charge.
 const topUps =
   db && wallet
@@ -87,7 +93,7 @@ const licenses = db && licenseKeyPair ? new Licenses(db, licenseKeyPair, entitle
 const liveWatch = db ? new LiveWatch({ db, notifier, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge }) : undefined;
 liveWatch?.startTimer();
 const manager = db
-  ? new SessionManager({ db, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge, createMessage, generateImage, imageModel, imagePrices: imagePrices(process.env), spendCapUsd: Number.isFinite(spendCapUsd) ? spendCapUsd : 10, queue, notifier, liveWatch, entitlements, wallet })
+  ? new SessionManager({ db, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge, createMessage, projectMaps: true, generateImage, imageModel, imagePrices: imagePrices(process.env), spendCapUsd: Number.isFinite(spendCapUsd) ? spendCapUsd : 10, queue, notifier, liveWatch, entitlements, wallet })
   : undefined;
 
 // Autonomous mode: cycles in a row within the creator's limits.

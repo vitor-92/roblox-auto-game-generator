@@ -78,7 +78,8 @@ const STATUSES = new Set(["active", "trialing", "past_due", "paused", "canceled"
 
 export class Billing {
   /** Runs in the webhook's transaction when a subscription becomes active (the welcome credit, F4.4). */
-  onActive?: (tx: Pick<Db, "query">, accountId: string) => Promise<unknown>;
+  /** An active subscription event: its plan and the end of the billing period it covers (for the plan's monthly credit). */
+  onActive?: (tx: Pick<Db, "query">, accountId: string, period: { plan: Exclude<Plan, "free">; periodEnd: string | null }) => Promise<unknown>;
   /** Transactions and adjustments (credit top-ups, refunds, chargebacks: F4.5), in the webhook's transaction. */
   onOther?: (tx: Pick<Db, "query">, event: PaddleEvent) => Promise<"applied" | "ignored">;
 
@@ -134,7 +135,11 @@ export class Billing {
         [accountId, data.id, data.customer_id ?? null, plan ?? "creator", status, pastDueSince, data.current_billing_period?.ends_at ?? null, at, plan ?? null],
       );
       // Cancelled: the games' telemetry stops; the data waits 90 days (F3.8).
-      if (status === "active" || status === "trialing") await this.onActive?.(tx, accountId);
+      if (status === "active" || status === "trialing") {
+        const [now] = await tx.query<{ plan: Exclude<Plan, "free">; current_period_end: Date | null }>("SELECT plan, current_period_end FROM subscriptions WHERE account_id = $1", [accountId]);
+        const periodEnd = now?.current_period_end ? new Date(now.current_period_end).toISOString() : null;
+        await this.onActive?.(tx, accountId, { plan: now?.plan ?? "creator", periodEnd });
+      }
       if (status === "canceled") await tx.query("UPDATE telemetry_projects SET revoked_at = now() WHERE account_id = $1 AND revoked_at IS NULL", [accountId]);
       return "applied";
     });

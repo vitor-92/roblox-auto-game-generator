@@ -83,7 +83,7 @@ describe("agent sessions over HTTP", () => {
     ];
     let system = "";
     model = async (params) => {
-      system = String(params.system);
+      system = JSON.stringify(params.system);
       return replies.shift()!;
     };
     const started = await http("POST", "/sessions", me.accessToken, { task: "add a bonus" });

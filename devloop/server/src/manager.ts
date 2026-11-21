@@ -4,15 +4,16 @@
 // for it. What the app sees is the progress: tool names (with the file path
 // they touched), iterations, cost and the final text. Never the prompt,
 // never the model's reasoning.
-import { runSession, SYSTEM, type AgentRun, type CreateMessage } from "./agent.js";
+import { runSession, SYSTEM, type AgentRun, type CreateMessage, type Tokens } from "./agent.js";
 import type { Principal } from "./auth.js";
 import type { ToolBridge, ToolResult } from "./bridge.js";
 import type { Db } from "./db.js";
-import { PgSessions, type SessionStatus } from "./sessions.js";
+import { PgSessions, type SessionStatus, type SessionStore } from "./sessions.js";
 import { commitMessage, loadSkill } from "./skills.js";
 import { randomUUID } from "node:crypto";
 import { serverDetector, SessionGuard, stringsOf, type Leak } from "./guard.js";
 import { IdeaStore, languageOf, newIdea } from "./ideas.js";
+import { MapStore, renderMap, updateMap } from "./projectmap.js";
 import { IMAGE_SIZE, imageCost, imagePrompt, readBrief, type GenerateImage, type ImagePrices } from "./images.js";
 import { gameMetrics } from "./gamemetrics.js";
 import type { Notifier } from "./alerts.js";
@@ -75,6 +76,8 @@ export type ManagerOptions = {
   imagePrices?: ImagePrices;
   /** Check that the folder is a Rojo project before a session (tests with fake apps turn it off). */
   requireRojo?: boolean;
+  /** Map the project with the small model before a new session (the server turns it on; tests with fake apps leave it off). */
+  projectMaps?: boolean;
   /** Sessions one account may run at the same time (on different computers). */
   maxSessionsPerAccount?: number;
 };
@@ -185,8 +188,14 @@ export class SessionManager {
       const balance = wallet?.enforced ? await wallet.balance(accountId) : Number.POSITIVE_INFINITY;
       const budgetUsd = Math.min(this.options.sessionBudgetUsd ?? limits.sessionUsd, payableUsd(balance));
       const [own] = await this.options.db.query<{ project_id: string | null }>("SELECT project_id FROM agent_sessions WHERE id = $1", [id]);
+      const store = this.sessions.store(id);
+      const recordUsage = async (usage: { model: string; tokens: Tokens; costUsd: number }) => {
+        await this.usage.record(accountId, { sessionId: id, kind: "agent_turn", ...usage });
+        await wallet?.charge(accountId, usage.costUsd, { sessionId: id, kind: "agent_turn" });
+      };
+      if (own?.project_id && this.options.projectMaps) await this.openWithMap(id, accountId, own.project_id, store, bridge, recordUsage);
       return runSession({
-        store: this.sessions.store(id),
+        store,
         bridge,
         createMessage: this.queued(accountId, { onWait: () => void this.setStatus(id, "queued"), onStart: () => void this.setStatus(id, "running") }),
         budgetUsd,
@@ -215,10 +224,7 @@ export class SessionManager {
         },
         metrics: () => gameMetrics(this.options.db, accountId, own?.project_id ?? null),
         onDecline: () => this.recordLeak({ kind: "off_topic", copiedWords: 0, where: "task" }, { sessionId: id }),
-        onUsage: async (usage) => {
-          await this.usage.record(accountId, { sessionId: id, kind: "agent_turn", ...usage });
-          await wallet?.charge(accountId, usage.costUsd, { sessionId: id, kind: "agent_turn" });
-        },
+        onUsage: recordUsage,
       });
     })()
       .then(async (run) => {
@@ -233,6 +239,30 @@ export class SessionManager {
       })
       .finally(() => this.running.delete(id));
     this.running.set(id, entry);
+  }
+
+  /**
+   * Before the first model call of a new session: brings the game's map up
+   * to date (the small model summarizes new and changed files) and puts it
+   * before the task, so the agent goes straight to the files it needs. The
+   * session goes on without a map if anything fails.
+   */
+  private async openWithMap(id: string, accountId: string, projectId: string, store: SessionStore, bridge: Pick<ToolBridge, "call">, onUsage: (usage: { model: string; tokens: Tokens; costUsd: number }) => Promise<void>) {
+    try {
+      if ((await store.run()) !== undefined) return;
+      const messages = await store.messages();
+      if (messages.length !== 1 || typeof messages[0].content !== "string") return;
+      const maps = new MapStore(this.options.db);
+      const { map } = await updateMap({ bridge, createMessage: this.queued(accountId), previous: await maps.load(accountId, projectId), onUsage });
+      if (Object.keys(map).length === 0) return;
+      await maps.save(accountId, projectId, map);
+      await store.setOpening([
+        { type: "text", text: renderMap(map) },
+        { type: "text", text: messages[0].content },
+      ]);
+    } catch (error) {
+      console.error(`session ${id}: project map skipped:`, brief(error));
+    }
   }
 
   /** Records an extraction attempt on the session's (or the given) account. */

@@ -9,7 +9,7 @@ import { migrate, type Db } from "./db.js";
 import { app } from "./http.js";
 import { SessionManager } from "./manager.js";
 import { testDb } from "./testdb.js";
-import { DEFAULT_ESTIMATE_MICROS, MICROS, payableUsd, priceMicros, Wallet, WELCOME_MICROS } from "./wallet.js";
+import { DEFAULT_ESTIMATE_MICROS, DEFAULT_PLAN_CREDITS, MICROS, payableUsd, planCredits, priceMicros, Wallet, WELCOME_MICROS } from "./wallet.js";
 
 let db: Db | undefined;
 let server: Server | undefined;
@@ -151,6 +151,46 @@ describe("wallet", () => {
 type Block = Record<string, unknown>;
 const reply = (stop_reason: string, content: Block[], input_tokens = 1000) =>
   ({ id: "m", type: "message", role: "assistant", model: "claude-opus-5-5", stop_reason, content, usage: { input_tokens, output_tokens: 100, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } }) as unknown as Anthropic.Beta.BetaMessage;
+
+describe("credit included in the plan", () => {
+  it("reads the amounts per plan, keeping the defaults for anything missing or wrong", () => {
+    expect(planCredits(undefined)).toEqual(DEFAULT_PLAN_CREDITS);
+    expect(planCredits("creator=8, pro=nope, studio=-1, other=3")).toEqual({ ...DEFAULT_PLAN_CREDITS, creator: 8 });
+    expect(planCredits("pro=0").pro).toBe(0);
+  });
+
+  it("is granted once per billing period, on every active event of the plan, and expires with the period", async () => {
+    db = await testDb();
+    const d = db;
+    await migrate(d);
+    const [account] = await d.query<{ id: string }>("INSERT INTO accounts (email) VALUES ('plan@devloop.test') RETURNING id");
+    const wallet = new Wallet(d, true);
+    const credits = planCredits("pro=15");
+    const billing = new Billing(d, priceMap(JSON.stringify({ pri_p: "pro" })));
+    billing.onActive = async (tx, accountId, period) => {
+      await wallet.welcome(accountId, tx);
+      if (period.periodEnd) await wallet.planCredit(accountId, Math.round(credits[period.plan] * MICROS), period.periodEnd, tx);
+    };
+    const end1 = new Date(Date.now() + 30 * 86_400_000).toISOString();
+    const end2 = new Date(Date.now() + 60 * 86_400_000).toISOString();
+    let n = 0;
+    const event = (status: string, ends_at: string) => ({
+      event_id: `evt_${++n}`,
+      event_type: "subscription.updated",
+      occurred_at: new Date(Date.now() + n * 1000).toISOString(),
+      data: { id: "sub_p", status, custom_data: { accountId: account.id }, items: [{ price: { id: "pri_p" } }], current_billing_period: { ends_at } },
+    });
+    await billing.handle(event("active", end1));
+    await billing.handle(event("active", end1)); // the same period again: nothing more
+    expect(await wallet.balance(account.id)).toBe(WELCOME_MICROS + 15 * MICROS);
+    await billing.handle(event("active", end2)); // renewal: the next period's credit
+    expect(await wallet.balance(account.id)).toBe(WELCOME_MICROS + 30 * MICROS);
+    const lots = await d.query<{ ref: string; expires_at: Date }>("SELECT ref, expires_at FROM wallet_lots WHERE account_id = $1 AND ref LIKE 'plan:%' ORDER BY expires_at", [account.id]);
+    expect(lots.map((l) => new Date(l.expires_at).toISOString())).toEqual([end1, end2]);
+    // A period that already ended grants nothing.
+    expect(await wallet.planCredit(account.id, MICROS, new Date(Date.now() - 1000).toISOString())).toBe("repeat");
+  });
+});
 
 describe("wallet in sessions", () => {
   it("no balance, no session; the welcome credit on subscribing; charged per turn; stops cleanly when it runs out", async () => {
