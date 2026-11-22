@@ -2,6 +2,7 @@ mod account;
 mod approvals;
 mod backend;
 mod experience;
+mod github;
 mod launch;
 mod license;
 mod studio;
@@ -393,6 +394,18 @@ fn review_idea(
         &language,
         change.as_deref().unwrap_or(""),
     )
+}
+
+/// Creates the game's private repository on GitHub, makes it the remote and sends the first commit.
+#[tauri::command(async)]
+fn create_github_repo(app: App<'_>, path: PathBuf) -> Answer<serde_json::Value> {
+    app.create_github_repo(&UreqTransport::new(), &path)
+}
+
+/// Opens GitHub's page to make an access token (a fixed address).
+#[tauri::command]
+fn open_github_token_page() -> Answer<()> {
+    backend::open_github_token_page()
 }
 
 #[tauri::command(async)]
@@ -797,6 +810,8 @@ pub fn run() {
             new_idea,
             review_idea,
             idea_job,
+            create_github_repo,
+            open_github_token_page,
             subscribe,
             list_ideas,
             usage,

@@ -82,6 +82,11 @@ fn open_in_browser(url: &str) -> Result<()> {
     spawn_browser(url)
 }
 
+/// GitHub's page to make an access token, in the browser.
+pub fn open_github_token_page() -> Result<()> {
+    spawn_browser(crate::github::TOKEN_PAGE)
+}
+
 /// Starts the default browser on a URL the caller already checked.
 fn spawn_browser(url: &str) -> Result<()> {
     #[cfg(target_os = "windows")]
@@ -634,6 +639,30 @@ impl<S: SecretStore> Backend<S> {
             &root,
             token.as_deref().map(String::as_str),
         )?))
+    }
+
+    /// Creates the game's private repository on GitHub with the creator's
+    /// token, sets it as the project's remote (automatic sync on) and sends
+    /// the first commit. Only when the creator asked for it, at creation.
+    pub fn create_github_repo(
+        &self,
+        transport: &dyn Transport,
+        path: &Path,
+    ) -> Result<serde_json::Value> {
+        let root = self.listed(path)?;
+        self.repo(path)?;
+        let token = self.vault.read_secret(GIT_TOKEN)?.ok_or_else(|| {
+            CommandError::new("no_git_token", "save your GitHub access token first")
+        })?;
+        let name = root
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let made = crate::github::create_repo(transport, &token, &name, true)?;
+        pilotblox_projects::remote::configure(&root, Some(&made.clone_url), true)?;
+        // The repository exists even if the first push fails: the code screen can sync it later.
+        let pushed = pilotblox_projects::remote::sync(&root, Some(token.as_str())).is_ok();
+        Ok(serde_json::json!({ "repo": made, "pushed": pushed }))
     }
 
     pub fn git_token_status(&self) -> Result<KeyStatus> {

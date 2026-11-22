@@ -1,6 +1,6 @@
 import { open } from "@tauri-apps/plugin-dialog";
 import clsx from "clsx";
-import { AlertTriangle, ArrowRight, Check, ChevronRight, FolderOpen, FolderPlus, Gamepad2, KeyRound, Lightbulb, Plus, Trash2, UserRound, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, ChevronRight, ExternalLink, FolderOpen, FolderPlus, Gamepad2, GitBranch, KeyRound, Lightbulb, Plus, Trash2, UserRound, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { STEP_ICON } from "../components/stepIcons";
 import { core, type ProjectRow } from "../core";
@@ -42,6 +42,53 @@ function FolderField({ label, value, onChange }: { label: string; value: string;
   );
 }
 
+/** The repository name GitHub will get: the project's folder name (lowercase letters, digits and dashes, as the core makes it). */
+export function repoName(name: string): string {
+  const folder = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 50)
+    .replace(/-+$/, "");
+  return folder || "roblox-game";
+}
+
+/**
+ * Optional, at creation: a private GitHub repository for the game. Asks for
+ * the access token here when none is saved on this computer.
+ */
+function GithubOption({ name, on, onToggle, tokenSaved, secret, onSecret }: { name: string; on: boolean; onToggle: (on: boolean) => void; tokenSaved: boolean | null; secret: string; onSecret: (s: string) => void }) {
+  const { t } = useLanguage();
+  return (
+    <div className="rounded-xl border border-zinc-200 px-4 py-3 dark:border-zinc-800">
+      <label className="flex cursor-pointer items-start gap-3">
+        <input type="checkbox" className="mt-1 h-4 w-4 accent-indigo-600" checked={on} onChange={(e) => onToggle(e.target.checked)} />
+        <span className="min-w-0">
+          <span className="flex items-center gap-2 text-sm font-medium text-zinc-800 dark:text-zinc-200">
+            <GitBranch className="h-4 w-4 text-indigo-500" />
+            {t("projects.github.title")}
+          </span>
+          <span className="mt-0.5 block text-sm text-zinc-500">{t("projects.github.hint", { repo: repoName(name) })}</span>
+        </span>
+      </label>
+      {on && tokenSaved === false && (
+        <div className="mt-3 space-y-2 border-t border-zinc-100 pt-3 dark:border-zinc-800">
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">{t("projects.github.needToken")}</p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input className="input flex-1 font-mono" type="password" autoComplete="off" spellCheck={false} placeholder={t("projects.github.tokenPlaceholder")} value={secret} onChange={(e) => onSecret(e.target.value)} />
+            <Button type="button" icon={ExternalLink} onClick={() => void core.openGithubTokenPage().catch(() => undefined)}>
+              {t("projects.github.makeToken")}
+            </Button>
+          </div>
+          <p className="text-xs text-zinc-500">{t("projects.github.tokenSafe")}</p>
+        </div>
+      )}
+      {on && tokenSaved === true && <p className="mt-2 text-xs text-emerald-600 dark:text-emerald-400">{t("projects.github.tokenReady")}</p>}
+    </div>
+  );
+}
+
 function NewProjectForm({ idea, onDone }: { idea: IdeaBrief | null; onDone: () => void }) {
   const { t } = useLanguage();
   const errorText = useErrorText();
@@ -50,17 +97,51 @@ function NewProjectForm({ idea, onDone }: { idea: IdeaBrief | null; onDone: () =
   const [folder, setFolder] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Optional GitHub repository: off unless the creator asks for it.
+  const [github, setGithub] = useState(false);
+  const [tokenSaved, setTokenSaved] = useState<boolean | null>(null);
+  const [secret, setSecret] = useState("");
+  // The game was created but its repository was not: the way on.
+  const [made, setMade] = useState<{ path: string; stage: "build" | "overview" } | null>(null);
+
+  const toggleGithub = (on: boolean) => {
+    setGithub(on);
+    if (on && tokenSaved === null) core.gitTokenStatus().then((s) => setTokenSaved(s.saved), () => setTokenSaved(false));
+  };
+
+  const open = (path: string, stage: "build" | "overview") => {
+    window.location.hash = projectHref(path, stage);
+    onDone();
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
     setError(null);
+    const withRepo = mode === "create" && github;
     try {
-      const made = mode === "create" ? await core.createProject(folder, name) : await core.addProject(folder);
+      // The token first: a wrong one stops here, before anything is created.
+      if (withRepo && tokenSaved === false) {
+        if (!secret.trim()) throw Object.assign(new Error("no token"), { code: "no_git_token" });
+        await core.saveGitToken(secret.trim());
+        setTokenSaved(true);
+        setSecret("");
+      }
+      const project = mode === "create" ? await core.createProject(folder, name) : await core.addProject(folder);
       // A game born from an idea opens on Build with the first request written.
-      if (idea && mode === "create") idea.handTo(made.path);
-      window.location.hash = projectHref(made.path, idea && mode === "create" ? "build" : "overview");
-      onDone();
+      if (idea && mode === "create") idea.handTo(project.path);
+      const stage = idea && mode === "create" ? "build" : "overview";
+      if (withRepo) {
+        try {
+          await core.createGithubRepo(project.path);
+        } catch (reason) {
+          // The game exists; only the repository failed: say so and offer to open it.
+          setMade({ path: project.path, stage });
+          setError(t("projects.github.failed", { reason: errorText(reason) }));
+          return;
+        }
+      }
+      open(project.path, stage);
     } catch (reason) {
       setError(errorText(reason));
     } finally {
@@ -90,14 +171,23 @@ function NewProjectForm({ idea, onDone }: { idea: IdeaBrief | null; onDone: () =
             </label>
           )}
           <FolderField label={mode === "create" ? t("projects.parent") : t("projects.folder")} value={folder} onChange={setFolder} />
+          {mode === "create" && <GithubOption name={name} on={github} onToggle={toggleGithub} tokenSaved={tokenSaved} secret={secret} onSecret={setSecret} />}
           {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={onDone}>
-              {t("common.cancel")}
-            </Button>
-            <Button type="submit" variant="primary" disabled={busy || !folder.trim() || (mode === "create" && !name.trim())}>
-              {mode === "create" ? t("projects.create") : t("projects.addButton")}
-            </Button>
+            {made ? (
+              <Button type="button" variant="primary" icon={ArrowRight} onClick={() => open(made.path, made.stage)}>
+                {t("projects.github.openGame")}
+              </Button>
+            ) : (
+              <>
+                <Button type="button" variant="ghost" onClick={onDone}>
+                  {t("common.cancel")}
+                </Button>
+                <Button type="submit" variant="primary" disabled={busy || !folder.trim() || (mode === "create" && !name.trim()) || (mode === "create" && github && tokenSaved === false && !secret.trim())}>
+                  {busy && github && mode === "create" ? t("projects.github.creating") : mode === "create" ? t("projects.create") : t("projects.addButton")}
+                </Button>
+              </>
+            )}
           </div>
         </form>
       </CardBody>
