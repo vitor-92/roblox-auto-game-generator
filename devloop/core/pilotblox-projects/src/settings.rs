@@ -36,7 +36,15 @@ impl ProjectSettings {
     pub fn load(root: &Path) -> Result<Self> {
         match fs::read_to_string(root.join(SETTINGS_FILE)) {
             Ok(text) => {
-                serde_json::from_str(&text).map_err(|e| ProjectError::BadSettings(e.to_string()))
+                let mut settings: Self = serde_json::from_str(&text)
+                    .map_err(|e| ProjectError::BadSettings(e.to_string()))?;
+                // Id 0 is not an experience or a place (an older app saved it
+                // for a private experience): the game asks to be connected again.
+                if settings.universe_id == Some(0) || settings.place_id == Some(0) {
+                    settings.universe_id = None;
+                    settings.place_id = None;
+                }
+                Ok(settings)
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Self::default()),
             Err(error) => Err(error.into()),
@@ -82,6 +90,14 @@ mod tests {
         assert!(valid_idea_id("6f1c2d3e-0000-4000-8000-000000000001"));
         assert!(!valid_idea_id("../etc"));
         assert!(!valid_idea_id("abc"));
+        // A place 0 counts as not connected.
+        fs::write(
+            dir.path().join(SETTINGS_FILE),
+            r#"{ "universeId": 10778487731, "placeId": 0 }"#,
+        )
+        .unwrap();
+        let zero = ProjectSettings::load(dir.path()).unwrap();
+        assert_eq!((zero.universe_id, zero.place_id), (None, None));
         fs::write(dir.path().join(SETTINGS_FILE), "{ nope").unwrap();
         assert!(matches!(
             ProjectSettings::load(dir.path()),

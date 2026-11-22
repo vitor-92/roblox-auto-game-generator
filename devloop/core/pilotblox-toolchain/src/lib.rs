@@ -158,6 +158,18 @@ pub fn run_args(script: &Path, cwd: &Path) -> Vec<String> {
     ]
 }
 
+/// Console programs run without a window: from the app (a GUI process) each
+/// one would otherwise flash a console on Windows.
+pub fn no_window(command: &mut Command) -> &mut Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command
+}
+
 /// Runs a Luau script in a child process of the toolchain binary `exe`,
 /// capturing its output. The process is killed after `timeout`.
 pub fn run_luau_isolated(
@@ -169,7 +181,7 @@ pub fn run_luau_isolated(
     if !script.is_file() {
         return Err(ToolchainError::ScriptNotFound(script.to_path_buf()));
     }
-    let mut child = Command::new(exe)
+    let mut child = no_window(&mut Command::new(exe))
         .args(run_args(script, cwd))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

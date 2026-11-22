@@ -12,6 +12,18 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
+/// Console programs run without a window: from the app (a GUI process) each
+/// one would otherwise flash a console on Windows.
+pub fn no_window(command: &mut Command) -> &mut Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command
+}
+
 /// Output kept for the agent (the end of Studio's console).
 const MAX_OUTPUT_CHARS: usize = 20_000;
 const CALL_TIMEOUT: Duration = Duration::from_secs(60);
@@ -239,7 +251,8 @@ pub fn open_studio(exe: &Path) -> Result<(), StudioError> {
 /// Starts Studio's MCP server, runs one tool and stops it.
 fn run(tool: &str, arguments: Value) -> Result<Value, StudioError> {
     let exe = studio_mcp()?;
-    let mut child = Command::new(exe)
+    // Checked every few seconds while Studio opens: never with a window.
+    let mut child = no_window(&mut Command::new(exe))
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())

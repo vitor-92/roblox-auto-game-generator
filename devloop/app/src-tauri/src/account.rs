@@ -384,7 +384,7 @@ impl Account {
 /// Never sent as is: only `machine_hash` leaves the computer.
 fn machine_id() -> Option<String> {
     if cfg!(windows) {
-        let out = std::process::Command::new("reg")
+        let out = crate::studio::no_window(&mut std::process::Command::new("reg"))
             .args([
                 "query",
                 r"HKLM\SOFTWARE\Microsoft\Cryptography",
