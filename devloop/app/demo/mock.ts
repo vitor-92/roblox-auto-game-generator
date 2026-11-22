@@ -186,6 +186,34 @@ const iso = (hoursAgo: number) => new Date(Date.now() - hoursAgo * 3600_000).toI
 const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
   ...codeAnswers(GAME, fresh),
   core_info: () => ({ name: "pilotblox", version: "0.1.0" }),
+  // The demo game's roadmap, as the agent keeps it.
+  read_project_file: (a) =>
+    a.path === GAME && a.file === "roadmap.json"
+      ? {
+          path: "roadmap.json",
+          size: 1,
+          binary: false,
+          tooLarge: false,
+          hash: "demo",
+          text: JSON.stringify({
+            items: [
+              { id: "bake_flip", phase: "first_test", title: "Bake and serve loop", detail: "Tap the oven at the right moment and hand the tray to a pet customer.", done: true },
+              { id: "first_minute", phase: "first_test", title: "First minute guide", detail: "An arrow and a glowing oven show the first bake; the first sale pays loudly.", done: true },
+              { id: "rush_round", phase: "first_test", title: "Lunch rush round", detail: "Three-minute rounds where orders speed up; the round score is shown at the end.", done: false },
+              { id: "play_test", phase: "first_test", title: "First play test", detail: "Play 20 minutes in Studio and note what is fun.", done: false },
+              { id: "upgrades", phase: "grow", title: "Bakery upgrades", detail: "Spend coins on a faster oven and a bigger counter, saved between sessions.", done: false },
+              { id: "coop", phase: "grow", title: "Two-baker mode", detail: "A friend runs the counter while you bake; tips grow with teamwork.", done: false },
+              { id: "shop", phase: "grow", title: "Recipe packs", detail: "Developer products for new recipes, never random.", done: false },
+              { id: "launch", phase: "grow", title: "Page and launch", detail: "Name, description, icon and thumbnails ready to send.", done: false },
+            ],
+            features: [
+              { title: "Oven timing", detail: "Tap when the bar is green for a perfect bake worth double." },
+              { title: "Pet customers", detail: "Cats and dogs line up with orders; serve them before they leave." },
+              { title: "Leaderboard", detail: "The best bakery of the server shows on a board by the door (asked outside the roadmap)." },
+            ],
+          }),
+        }
+      : { path: a.file, size: 0, binary: false, tooLarge: false, hash: "x", text: "" },
   list_projects: () =>
     fresh
       ? []

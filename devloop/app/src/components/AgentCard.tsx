@@ -1,8 +1,9 @@
 import clsx from "clsx";
 import { Bot, CheckCircle2, Loader2, Square, XCircle } from "lucide-react";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { core, type SessionProgress, type SessionStatus, type WalletSummary } from "../core";
 import { clearTask, pendingTask } from "../handoff";
+import type { AgentAsk } from "./Roadmap";
 import { formatCredits } from "../credits";
 import { useErrorText, useLanguage } from "../language";
 import { Badge, Button, Card, CardBody, CardHeader, type Tone } from "../ui";
@@ -24,7 +25,7 @@ const SUGGESTIONS = ["firstMinute", "map", "shop", "save", "leaderboard", "phone
 const OPEN: SessionStatus[] = ["queued", "running", "waiting_tool", "waiting_approval", "paused"];
 
 /** Ask the agent for something in this project and follow it live. */
-export function AgentCard({ path, onFinished }: { path: string; onFinished: () => void }) {
+export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onFinished: () => void; ask?: AgentAsk | null; onBusy?: (busy: boolean) => void }) {
   const { t, language } = useLanguage();
   const errorText = useErrorText();
   // A game created from an idea arrives with its first request written.
@@ -33,6 +34,15 @@ export function AgentCard({ path, onFinished }: { path: string; onFinished: () =
   // The kind that came with a written request (a first build, a fix) goes with it; a request typed here is a plain cycle.
   const [kind, setKind] = useState(pending.kind);
   useEffect(clearTask, [path]);
+  const box = useRef<HTMLTextAreaElement>(null);
+  // A step picked on the roadmap: its request goes in the box, ready to run.
+  useEffect(() => {
+    if (!ask) return;
+    setTask(ask.task);
+    setKind(ask.kind);
+    box.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    box.current?.focus();
+  }, [ask]);
   const [current, setCurrent] = useState<SessionProgress | null>(null);
   const [history, setHistory] = useState<SessionProgress[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -95,6 +105,7 @@ export function AgentCard({ path, onFinished }: { path: string; onFinished: () =
   };
 
   const open = current && OPEN.includes(current.status);
+  useEffect(() => onBusy?.(Boolean(open)), [open, onBusy]);
   // What the credits paid, once they are charged; the AI's cost during the beta.
   const chargeText = (s: SessionProgress) => (s.chargedUsd != null ? t("agent.charged", { cost: formatCredits(s.chargedUsd, language) }) : t("agent.cost", { cost: formatCredits(s.priceUsd, language) }));
 
@@ -104,6 +115,7 @@ export function AgentCard({ path, onFinished }: { path: string; onFinished: () =
       <CardBody className="space-y-4">
         <form className="space-y-2" onSubmit={run}>
           <textarea
+            ref={box}
             className="input min-h-20 w-full"
             placeholder={t("agent.task")}
             maxLength={4000}

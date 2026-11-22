@@ -21,6 +21,10 @@ These rules apply to every kind of run. The section above says what this run is 
 ## Record
 
 - Update `STATE.md` (create it if missing): what was done today, what could not be checked outside Roblox Studio, and the next task.
+- `roadmap.json` at the root is what the creator sees on the Build screen, as `{ "items": [{ "id", "phase", "title", "detail", "done" }], "features": [{ "title", "detail" }] }`. When the project has it:
+  - `items` is the step-by-step plan, phase "first_test" or "grow". Set "done" to true on every item this run finished and checked, including when the creator asked for it in their own words instead of by the item; never delete or rename items (the creator may have ticked some by hand); you may add an item at the end of "grow" when the plan needs a step that is missing.
+  - `features` is what the game has today, from the player's side: one entry per thing a player can do or see (a mechanic, a mode, a shop, saving, a leaderboard), with a title of at most six words and one plain sentence. After any run that changes what the player can do, add, update or remove entries so the list matches the code, whether or not the change was on the plan.
+  - Write it in the language the creator writes in, and keep it valid JSON.
 - Do not commit: the run's changes are saved together when you finish.
 
 ## Only this Roblox game

@@ -2,6 +2,7 @@ import clsx from "clsx";
 import { ArrowRight, Code2, FileDiff, FlaskConical, History, Save, Undo2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { AgentCard } from "../../components/AgentCard";
+import { IdeaSummary, RoadmapCards, type AgentAsk } from "../../components/Roadmap";
 import { core, type CommitDiff, type CommitSummary, type WorkingChange } from "../../core";
 import { useErrorText, useLanguage } from "../../language";
 import { projectHref } from "../../routes";
@@ -119,6 +120,8 @@ export function BuildStage({ path, reader, history, changes, onChanged, onError 
   const errorText = useErrorText();
   const [selected, setSelected] = useState<string | null>(null);
   const [diff, setDiff] = useState<CommitDiff | null>(null);
+  const [ask, setAsk] = useState<AgentAsk | null>(null);
+  const [agentBusy, setAgentBusy] = useState(false);
 
   useEffect(() => {
     if (!selected) return setDiff(null);
@@ -141,7 +144,9 @@ export function BuildStage({ path, reader, history, changes, onChanged, onError 
 
   return (
     <div className="space-y-6">
-      {!reader && <AgentCard path={path} onFinished={onChanged} />}
+      <IdeaSummary path={path} />
+      <RoadmapCards path={path} refresh={history?.[0]?.id} busy={reader || agentBusy} onAsk={(next) => setAsk({ ...next, n: Date.now() })} />
+      {!reader && <AgentCard path={path} onFinished={onChanged} ask={ask} onBusy={setAgentBusy} />}
       <Changes path={path} changes={changes} onSaved={onChanged} />
       <Callout
         icon={FlaskConical}

@@ -28,7 +28,17 @@ Write `PLAN.md` at the root, short:
 
 If even the core action is too big for one run, build its smallest playable slice and write the rest into `STATE.md`.
 
-## 4. Record for the creator
+## 4. Write the roadmap
+
+Write `roadmap.json` at the root: the step-by-step list the creator follows on the Build screen, as `{ "items": [{ "id", "phase", "title", "detail", "done" }] }`.
+
+- Phase "first_test": 3 to 5 items from here to a version worth playing for 20 minutes (the core action, the first minute, the session loop, a play test). Phase "grow": 5 to 8 items after that, in order (a reason to come back, playing together, saving, what the game sells, phones, sounds and effects, the page and the launch), each one specific to this game.
+- `id`: short snake_case, stable. `title`: at most six words. `detail`: one sentence saying what this game needs for it, concrete enough to ask an agent for. Write titles and details in the language the creator wrote the request in.
+- Set "done" to true only on what this run built and checked.
+- Fill `features` with what a player can already do in this version (usually one to three entries).
+- If `roadmap.json` already exists, keep its items and their "done" marks, and update them as the base rules say.
+
+## 5. Record for the creator
 
 Besides the usual `STATE.md` update, write there:
 
