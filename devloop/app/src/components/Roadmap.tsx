@@ -1,6 +1,6 @@
 import clsx from "clsx";
 import { Bot, Check, ListChecks, Lightbulb, Loader2, Sparkles } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { core, type SessionKind } from "../core";
 import type { MessageKey } from "../i18n";
 import { journeyChanged } from "../journey";
@@ -116,6 +116,8 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
 
   const planFromConcept = useCallback(() => draftRoadmap(path, t), [path, t]);
   const [asked, setAsked] = useState<string | null>(() => askedStep(path));
+  // The list scrolls inside the card; it opens on the next step.
+  const list = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     core.readProjectFile(path, ROADMAP_FILE).then(
@@ -133,9 +135,15 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
     );
   }, [path, refresh, planFromConcept]);
 
+  const next = roadmap ? nextItem(roadmap) : undefined;
+  useEffect(() => {
+    const box = list.current;
+    const row = box?.querySelector<HTMLElement>("[data-next]");
+    if (box && row) box.scrollTop = Math.max(0, row.offsetTop - 40);
+  }, [next?.id]);
+
   if (!roadmap) return null;
   const started = stored !== null;
-  const next = nextItem(roadmap);
   const done = roadmap.items.filter((i) => i.done).length;
 
   const tick = async (item: RoadmapItem) => {
@@ -172,7 +180,7 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
     if (items.length === 0) return null;
     return (
       <div>
-        <p className="px-4 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 sm:px-5">
+        <p className="sticky top-0 z-10 bg-white px-4 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 sm:px-5 dark:bg-zinc-900">
           {t(`roadmap.phase.${which}`)} · {items.filter((i) => i.done).length}/{items.length}
         </p>
         <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -181,7 +189,7 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
             // The step the agent is working on right now.
             const working = busy && !item.done && item.id === asked;
             return (
-              <li key={item.id} className={clsx("flex items-start gap-3 px-4 py-3 sm:px-5", isNext && "bg-indigo-50/60 dark:bg-indigo-500/5")}>
+              <li key={item.id} data-next={isNext ? "" : undefined} className={clsx("flex items-start gap-3 px-4 py-3 sm:px-5", isNext && "bg-indigo-50/60 dark:bg-indigo-500/5")}>
                 <button
                   type="button"
                   onClick={() => void tick(item)}
@@ -238,8 +246,10 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
           icon={ListChecks}
           action={<span className="text-sm font-semibold tabular-nums text-zinc-500">{t("roadmap.progress", { done, total: roadmap.items.length })}</span>}
         />
-        {phase("first_test")}
-        {phase("grow")}
+        <div ref={list} className="relative max-h-[26rem] overflow-y-auto">
+          {phase("first_test")}
+          {phase("grow")}
+        </div>
         {error && <p className="px-5 pb-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
       </Card>
 
