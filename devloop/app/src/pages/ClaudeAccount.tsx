@@ -1,5 +1,5 @@
 import { CheckCircle2, ExternalLink, RefreshCw, Sparkles, TriangleAlert } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { core, type ClaudeStatus } from "../core";
 import { useErrorText, useLanguage } from "../language";
 import { Badge, Button, Callout, Card, CardBody, CardHeader } from "../ui";
@@ -24,13 +24,16 @@ export function ClaudeAccount() {
   const [checking, setChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Each check starts Claude Code twice (version, sign-in): only on opening and on "Check again".
+  const errorRef = useRef(errorText);
+  errorRef.current = errorText;
   const check = useCallback(() => {
     setChecking(true);
     core
       .claudeStatus()
-      .then(setStatus, (reason) => setError(errorText(reason)))
+      .then(setStatus, (reason) => setError(errorRef.current(reason)))
       .finally(() => setChecking(false));
-  }, [errorText]);
+  }, []);
 
   useEffect(() => {
     core.ownClaudeOn().then(setOn, () => setOn(false));

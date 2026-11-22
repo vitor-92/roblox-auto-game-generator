@@ -1,5 +1,5 @@
 // The interface language as React context: `useT()` returns `t(key, vars)`.
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { LANGUAGES, pickLanguage, translate, type Language, type MessageKey } from "./i18n";
 import { asCoreError, errorKey } from "./core";
 
@@ -44,11 +44,14 @@ export function useLanguage(): Context {
   return context;
 }
 
-/** Translated text for an error thrown by a core call. */
+/** Translated text for an error thrown by a core call. The same function until the language changes, so it is safe in effect dependencies. */
 export function useErrorText(): (reason: unknown) => string {
   const { t } = useLanguage();
-  return (reason) => {
-    const error = asCoreError(reason);
-    return t(errorKey(error), { message: error.message });
-  };
+  return useCallback(
+    (reason: unknown) => {
+      const error = asCoreError(reason);
+      return t(errorKey(error), { message: error.message });
+    },
+    [t],
+  );
 }

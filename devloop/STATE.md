@@ -334,6 +334,8 @@ O usuário deixou o loop rodando as fases 2 a 6 sem poder responder. Valem até 
 
 ## Bugs
 
+- (resolvido 2026-11-22) "Check again" piscando sem parar em Configurações > Conta do Claude (0.1.19): `useErrorText()` devolvia uma função nova a cada render, o `check` dependia dela e o efeito rodava de novo a cada fim de verificação, abrindo dois processos `claude` por volta. Agora `useErrorText` é estável (`useCallback` sobre `t`, vale para todas as telas) e a tela só verifica ao abrir e no botão. Conferido na demo: 2 verificações em 5 s (as duas montagens do StrictMode), em vez de crescer sem parar.
+
 - (resolvido 2026-11-22) "O servidor do PilotBlox teve um problema" ao pedir uma ideia com as ideias grátis esgotadas: a ideia ao vivo embrulhava a recusa do plano (`idea_limit`) num erro de sessão sem status HTTP e a resposta quebrava (`ERR_HTTP_INVALID_STATUS_CODE` no log). Agora a recusa original volta com o próprio status (402 com `idea_limit`), código desconhecido responde 500 em vez de quebrar, e o app mostra "Ver planos" ao lado das recusas que um plano resolve. Teste em `freeideas.test.ts`.
 
 - (resolvido 2026-11-22) O app deslogava sozinho ("Sign in first" com a conexão ativa): o refresh token muda a cada uso, e duas renovações ao mesmo tempo (duas cópias do app abertas, ou várias telas pedindo dados juntas ao abrir) faziam a segunda ser recusada; ao receber a recusa, o app apagava a sessão do cofre como se o computador tivesse sido removido. Agora a renovação é uma por vez dentro do app, e uma recusa só apaga a sessão se o cofre ainda guarda o mesmo token recusado; se outra cópia já gravou um token novo, o app tenta com ele (`account.rs`, teste `a_session_renewed_by_another_copy_of_the_app_is_not_signed_out`).
