@@ -81,7 +81,7 @@ try {
   Pop-Location
 }
 
-Get-ChildItem target/release/bundle/nsis/*.exe, target/release/bundle/msi/*.msi, target/release/bundle/nsis/*.sig | ForEach-Object {
+Get-ChildItem "target/release/bundle/nsis/PilotBlox_${version}_*", "target/release/bundle/msi/PilotBlox_${version}_*" | ForEach-Object {
   "{0}  {1}  {2:N1} MB" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.FullName, ($_.Length / 1MB)
 }
 
