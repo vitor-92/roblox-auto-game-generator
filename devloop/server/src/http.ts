@@ -148,7 +148,7 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
     }
     void handle(req, res).catch((error: unknown) => {
       if (error instanceof AuthError) return send(res, AUTH_STATUS[error.code], { error: error.code, message: error.message });
-      if (error instanceof SessionError) return send(res, SESSION_STATUS[error.code], { error: error.code, message: error.message });
+      if (error instanceof SessionError) return send(res, SESSION_STATUS[error.code] ?? 500, { error: error.code, message: error.message });
       if (error instanceof HttpError) return send(res, error.status, { error: error.code, message: error.message });
       if (error instanceof TelemetryError) return send(res, error.status, { error: error.code, message: error.message });
       if (error instanceof BillingError) return send(res, error.status, { error: error.code, message: error.message });

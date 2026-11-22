@@ -15,7 +15,7 @@ const STAGES = ["concept", "scoring", "second_opinion"] as const;
  * blind score, second opinion when it is close to the cut), the time so far,
  * and each field of the concept as soon as the model writes it.
  */
-export function LiveIdea({ jobId, onDone, onFail }: { jobId: string; onDone: (idea: ScoredIdea) => void; onFail: (text: string) => void }) {
+export function LiveIdea({ jobId, onDone, onFail }: { jobId: string; onDone: (idea: ScoredIdea) => void; onFail: (text: string, plan?: boolean) => void }) {
   const { t } = useLanguage();
   const errorText = useErrorText();
   const [job, setJob] = useState<IdeaJob | null>(null);
@@ -38,7 +38,8 @@ export function LiveIdea({ jobId, onDone, onFail }: { jobId: string; onDone: (id
             onDone(next.idea);
           } else if (next.stage === "failed") {
             finished.current = true;
-            onFail(next.error?.code ? errorText(Object.assign(new Error(next.error.message), { code: next.error.code })) : t("ideas.live.failed"));
+            const code = next.error?.code;
+            onFail(code ? errorText(Object.assign(new Error(next.error?.message ?? ""), { code })) : t("ideas.live.failed"), code === "idea_limit" || code === "no_credits");
           }
         },
         (reason) => {

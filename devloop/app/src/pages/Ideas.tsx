@@ -20,6 +20,30 @@ export const VERDICT_TONE: Record<IdeaVerdict, Tone> = {
 
 const SECTIONS = ["coreAction", "firstMinute", "loop", "comeBack", "social", "monetization", "risks"] as const satisfies readonly (keyof GameIdea)[];
 
+/** Refusals a paid plan or credits solve: shown with the way to the plans. */
+const PLAN_CODES = new Set(["idea_limit", "no_credits", "plan_required", "feature_unavailable"]);
+
+function needsPlan(reason: unknown): boolean {
+  const code = (reason as { code?: unknown } | null)?.code;
+  return typeof code === "string" && PLAN_CODES.has(code);
+}
+
+/** An error line; when a plan solves it, with the button to the plans. */
+function ErrorLine({ text, plan }: { text: string; plan: boolean }) {
+  const { t } = useLanguage();
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-3">
+      <p className="text-sm text-red-600 dark:text-red-400">{text}</p>
+      {plan && (
+        <a href="#/plans" className="focus-ring inline-flex items-center gap-1.5 rounded-lg bg-brand-yellow px-3 py-1.5 text-sm font-semibold text-zinc-950 hover:brightness-95">
+          <Sparkles className="h-4 w-4" />
+          {t("plans.see")}
+        </a>
+      )}
+    </div>
+  );
+}
+
 /** Verdicts worth an automatic round: close to the cut, or held back by one weak point. */
 const IMPROVABLE: IdeaVerdict[] = ["review", "revise"];
 
@@ -44,7 +68,7 @@ function ChangeIdea({ idea, onStarted, running }: { idea: ScoredIdea; onStarted:
   const errorText = useErrorText();
   const [change, setChange] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; plan: boolean } | null>(null);
   const start = async (asked: string) => {
     setBusy(true);
     setError(null);
@@ -52,7 +76,7 @@ function ChangeIdea({ idea, onStarted, running }: { idea: ScoredIdea; onStarted:
       onStarted((await core.reviewIdea(idea.id, "", language, asked)).jobId);
       setChange("");
     } catch (reason) {
-      setError(errorText(reason));
+      setError({ text: errorText(reason), plan: needsPlan(reason) });
     } finally {
       setBusy(false);
     }
@@ -84,7 +108,7 @@ function ChangeIdea({ idea, onStarted, running }: { idea: ScoredIdea; onStarted:
           <p className="text-xs text-zinc-500">{t("ideas.change.hint")}</p>
         </div>
       </div>
-      {error && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <ErrorLine text={error.text} plan={error.plan} />}
     </form>
   );
 }
@@ -274,7 +298,7 @@ export function Ideas({ id }: { id?: string }) {
   const { ideas, error: loadError } = useIdeas();
   const [theme, setTheme] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ text: string; plan: boolean } | null>(null);
   // The idea being written right now, followed live.
   const [job, setJob] = useState<string | null>(null);
 
@@ -285,7 +309,7 @@ export function Ideas({ id }: { id?: string }) {
     try {
       setJob((await core.newIdea(theme, language)).jobId);
     } catch (reason) {
-      setError(errorText(reason));
+      setError({ text: errorText(reason), plan: needsPlan(reason) });
     } finally {
       setBusy(false);
     }
@@ -297,9 +321,9 @@ export function Ideas({ id }: { id?: string }) {
     addIdea(made);
     window.location.hash = ideaHref(made.id);
   };
-  const failed = (text: string) => {
+  const failed = (text: string, plan = false) => {
     setJob(null);
-    setError(text);
+    setError({ text, plan });
   };
   const started = (jobId: string) => {
     setError(null);
@@ -309,7 +333,7 @@ export function Ideas({ id }: { id?: string }) {
 
   // The idea asked for, or the newest one.
   const current = (id && ideas?.find((i) => i.id === id)) || (ideas ? latestVersions(ideas)[0] : undefined);
-  const shownError = error ?? (loadError ? errorText(loadError) : null);
+  const shownError = error ?? (loadError ? { text: errorText(loadError), plan: false } : null);
 
   return (
     <div className="space-y-6">
@@ -326,7 +350,7 @@ export function Ideas({ id }: { id?: string }) {
             </Button>
           </form>
           {working && <p className="mt-2 text-sm text-zinc-500">{t("ideas.wait")}</p>}
-          {shownError && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{shownError}</p>}
+          {shownError && <ErrorLine text={shownError.text} plan={shownError.plan} />}
         </CardBody>
       </Card>
 

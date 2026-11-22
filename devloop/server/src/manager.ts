@@ -25,7 +25,7 @@ import { brief } from "./retention.js";
 import { costForPrice, MIN_START_MICROS, payableUsd, priceMicros, priceUsd, usd, type Wallet } from "./wallet.js";
 
 /** An idea being written for the app's live view; kept in memory a while after it ends. */
-type IdeaJob = { accountId: string; stage: IdeaStage | "done" | "failed"; text: string; startedAt: number; finishedAt?: number; result?: unknown; error?: { code: string; message: string } };
+type IdeaJob = { accountId: string; stage: IdeaStage | "done" | "failed"; text: string; startedAt: number; finishedAt?: number; result?: unknown; error?: { code: string; message: string }; failure?: unknown };
 const IDEA_JOB_KEEP_MS = 15 * 60 * 1000;
 
 export class SessionError extends Error {
@@ -357,6 +357,7 @@ export class SessionManager {
       (error: unknown) => {
         const code = (error as { code?: unknown }).code;
         job.error = { code: typeof code === "string" ? code : "failed", message: error instanceof Error ? error.message : "the idea could not be written" };
+        job.failure = error;
         job.stage = "failed";
         job.finishedAt = Date.now();
         if (typeof code !== "string") console.error(`idea job ${jobId}:`, brief(error));
@@ -364,7 +365,8 @@ export class SessionManager {
     );
     // Without streaming there is no first stage to wait for: the job answers when done.
     await Promise.race([begun, work]);
-    if (job.error) throw Object.assign(new SessionError(job.error.code as SessionError["code"], job.error.message), { code: job.error.code });
+    // The refusal as it was (a plan limit, no credits, busy...), so the request answers with its own status.
+    if (job.failure) throw job.failure;
     this.ideaJobs.set(jobId, job);
     return { jobId };
   }

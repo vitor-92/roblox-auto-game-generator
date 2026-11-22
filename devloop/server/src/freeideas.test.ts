@@ -60,6 +60,8 @@ describe("free plan ideas (gap 3)", () => {
     const ana = await signIn("ana@devloop.test", HOME);
     for (let i = 0; i < FREE_IDEAS; i++) expect((await post("/ideas", { theme: "fish" }, ana)).status).toBe(201);
     expect(await post("/ideas", { theme: "fish" }, ana)).toMatchObject({ status: 402, body: { error: "idea_limit", needed: "creator" } });
+    // The live way (the app's) answers the same refusal, not a server error.
+    expect(await post("/ideas", { theme: "fish", live: true }, ana)).toMatchObject({ status: 402, body: { error: "idea_limit", needed: "creator" } });
 
     // A second free account on the same computer gets none.
     const bia = await signIn("bia@devloop.test", HOME);
