@@ -33,6 +33,7 @@ If even the core action is too big for one run, build its smallest playable slic
 Write `roadmap.json` at the root: the step-by-step list the creator follows on the Build screen, as `{ "items": [{ "id", "phase", "title", "detail", "done" }] }`.
 
 - Phase "first_test": 3 to 5 items from here to a version worth playing for 20 minutes (the core action, the first minute, the session loop, a play test). Phase "grow": 5 to 8 items after that, in order (a reason to come back, playing together, saving, what the game sells, phones, sounds and effects, the page and the launch), each one specific to this game.
+- Each item is a run's worth of work (about one module and its tests, or one screen): split the core action into its parts (its rules with tests, the server side, the player's controls and screen) instead of one item for all of it.
 - `id`: short snake_case, stable. `title`: at most six words. `detail`: one sentence saying what this game needs for it, concrete enough to ask an agent for. Write titles and details in the language the creator wrote the request in.
 - Set "done" to true only on what this run built and checked.
 - Fill `features` with what a player can already do in this version (usually one to three entries).

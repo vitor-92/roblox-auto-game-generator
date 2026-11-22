@@ -6,7 +6,7 @@ These rules apply to every kind of run. The section above says what this run is 
 
 - It is a Rojo project in Luau. `STATE.md` at the root is the game's living state: current focus, task list, bugs, experiments, things waiting on the creator. `PLAN.md` is the game's design and milestones. Read them when they exist.
 - Keep `STATE.md` true. The next run starts from it with no memory of this one, so anything not written there is lost.
-- Read only the code the task touches; find it with `search_text` instead of reading every file.
+- Start from `STATE.md`: it says where things are and what comes next. Read only the code the task touches, found with `search_text`; do not list every folder or read files you will not change or call. Every file read spends the run's budget, which is better spent writing.
 - Keep the project's layout and style. Game text is written in English unless the project says otherwise.
 - Write one file per tool call and keep each file to a few hundred lines at most, splitting a longer one into modules. A very long reply is cut off before it finishes, and everything in it is lost.
 - The game must stay original: no names, characters, art or levels copied from existing games.
@@ -23,6 +23,7 @@ These rules apply to every kind of run. The section above says what this run is 
 - Update `STATE.md` (create it if missing): what was done today, what could not be checked outside Roblox Studio, and the next task.
 - `roadmap.json` at the root is what the creator sees on the Build screen, as `{ "items": [{ "id", "phase", "title", "detail", "done" }], "features": [{ "title", "detail" }] }`. When the project has it:
   - `items` is the step-by-step plan, phase "first_test" or "grow". Set "done" to true on every item this run finished and checked, including when the creator asked for it in their own words instead of by the item; never delete or rename items (the creator may have ticked some by hand); you may add an item at the end of "grow" when the plan needs a step that is missing.
+  - A step too big to finish in one run gets split, so the creator sees it move instead of running the same step again and again: insert smaller items right before it, in the same phase, each one a run's worth of work (ids like "<step id>_<part>", for example "core_throw_rules" and "core_throw_server"), tick the ones already finished (by this run or earlier ones), and keep the original item last as the part that closes the step, with its detail rewritten to what is left. Split once, when you first find the step too big; later runs finish the parts in order.
   - `features` is what the game has today, from the player's side: one entry per thing a player can do or see (a mechanic, a mode, a shop, saving, a leaderboard), with a title of at most six words and one plain sentence. After any run that changes what the player can do, add, update or remove entries so the list matches the code, whether or not the change was on the plan.
   - Write it in the language the creator writes in, and keep it valid JSON.
 - Do not commit: the run's changes are saved together when you finish.
