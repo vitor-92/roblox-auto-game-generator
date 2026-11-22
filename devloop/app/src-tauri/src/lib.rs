@@ -265,6 +265,11 @@ fn set_studio_path(app: App<'_>, path: Option<PathBuf>) -> Answer<serde_json::Va
 }
 
 #[tauri::command(async)]
+fn launch_studio(app: App<'_>) -> Answer<()> {
+    app.launch_studio()
+}
+
+#[tauri::command(async)]
 fn open_in_studio(app: App<'_>, path: PathBuf) -> Answer<serde_json::Value> {
     app.open_in_studio(&path)
 }
@@ -945,6 +950,7 @@ pub fn run() {
             studio_install,
             set_studio_path,
             open_in_studio,
+            launch_studio,
             studio_play,
             studio_output,
             server_host,

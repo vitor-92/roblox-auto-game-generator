@@ -64,6 +64,10 @@ export function StudioPlay({ path }: { path: string }) {
   const [error, setError] = useState<string | null>(null);
   const [install, setInstall] = useState<StudioInstall | null>(null);
   const [opening, setOpening] = useState(false);
+  // Play or Read errors pressed while Studio was not open with this game: PilotBlox asks to open it, then does it.
+  const [asked, setAsked] = useState<"play" | "output" | null>(null);
+  const pending = useRef<"play" | "output" | null>(null);
+  const [changing, setChanging] = useState(false);
   // The experience and place this game publishes to: Studio opens that place.
   const [ids, setIds] = useState<ProjectSettings | null>(null);
   const linked = ids ? ids.universeId !== null && ids.placeId !== null : null;
@@ -108,6 +112,11 @@ export function StudioPlay({ path }: { path: string }) {
           window.clearInterval(watching.current);
           watching.current = null;
           setOpening(false);
+          // What the creator asked for before Studio was open, now that it is.
+          const then = pending.current;
+          pending.current = null;
+          if (next === "open" && then === "play") void play(true);
+          if (next === "open" && then === "output") void readOutput();
         }
       });
     }, 5000);
@@ -145,24 +154,63 @@ export function StudioPlay({ path }: { path: string }) {
     }
   };
 
+  /** Studio is not open with this game: re-check, and ask to open it for this action. */
+  const notOpen = (action: "play" | "output") => {
+    void check(true);
+    setOutput(null);
+    setAsked(action);
+  };
+
   const play = async (start: boolean) => {
     setBusy(true);
     setError(null);
     try {
       await core.studioPlay(path, start);
       setPlaying(start);
+      setAsked(null);
       if (!start) await readOutput();
     } catch (reason) {
-      setError(errorText(reason));
+      if (asCoreError(reason).code === "studio_not_open") notOpen("play");
+      else setError(errorText(reason));
     } finally {
       setBusy(false);
     }
   };
 
   const readOutput = async () => {
+    setError(null);
     try {
       const answer = (await core.studioOutput(path)) as { output?: string };
       setOutput(answer.output ?? "");
+      setAsked(null);
+    } catch (reason) {
+      if (asCoreError(reason).code === "studio_not_open") notOpen("output");
+      else {
+        setOutput(null);
+        setError(errorText(reason));
+      }
+    }
+  };
+
+  /** Play and Read errors check first: Studio may have been closed since the last look. */
+  const whenOpen = async (action: "play" | "output") => {
+    const now = await check(true);
+    if (now !== "open") return notOpen(action);
+    if (action === "play") await play(true);
+    else await readOutput();
+  };
+
+  /** The creator said yes: open Studio with this game, then do what was asked. */
+  const openAndGo = async () => {
+    pending.current = asked;
+    setAsked(null);
+    await openStudio();
+  };
+
+  const launchStudio = async () => {
+    setError(null);
+    try {
+      await core.launchStudio();
     } catch (reason) {
       setError(errorText(reason));
     }
@@ -205,19 +253,44 @@ export function StudioPlay({ path }: { path: string }) {
           )}
         </StepRow>
 
-        <StepRow n={2} done={linked === true} title={t("play.link")}>
-          {linked === true ? (
-            <p className="text-xs text-zinc-500">{t("play.linked", { universe: ids?.universeId ?? "", place: ids?.placeId ?? "" })}</p>
+        <StepRow n={2} done={linked === true && !changing} title={t("play.link")}>
+          {linked === true && !changing ? (
+            <p className="flex flex-wrap items-center gap-x-2 text-xs text-zinc-500">
+              <span>{t("play.linked", { universe: ids?.universeId ?? "", place: ids?.placeId ?? "" })}</span>
+              <button type="button" className="focus-ring rounded font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-300" onClick={() => setChanging(true)}>
+                {t("play.changeExperience")}
+              </button>
+            </p>
           ) : (
-            linked === false && (
-              <div className="space-y-2 rounded-lg border border-indigo-200 bg-indigo-50/60 p-3 dark:border-indigo-500/30 dark:bg-indigo-500/5">
-                <p className="text-zinc-700 dark:text-zinc-300">{t("play.linkWhy")}</p>
-                <p className="text-zinc-600 dark:text-zinc-400">{t("connect.create.how")}</p>
-                <Button size="sm" icon={ExternalLink} onClick={() => void core.openCreatorHub(CREATIONS_URL)}>
-                  {t("connect.create.open")}
-                </Button>
-                <p className="pt-1 text-zinc-600 dark:text-zinc-400">{t("connect.link.how")}</p>
-                <ExperienceLinkForm path={path} onConnected={() => void loadIds()} />
+            linked !== null && (
+              <div className="space-y-3 rounded-lg border border-indigo-200 bg-indigo-50/60 p-3 dark:border-indigo-500/30 dark:bg-indigo-500/5">
+                {!changing && <p className="text-zinc-700 dark:text-zinc-300">{t("play.linkWhy")}</p>}
+                <div className="space-y-1.5">
+                  <p className="font-medium text-zinc-800 dark:text-zinc-200">{t("play.create.title")}</p>
+                  <p className="text-zinc-600 dark:text-zinc-400">{t("connect.create.how")}</p>
+                  <Button size="sm" icon={MonitorPlay} disabled={!install?.path} onClick={() => void launchStudio()}>
+                    {t("play.launchStudio")}
+                  </Button>
+                </div>
+                <div className="space-y-1.5">
+                  <p className="font-medium text-zinc-800 dark:text-zinc-200">{t("play.paste.title")}</p>
+                  <p className="text-zinc-600 dark:text-zinc-400">{t("connect.link.how")}</p>
+                  <Button size="sm" icon={ExternalLink} onClick={() => void core.openCreatorHub(CREATIONS_URL)}>
+                    {t("connect.create.open")}
+                  </Button>
+                  <ExperienceLinkForm
+                    path={path}
+                    onConnected={() => {
+                      setChanging(false);
+                      void loadIds();
+                    }}
+                  />
+                </div>
+                {changing && (
+                  <Button size="sm" variant="ghost" onClick={() => setChanging(false)}>
+                    {t("play.cancel")}
+                  </Button>
+                )}
               </div>
             )
           )}
@@ -229,7 +302,7 @@ export function StudioPlay({ path }: { path: string }) {
           </LinkButton>
         </StepRow>
 
-        <StepRow n={4} done={found === "open"} title={t("play.open")}>
+        <StepRow n={4} done={linked === true && found === "open"} title={t("play.open")}>
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant={found === "open" ? "ghost" : "primary"} icon={opening ? Loader2 : MonitorPlay} disabled={!install?.path || linked !== true || opening} onClick={() => void openStudio()}>
               {t("play.openStudio")}
@@ -255,22 +328,38 @@ export function StudioPlay({ path }: { path: string }) {
           <Button size="sm" variant="ghost" icon={RefreshCw} onClick={() => void check()}>
             {t("play.recheck")}
           </Button>
-          {found === "open" &&
+          {(found === "open" || linked === true) &&
             (playing ? (
               <Button size="sm" icon={busy ? Loader2 : Square} disabled={busy} onClick={() => void play(false)}>
                 {t("play.stop")}
               </Button>
             ) : (
-              <Button size="sm" variant="primary" icon={busy ? Loader2 : Play} disabled={busy} onClick={() => void play(true)}>
+              <Button size="sm" variant="primary" icon={busy ? Loader2 : Play} disabled={busy || opening} onClick={() => void whenOpen("play")}>
                 {t("play.start")}
               </Button>
             ))}
-          {found === "open" && (
-            <Button size="sm" variant="ghost" icon={ScrollText} onClick={() => void readOutput()}>
+          {(found === "open" || linked === true) && (
+            <Button size="sm" variant="ghost" icon={ScrollText} disabled={opening} onClick={() => void whenOpen("output")}>
               {t("play.output")}
             </Button>
           )}
         </div>
+        {asked && (
+          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-500/30 dark:bg-amber-500/10">
+            <p className="min-w-0 flex-1 text-sm text-amber-900 dark:text-amber-100">
+              {!install?.path ? t("play.ask.needsStudio") : linked !== true ? t("play.ask.needsLink") : t(asked === "play" ? "play.ask.play" : "play.ask.output")}
+            </p>
+            {install?.path && linked === true && (
+              <Button size="sm" variant="primary" icon={MonitorPlay} onClick={() => void openAndGo()}>
+                {t("play.ask.yes")}
+              </Button>
+            )}
+            <Button size="sm" variant="ghost" onClick={() => setAsked(null)}>
+              {t("play.ask.no")}
+            </Button>
+          </div>
+        )}
+        {opening && <p className="mt-3 text-sm text-zinc-600 dark:text-zinc-400">{t("play.opening")}</p>}
         {error && <p className="mt-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
         {output !== null && (
           <div className="mt-3 space-y-2">

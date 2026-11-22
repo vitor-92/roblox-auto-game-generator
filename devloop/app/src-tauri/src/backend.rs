@@ -806,6 +806,17 @@ impl<S: SecretStore> Backend<S> {
         Ok(self.studio_install())
     }
 
+    /// Opens Roblox Studio on its start screen.
+    pub fn launch_studio(&self) -> Result<()> {
+        let exe = crate::studio::find_studio(self.custom_studio().as_deref()).ok_or_else(|| {
+            CommandError::new(
+                "studio_not_found",
+                "Roblox Studio was not found on this computer",
+            )
+        })?;
+        crate::studio::open_studio(&exe).map_err(studio_error)
+    }
+
     /// Opens this game's place in Roblox Studio.
     pub fn open_in_studio(&self, path: &Path) -> Result<serde_json::Value> {
         let settings = ProjectSettings::load(&self.listed(path)?)?;

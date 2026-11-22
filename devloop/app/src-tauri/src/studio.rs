@@ -225,6 +225,17 @@ pub fn open_place(exe: &Path, universe_id: u64, place_id: u64) -> Result<(), Stu
         .map_err(|e| StudioError::new("studio_not_found", e))
 }
 
+/// Opens Studio on its start screen (to create and publish a new experience).
+pub fn open_studio(exe: &Path) -> Result<(), StudioError> {
+    Command::new(exe)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| StudioError::new("studio_not_found", e))
+}
+
 /// Starts Studio's MCP server, runs one tool and stops it.
 fn run(tool: &str, arguments: Value) -> Result<Value, StudioError> {
     let exe = studio_mcp()?;

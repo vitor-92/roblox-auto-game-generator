@@ -104,26 +104,56 @@ pub fn resolve(transport: &dyn Transport, link: &str) -> Result<Experience, Comm
         .and_then(serde_json::Value::as_u64)
         .ok_or_else(not_found)?,
     };
-    let games = get_json(
+    // The develop lookup also answers for a private experience (every new one
+    // is private); the games lookup shows those as "[TITLE UNAVAILABLE]" with
+    // place 0, so it is only the fallback.
+    let (place_id, name) = match get_json(
         transport,
-        &format!("https://games.roblox.com/v1/games?universeIds={universe}"),
-    )?;
-    let game = games
-        .get("data")
-        .and_then(|d| d.get(0))
-        .ok_or_else(not_found)?;
-    let place_id = game
-        .get("rootPlaceId")
-        .and_then(serde_json::Value::as_u64)
-        .ok_or_else(not_found)?;
+        &format!("https://develop.roblox.com/v1/universes/{universe}"),
+    ) {
+        Ok(found) => start_place(&found),
+        Err(_) => (0, None),
+    };
+    let (place_id, name) = if place_id > 0 {
+        (place_id, name)
+    } else {
+        let games = get_json(
+            transport,
+            &format!("https://games.roblox.com/v1/games?universeIds={universe}"),
+        )?;
+        start_place(
+            games
+                .get("data")
+                .and_then(|d| d.get(0))
+                .ok_or_else(not_found)?,
+        )
+    };
+    if place_id == 0 {
+        return Err(CommandError::new(
+            "experience_no_place",
+            "this experience has no published place yet: publish it from Roblox Studio first",
+        ));
+    }
     Ok(Experience {
         universe_id: universe,
         place_id,
-        name: game
-            .get("name")
-            .and_then(serde_json::Value::as_str)
-            .map(str::to_owned),
+        name,
     })
+}
+
+/// The start place and name of a lookup's answer; Roblox's placeholders for
+/// what it does not show count as missing.
+fn start_place(game: &serde_json::Value) -> (u64, Option<String>) {
+    let place = game
+        .get("rootPlaceId")
+        .and_then(serde_json::Value::as_u64)
+        .unwrap_or(0);
+    let name = game
+        .get("name")
+        .and_then(serde_json::Value::as_str)
+        .filter(|n| !n.is_empty() && !n.starts_with("[TITLE UNAVAILABLE"))
+        .map(str::to_owned);
+    (place, name)
 }
 
 #[cfg(test)]
@@ -170,15 +200,40 @@ mod tests {
         fn send(&self, request: &Request<'_>) -> Result<Response, HttpError> {
             self.0.borrow_mut().push(request.url.to_owned());
             assert!(request.api_key.is_none() && request.bearer.is_none());
-            let body = if request.url.contains("/places/1818/universe") {
-                r#"{"universeId":13058}"#
-            } else if request.url.ends_with("universeIds=13058") {
-                r#"{"data":[{"id":13058,"rootPlaceId":1818,"name":"Crossroads"}]}"#
+            let (status, body) = if request.url.contains("/places/1818/universe") {
+                (200, r#"{"universeId":13058}"#)
+            } else if request.url.ends_with("/v1/universes/13058") {
+                // A public experience: the develop lookup has it.
+                (
+                    200,
+                    r#"{"id":13058,"rootPlaceId":1818,"name":"Crossroads"}"#,
+                )
+            } else if request.url.ends_with("/v1/universes/777") {
+                // A private one: the games lookup only shows placeholders, the develop one has it.
+                (
+                    200,
+                    r#"{"id":777,"rootPlaceId":7770,"name":"Window Mail","privacyType":"Private"}"#,
+                )
+            } else if request.url.ends_with("universeIds=777") {
+                (
+                    200,
+                    r#"{"data":[{"id":0,"rootPlaceId":0,"name":"[TITLE UNAVAILABLE]"}]}"#,
+                )
+            } else if request.url.ends_with("/v1/universes/555") {
+                // Created but never published: no place yet.
+                (200, r#"{"id":555,"rootPlaceId":0,"name":"Draft"}"#)
+            } else if request.url.ends_with("universeIds=555") {
+                (
+                    200,
+                    r#"{"data":[{"id":0,"rootPlaceId":0,"name":"[TITLE UNAVAILABLE]"}]}"#,
+                )
+            } else if request.url.contains("develop.roblox.com") {
+                (404, "{}")
             } else {
-                r#"{"data":[]}"#
+                (200, r#"{"data":[]}"#)
             };
             Ok(Response {
-                status: 200,
+                status,
                 body: body.to_owned(),
             })
         }
@@ -216,6 +271,26 @@ mod tests {
         assert_eq!(
             resolve(&fake, "hello").unwrap_err().code,
             "bad_experience_link"
+        );
+        // A private experience: its real place and name, never place 0.
+        let private = resolve(
+            &fake,
+            "https://create.roblox.com/dashboard/creations/experiences/777/overview",
+        )
+        .unwrap();
+        assert_eq!(
+            (private.place_id, private.name.as_deref()),
+            (7770, Some("Window Mail"))
+        );
+        // Not published yet: says so instead of saving place 0.
+        assert_eq!(
+            resolve(
+                &fake,
+                "https://create.roblox.com/dashboard/creations/experiences/555/overview"
+            )
+            .unwrap_err()
+            .code,
+            "experience_no_place"
         );
     }
 }

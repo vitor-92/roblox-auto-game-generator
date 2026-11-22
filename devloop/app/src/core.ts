@@ -363,6 +363,7 @@ export const core = {
   studioPlay: (path: string, start: boolean) => invoke<unknown>("studio_play", { path, start }),
   studioInstall: () => invoke<StudioInstall>("studio_install"),
   setStudioPath: (path: string | null) => invoke<StudioInstall>("set_studio_path", { path }),
+  launchStudio: () => invoke<void>("launch_studio"),
   openInStudio: (path: string) => invoke<{ opened: boolean; placeId: number }>("open_in_studio", { path }),
   studioOutput: (path: string) => invoke<unknown>("studio_output", { path }),
   serverHost: () => invoke<string>("server_host"),
