@@ -37,3 +37,31 @@
 .scrollbar-none::-webkit-scrollbar {
   display: none;
 }
+
+/* Scrollbars in the app's purple: thin, rounded, no arrows (WebView2 / Chromium). */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-button {
+  display: none;
+}
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 9999px;
+  background-clip: content-box;
+  background-color: theme("colors.indigo.300 / 60%");
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: theme("colors.indigo.500 / 80%");
+}
+.dark ::-webkit-scrollbar-thumb {
+  background-color: theme("colors.indigo.400 / 35%");
+}
+.dark ::-webkit-scrollbar-thumb:hover {
+  background-color: theme("colors.indigo.400 / 70%");
+}

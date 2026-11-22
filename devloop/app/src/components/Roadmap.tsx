@@ -256,7 +256,7 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
           icon={ListChecks}
           action={<span className="text-sm font-semibold tabular-nums text-zinc-500">{t("roadmap.progress", { done, total: roadmap.items.length })}</span>}
         />
-        <div ref={list} className="relative max-h-[26rem] overflow-y-auto">
+        <div ref={list} className="relative max-h-[16.5rem] overflow-y-auto">
           {phase("first_test")}
           {phase("grow")}
         </div>
