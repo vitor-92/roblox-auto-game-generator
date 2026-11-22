@@ -345,7 +345,7 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
           <img src={logoOnDark} alt="" className="hidden h-7 w-7 dark:block" draggable={false} />
           <span className="text-sm font-semibold">PilotBlox</span>
         </header>
-        <main className={clsx("mx-auto px-4 py-8 sm:px-6 lg:px-10", route.page === "project" && route.stage === "code" ? "max-w-[100rem]" : "max-w-6xl")}>{children}</main>
+        <main className={clsx("mx-auto px-4 py-8 sm:px-6 lg:px-10", (route.page === "project" && route.stage === "code") || route.page === "ideas" ? "max-w-[100rem]" : "max-w-6xl")}>{children}</main>
       </div>
     </div>
   );

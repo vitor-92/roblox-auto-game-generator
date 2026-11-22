@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Hammer, Lightbulb, Loader2, PencilLine, Sparkles, Wand2 } from "lucide-react";
+import { AlertTriangle, Ban, BarChart3, Check, CircleAlert, Coins, Gamepad2, LayoutGrid, Lightbulb, Loader2, PencilLine, Play, RefreshCw, Repeat, Sparkles, Terminal, TrendingUp, Wand2, X, type LucideIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { core, type GameIdea, type IdeaVerdict, type ScoredIdea } from "../core";
 import { LiveIdea } from "../components/LiveIdea";
@@ -8,7 +8,7 @@ import { isMessageKey } from "../i18n";
 import { addIdea, ideaHref, latestVersions, useIdeas, VERDICT_DOT, versionsOf } from "../ideasStore";
 import { useErrorText, useLanguage } from "../language";
 import { JOURNEY } from "../routes";
-import { Badge, Button, Card, CardBody, CardHeader, EmptyState, PageHeader, Skeleton, type Tone } from "../ui";
+import { Button, Card, CardBody, EmptyState, PageHeader, Skeleton, type Tone } from "../ui";
 
 export const VERDICT_TONE: Record<IdeaVerdict, Tone> = {
   toy_test: "green",
@@ -63,30 +63,63 @@ function ChangeIdea({ idea, onStarted, running }: { idea: ScoredIdea; onStarted:
   };
   const off = busy || running;
   return (
-    <form className="space-y-2 rounded-xl border border-zinc-200 px-4 py-3 dark:border-zinc-800" onSubmit={apply}>
-      <p className="flex items-center gap-2 text-sm font-medium text-zinc-800 dark:text-zinc-200">
+    <form onSubmit={apply}>
+      <p className="mb-2 flex items-center gap-2 text-sm font-medium text-zinc-800 dark:text-zinc-200">
         <PencilLine className="h-4 w-4 text-indigo-500" />
         {t("ideas.change.title")}
       </p>
-      <textarea className="input min-h-[4.5rem] w-full resize-y py-2" maxLength={1000} placeholder={t("ideas.change.placeholder")} value={change} onChange={(e) => setChange(e.target.value)} disabled={off} />
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="submit" variant="primary" icon={busy ? Loader2 : PencilLine} disabled={off || !change.trim()}>
-          {t("ideas.change.apply")}
-        </Button>
-        {IMPROVABLE.includes(idea.verdict) && (
-          <Button type="button" icon={Wand2} disabled={off} onClick={() => void start("")} title={t("ideas.improveHint")}>
-            {t("ideas.change.auto")}
-          </Button>
-        )}
-        <p className="min-w-0 flex-1 text-xs text-zinc-500">{t("ideas.change.hint")}</p>
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start">
+        <textarea className="input min-h-[4.5rem] w-full flex-1 resize-y py-2" maxLength={1000} placeholder={t("ideas.change.placeholder")} value={change} onChange={(e) => setChange(e.target.value)} disabled={off} />
+        <div className="flex shrink-0 flex-col gap-2 lg:w-72">
+          <div className="flex flex-wrap gap-2">
+            <Button type="submit" variant="primary" icon={busy ? Loader2 : RefreshCw} disabled={off || !change.trim()}>
+              {t("ideas.change.apply")}
+            </Button>
+            {IMPROVABLE.includes(idea.verdict) && (
+              <Button type="button" icon={Wand2} disabled={off} onClick={() => void start("")} title={t("ideas.improveHint")}>
+                {t("ideas.change.auto")}
+              </Button>
+            )}
+          </div>
+          <p className="text-xs text-zinc-500">{t("ideas.change.hint")}</p>
+        </div>
       </div>
-      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+      {error && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
     </form>
   );
 }
 
+/** The concept's sections, by tab. */
+const TABS: { id: "overview" | "gameplay" | "retention" | "monetization" | "risks"; icon: LucideIcon; sections: readonly (typeof SECTIONS)[number][] }[] = [
+  { id: "overview", icon: LayoutGrid, sections: SECTIONS },
+  { id: "gameplay", icon: Gamepad2, sections: ["coreAction", "firstMinute", "loop"] },
+  { id: "retention", icon: Repeat, sections: ["comeBack", "social"] },
+  { id: "monetization", icon: Coins, sections: ["monetization"] },
+  { id: "risks", icon: AlertTriangle, sections: ["risks"] },
+];
+
+const VERDICT_ICON: Record<IdeaVerdict, LucideIcon> = {
+  toy_test: Check,
+  review: TrendingUp,
+  revise: CircleAlert,
+  discard: X,
+  fails_requirement: Ban,
+};
+
+const VERDICT_PILL: Record<IdeaVerdict, string> = {
+  toy_test: "bg-emerald-50 text-emerald-700 ring-emerald-300 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/40",
+  review: "bg-indigo-50 text-indigo-700 ring-indigo-300 dark:bg-indigo-500/15 dark:text-indigo-200 dark:ring-indigo-500/40",
+  revise: "bg-amber-50 text-amber-800 ring-amber-300 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-500/40",
+  discard: "bg-zinc-100 text-zinc-700 ring-zinc-300 dark:bg-zinc-800 dark:text-zinc-300 dark:ring-zinc-700",
+  fails_requirement: "bg-rose-50 text-rose-700 ring-rose-300 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-500/40",
+};
+
+/** A criterion counts as passed from 2 (3 is the most a concept gets on paper). */
+const PASSED_AT = 2;
+
 function IdeaDetail({ idea, versions, onStarted, running }: { idea: ScoredIdea; versions: ScoredIdea[]; onStarted: (jobId: string) => void; running: boolean }) {
   const { t } = useLanguage();
+  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("overview");
   const before = versions[versions.findIndex((v) => v.id === idea.id) - 1] ?? null;
   // Step 1 hands over to step 2: the new game opens on Build with this request written.
   const build = () => {
@@ -101,22 +134,35 @@ function IdeaDetail({ idea, versions, onStarted, running }: { idea: ScoredIdea; 
     const key = `ideas.criterion.${id}`;
     return isMessageKey(key) ? t(key) : fallback;
   };
+  const VerdictIcon = VERDICT_ICON[idea.verdict];
+  const passed = idea.criteria.filter((c) => c.score >= PASSED_AT).length;
+  const shown = TABS.find((x) => x.id === tab) ?? TABS[0];
+
   return (
-    <Card>
-      <CardHeader
-        title={idea.idea.title}
-        description={idea.idea.pitch}
-        icon={Lightbulb}
-        action={
-          <div className="flex items-center gap-2">
-            <span className="text-2xl font-semibold tabular-nums text-zinc-900 dark:text-zinc-50">{idea.total}</span>
-            <Badge tone={VERDICT_TONE[idea.verdict]}>{t(`ideas.verdict.${idea.verdict}`)}</Badge>
+    <div className="space-y-4">
+      <Card>
+        <div className="flex flex-wrap items-center gap-4 p-4 sm:p-5">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">
+            <Lightbulb className="h-5 w-5" />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-50">{idea.idea.title}</h2>
+            <p className="text-sm text-zinc-600 dark:text-zinc-400">{idea.idea.pitch}</p>
           </div>
-        }
-      />
-      <CardBody className="space-y-5">
+          <div className="flex items-center gap-4 border-l border-zinc-200 pl-4 dark:border-zinc-800">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">{t("ideas.score")}</p>
+              <p className="text-3xl font-semibold tabular-nums leading-none text-zinc-900 dark:text-zinc-50">{idea.total}</p>
+            </div>
+            <span className={clsx("flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold ring-1", VERDICT_PILL[idea.verdict])}>
+              <VerdictIcon className="h-4 w-4" strokeWidth={2.5} />
+              {t(`ideas.verdict.${idea.verdict}`)}
+            </span>
+          </div>
+        </div>
+
         {versions.length > 1 && (
-          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5 px-4 pb-3 text-xs sm:px-5">
             <span className="mr-1 font-medium uppercase tracking-wide text-zinc-500">{t("ideas.versions")}</span>
             {versions.map((v, i) => (
               <a
@@ -133,43 +179,88 @@ function IdeaDetail({ idea, versions, onStarted, running }: { idea: ScoredIdea; 
             ))}
           </div>
         )}
-        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-indigo-50 px-4 py-3 dark:bg-indigo-500/10">
+
+        <div className="mx-4 flex flex-wrap items-center gap-3 rounded-xl bg-indigo-50 px-4 py-3 sm:mx-5 dark:bg-indigo-500/10">
+          <Sparkles className="h-5 w-5 shrink-0 text-indigo-500 dark:text-indigo-300" />
           <p className="min-w-0 flex-1 text-sm text-indigo-900 dark:text-indigo-100">{t(`ideas.verdictHint.${idea.verdict}`)}</p>
-          <Button variant="primary" icon={Hammer} onClick={build}>
+          <Button variant="primary" icon={Play} onClick={build}>
             {t("ideas.build")}
           </Button>
         </div>
+
         {idea.revisionOf && (
-          <div className="rounded-xl bg-zinc-50 px-4 py-3 text-sm dark:bg-zinc-800/50">
+          <div className="mx-4 mt-3 rounded-xl bg-zinc-50 px-4 py-3 text-sm sm:mx-5 dark:bg-zinc-800/50">
             <p className="font-medium text-zinc-800 dark:text-zinc-200">{before ? t("ideas.revisedFrom", { before: before.total, after: idea.total }) : t("ideas.revised")}</p>
             {idea.changes && <p className="mt-1 text-zinc-600 dark:text-zinc-400">{idea.changes}</p>}
           </div>
         )}
-        <ChangeIdea key={idea.id} idea={idea} onStarted={onStarted} running={running} />
-        <dl className="grid gap-4 sm:grid-cols-2">
-          {SECTIONS.map((section) => (
-            <div key={section}>
-              <dt className="text-xs font-medium uppercase tracking-wide text-zinc-500">{t(`ideas.section.${section}`)}</dt>
-              <dd className="mt-1 text-sm text-zinc-800 dark:text-zinc-200">{idea.idea[section]}</dd>
-            </div>
-          ))}
-        </dl>
-        <div>
-          <p className="mb-2 text-xs font-medium uppercase tracking-wide text-zinc-500">{t("ideas.criteria")}</p>
+
+        <div className="p-4 sm:p-5">
+          <ChangeIdea key={idea.id} idea={idea} onStarted={onStarted} running={running} />
+        </div>
+      </Card>
+
+      <div className="flex gap-1 overflow-x-auto border-b border-zinc-200 dark:border-zinc-800" role="tablist">
+        {TABS.map((x) => {
+          const Icon = x.icon;
+          const active = x.id === tab;
+          return (
+            <button
+              key={x.id}
+              role="tab"
+              aria-selected={active}
+              onClick={() => setTab(x.id)}
+              className={clsx(
+                "focus-ring -mb-px flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 text-sm transition-colors",
+                active ? "border-indigo-500 bg-indigo-50 font-medium text-indigo-900 dark:bg-indigo-500/10 dark:text-white" : "border-transparent text-zinc-600 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-white",
+              )}
+            >
+              <Icon className="h-4 w-4" />
+              {t(`ideas.tab.${x.id}`)}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="grid gap-4 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
+        <Card>
+          <dl className="divide-y divide-zinc-100 dark:divide-zinc-800">
+            {shown.sections.map((section) => (
+              <div key={section} className="flex flex-col gap-2 px-4 py-4 sm:flex-row sm:gap-5 sm:px-5">
+                <dt className="shrink-0 sm:w-44">
+                  <span className="inline-block rounded-md bg-zinc-100 px-2 py-1 font-mono text-[11px] font-semibold uppercase tracking-wide text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">{t(`ideas.section.${section}`)}</span>
+                </dt>
+                <dd className="min-w-0 flex-1 text-sm leading-relaxed text-zinc-800 dark:text-zinc-200">{idea.idea[section]}</dd>
+              </div>
+            ))}
+          </dl>
+        </Card>
+
+        <Card className="h-fit">
+          <div className="flex items-center gap-2.5 border-b border-zinc-100 px-4 py-3 sm:px-5 dark:border-zinc-800">
+            <BarChart3 className="h-5 w-5 text-zinc-500" />
+            <h3 className="flex-1 font-semibold text-zinc-900 dark:text-zinc-50">{t("ideas.criteria")}</h3>
+            <span className="rounded-md px-2 py-0.5 text-xs font-semibold text-emerald-700 ring-1 ring-emerald-300 dark:text-emerald-300 dark:ring-emerald-500/40">{t("ideas.passed", { n: passed, total: idea.criteria.length })}</span>
+          </div>
           <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {idea.criteria.map((c) => (
-              <li key={c.id} className="flex flex-col gap-1 py-2 sm:flex-row sm:items-start sm:gap-4">
-                <span className="flex w-56 shrink-0 items-center justify-between gap-2 text-sm font-medium text-zinc-800 dark:text-zinc-200">
-                  {label(c.id, c.label)}
-                  <ScoreBar score={c.score} />
+              <li key={c.id} className="flex items-start gap-3 px-4 py-2.5 sm:px-5">
+                <span className={clsx("mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full", c.score >= PASSED_AT ? "bg-emerald-500 text-white" : "bg-amber-400 text-zinc-950")}>
+                  {c.score >= PASSED_AT ? <Check className="h-3 w-3" strokeWidth={3.5} /> : <CircleAlert className="h-3 w-3" strokeWidth={3} />}
                 </span>
-                <span className="text-sm text-zinc-600 dark:text-zinc-400">{c.reason}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate font-mono text-[11px] font-semibold uppercase tracking-wide text-zinc-700 dark:text-zinc-200">{label(c.id, c.label)}</span>
+                    <ScoreBar score={c.score} />
+                  </div>
+                  <p className="mt-0.5 text-xs leading-snug text-zinc-600 dark:text-zinc-400">{c.reason}</p>
+                </div>
               </li>
             ))}
           </ul>
-        </div>
-      </CardBody>
-    </Card>
+        </Card>
+      </div>
+    </div>
   );
 }
 
@@ -226,7 +317,10 @@ export function Ideas({ id }: { id?: string }) {
       <Card>
         <CardBody>
           <form className="flex flex-col gap-2 sm:flex-row" onSubmit={generate}>
-            <input className="input flex-1" maxLength={500} placeholder={t("ideas.theme")} value={theme} onChange={(e) => setTheme(e.target.value)} disabled={working} />
+            <div className="relative flex-1">
+              <Terminal className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
+              <input className="input w-full pl-9" maxLength={500} placeholder={t("ideas.theme")} value={theme} onChange={(e) => setTheme(e.target.value)} disabled={working} />
+            </div>
             <Button type="submit" variant="primary" icon={working ? Loader2 : Sparkles} disabled={working}>
               {working ? t("ideas.working") : t("ideas.generate")}
             </Button>
