@@ -254,6 +254,10 @@ const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
   bridge_status: () => (fresh ? { state: "signed_out" } : { state: "connected", since: now - 4000 }),
   pending_approval: () => null,
   // "?demo&run=on" shows the latest run still going.
+  claude_status: () => ({ found: true, signedIn: query.get("claude") !== "out", method: "claude.ai", plan: "max_5x", version: "2.1.330" }),
+  open_claude_setup_page: () => null,
+  own_claude_on: () => localStorage.getItem("pilotblox.demo.ownClaude") === "1",
+  set_own_claude: (args) => (localStorage.setItem("pilotblox.demo.ownClaude", args.on ? "1" : "0"), args.on === true),
   list_sessions: () => ({ sessions: fresh ? [] : query.get("run") === "on" || query.get("run") === "done" ? [{ ...SESSIONS[0], status: "running", finalText: null }, ...SESSIONS.slice(1)] : SESSIONS }),
   // "?demo&studio=missing" shows Studio not found in its default folder.
   studio_install: () => (query.get("studio") === "missing" ? { path: null, custom: false } : { path: "C:\\Users\\ana\\AppData\\Local\\Roblox\\Versions\\version-5e1c\\RobloxStudioBeta.exe", custom: false }),

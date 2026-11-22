@@ -5,6 +5,7 @@ import { SETTINGS_TABS, settingsHref, type SettingsTab } from "../routes";
 import { useTheme } from "../theme";
 import { Button, Card, CardBody, CardHeader, PageHeader, Tabs } from "../ui";
 import { Account } from "./Account";
+import { ClaudeAccount } from "./ClaudeAccount";
 import { KeySettings } from "./KeySettings";
 
 function Appearance() {
@@ -48,6 +49,7 @@ export function Settings({ tab }: { tab: SettingsTab }) {
       <PageHeader title={t("nav.settings")} description={t("settings.subtitle")} />
       <Tabs value={tab} onChange={(next) => (window.location.hash = settingsHref(next))} items={SETTINGS_TABS.map((value) => ({ value, label: t(`settings.tab.${value}`) }))} />
       {tab === "account" && <Account />}
+      {tab === "claude" && <ClaudeAccount />}
       {tab === "key" && <KeySettings />}
       {tab === "appearance" && <Appearance />}
     </div>

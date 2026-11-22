@@ -74,6 +74,11 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
   useEffect(() => {
     core.wallet().then(setWallet, () => undefined);
   }, [current?.status]);
+  // Runs on the creator's own Claude account (Settings): no credits, so no estimate.
+  const [ownClaude, setOwnClaude] = useState(false);
+  useEffect(() => {
+    core.ownClaudeOn().then(setOwnClaude, () => undefined);
+  }, [current?.status]);
 
   // The server says "waiting for approval" until the approved action ends; once
   // the creator has answered here, it is the approved action that is running.
@@ -222,7 +227,7 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
   const open = current && OPEN.includes(current.status);
   useEffect(() => onBusy?.(Boolean(open)), [open, onBusy]);
   // What the credits paid, once they are charged; the AI's cost during the beta.
-  const chargeText = (s: SessionProgress) => (s.chargedUsd != null ? t("agent.charged", { cost: formatCredits(s.chargedUsd, language) }) : t("agent.cost", { cost: formatCredits(s.priceUsd, language) }));
+  const chargeText = (s: SessionProgress) => (s.own ? t("claude.badge") : s.chargedUsd != null ? t("agent.charged", { cost: formatCredits(s.chargedUsd, language) }) : t("agent.cost", { cost: formatCredits(s.priceUsd, language) }));
 
   return (
     <Card>
@@ -334,7 +339,7 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
               </div>
             )}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <p className="text-xs text-zinc-500">{wallet?.enforced ? t("agent.estimate", { cost: formatCredits(wallet.estimateUsd, language), balance: formatCredits(wallet.balanceUsd, language) }) : ""}</p>
+              <p className="text-xs text-zinc-500">{ownClaude ? t("claude.badge") : wallet?.enforced ? t("agent.estimate", { cost: formatCredits(wallet.estimateUsd, language), balance: formatCredits(wallet.balanceUsd, language) }) : ""}</p>
               <Button type="submit" variant={step ? "secondary" : "primary"} icon={busy ? Loader2 : Bot} disabled={busy || !task.trim()}>
                 {t("agent.run")}
               </Button>

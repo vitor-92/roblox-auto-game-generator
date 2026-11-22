@@ -16,6 +16,7 @@ import { IdeaStore, languageOf, MAX_EDITS, MAX_REVISIONS, newIdea, partialFields
 import { MapStore, renderMap, updateMap } from "./projectmap.js";
 import { IMAGE_SIZE, imageCost, imagePrompt, readBrief, type GenerateImage, type ImagePrices } from "./images.js";
 import { gameMetrics } from "./gamemetrics.js";
+import { OWN_SILENT_MS, ownEnding, ownMaxTurns, ownSystem, ownTools, parseOwnOutcome, parseOwnReport, type OwnTool } from "./ownclaude.js";
 import type { Notifier } from "./alerts.js";
 import type { LiveWatch } from "./watch.js";
 import type { Entitlements } from "./plans.js";
@@ -49,7 +50,9 @@ export type Progress = {
   /** The game it ran in (the app's project id), when known. */
   projectId: string | null;
   /** Why a stopped session stopped: a cap or the turn limit. */
-  stopCode?: "session_limit" | "daily_limit" | "monthly_limit" | "no_credits" | "max_iterations";
+  stopCode?: "session_limit" | "daily_limit" | "monthly_limit" | "no_credits" | "max_iterations" | "claude_limit";
+  /** Ran on the creator's own Claude account (no credit charged). */
+  own: boolean;
   /** What the wallet charged for it (real cost plus margin), in dollars; null when credits are not charged. */
   chargedUsd: number | null;
   createdAt: string;
@@ -98,6 +101,8 @@ export const REVIEW_AFTER = 5;
 export class SessionManager {
   private readonly sessions: PgSessions;
   private readonly running = new Map<string, { deviceId: string; accountId: string; stop: boolean; done: Promise<AgentRun | undefined> }>();
+  /** Runs on the creator's own Claude account, going on in their app. */
+  private readonly ownRunning = new Map<string, { deviceId: string; accountId: string; stop: boolean }>();
   readonly usage: Usage;
   readonly queue: ModelQueue;
   private readonly ideasRunning = new Set<string>();
@@ -175,6 +180,94 @@ export class SessionManager {
     return id;
   }
 
+  /**
+   * A run on the creator's own Claude account: the app runs Claude Code on
+   * its computer with these instructions and tools and reports back. Needs
+   * the plan and the app connected (for the commit at the end); no credit
+   * and no spending limit apply, since the model is paid by the creator.
+   */
+  async startOwn(principal: Principal, rawTask: unknown, rawProjectId?: unknown, rawKind?: unknown): Promise<{ id: string; system: string; tools: OwnTool[]; maxTurns: number }> {
+    const projectId = typeof rawProjectId === "string" && /^[0-9a-f]{16,64}$/.test(rawProjectId) ? rawProjectId : null;
+    const task = typeof rawTask === "string" ? rawTask.trim() : "";
+    if (!task || task.length > MAX_TASK) throw new SessionError("invalid_task", `describe the task in 1 to ${MAX_TASK} characters`);
+    await this.checkStanding(principal.accountId);
+    await this.options.entitlements?.require(principal.accountId, "agent");
+    const bridge = this.options.bridgeFor(principal.deviceId);
+    if (!bridge) throw new SessionError("app_not_connected", "this computer is not connected to PilotBlox");
+    await this.closeSilentOwn(principal.deviceId);
+    const busy = [...this.running.values(), ...this.ownRunning.values()].some((entry) => entry.deviceId === principal.deviceId);
+    if (busy) throw new SessionError("busy", "an agent session is already running on this computer");
+    if (this.options.requireRojo !== false && !isRojoProject(await bridge.call("read_file", { path: "default.project.json" }, 30_000, `rojo-${randomUUID()}`))) {
+      throw new SessionError("not_roblox_project", "PilotBlox only works in a Rojo project (default.project.json)");
+    }
+    const kind = sessionKind(rawKind);
+    const id = await this.sessions.create(principal.accountId, principal.deviceId, task, projectId, kind);
+    await this.options.db.query("UPDATE agent_sessions SET run = $2::jsonb WHERE id = $1", [
+      id,
+      JSON.stringify({ mode: "own", outcome: "other", stopReason: null, finalText: "", iterations: 0, toolCalls: [], costUsd: 0, reportedAt: Date.now() }),
+    ]);
+    this.ownRunning.set(id, { deviceId: principal.deviceId, accountId: principal.accountId, stop: false });
+    return { id, system: ownSystem(kind), tools: ownTools(), maxTurns: ownMaxTurns(kind) };
+  }
+
+  /** One of this device's own-account runs that is still going, with its project. */
+  private async ownSession(principal: Principal, id: string): Promise<{ project_id: string | null; run: Record<string, unknown> }> {
+    if (!/^[0-9a-f-]{36}$/.test(id)) throw new SessionError("not_found", "no such session");
+    const [row] = await this.options.db.query<{ project_id: string | null; run: Record<string, unknown> }>(
+      "SELECT project_id, run FROM agent_sessions WHERE id = $1 AND account_id = $2 AND device_id = $3 AND status = 'running' AND run->>'mode' = 'own'",
+      [id, principal.accountId, principal.deviceId],
+    );
+    if (!row) throw new SessionError("not_found", "no such session");
+    return row;
+  }
+
+  /** The app's progress for an own-account run; answers whether the creator asked to stop. */
+  async reportOwn(principal: Principal, id: string, body: unknown): Promise<{ stop: boolean }> {
+    await this.ownSession(principal, id);
+    const report = parseOwnReport(body);
+    await this.options.db.query("UPDATE agent_sessions SET run = run || $2::jsonb, updated_at = now() WHERE id = $1", [id, JSON.stringify({ ...report, reportedAt: Date.now() })]);
+    return { stop: this.ownRunning.get(id)?.stop === true };
+  }
+
+  /** The tools only this server answers (the game's metrics, declining an off-topic request). */
+  async ownTool(principal: Principal, id: string, rawName: unknown, input: unknown): Promise<ToolResult> {
+    const row = await this.ownSession(principal, id);
+    const name = typeof rawName === "string" ? rawName : "";
+    if (name === "game_metrics") return { id, ok: true, output: { metrics: await gameMetrics(this.options.db, principal.accountId, row.project_id) } };
+    if (name === "decline_request") {
+      await this.options.db.query("UPDATE agent_sessions SET run = run || '{\"declined\": true}'::jsonb WHERE id = $1", [id]);
+      await this.recordLeak({ kind: "off_topic", copiedWords: 0, where: "task" }, { sessionId: id });
+      const reason = input && typeof input === "object" ? String((input as { reason?: unknown }).reason ?? "").slice(0, 300) : "";
+      return { id, ok: true, output: { declined: true, reason } };
+    }
+    return { id, ok: false, error: { code: "unknown_tool", message: `${name} is not a server tool` } };
+  }
+
+  /** The end of an own-account run: its status and, when it finished, one commit in the creator's project. */
+  async finishOwn(principal: Principal, id: string, body: unknown): Promise<void> {
+    const row = await this.ownSession(principal, id);
+    const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
+    const report = parseOwnReport(body);
+    const ending = ownEnding(parseOwnOutcome(b.outcome));
+    await this.options.db.query("UPDATE agent_sessions SET run = run || $2::jsonb, status = $3, updated_at = now() WHERE id = $1", [
+      id,
+      JSON.stringify({ ...report, ...ending.run, reportedAt: Date.now() }),
+      ending.status,
+    ]);
+    this.ownRunning.delete(id);
+    const bridge = this.options.bridgeFor(principal.deviceId);
+    if (ending.status === "done" && row.run.declined !== true && bridge) await this.commit(id, bridge, report.finalText);
+  }
+
+  /** Own-account runs of a device that stopped reporting (the app was closed mid-run) end as failed. */
+  private async closeSilentOwn(deviceId: string) {
+    const rows = await this.options.db.query<{ id: string }>(
+      "UPDATE agent_sessions SET status = 'failed', updated_at = now() WHERE device_id = $1 AND status = 'running' AND run->>'mode' = 'own' AND coalesce((run->>'reportedAt')::float8, 0) < $2 RETURNING id",
+      [deviceId, Date.now() - OWN_SILENT_MS],
+    );
+    for (const row of rows) this.ownRunning.delete(row.id);
+  }
+
   /** Resumes a session after a restart or when its device reconnects. */
   resume(id: string, deviceId: string, accountId: string): boolean {
     if (this.running.has(id) || !this.options.createMessage) return false;
@@ -186,8 +279,10 @@ export class SessionManager {
 
   /** Picks up the open sessions of a device that just connected. */
   async resumeFor(deviceId: string): Promise<number> {
+    await this.closeSilentOwn(deviceId);
+    // Runs on the creator's own account belong to the app; this server never picks them up with its own model.
     const rows = await this.options.db.query<{ id: string; account_id: string }>(
-      "SELECT id, account_id FROM agent_sessions WHERE device_id = $1 AND status IN ('queued', 'running', 'waiting_tool', 'waiting_approval', 'paused') ORDER BY created_at",
+      "SELECT id, account_id FROM agent_sessions WHERE device_id = $1 AND status IN ('queued', 'running', 'waiting_tool', 'waiting_approval', 'paused') AND coalesce(run->>'mode', '') <> 'own' ORDER BY created_at",
       [deviceId],
     );
     return rows.filter((row) => this.resume(row.id, deviceId, row.account_id)).length;
@@ -509,7 +604,7 @@ export class SessionManager {
 
   async stop(principal: Principal, id: string): Promise<void> {
     await this.owned(principal, id);
-    const entry = this.running.get(id);
+    const entry = this.running.get(id) ?? this.ownRunning.get(id);
     if (entry) entry.stop = true;
     else await this.options.db.query("UPDATE agent_sessions SET status = 'stopped', updated_at = now() WHERE id = $1 AND status IN ('running', 'waiting_tool', 'waiting_approval', 'paused')", [id]);
   }
@@ -562,7 +657,7 @@ function toProgress(
   paths: (string | undefined)[],
   charged: Map<string, number> | null = null,
 ): Progress {
-  const run = (row.run ?? {}) as Partial<AgentRun>;
+  const run = (row.run ?? {}) as Partial<Omit<AgentRun, "toolCalls">> & { mode?: string; toolCalls?: { name: string; ok: boolean; code?: string; path?: string }[] };
   return {
     id: row.id,
     task: row.task,
@@ -570,11 +665,12 @@ function toProgress(
     iterations: run.iterations ?? 0,
     priceUsd: priceUsd(run.costUsd ?? 0),
     // A blocked call's path is not shown: it could carry what the guard stopped (F5.11).
-    steps: (run.toolCalls ?? []).map((call, i) => ({ tool: call.name, path: call.code === "blocked" ? undefined : paths[i], ok: call.ok, code: call.code })),
+    steps: (run.toolCalls ?? []).map((call, i) => ({ tool: call.name, path: call.code === "blocked" ? undefined : (paths[i] ?? call.path), ok: call.ok, code: call.code })),
     finalText: run.finalText ?? "",
     stopCode: stopCodeOf(run),
     chargedUsd: charged ? usd(charged.get(row.id) ?? 0) : null,
     projectId: row.project_id ?? null,
+    own: run.mode === "own",
     createdAt: new Date(row.created_at).toISOString(),
   };
 }
@@ -582,6 +678,7 @@ function toProgress(
 function stopCodeOf(run: Partial<AgentRun>): Progress["stopCode"] {
   if (run.outcome === "budget") return "session_limit";
   if (run.outcome === "max_iterations") return "max_iterations";
+  if (run.outcome === "limit" && run.limit === "claude_limit") return "claude_limit";
   if (run.outcome === "limit" && (run.limit === "daily_limit" || run.limit === "monthly_limit" || run.limit === "no_credits")) return run.limit;
   return undefined;
 }

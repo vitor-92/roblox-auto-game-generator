@@ -70,12 +70,17 @@ export type SessionProgress = {
   priceUsd: number;
   steps: { tool: string; path?: string; ok: boolean; code?: string }[];
   finalText: string;
-  stopCode?: "session_limit" | "daily_limit" | "monthly_limit" | "no_credits" | "max_iterations";
+  stopCode?: "session_limit" | "daily_limit" | "monthly_limit" | "no_credits" | "max_iterations" | "claude_limit";
+  /** Ran on the creator's own Claude account (Claude Code on this computer): no credits charged. */
+  own?: boolean;
   /** What the AI credits were charged (cost plus margin); null while credits are not charged (beta). */
   chargedUsd?: number | null;
   projectId?: string | null;
   createdAt: string;
 };
+
+/** The creator's Claude Code on this computer (never the account's e-mail or credentials). */
+export type ClaudeStatus = { found: boolean; signedIn: boolean; method: string | null; plan: string | null; version: string | null };
 
 export type ScheduleKind = "cycle" | "analysis";
 export type ScheduleRow = {
@@ -289,6 +294,10 @@ export const core = {
   listSessions: () => invoke<{ sessions: SessionProgress[] }>("list_sessions"),
   sessionProgress: (id: string) => invoke<SessionProgress>("session_progress", { id }),
   stopSession: (id: string) => invoke<unknown>("stop_session", { id }),
+  claudeStatus: () => invoke<ClaudeStatus>("claude_status"),
+  openClaudeSetupPage: () => invoke<void>("open_claude_setup_page"),
+  ownClaudeOn: () => invoke<boolean>("own_claude_on"),
+  setOwnClaude: (on: boolean) => invoke<boolean>("set_own_claude", { on }),
   newIdea: (theme: string, language: string) => invoke<{ jobId: string }>("new_idea", { theme, language }),
   reviewIdea: (id: string, focus: string, language: string, change = "") => invoke<{ jobId: string }>("review_idea", { id, focus, language, change }),
   ideaJob: (id: string) => invoke<IdeaJob>("idea_job", { id }),

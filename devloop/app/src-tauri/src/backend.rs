@@ -87,6 +87,13 @@ pub fn open_github_token_page() -> Result<()> {
     spawn_browser(crate::github::TOKEN_PAGE)
 }
 
+/// Anthropic's page on installing Claude Code, for runs on the creator's own account.
+pub const CLAUDE_CODE_SETUP_PAGE: &str = "https://code.claude.com/docs/en/setup";
+
+pub fn open_claude_setup_page() -> Result<()> {
+    spawn_browser(CLAUDE_CODE_SETUP_PAGE)
+}
+
 /// Starts the default browser on a URL the caller already checked.
 fn spawn_browser(url: &str) -> Result<()> {
     #[cfg(target_os = "windows")]
@@ -1795,6 +1802,86 @@ impl<S: SecretStore> Backend<S> {
             pilotblox_roblox::http::Method::Post,
             "/sessions",
             Some(serde_json::json!({ "task": task, "projectId": project_id, "kind": kind })),
+        )
+    }
+
+    // ---- runs on the creator's own Claude account (decision 13, reopened 2026-11-22)
+
+    fn own_claude_file(&self) -> PathBuf {
+        self.registry_file.with_file_name("ai-account")
+    }
+
+    /// Whether the agent runs on the creator's own Claude account on this computer.
+    pub fn own_claude_on(&self) -> bool {
+        std::fs::read_to_string(self.own_claude_file()).is_ok_and(|t| t.trim() == "own")
+    }
+
+    pub fn set_own_claude(&self, on: bool) -> Result<bool> {
+        let file = self.own_claude_file();
+        if on {
+            std::fs::write(&file, "own\n").map_err(|e| CommandError::new("io", e))?;
+        } else if file.exists() {
+            std::fs::remove_file(&file).map_err(|e| CommandError::new("io", e))?;
+        }
+        Ok(on)
+    }
+
+    /// Where a run's instruction and MCP files live while it goes on.
+    pub fn own_run_dir(&self, id: &str) -> PathBuf {
+        self.registry_file.with_file_name("own-runs").join(
+            id.chars()
+                .filter(|c| c.is_ascii_hexdigit() || *c == '-')
+                .collect::<String>(),
+        )
+    }
+
+    /// The open project the agent works in.
+    pub fn agent_project_path(&self) -> Option<PathBuf> {
+        self.agent_project.lock().ok().and_then(|p| p.clone())
+    }
+
+    /// Asks the server for a run on the creator's own account: its id, instructions and tools.
+    pub fn start_own_session(
+        &self,
+        transport: &dyn Transport,
+        task: &str,
+        kind: Option<&str>,
+    ) -> Result<serde_json::Value> {
+        let Some(project) = self.agent_project_path() else {
+            return Err(CommandError::new("no_project", "open a project first"));
+        };
+        let project_id = Self::project_id(&project);
+        self.account.authed(
+            transport,
+            &self.vault,
+            pilotblox_roblox::http::Method::Post,
+            "/sessions/own",
+            Some(serde_json::json!({ "task": task, "projectId": project_id, "kind": kind })),
+        )
+    }
+
+    /// Reports on a run on the creator's own account (`report`, `tool` or `finish`).
+    pub fn own_session_call(
+        &self,
+        transport: &dyn Transport,
+        path: &str,
+        body: serde_json::Value,
+    ) -> Result<serde_json::Value> {
+        let allowed = path
+            .strip_prefix("/sessions/")
+            .and_then(|rest| rest.split_once("/own/"))
+            .is_some_and(|(id, action)| {
+                Self::session_path(id).is_ok() && matches!(action, "report" | "tool" | "finish")
+            });
+        if !allowed {
+            return Err(CommandError::new("not_found", "no such session"));
+        }
+        self.account.authed(
+            transport,
+            &self.vault,
+            pilotblox_roblox::http::Method::Post,
+            path,
+            Some(body),
         )
     }
 

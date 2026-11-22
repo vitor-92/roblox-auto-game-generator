@@ -194,7 +194,9 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
   const askRunAll = async (scope: Scope) => {
     const steps = openSteps(roadmap, scope).length;
     if (steps === 0) return;
-    const wallet = await core.wallet().catch(() => null);
+    // On the creator's own Claude account no credits are spent, so there is nothing to estimate.
+    const own = await core.ownClaudeOn().catch(() => false);
+    const wallet = own ? null : await core.wallet().catch(() => null);
     setConfirming({ scope, steps, estimate: wallet?.enforced ? wallet.estimateUsd : null });
   };
 

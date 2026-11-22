@@ -13,7 +13,7 @@ export function isJourneyStep(stage: string): stage is JourneyStep {
   return (JOURNEY as readonly string[]).includes(stage);
 }
 
-export const SETTINGS_TABS = ["account", "key", "appearance"] as const;
+export const SETTINGS_TABS = ["account", "claude", "key", "appearance"] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
 export type Route =

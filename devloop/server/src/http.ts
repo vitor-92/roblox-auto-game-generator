@@ -539,6 +539,20 @@ export function app({ releaseToken, version, db, auth, bridges, manager, autonom
         const body = await readJson(req);
         return send(res, 201, { id: await manager.start(principal, body.task, body.projectId, body.kind) });
       }
+      // A run on the creator's own Claude account: the app runs Claude Code and reports here.
+      if (route === "POST /sessions/own") {
+        const body = await readJson(req);
+        return send(res, 201, await manager.startOwn(principal, body.task, body.projectId, body.kind));
+      }
+      const own = /^\/sessions\/([0-9a-f-]{36})\/own\/(report|tool|finish)$/.exec(url.pathname);
+      if (own && req.method === "POST") {
+        // A report lists every tool call of the run so far (up to 500) and the final text.
+        const body = await readJson(req, 256 * 1024);
+        if (own[2] === "report") return send(res, 200, await manager.reportOwn(principal, own[1], body));
+        if (own[2] === "tool") return send(res, 200, await manager.ownTool(principal, own[1], body.name, body.input));
+        await manager.finishOwn(principal, own[1], body);
+        return send(res, 200, { ok: true });
+      }
       if (route === "GET /sessions") return send(res, 200, { sessions: await manager.list(principal) });
       const one = /^\/sessions\/([0-9a-f-]{36})(\/stop)?$/.exec(url.pathname);
       if (one && req.method === "GET" && !one[2]) return send(res, 200, await manager.progress(principal, one[1]));

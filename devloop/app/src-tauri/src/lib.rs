@@ -5,6 +5,8 @@ mod experience;
 mod github;
 mod launch;
 mod license;
+mod own_claude;
+mod own_mcp;
 mod studio;
 mod supervisor;
 mod tools;
@@ -422,8 +424,93 @@ fn decide_approval(app: App<'_>, id: u64, approve: bool) -> bool {
 }
 
 #[tauri::command(async)]
-fn start_session(app: App<'_>, task: String, kind: Option<String>) -> Answer<serde_json::Value> {
+fn start_session(
+    handle: AppHandle,
+    app: App<'_>,
+    task: String,
+    kind: Option<String>,
+) -> Answer<serde_json::Value> {
+    if app.own_claude_on() {
+        return start_own_session(handle, &app, &task, kind.as_deref());
+    }
     app.start_session(&UreqTransport::new(), &task, kind.as_deref())
+}
+
+/// The app's side of a run on the creator's own Claude account.
+struct OwnHost {
+    handle: AppHandle,
+}
+
+impl own_claude::Host for OwnHost {
+    fn post(&self, path: &str, body: serde_json::Value) -> Result<serde_json::Value, String> {
+        self.handle
+            .state::<Backend<SystemStore>>()
+            .own_session_call(&UreqTransport::new(), path, body)
+            .map_err(|e| format!("{}: {}", e.code, e.message))
+    }
+
+    fn tool(&self, raw: &str) -> String {
+        self.handle
+            .state::<Backend<SystemStore>>()
+            .answer_tool_call(raw)
+    }
+}
+
+/// Starts a run on the creator's own Claude account: Claude Code must be
+/// installed and signed in; the server hands out the run, then Claude Code
+/// works in the background while the agent card follows it on the server.
+fn start_own_session(
+    handle: AppHandle,
+    app: &Backend<SystemStore>,
+    task: &str,
+    kind: Option<&str>,
+) -> Answer<serde_json::Value> {
+    let Some(program) = own_claude::find_claude() else {
+        return Err(CommandError::new(
+            "claude_not_found",
+            "install Claude Code and sign in to it, or turn off \"Use my Claude account\"",
+        ));
+    };
+    if !own_claude::status().signed_in {
+        return Err(CommandError::new(
+            "claude_signed_out",
+            "sign in to Claude Code (run `claude` once and log in), then try again",
+        ));
+    }
+    let Some(project) = app.agent_project_path() else {
+        return Err(CommandError::new("no_project", "open a project first"));
+    };
+    let reply = app.start_own_session(&UreqTransport::new(), task, kind)?;
+    let started = own_claude::Started::from_reply(&reply)
+        .ok_or_else(|| CommandError::new("server", "unexpected answer from the server"))?;
+    let id = started.id.clone();
+    let work_dir = app.own_run_dir(&id);
+    let task = task.to_owned();
+    std::thread::spawn(move || {
+        let host: Arc<dyn own_claude::Host> = Arc::new(OwnHost { handle });
+        own_claude::run(host, &program, &project, &work_dir, &started, &task);
+    });
+    Ok(serde_json::json!({ "id": id }))
+}
+
+#[tauri::command(async)]
+fn claude_status() -> own_claude::ClaudeStatus {
+    own_claude::status()
+}
+
+#[tauri::command(async)]
+fn open_claude_setup_page() -> Answer<()> {
+    backend::open_claude_setup_page()
+}
+
+#[tauri::command]
+fn own_claude_on(app: App<'_>) -> bool {
+    app.own_claude_on()
+}
+
+#[tauri::command]
+fn set_own_claude(app: App<'_>, on: bool) -> Answer<bool> {
+    app.set_own_claude(on)
 }
 
 #[tauri::command(async)]
@@ -741,6 +828,8 @@ fn session_progress(app: App<'_>, id: String) -> Answer<serde_json::Value> {
 
 #[tauri::command(async)]
 fn stop_session(app: App<'_>, id: String) -> Answer<serde_json::Value> {
+    // A run on the creator's own account stops here at once; the server is told too.
+    own_claude::request_stop(&id);
     app.stop_session(&UreqTransport::new(), &id)
 }
 
@@ -870,6 +959,10 @@ pub fn run() {
             account_status,
             bridge_status,
             start_session,
+            claude_status,
+            open_claude_setup_page,
+            own_claude_on,
+            set_own_claude,
             list_sessions,
             session_progress,
             stop_session,

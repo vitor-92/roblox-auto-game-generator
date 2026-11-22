@@ -30,6 +30,8 @@ describe("roadmap queue", () => {
     expect(afterRun(q, roadmap, { status: "failed" })).toEqual({ stop: "failed" });
     expect(afterRun(q, roadmap, { status: "stopped" })).toEqual({ stop: "failed" });
     expect(afterRun(q, roadmap, { status: "done", stopCode: "no_credits" })).toEqual({ stop: "limit" });
+    // The creator's own Claude plan ran out: the queue waits for them, like with credits.
+    expect(afterRun(q, roadmap, { status: "stopped", stopCode: "claude_limit" })).toEqual({ stop: "limit" });
     // The per-run budget is normal: the queue goes on.
     expect(afterRun(q, roadmap, { status: "done", stopCode: "session_limit" })).toMatchObject({ next: { id: "b" } });
     // One run without a tick is allowed, the second in a row stops.
