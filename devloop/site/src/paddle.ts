@@ -19,7 +19,7 @@ type PaddleEvent = { name?: string };
 type PaddleJs = {
   Environment: { set: (env: "sandbox" | "production") => void };
   Initialize: (options: { token: string; eventCallback?: (event: PaddleEvent) => void }) => void;
-  Checkout: { open: (options: { transactionId: string }) => void };
+  Checkout: { open: (options: { transactionId: string }) => void; close: () => void };
 };
 
 function load(): Promise<PaddleJs> {
@@ -40,6 +40,37 @@ function load(): Promise<PaddleJs> {
 }
 
 let started: Promise<PaddleJs> | null = null;
+
+export const PAID_KEY = "pilotblox.paidAt";
+
+/** Whether a payment finished here in the last minute (the account page then refreshes a few times). */
+export function justPaid(now = Date.now()): boolean {
+  try {
+    const at = Number(sessionStorage.getItem(PAID_KEY));
+    return Number.isFinite(at) && at > 0 && now - at < 60_000;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Leaves the checkout: takes ?_ptxn out of the address (it would open the
+ * checkout again) and goes to `hash`. Paddle's window, if still open, closes.
+ */
+export function leaveCheckout(hash: string, paid = false): void {
+  // The account page watches for the new plan or credit for a little while.
+  if (paid) {
+    try {
+      sessionStorage.setItem(PAID_KEY, String(Date.now()));
+    } catch {
+      // storage unavailable: the account shows the plan on the next visit
+    }
+  }
+  void started?.then((paddle) => paddle.Checkout.close()).catch(() => undefined);
+  window.history.replaceState(null, "", `${window.location.pathname}${hash}`);
+  // replaceState does not announce the change: tell the pages, as a click would.
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+}
 
 /** Loads Paddle.js once; with ?_ptxn in the address it opens the checkout by itself. */
 export function startCheckout(onEvent: (name: string) => void): Promise<PaddleJs> {

@@ -14,7 +14,7 @@ import { Legal } from "./pages/Legal";
 import { Pricing } from "./pages/Pricing";
 import { SignIn } from "./pages/SignIn";
 import { Checkout } from "./pages/Checkout";
-import { transactionFrom } from "./paddle";
+import { leaveCheckout, transactionFrom } from "./paddle";
 
 export type Page = "home" | "pricing" | "download" | "signin" | "account" | "terms" | "privacy" | "admin" | "start";
 
@@ -44,8 +44,20 @@ export function App() {
   const { t, language, setLanguage } = useLanguage();
   const [open, setOpen] = useState(false);
   // Paddle sends the buyer here with ?_ptxn=txn_... (our default payment link).
-  const [transaction] = useState(() => transactionFrom(window.location.search));
+  const [transaction, setTransaction] = useState(() => transactionFrom(window.location.search));
   useEffect(() => setOpen(false), [page]);
+  // Any navigation leaves the checkout (and ?_ptxn leaves the address).
+  useEffect(() => {
+    const update = () => setTransaction(transactionFrom(window.location.search));
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
+  // A link to the page already in the address fires no hashchange: leave the checkout by hand.
+  const navigate = (href: string) => (event: { preventDefault: () => void }) => {
+    if (!transaction) return;
+    event.preventDefault();
+    leaveCheckout(href);
+  };
   const links: { page: Page; label: string; href: string }[] = [
     { page: "home", label: t("nav.product"), href: "#/" },
     { page: "pricing", label: t("nav.pricing"), href: "#/pricing" },
@@ -58,7 +70,7 @@ export function App() {
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-30 border-b border-white/10 bg-indigo-950/95 text-white backdrop-blur">
         <nav className="mx-auto flex h-16 max-w-6xl items-center gap-1 px-4 sm:px-6">
-          <a href="#/" className="focus-ring mr-auto flex items-center gap-2.5 rounded-lg font-semibold focus-visible:ring-offset-indigo-950">
+          <a href="#/" onClick={navigate("#/")} className="focus-ring mr-auto flex items-center gap-2.5 rounded-lg font-semibold focus-visible:ring-offset-indigo-950">
             <img src={logoOnDark} alt="" className="h-9 w-9" />
             PilotBlox
           </a>
@@ -66,6 +78,7 @@ export function App() {
             <a
               key={link.page}
               href={link.href}
+              onClick={navigate(link.href)}
               aria-current={page === link.page ? "page" : undefined}
               className={clsx(
                 "focus-ring hidden rounded-lg px-3 py-2 text-sm transition-colors focus-visible:ring-offset-indigo-950 md:block",
@@ -75,7 +88,7 @@ export function App() {
               {link.label}
             </a>
           ))}
-          <a href={account.href} className="focus-ring ml-2 hidden h-9 items-center rounded-lg bg-brand-yellow px-4 text-sm font-semibold text-zinc-950 transition-colors hover:bg-yellow-300 focus-visible:ring-offset-indigo-950 sm:inline-flex">
+          <a href={account.href} onClick={navigate(account.href)} className="focus-ring ml-2 hidden h-9 items-center rounded-lg bg-brand-yellow px-4 text-sm font-semibold text-zinc-950 transition-colors hover:bg-yellow-300 focus-visible:ring-offset-indigo-950 sm:inline-flex">
             {account.label}
           </a>
           <button
@@ -91,7 +104,7 @@ export function App() {
         {open && (
           <div className="border-t border-white/10 px-4 pb-4 pt-2 md:hidden">
             {[...links, { page: "account" as Page, ...account }].map((link) => (
-              <a key={link.href} href={link.href} className={clsx("block rounded-lg px-3 py-2.5 text-sm", page === link.page ? "bg-white/10 font-medium" : "text-indigo-100/80 hover:bg-white/5")}>
+              <a key={link.href} href={link.href} onClick={navigate(link.href)} className={clsx("block rounded-lg px-3 py-2.5 text-sm", page === link.page ? "bg-white/10 font-medium" : "text-indigo-100/80 hover:bg-white/5")}>
                 {link.label}
               </a>
             ))}

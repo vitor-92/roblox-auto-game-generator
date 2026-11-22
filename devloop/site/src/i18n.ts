@@ -240,6 +240,8 @@ const en = {
   "checkout.closed.hint": "Nothing was charged. Open it again to pay, or go back to the app.",
   "checkout.failed": "The checkout did not open",
   "checkout.failed.hint": "Check your connection or blockers for paddle.com and try again.",
+  "checkout.redirect": "Thank you! Your plan or credit shows up in a few seconds. Taking you to your account in {seconds} s…",
+  "checkout.toAccount": "Go to my account",
   "checkout.reopen": "Open the checkout again",
 };
 
@@ -483,6 +485,8 @@ const es: Dictionary = {
   "checkout.closed.hint": "No se cobró nada. Ábrelo de nuevo para pagar, o vuelve a la app.",
   "checkout.failed": "El pago no se abrió",
   "checkout.failed.hint": "Revisa tu conexión o los bloqueadores para paddle.com e inténtalo de nuevo.",
+  "checkout.redirect": "¡Gracias! Tu plan o crédito aparece en unos segundos. Te llevamos a tu cuenta en {seconds} s…",
+  "checkout.toAccount": "Ir a mi cuenta",
   "checkout.reopen": "Abrir el pago de nuevo",
 };
 
@@ -723,6 +727,8 @@ const pt: Dictionary = {
   "checkout.closed.hint": "Nada foi cobrado. Abra de novo para pagar, ou volte ao app.",
   "checkout.failed": "O pagamento não abriu",
   "checkout.failed.hint": "Confira a conexão ou bloqueadores para paddle.com e tente de novo.",
+  "checkout.redirect": "Obrigado! Seu plano ou crédito aparece em alguns segundos. Levando você para sua conta em {seconds} s…",
+  "checkout.toAccount": "Ir para minha conta",
   "checkout.reopen": "Abrir o pagamento de novo",
 };
 
@@ -963,6 +969,8 @@ const zh: Dictionary = {
   "checkout.closed.hint": "没有扣款。可以重新打开付款，或回到应用。",
   "checkout.failed": "结账没有打开",
   "checkout.failed.hint": "请检查网络连接或对 paddle.com 的拦截，然后重试。",
+  "checkout.redirect": "谢谢！你的套餐或积分几秒后到账。{seconds} 秒后带你前往账户…",
+  "checkout.toAccount": "前往我的账户",
   "checkout.reopen": "重新打开结账",
 };
 

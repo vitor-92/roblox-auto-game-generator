@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, signedIn } from "../api";
 import type { MessageKey } from "../i18n";
 import { useErrorText, useLanguage } from "../language";
+import { justPaid } from "../paddle";
 import { PLANS } from "./Pricing";
 import { Badge, Callout, Card, CardBody, CardHeader, Page, PageHeader, Skeleton, Stat } from "../ui";
 
@@ -36,6 +37,18 @@ export function Account() {
   useEffect(() => {
     if (!signedIn()) window.location.hash = "#/signin";
     else void load();
+  }, [load]);
+
+  // Right after paying, Paddle's notice can take a few seconds: look again every 3 s for 30 s.
+  useEffect(() => {
+    if (!justPaid()) return;
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries += 1;
+      void load();
+      if (tries >= 10) clearInterval(timer);
+    }, 3000);
+    return () => clearInterval(timer);
   }, [load]);
 
   const act = async (action: () => Promise<void>) => {
