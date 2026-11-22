@@ -5,7 +5,7 @@ exclude = ["vendor"]
 members = ["core/pilotblox-core", "core/pilotblox-toolchain", "core/pilotblox-bridge", "core/pilotblox-projects", "core/pilotblox-roblox", "app/src-tauri"]
 
 [workspace.package]
-version = "0.1.16"
+version = "0.1.17"
 edition = "2024"
 license = "LicenseRef-Proprietary"
 publish = false
