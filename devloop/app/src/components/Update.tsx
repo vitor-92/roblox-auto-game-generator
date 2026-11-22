@@ -37,7 +37,14 @@ export function opensByItself(update: UpdateInfo, wasDismissed: boolean): boolea
  * put off until the next start; a mandatory one cannot), and the sidebar's
  * button opens it any time.
  */
-export function useUpdate(): { update: UpdateInfo | null; open: boolean; show: () => void; hide: () => void } {
+export function useUpdate(): {
+  update: UpdateInfo | null;
+  open: boolean;
+  show: () => void;
+  hide: () => void;
+  /** Looks now (the creator asked): opens the dialog when there is one. */
+  checkNow: () => Promise<"found" | "latest" | "failed">;
+} {
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -59,11 +66,22 @@ export function useUpdate(): { update: UpdateInfo | null; open: boolean; show: (
     };
   }, []);
   const show = useCallback(() => setOpen(true), []);
+  const checkNow = useCallback(async () => {
+    try {
+      const found = await core.checkUpdate();
+      setUpdate(found);
+      if (!found) return "latest";
+      setOpen(true);
+      return "found";
+    } catch {
+      return "failed";
+    }
+  }, []);
   const hide = useCallback(() => {
     setOpen(false);
     if (update) dismiss(update.version);
   }, [update]);
-  return { update, open: open && update !== null, show, hide };
+  return { update, open: open && update !== null, show, hide, checkNow };
 }
 
 /** The sidebar's button next to the logo, while a newer version waits. */

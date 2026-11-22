@@ -8,7 +8,7 @@ export const LANGUAGE_NAMES: Record<Language, string> = { en: "English", es: "Es
 
 const en = {
   "app.tagline": "Build, publish and grow your Roblox games.",
-  "app.coreVersion": "Core {version}",
+  "app.coreVersion": "PilotBlox {version}",
   "app.coreUnavailable": "Core not reachable (running outside the app?)",
   "app.language": "Language",
   "nav.projects": "Projects",
@@ -467,6 +467,10 @@ const en = {
   "update.starting": "Starting the download…",
   "update.downloading": "Downloading… {percent}% ({mb} MB)",
   "update.installingNow": "Installing… PilotBlox opens again by itself.",
+  "update.check": "Check for updates",
+  "update.checking": "Checking…",
+  "update.latest": "You have the newest version",
+  "update.checkFailed": "Could not check now",
   "update.available": "PilotBlox {version} is available",
   "update.install": "Install and restart",
   "update.installing": "Installing…",
@@ -1080,7 +1084,7 @@ type Dictionary = Record<MessageKey, string>;
 
 const es: Dictionary = {
   "app.tagline": "Crea, publica y haz crecer tus juegos de Roblox.",
-  "app.coreVersion": "Núcleo {version}",
+  "app.coreVersion": "PilotBlox {version}",
   "app.coreUnavailable": "Núcleo no disponible (¿fuera de la app?)",
   "app.language": "Idioma",
   "nav.projects": "Proyectos",
@@ -1539,6 +1543,10 @@ const es: Dictionary = {
   "update.starting": "Iniciando la descarga…",
   "update.downloading": "Descargando… {percent}% ({mb} MB)",
   "update.installingNow": "Instalando… PilotBlox se abre de nuevo solo.",
+  "update.check": "Buscar actualizaciones",
+  "update.checking": "Buscando…",
+  "update.latest": "Tienes la versión más nueva",
+  "update.checkFailed": "No se pudo buscar ahora",
   "update.available": "PilotBlox {version} está disponible",
   "update.install": "Instalar y reiniciar",
   "update.installing": "Instalando…",
@@ -2149,7 +2157,7 @@ const es: Dictionary = {
 
 const pt: Dictionary = {
   "app.tagline": "Crie, publique e faça crescer seus jogos de Roblox.",
-  "app.coreVersion": "Núcleo {version}",
+  "app.coreVersion": "PilotBlox {version}",
   "app.coreUnavailable": "Núcleo indisponível (fora do app?)",
   "app.language": "Idioma",
   "nav.projects": "Projetos",
@@ -2608,6 +2616,10 @@ const pt: Dictionary = {
   "update.starting": "Começando o download…",
   "update.downloading": "Baixando… {percent}% ({mb} MB)",
   "update.installingNow": "Instalando… o PilotBlox abre de novo sozinho.",
+  "update.check": "Procurar atualização",
+  "update.checking": "Procurando…",
+  "update.latest": "Você está na versão mais nova",
+  "update.checkFailed": "Não deu para procurar agora",
   "update.available": "O PilotBlox {version} está disponível",
   "update.install": "Instalar e reiniciar",
   "update.installing": "Instalando…",
@@ -3218,7 +3230,7 @@ const pt: Dictionary = {
 
 const zh: Dictionary = {
   "app.tagline": "构建、发布并发展你的 Roblox 游戏。",
-  "app.coreVersion": "核心 {version}",
+  "app.coreVersion": "PilotBlox {version}",
   "app.coreUnavailable": "无法连接核心（是否在应用外运行？）",
   "app.language": "语言",
   "nav.projects": "项目",
@@ -3677,6 +3689,10 @@ const zh: Dictionary = {
   "update.starting": "正在开始下载…",
   "update.downloading": "正在下载… {percent}%（{mb} MB）",
   "update.installingNow": "正在安装… PilotBlox 会自动重新打开。",
+  "update.check": "检查更新",
+  "update.checking": "正在检查…",
+  "update.latest": "已是最新版本",
+  "update.checkFailed": "暂时无法检查",
   "update.available": "PilotBlox {version} 已可更新",
   "update.install": "安装并重启",
   "update.installing": "正在安装…",

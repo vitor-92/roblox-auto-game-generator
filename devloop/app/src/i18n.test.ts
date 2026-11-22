@@ -13,8 +13,8 @@ describe("i18n", () => {
   });
 
   it("fills placeholders and leaves unknown ones visible", () => {
-    expect(translate("en", "app.coreVersion", { version: "0.1.0" })).toBe("Core 0.1.0");
-    expect(translate("en", "app.coreVersion")).toBe("Core {version}");
+    expect(translate("en", "app.coreVersion", { version: "0.1.0" })).toBe("PilotBlox 0.1.0");
+    expect(translate("en", "app.coreVersion")).toBe("PilotBlox {version}");
     // A status this app has no text for shows as it came.
     expect(translate("pt", "ads.delivery.BRAND_NEW" as never)).toBe("BRAND_NEW");
   });

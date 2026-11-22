@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import clsx from "clsx";
-import { Bell, Check, Code2, Crown, Gamepad2, Hammer, Home, Lightbulb, Menu, Moon, Plus, Settings, Sparkles, Sun, X, type LucideIcon } from "lucide-react";
+import { Bell, Check, Code2, Crown, Gamepad2, Hammer, Home, Lightbulb, Menu, Moon, Plus, RefreshCw, Settings, Sparkles, Sun, X, type LucideIcon } from "lucide-react";
 import logo from "../assets/logo.png";
 import logoOnDark from "../assets/logo-on-dark.png";
 import { useEffect, useState, type ReactNode } from "react";
@@ -181,6 +181,32 @@ function IdeaList({ open, onClick, projects }: { open?: string; onClick: () => v
   );
 }
 
+/** The app's version, and a way to look for an update now (it also looks at start and every hour). */
+function VersionLine({ version, checkNow }: { version: string | null; checkNow: () => Promise<"found" | "latest" | "failed"> }) {
+  const { t } = useLanguage();
+  const [state, setState] = useState<"idle" | "checking" | "latest" | "failed">("idle");
+  const look = async () => {
+    setState("checking");
+    const result = await checkNow();
+    setState(result === "found" ? "idle" : result);
+    if (result !== "found") window.setTimeout(() => setState("idle"), 5000);
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 px-2.5 text-[11px] text-indigo-200/50">
+      <span>{version ? t("app.coreVersion", { version }) : t("app.coreUnavailable")}</span>
+      <button
+        type="button"
+        disabled={state === "checking"}
+        onClick={() => void look()}
+        className="focus-ring inline-flex items-center gap-1 rounded text-indigo-200/70 hover:text-white disabled:opacity-60 focus-visible:ring-offset-indigo-950"
+      >
+        <RefreshCw className={clsx("h-3 w-3", state === "checking" && "animate-spin")} />
+        {state === "checking" ? t("update.checking") : state === "latest" ? t("update.latest") : state === "failed" ? t("update.checkFailed") : t("update.check")}
+      </button>
+    </div>
+  );
+}
+
 export function Shell({ route, projects, children }: { route: Route; projects: ProjectRow[] | null; children: ReactNode }) {
   const { t, language } = useLanguage();
   const [theme, setTheme] = useTheme();
@@ -288,7 +314,7 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
             {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
         </div>
-        <p className="px-2.5 text-[11px] text-indigo-200/40">{coreVersion ? t("app.coreVersion", { version: coreVersion }) : t("app.coreUnavailable")}</p>
+        <VersionLine version={coreVersion} checkNow={updates.checkNow} />
       </div>
     </div>
   );
