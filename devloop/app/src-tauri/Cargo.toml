@@ -29,6 +29,8 @@ base64 = "0.22"
 ring = "0.17"
 tauri-plugin-dialog = "2"
 tauri-plugin-updater = "2"
+# One copy of the app per computer: a second one would fight the first over the bridge and the session.
+tauri-plugin-single-instance = "2"
 
 [dev-dependencies]
 tempfile = "3"

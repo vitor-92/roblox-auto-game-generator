@@ -12,6 +12,8 @@ import { attribution } from "./sources.js";
 
 export const ACCESS_TTL_SECONDS = 15 * 60;
 export const CODE_TTL_SECONDS = 10 * 60;
+/** How long the previous refresh token still works after a rotation (a lost answer must not sign the creator out). */
+export const REFRESH_GRACE_SECONDS = 5 * 60;
 export const MAX_CODE_ATTEMPTS = 5;
 export const MAX_CODES_PER_HOUR = 5;
 export const MAX_DEVICES = 3;
@@ -139,6 +141,23 @@ export class Auth {
           [account.id, now, MAX_WEB_SESSIONS - 1],
         );
       } else {
+        // Signing in again on the same computer keeps its device (same id, history and runs), with a new session.
+        if (machine) {
+          const [same] = await tx.query<{ id: string }>(
+            "SELECT id FROM devices WHERE account_id = $1 AND kind = 'app' AND machine_hash = $2 AND revoked_at IS NULL ORDER BY last_seen_at DESC LIMIT 1",
+            [account.id, machine],
+          );
+          if (same) {
+            const refreshToken = base64url(randomBytes(32));
+            await tx.query("UPDATE devices SET name = $2, refresh_hash = $3, prev_refresh_hash = NULL, refreshed_at = NULL, last_seen_at = $4 WHERE id = $1", [
+              same.id,
+              deviceName,
+              sha256(refreshToken),
+              now,
+            ]);
+            return this.tokens({ accountId: account.id, deviceId: same.id }, refreshToken);
+          }
+        }
         const active = await tx.query<{ n: number }>(
           "SELECT count(*)::int AS n FROM devices WHERE account_id = $1 AND kind = 'app' AND revoked_at IS NULL",
           [account.id],
@@ -164,14 +183,24 @@ export class Auth {
     const refreshToken = typeof rawRefreshToken === "string" ? rawRefreshToken : "";
     if (!/^[0-9a-f-]{36}$/.test(deviceId) || !refreshToken) throw new AuthError("invalid_token", "sign in again");
     return this.db.transaction(async (tx) => {
-      const rows = await tx.query<{ account_id: string; refresh_hash: string }>(
-        "SELECT account_id, refresh_hash FROM devices WHERE id = $1 AND revoked_at IS NULL FOR UPDATE",
+      const rows = await tx.query<{ account_id: string; refresh_hash: string; prev_refresh_hash: string | null; refreshed_at: Date | null }>(
+        "SELECT account_id, refresh_hash, prev_refresh_hash, refreshed_at FROM devices WHERE id = $1 AND revoked_at IS NULL FOR UPDATE",
         [deviceId],
       );
       const device = rows[0];
-      if (!device || !safeEqual(device.refresh_hash, sha256(refreshToken))) throw new AuthError("invalid_token", "sign in again");
+      const presented = sha256(refreshToken);
+      const current = device ? safeEqual(device.refresh_hash, presented) : false;
+      // The token rotated just before, but its answer never reached the app: still good for a few minutes.
+      const previous =
+        !current &&
+        !!device?.prev_refresh_hash &&
+        !!device.refreshed_at &&
+        this.now().getTime() - new Date(device.refreshed_at).getTime() < REFRESH_GRACE_SECONDS * 1000 &&
+        safeEqual(device.prev_refresh_hash, presented);
+      if (!device || (!current && !previous)) throw new AuthError("invalid_token", "sign in again");
       const next = base64url(randomBytes(32));
-      await tx.query("UPDATE devices SET refresh_hash = $2, last_seen_at = $3 WHERE id = $1", [deviceId, sha256(next), this.now()]);
+      // The token that was current becomes the previous one (a used previous token never works twice).
+      await tx.query("UPDATE devices SET refresh_hash = $2, prev_refresh_hash = $3, refreshed_at = $4, last_seen_at = $4 WHERE id = $1", [deviceId, sha256(next), device.refresh_hash, this.now()]);
       return this.tokens({ accountId: device.account_id, deviceId }, next);
     });
   }

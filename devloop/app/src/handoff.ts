@@ -29,19 +29,41 @@ function write(key: string, value: unknown): void {
 }
 
 /** Keeps the idea (its title and the request for the agent) until the game is created. */
-export function offerIdea(title: string, task: string, idea: Concept["idea"]): void {
-  write(IDEA_KEY, { title, task, idea });
+export function offerIdea(title: string, task: string, idea: Concept["idea"], ideaId?: string): void {
+  write(IDEA_KEY, { title, task, idea, ideaId });
+}
+
+// Which ideas became games on this computer: idea id -> the game's folder.
+// Local storage (unlike the hand-off above), so it outlives the app.
+const BUILT_KEY = "pilotblox.ideaGames";
+
+export function gamesFromIdeas(): Record<string, string> {
+  try {
+    const all = JSON.parse(localStorage.getItem(BUILT_KEY) ?? "{}") as unknown;
+    return all && typeof all === "object" ? (all as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+function rememberGame(ideaId: string, path: string): void {
+  try {
+    localStorage.setItem(BUILT_KEY, JSON.stringify({ ...gamesFromIdeas(), [ideaId]: path }));
+  } catch {
+    // storage unavailable: the idea just does not show its game
+  }
 }
 
 /** The idea waiting to become a game. */
 export function pendingIdea(): IdeaBrief | null {
-  const idea = read<{ title: string; task: string; idea: Concept["idea"] }>(IDEA_KEY);
+  const idea = read<{ title: string; task: string; idea: Concept["idea"]; ideaId?: string }>(IDEA_KEY);
   if (!idea) return null;
   return {
     title: idea.title,
     // The new game keeps the idea as its concept (step 1) and opens Build with the request written.
     handTo: (path) => {
       saveConcept(path, { idea: idea.idea ?? null, note: "" });
+      if (idea.ideaId) rememberGame(idea.ideaId, path);
       write(TASK_KEY, { path, task: idea.task, kind: "first_build" });
     },
   };

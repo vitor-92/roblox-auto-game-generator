@@ -274,6 +274,7 @@ export const core = {
   reviewIdea: (id: string, focus: string, language: string, change = "") => invoke<{ jobId: string }>("review_idea", { id, focus, language, change }),
   ideaJob: (id: string) => invoke<IdeaJob>("idea_job", { id }),
   subscribe: (plan: string) => invoke<string>("subscribe", { plan }),
+  upgradePlan: (plan: string) => invoke<{ ok: boolean }>("upgrade_plan", { plan }),
   listIdeas: () => invoke<{ ideas: ScoredIdea[] }>("list_ideas"),
   usage: () => invoke<UsageSummary>("usage"),
   wallet: () => invoke<WalletSummary>("wallet"),

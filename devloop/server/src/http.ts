@@ -18,7 +18,18 @@ import { AdminError, type Admin } from "./admin.js";
 import { TopUpError, type TopUps } from "./topups.js";
 import { BillingError, verifySignature, type Billing, type Checkout, type Plan } from "./billing.js";
 
-export type BillingDeps = { billing: Billing; webhookSecret?: string; checkout: Checkout | null; prices: Record<string, Exclude<Plan, "free">>; cancel?: ((subscriptionId: string) => Promise<void>) | null };
+export type BillingDeps = {
+  billing: Billing;
+  webhookSecret?: string;
+  checkout: Checkout | null;
+  prices: Record<string, Exclude<Plan, "free">>;
+  cancel?: ((subscriptionId: string) => Promise<void>) | null;
+  /** Moves the subscription to a bigger plan now (prorated). */
+  changePlan?: ((subscriptionId: string, priceId: string) => Promise<void>) | null;
+};
+
+/** Plans from smallest to biggest: an upgrade goes right. */
+const PLAN_ORDER = ["free", "creator", "pro", "studio"];
 import type { Notifier } from "./alerts.js";
 import type { Db } from "./db.js";
 import { databaseUp } from "./db.js";
@@ -309,6 +320,18 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
       if (!sub || sub.status === "canceled") throw new HttpError(404, "not_found", "this account has no subscription to cancel");
       // At the end of the paid period; Paddle's webhook then turns the plan off.
       await billing.cancel(sub.paddle_subscription_id);
+      return send(res, 202, { ok: true });
+    }
+    // A bigger plan on the same subscription (downgrades and cancelling are on the account page).
+    if (route === "POST /billing/upgrade") {
+      if (!billing?.changePlan || !db) throw new BillingError(503, "not_configured", "billing is not configured on this server");
+      const body = await readJson(req);
+      const priceId = Object.entries(billing.prices).find(([, plan]) => plan === body.plan)?.[0];
+      if (!priceId) throw new BillingError(400, "invalid_plan", "choose creator, pro or studio");
+      const [sub] = await db.query<{ paddle_subscription_id: string; status: string; plan: string }>("SELECT paddle_subscription_id, status, plan FROM subscriptions WHERE account_id = $1", [principal.accountId]);
+      if (!sub || (sub.status !== "active" && sub.status !== "trialing")) throw new BillingError(409, "invalid_plan", "this account has no active subscription; subscribe first");
+      if (PLAN_ORDER.indexOf(String(body.plan)) <= PLAN_ORDER.indexOf(sub.plan)) throw new BillingError(409, "invalid_plan", "that plan is not bigger than the current one");
+      await billing.changePlan(sub.paddle_subscription_id, priceId);
       return send(res, 202, { ok: true });
     }
     if (route === "GET /billing" || route === "POST /billing/checkout") {

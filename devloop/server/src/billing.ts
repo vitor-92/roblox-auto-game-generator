@@ -207,6 +207,27 @@ export function paddleCancel(apiKey: string | undefined, allowLive = false, send
   };
 }
 
+/**
+ * Moves a subscription to another plan's price at once; Paddle charges the
+ * prorated difference now and its webhook (subscription.updated) changes the plan.
+ */
+export function paddleChangePlan(apiKey: string | undefined, allowLive = false, send: typeof fetch = fetch): ((subscriptionId: string, priceId: string) => Promise<void>) | null {
+  if (!apiKey) return null;
+  const live = apiKey.startsWith("pdl_live_");
+  if (live && !allowLive) return null;
+  const base = live ? "https://api.paddle.com" : "https://sandbox-api.paddle.com";
+  return async (subscriptionId, priceId) => {
+    if (!/^sub_[a-z0-9]+$/.test(subscriptionId) || !/^pri_[a-z0-9]+$/.test(priceId)) throw new BillingError(400, "bad_event", "not a Paddle subscription or price id");
+    const res = await send(`${base}/subscriptions/${subscriptionId}`, {
+      method: "PATCH",
+      headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
+      body: JSON.stringify({ items: [{ price_id: priceId, quantity: 1 }], proration_billing_mode: "prorated_immediately" }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) throw new BillingError(502, "checkout_failed", `Paddle answered ${res.status}`);
+  };
+}
+
 export type PaddleCredits = {
   /** A checkout for a top-up: a transaction with a custom price for the credits product. */
   checkout(input: { accountId: string; topupId: string; customerId: string | null; cents: number }): Promise<{ url: string; txnId: string }>;

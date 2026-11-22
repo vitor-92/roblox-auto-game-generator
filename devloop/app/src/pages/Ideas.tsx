@@ -1,9 +1,10 @@
 import clsx from "clsx";
-import { AlertTriangle, Ban, BarChart3, Check, CircleAlert, Coins, Gamepad2, LayoutGrid, Lightbulb, Loader2, PencilLine, Play, RefreshCw, Repeat, Sparkles, Terminal, TrendingUp, Wand2, X, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Ban, BarChart3, Check, CircleAlert, Coins, Gamepad2, Hammer, LayoutGrid, Lightbulb, Loader2, PencilLine, Play, RefreshCw, Repeat, Sparkles, Terminal, TrendingUp, Wand2, X, type LucideIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { core, type GameIdea, type IdeaVerdict, type ScoredIdea } from "../core";
 import { LiveIdea } from "../components/LiveIdea";
-import { offerIdea } from "../handoff";
+import { gamesFromIdeas, offerIdea } from "../handoff";
+import { projectHref } from "../routes";
 import { isMessageKey } from "../i18n";
 import { addIdea, ideaHref, latestVersions, useIdeas, VERDICT_DOT, versionsOf } from "../ideasStore";
 import { useErrorText, useLanguage } from "../language";
@@ -147,11 +148,16 @@ function IdeaDetail({ idea, versions, onStarted, running }: { idea: ScoredIdea; 
   const before = versions[versions.findIndex((v) => v.id === idea.id) - 1] ?? null;
   // Step 1 hands over to step 2: the new game opens on Build with this request written.
   const build = () => {
-    offerIdea(idea.idea.title, t("ideas.buildTask", { title: idea.idea.title, pitch: idea.idea.pitch, coreAction: idea.idea.coreAction, firstMinute: idea.idea.firstMinute, loop: idea.idea.loop }), {
-      title: idea.idea.title,
-      pitch: idea.idea.pitch,
-      sections: Object.fromEntries(SECTIONS.map((section) => [section, idea.idea[section]])),
-    });
+    offerIdea(
+      idea.idea.title,
+      t("ideas.buildTask", { title: idea.idea.title, pitch: idea.idea.pitch, coreAction: idea.idea.coreAction, firstMinute: idea.idea.firstMinute, loop: idea.idea.loop }),
+      {
+        title: idea.idea.title,
+        pitch: idea.idea.pitch,
+        sections: Object.fromEntries(SECTIONS.map((section) => [section, idea.idea[section]])),
+      },
+      idea.id,
+    );
     window.location.hash = "#/new";
   };
   const label = (id: string, fallback: string) => {
@@ -159,6 +165,9 @@ function IdeaDetail({ idea, versions, onStarted, running }: { idea: ScoredIdea; 
     return isMessageKey(key) ? t(key) : fallback;
   };
   const VerdictIcon = VERDICT_ICON[idea.verdict];
+  // A game was already created from this idea (any of its versions) on this computer.
+  const built = gamesFromIdeas();
+  const game = versions.map((v) => built[v.id]).find(Boolean) ?? built[idea.id];
   const passed = idea.criteria.filter((c) => c.score >= PASSED_AT).length;
   const shown = TABS.find((x) => x.id === tab) ?? TABS[0];
 
@@ -178,10 +187,17 @@ function IdeaDetail({ idea, versions, onStarted, running }: { idea: ScoredIdea; 
               <p className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500">{t("ideas.score")}</p>
               <p className="text-3xl font-semibold tabular-nums leading-none text-zinc-900 dark:text-zinc-50">{idea.total}</p>
             </div>
-            <span className={clsx("flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold ring-1", VERDICT_PILL[idea.verdict])}>
-              <VerdictIcon className="h-4 w-4" strokeWidth={2.5} />
-              {t(`ideas.verdict.${idea.verdict}`)}
-            </span>
+            {game ? (
+              <span className="flex items-center gap-1.5 rounded-lg bg-brand-yellow/15 px-3 py-2 text-sm font-semibold text-amber-700 ring-1 ring-brand-yellow/50 dark:text-brand-yellow">
+                <Hammer className="h-4 w-4" strokeWidth={2.5} />
+                {t("ideas.building")}
+              </span>
+            ) : (
+              <span className={clsx("flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold ring-1", VERDICT_PILL[idea.verdict])}>
+                <VerdictIcon className="h-4 w-4" strokeWidth={2.5} />
+                {t(`ideas.verdict.${idea.verdict}`)}
+              </span>
+            )}
           </div>
         </div>
 
@@ -206,10 +222,22 @@ function IdeaDetail({ idea, versions, onStarted, running }: { idea: ScoredIdea; 
 
         <div className="mx-4 flex flex-wrap items-center gap-3 rounded-xl bg-indigo-50 px-4 py-3 sm:mx-5 dark:bg-indigo-500/10">
           <Sparkles className="h-5 w-5 shrink-0 text-indigo-500 dark:text-indigo-300" />
-          <p className="min-w-0 flex-1 text-sm text-indigo-900 dark:text-indigo-100">{t(`ideas.verdictHint.${idea.verdict}`)}</p>
-          <Button variant="primary" icon={Play} onClick={build}>
-            {t("ideas.build")}
-          </Button>
+          <p className="min-w-0 flex-1 text-sm text-indigo-900 dark:text-indigo-100">{game ? t("ideas.buildingHint") : t(`ideas.verdictHint.${idea.verdict}`)}</p>
+          {game ? (
+            <>
+              <Button variant="ghost" icon={Play} onClick={build}>
+                {t("ideas.buildAnother")}
+              </Button>
+              <a href={projectHref(game, "build")} className="focus-ring inline-flex h-9 items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 text-sm font-medium text-white shadow-sm hover:bg-indigo-500">
+                <Hammer className="h-4 w-4" />
+                {t("ideas.openGame")}
+              </a>
+            </>
+          ) : (
+            <Button variant="primary" icon={Play} onClick={build}>
+              {t("ideas.build")}
+            </Button>
+          )}
         </div>
 
         {idea.revisionOf && (
@@ -224,7 +252,7 @@ function IdeaDetail({ idea, versions, onStarted, running }: { idea: ScoredIdea; 
         </div>
       </Card>
 
-      <div className="flex gap-1 overflow-x-auto border-b border-zinc-200 dark:border-zinc-800" role="tablist">
+      <div className="flex flex-wrap gap-1 border-b border-zinc-200 dark:border-zinc-800" role="tablist">
         {TABS.map((x) => {
           const Icon = x.icon;
           const active = x.id === tab;

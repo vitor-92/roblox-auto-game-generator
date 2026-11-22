@@ -2068,6 +2068,21 @@ impl<S: SecretStore> Backend<S> {
         )
     }
 
+    /// Moves the current subscription to a bigger plan (Paddle charges the
+    /// prorated difference); the license follows once Paddle confirms.
+    pub fn upgrade_plan(&self, transport: &dyn Transport, plan: &str) -> Result<serde_json::Value> {
+        if !["creator", "pro", "studio"].contains(&plan) {
+            return Err(CommandError::new("invalid_plan", "no such plan"));
+        }
+        self.account.authed(
+            transport,
+            &self.vault,
+            pilotblox_roblox::http::Method::Post,
+            "/billing/upgrade",
+            Some(serde_json::json!({ "plan": plan })),
+        )
+    }
+
     /// Opens Paddle's checkout for a plan in the browser (Creator, Pro or
     /// Studio); the license follows once the payment is confirmed.
     pub fn subscribe(&self, transport: &dyn Transport, plan: &str) -> Result<String> {

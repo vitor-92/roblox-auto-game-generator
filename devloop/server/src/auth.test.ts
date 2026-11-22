@@ -41,10 +41,10 @@ async function call(method: string, path: string, body?: unknown, token?: string
   return { status: res.status, body: (await res.json()) as Record<string, any> };
 }
 
-async function signIn(email: string, deviceName = "PC") {
+async function signIn(email: string, deviceName = "PC", machineHash?: string) {
   expect((await call("POST", "/auth/start", { email })).status).toBe(202);
   const code = outbox.at(-1)!.code;
-  return call("POST", "/auth/verify", { email, code, deviceName, acceptTerms: true });
+  return call("POST", "/auth/verify", { email, code, deviceName, acceptTerms: true, ...(machineHash ? { machine: machineHash } : {}) });
 }
 
 describe("accounts", () => {
@@ -126,16 +126,38 @@ describe("accounts", () => {
     expect((await signIn("d@e.fg", "PC 4")).status).toBe(200);
   });
 
+  it("signing in again on the same computer keeps its device", async () => {
+    const machine = "a".repeat(64);
+    const first = (await signIn("same@pc.io", "PC", machine)).body;
+    const again = (await signIn("same@pc.io", "PC renamed", machine)).body;
+    expect(again.deviceId).toBe(first.deviceId);
+    // The old session ends; the new one works, and the account still has one computer.
+    expect((await call("POST", "/auth/refresh", { deviceId: first.deviceId, refreshToken: first.refreshToken })).status).toBe(401);
+    const me = await call("GET", "/me", undefined, again.accessToken);
+    expect(me.body.devices.filter((d: { kind?: string }) => d.kind !== "web")).toHaveLength(1);
+    expect(me.body.devices[0].name).toBe("PC renamed");
+    // Another computer is another device.
+    expect((await signIn("same@pc.io", "Laptop", "b".repeat(64))).body.deviceId).not.toBe(first.deviceId);
+  });
+
   it("refresh rotates the token; logout and expiry end access", async () => {
     const signed = (await signIn("r@s.tu")).body;
     const renewed = await call("POST", "/auth/refresh", { deviceId: signed.deviceId, refreshToken: signed.refreshToken });
     expect(renewed.status).toBe(200);
     expect(renewed.body.refreshToken).not.toBe(signed.refreshToken);
+    // The answer with the new token was lost: the previous one still works for a few minutes, and rotates again.
+    const lost = await call("POST", "/auth/refresh", { deviceId: signed.deviceId, refreshToken: signed.refreshToken });
+    expect(lost.status).toBe(200);
+    // Two rotations back is refused, and so is the previous one once the grace is over.
     expect((await call("POST", "/auth/refresh", { deviceId: signed.deviceId, refreshToken: signed.refreshToken })).status).toBe(401);
+    const later = await call("POST", "/auth/refresh", { deviceId: signed.deviceId, refreshToken: lost.body.refreshToken });
+    now = new Date(now.getTime() + 6 * 60_000);
+    expect((await call("POST", "/auth/refresh", { deviceId: signed.deviceId, refreshToken: lost.body.refreshToken })).status).toBe(401);
+    const renewedNow = later;
 
     now = new Date(now.getTime() + 16 * 60_000);
     expect((await call("GET", "/me", undefined, renewed.body.accessToken)).body.message).toBe("session expired");
-    const again = await call("POST", "/auth/refresh", { deviceId: signed.deviceId, refreshToken: renewed.body.refreshToken });
+    const again = await call("POST", "/auth/refresh", { deviceId: signed.deviceId, refreshToken: renewedNow.body.refreshToken });
     expect((await call("POST", "/auth/logout", undefined, again.body.accessToken)).status).toBe(200);
     expect((await call("GET", "/me", undefined, again.body.accessToken)).status).toBe(401);
     expect((await call("POST", "/auth/refresh", { deviceId: signed.deviceId, refreshToken: again.body.refreshToken })).status).toBe(401);

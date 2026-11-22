@@ -414,6 +414,11 @@ fn idea_job(app: App<'_>, id: String) -> Answer<serde_json::Value> {
 }
 
 #[tauri::command(async)]
+fn upgrade_plan(app: App<'_>, plan: String) -> Answer<serde_json::Value> {
+    app.upgrade_plan(&UreqTransport::new(), &plan)
+}
+
+#[tauri::command(async)]
 fn subscribe(app: App<'_>, plan: String) -> Answer<String> {
     app.subscribe(&UreqTransport::new(), &plan)
 }
@@ -728,6 +733,12 @@ pub fn run() {
     #[cfg(target_os = "linux")]
     software_rendering_if_needed();
     tauri::Builder::default()
+        // First, so a second copy hands over to this one (shows its window) and quits:
+        // two copies would replace each other's bridge forever ("Connecting...") and
+        // race over the session.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show_main(app)
+        }))
         // Folder picker only: the capability allows "dialog:allow-open" and nothing else.
         .plugin(tauri_plugin_dialog::init())
         // Updates (F5.4): signed packages from our feed, checked with the key in tauri.conf.json.
@@ -813,6 +824,7 @@ pub fn run() {
             create_github_repo,
             open_github_token_page,
             subscribe,
+            upgrade_plan,
             list_ideas,
             usage,
             wallet,

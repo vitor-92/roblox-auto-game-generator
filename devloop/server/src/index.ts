@@ -20,7 +20,7 @@ import { AlertWatcher, Notifier } from "./alerts.js";
 import { summarize } from "./metrics.js";
 import { LiveWatch } from "./watch.js";
 import { purgeOldMetrics } from "./lifecycle.js";
-import { Billing, paddleCancel, paddleCheckout, paddleCredits, priceMap } from "./billing.js";
+import { Billing, paddleCancel, paddleChangePlan, paddleCheckout, paddleCredits, priceMap } from "./billing.js";
 import { TopUps } from "./topups.js";
 import { Licenses, licenseKeys } from "./license.js";
 import { Admin, adminEmails, SpendAlarm } from "./admin.js";
@@ -75,7 +75,7 @@ const queue = new ModelQueue({ global: Number.isInteger(concurrency) && concurre
 // Paddle (sandbox until the operator allows live): prices map, API key and webhook secret from the environment.
 const prices = priceMap(process.env.DEVLOOP_PADDLE_PRICES);
 const billing = db
-  ? { billing: new Billing(db, prices), webhookSecret: process.env.PADDLE_WEBHOOK_SECRET, checkout: paddleCheckout(process.env.PADDLE_SANDBOX_API_KEY), cancel: paddleCancel(process.env.PADDLE_SANDBOX_API_KEY), prices }
+  ? { billing: new Billing(db, prices), webhookSecret: process.env.PADDLE_WEBHOOK_SECRET, checkout: paddleCheckout(process.env.PADDLE_SANDBOX_API_KEY), cancel: paddleCancel(process.env.PADDLE_SANDBOX_API_KEY), changePlan: paddleChangePlan(process.env.PADDLE_SANDBOX_API_KEY), prices }
   : undefined;
 // Plans are checked only once Paddle is set up (webhook secret); until then the beta runs open.
 const entitlements = db ? new Entitlements(db, billing && billing.webhookSecret ? billing.billing : null) : undefined;

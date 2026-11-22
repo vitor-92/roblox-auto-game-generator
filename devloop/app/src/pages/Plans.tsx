@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Check, CreditCard, ExternalLink, Loader2 } from "lucide-react";
+import { ArrowUpCircle, Check, CreditCard, ExternalLink, Loader2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { core } from "../core";
 import type { MessageKey } from "../i18n";
@@ -62,6 +62,14 @@ export function Plans() {
     setBusy(plan);
     setMessage(null);
     try {
+      if (paid) {
+        // Same subscription, bigger plan: charged now for the rest of the month.
+        if (!window.confirm(t("plans.upgradeConfirm", { plan: t(`plan.${plan}` as MessageKey) }))) return;
+        await core.upgradePlan(plan);
+        started.current = { from: current, at: Date.now() };
+        setMessage({ ok: true, text: t("plans.upgrading") });
+        return;
+      }
       await core.subscribe(plan);
       started.current = { from: current, at: Date.now() };
       setMessage({ ok: true, text: t("plans.opened") });
@@ -73,6 +81,7 @@ export function Plans() {
   };
 
   const paid = current !== "free";
+  const rank = (id: string) => PLANS.findIndex((p) => p.id === id);
   return (
     <div className="space-y-6">
       <PageHeader eyebrow={t("plans.eyebrow")} title={t("plans.title")} description={t("plans.subtitle")} />
@@ -91,7 +100,7 @@ export function Plans() {
             <Card key={plan.id} className={clsx("flex flex-col p-5", mine ? "ring-2 ring-emerald-500" : plan.highlight && "ring-2 ring-indigo-500/60")}>
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">{t(`plan.${plan.id}` as MessageKey)}</h2>
-                {mine && <Badge tone="green">{t("plans.current")}</Badge>}
+                {mine && <Badge tone="green">{t("plans.currentPlan")}</Badge>}
               </div>
               <p className="my-3 flex items-baseline gap-1">
                 <span className="text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-50">US$ {plan.price}</span>
@@ -105,9 +114,9 @@ export function Plans() {
                   </li>
                 ))}
               </ul>
-              {plan.id !== "free" && !mine && !paid && (
-                <Button className="mt-4" variant={plan.highlight ? "primary" : "secondary"} icon={busy === plan.id ? Loader2 : CreditCard} disabled={busy !== null || signedOut} onClick={() => void subscribe(plan.id)}>
-                  {t("plans.subscribe", { plan: t(`plan.${plan.id}` as MessageKey) })}
+              {plan.id !== "free" && rank(plan.id) > rank(current) && (
+                <Button className="mt-4" variant={plan.highlight || paid ? "primary" : "secondary"} icon={busy === plan.id ? Loader2 : paid ? ArrowUpCircle : CreditCard} disabled={busy !== null || signedOut} onClick={() => void subscribe(plan.id)}>
+                  {paid ? t("plans.upgradeTo", { plan: t(`plan.${plan.id}` as MessageKey) }) : t("plans.subscribe", { plan: t(`plan.${plan.id}` as MessageKey) })}
                 </Button>
               )}
             </Card>

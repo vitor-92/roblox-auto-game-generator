@@ -10,7 +10,7 @@ import { testDb } from "./testdb.js";
 
 const SECRET = "pdl_ntfset_test_secret";
 const sign = (body: string, ts = Math.floor(Date.now() / 1000), secret = SECRET) => `ts=${ts};h1=${createHmac("sha256", secret).update(`${ts}:${body}`).digest("hex")}`;
-const PRICES = priceMap(JSON.stringify({ pri_creator: "creator", pri_pro: "pro", pri_bad: "gold" }));
+const PRICES = priceMap(JSON.stringify({ pri_creator: "creator", pri_pro: "pro", pri_studio: "studio", pri_bad: "gold" }));
 
 describe("webhook signature", () => {
   it("accepts Paddle's HMAC, refuses a wrong secret, a changed body and an old timestamp", () => {
@@ -20,7 +20,7 @@ describe("webhook signature", () => {
     expect(verifySignature(body + " ", sign(body), SECRET)).toBe(false);
     expect(verifySignature(body, sign(body, Math.floor(Date.now() / 1000) - 3600), SECRET)).toBe(false);
     expect(verifySignature(body, undefined, SECRET)).toBe(false);
-    expect(PRICES).toEqual({ pri_creator: "creator", pri_pro: "pro" });
+    expect(PRICES).toEqual({ pri_creator: "creator", pri_pro: "pro", pri_studio: "studio" });
   });
 
   it("checkout uses the sandbox and refuses a live key unless allowed", async () => {
@@ -93,12 +93,19 @@ describe("subscription states", () => {
     const outbox: string[] = [];
     const auth = new Auth(db, "billing-test-secret-0123456789-0123456789", async (_e, code) => void outbox.push(code));
     const checkouts: { accountId: string; priceId: string }[] = [];
+    const changes: [string, string][] = [];
     server = createServer(
       app({
         version: "t",
         db,
         auth,
-        billing: { billing: new Billing(db, PRICES), webhookSecret: SECRET, prices: PRICES, checkout: async (i) => (checkouts.push(i), { url: "https://pay.example/c" }) },
+        billing: {
+          billing: new Billing(db, PRICES),
+          webhookSecret: SECRET,
+          prices: PRICES,
+          checkout: async (i) => (checkouts.push(i), { url: "https://pay.example/c" }),
+          changePlan: async (sub, price) => void changes.push([sub, price]),
+        },
       }),
     );
     await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
@@ -127,5 +134,11 @@ describe("subscription states", () => {
     expect((await call("POST", "/billing/webhook", { "paddle-signature": sign(body) }, body)).body).toEqual({ result: "applied" });
     expect((await call("POST", "/billing/webhook", { "paddle-signature": sign(body) }, body)).body).toEqual({ result: "repeat" });
     expect((await call("GET", "/billing", auth_)).body).toMatchObject({ plan: "pro", status: "active" });
+
+    // Upgrades move the same subscription to a bigger plan; smaller or equal plans are refused.
+    expect((await call("POST", "/billing/upgrade", auth_, JSON.stringify({ plan: "creator" }))).body.error).toBe("invalid_plan");
+    expect((await call("POST", "/billing/upgrade", auth_, JSON.stringify({ plan: "pro" }))).body.error).toBe("invalid_plan");
+    expect((await call("POST", "/billing/upgrade", auth_, JSON.stringify({ plan: "studio" }))).status).toBe(202);
+    expect(changes).toEqual([["sub_web", "pri_studio"]]);
   });
 });

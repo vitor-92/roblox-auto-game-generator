@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import clsx from "clsx";
-import { Bell, Check, Code2, Crown, Download, Gamepad2, Home, Lightbulb, Menu, Moon, Plus, Settings, Sparkles, Sun, X, type LucideIcon } from "lucide-react";
+import { Bell, Check, Code2, Crown, Download, Gamepad2, Hammer, Home, Lightbulb, Menu, Moon, Plus, Settings, Sparkles, Sun, X, type LucideIcon } from "lucide-react";
 import logo from "../assets/logo.png";
 import logoOnDark from "../assets/logo-on-dark.png";
 import { useEffect, useState, type ReactNode } from "react";
@@ -8,6 +8,7 @@ import { core, type BridgeState, type ProjectRow } from "../core";
 import { useErrorText, useLanguage } from "../language";
 import { ApprovalDialog } from "./ApprovalDialog";
 import { useJourney } from "../journey";
+import { gamesFromIdeas } from "../handoff";
 import { ideaHref, latestVersions, useIdeas, VERDICT_DOT, versionsOf } from "../ideasStore";
 import { useLicense } from "../license";
 import { planOf } from "../pages/Plans";
@@ -159,6 +160,7 @@ function useUpdate(): { version: string } | null {
 function IdeaList({ open, onClick }: { open?: string; onClick: () => void }) {
   const { t } = useLanguage();
   const { ideas } = useIdeas();
+  const built = gamesFromIdeas();
   if (!ideas || ideas.length === 0) return null;
   const latest = latestVersions(ideas);
   // The open idea's chain, so any of its versions lights its row; without one, the newest.
@@ -181,6 +183,7 @@ function IdeaList({ open, onClick }: { open?: string; onClick: () => void }) {
             >
               <span className={clsx("flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold tabular-nums", VERDICT_DOT[idea.verdict])}>{idea.total}</span>
               <span className="truncate">{idea.idea.title}</span>
+              {versionsOf(idea.id, ideas).some((v) => built[v.id]) && <Hammer className="ml-auto h-3.5 w-3.5 shrink-0 text-brand-yellow" aria-label={t("ideas.building")} />}
             </a>
           </li>
         );
