@@ -23,7 +23,7 @@ function askedStep(path: string): string | null {
   }
 }
 
-function rememberAsked(path: string, id: string): void {
+export function rememberAsked(path: string, id: string): void {
   try {
     localStorage.setItem(ASKED_KEY, JSON.stringify({ ...(JSON.parse(localStorage.getItem(ASKED_KEY) ?? "{}") as Record<string, string>), [path]: id }));
   } catch {
@@ -39,6 +39,25 @@ function draftRoadmap(path: string, t: Translate): Roadmap {
     (id) => t(`roadmap.item.${id}` as MessageKey),
     (id) => t(`roadmap.item.${id}.hint` as MessageKey),
   );
+}
+
+/** The request for one roadmap step; before anything is built, the core action is the first playable version. */
+export function askForStep(path: string, item: RoadmapItem, started: boolean, t: (key: MessageKey, params?: Record<string, string | number>) => string): Omit<AgentAsk, "n"> {
+  const idea = readConcept(path).idea;
+  if (!started && item.id === "core_action" && idea) {
+    return {
+      kind: "first_build",
+      task: t("ideas.buildTask", { title: idea.title, pitch: idea.pitch, coreAction: idea.sections.coreAction ?? "", firstMinute: idea.sections.firstMinute ?? "", loop: idea.sections.loop ?? "" }),
+    };
+  }
+  return { kind: "cycle", task: t("roadmap.task", { title: item.title, detail: item.detail }) };
+}
+
+/** The game's next roadmap step (from roadmap.json), or none when there is no file or all are done. */
+export async function nextRoadmapStep(path: string): Promise<RoadmapItem | null> {
+  const file = await core.readProjectFile(path, ROADMAP_FILE).catch(() => null);
+  const roadmap = parseRoadmap(file?.text ?? null);
+  return roadmap ? (nextItem(roadmap) ?? null) : null;
 }
 
 /**
@@ -163,16 +182,7 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
   const ask = (item: RoadmapItem) => {
     rememberAsked(path, item.id);
     setAsked(item.id);
-    const idea = readConcept(path).idea;
-    // The very first step, before anything is built: the first playable version from the concept.
-    if (!started && item.id === "core_action" && idea) {
-      onAsk({
-        kind: "first_build",
-        task: t("ideas.buildTask", { title: idea.title, pitch: idea.pitch, coreAction: idea.sections.coreAction ?? "", firstMinute: idea.sections.firstMinute ?? "", loop: idea.sections.loop ?? "" }),
-      });
-      return;
-    }
-    onAsk({ kind: "cycle", task: t("roadmap.task", { title: item.title, detail: item.detail }) });
+    onAsk(askForStep(path, item, started, t));
   };
 
   const phase = (which: Phase) => {

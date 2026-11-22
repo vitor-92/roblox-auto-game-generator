@@ -1,9 +1,10 @@
 import clsx from "clsx";
-import { Bot, CheckCircle2, ChevronDown, ChevronUp, Loader2, Square, XCircle } from "lucide-react";
+import { ArrowRight, Bot, CheckCircle2, ChevronDown, ChevronUp, ListChecks, Loader2, Square, XCircle } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { core, type SessionProgress, type SessionStatus, type WalletSummary } from "../core";
 import { clearTask, pendingTask } from "../handoff";
-import { writeDraftRoadmap, type AgentAsk } from "./Roadmap";
+import type { RoadmapItem } from "../roadmap";
+import { askForStep, nextRoadmapStep, rememberAsked, writeDraftRoadmap, type AgentAsk } from "./Roadmap";
 import { formatCredits } from "../credits";
 import { useErrorText, useLanguage } from "../language";
 import { Badge, Button, Card, CardBody, CardHeader, type Tone } from "../ui";
@@ -91,13 +92,13 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.id, current?.status]);
 
-  const run = async (event: FormEvent) => {
-    event.preventDefault();
+  /** Starts a run with this request (the box's, or the next roadmap step's). */
+  const start = async (request: string, runKind: typeof kind) => {
     setBusy(true);
     setError(null);
     try {
-      if (kind === "first_build") await writeDraftRoadmap(path, t);
-      const { id } = await core.startSession(task, kind);
+      if (runKind === "first_build") await writeDraftRoadmap(path, t);
+      const { id } = await core.startSession(request, runKind);
       setCurrent(await core.sessionProgress(id));
       setTask("");
       setKind("cycle");
@@ -106,6 +107,28 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
     } finally {
       setBusy(false);
     }
+  };
+
+  const run = async (event: FormEvent) => {
+    event.preventDefault();
+    await start(task, kind);
+  };
+
+  // After a run, the roadmap's next step, one click away (no scrolling back up to the roadmap).
+  const [step, setStep] = useState<RoadmapItem | null>(null);
+  useEffect(() => {
+    if (!current || OPEN.includes(current.status)) return;
+    let alive = true;
+    void nextRoadmapStep(path).then((item) => alive && setStep(item));
+    return () => {
+      alive = false;
+    };
+  }, [path, current?.id, current?.status]);
+
+  const runStep = async (item: RoadmapItem) => {
+    rememberAsked(path, item.id);
+    const ask = askForStep(path, item, true, t);
+    await start(ask.task, ask.kind);
   };
 
   const open = current && OPEN.includes(current.status);
@@ -158,6 +181,22 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
             {current.stopCode && <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">{t(`stop.${current.stopCode}`)}</p>}
             {current.finalText && <p className="mt-2 whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">{current.finalText}</p>}
             {open && <p className="mt-3 text-xs text-zinc-500">{t("agent.waitHint")}</p>}
+          </div>
+        )}
+
+        {/* After a run: the roadmap's next step (or the same one, when the run did not finish it). */}
+        {current && !open && step && (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-indigo-200 bg-indigo-50/60 p-3 dark:border-indigo-500/30 dark:bg-indigo-500/5">
+            <ListChecks className="h-5 w-5 shrink-0 text-indigo-600 dark:text-indigo-300" />
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-medium uppercase tracking-wide text-indigo-700 dark:text-indigo-300">{current.task.includes(step.title) ? t("agent.nextStep.same") : t("agent.nextStep.title")}</p>
+              <p className="truncate text-sm font-medium text-zinc-900 dark:text-zinc-100" title={step.detail}>
+                {step.title}
+              </p>
+            </div>
+            <Button variant="primary" icon={busy ? Loader2 : ArrowRight} disabled={busy} onClick={() => void runStep(step)}>
+              {current.task.includes(step.title) ? t("agent.nextStep.continue") : t("agent.nextStep.run")}
+            </Button>
           </div>
         )}
 

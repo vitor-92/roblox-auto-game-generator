@@ -254,7 +254,7 @@ const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
   bridge_status: () => (fresh ? { state: "signed_out" } : { state: "connected", since: now - 4000 }),
   pending_approval: () => null,
   // "?demo&run=on" shows the latest run still going.
-  list_sessions: () => ({ sessions: fresh ? [] : query.get("run") === "on" ? [{ ...SESSIONS[0], status: "running", finalText: null }, ...SESSIONS.slice(1)] : SESSIONS }),
+  list_sessions: () => ({ sessions: fresh ? [] : query.get("run") === "on" || query.get("run") === "done" ? [{ ...SESSIONS[0], status: "running", finalText: null }, ...SESSIONS.slice(1)] : SESSIONS }),
   // "?demo&studio=missing" shows Studio not found in its default folder.
   studio_install: () => (query.get("studio") === "missing" ? { path: null, custom: false } : { path: "C:\\Users\\ana\\AppData\\Local\\Roblox\\Versions\\version-5e1c\\RobloxStudioBeta.exe", custom: false }),
   set_studio_path: (a) => ({ path: a.path, custom: true }),
