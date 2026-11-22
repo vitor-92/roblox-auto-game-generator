@@ -25,6 +25,18 @@ describe("skills", () => {
     for (const kind of ["launch_prepare", "analysis"] as const) expect(loadSkill(kind)).not.toContain("# Roblox craft notes");
   });
 
+  it("every run that writes code keeps the roadmap moving", () => {
+    // Window Mail, 2026-11-22: a step rewritten into "play it in Studio" stayed open run after run,
+    // work done on the side was never ticked, and a request in another language translated the list.
+    for (const kind of ["cycle", "first_build", "fix"] as const) {
+      const skill = loadSkill(kind);
+      expect(skill, kind).toContain("go through every item that is not done");
+      expect(skill, kind).toContain("Playing the game is not part of any step except the play test");
+      expect(skill, kind).toContain("rewrite that item's detail to what is still missing");
+      expect(skill, kind).toContain("never translate the ones already there");
+    }
+  });
+
   it("anything that is not a known kind is a plain cycle", () => {
     expect(sessionKind("fix")).toBe("fix");
     for (const raw of [undefined, null, "", "FIX", "idea-new", 3, { kind: "fix" }]) expect(sessionKind(raw)).toBe("cycle");
