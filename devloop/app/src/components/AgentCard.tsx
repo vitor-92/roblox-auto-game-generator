@@ -3,7 +3,8 @@ import { ArrowRight, Bot, CheckCircle2, ChevronDown, ChevronUp, ListChecks, Load
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { core, type SessionProgress, type SessionStatus, type WalletSummary } from "../core";
 import { clearTask, pendingTask } from "../handoff";
-import type { RoadmapItem } from "../roadmap";
+import { parseRoadmap, ROADMAP_FILE, type RoadmapItem } from "../roadmap";
+import { afterRun, began, openSteps, QUEUE_EVENT, readQueue, writeQueue, type Queue, type StopReason } from "../roadmapQueue";
 import { askForStep, nextRoadmapStep, rememberAsked, writeDraftRoadmap, type AgentAsk } from "./Roadmap";
 import { formatCredits } from "../credits";
 import { prefixOf, runLabel } from "../runLabel";
@@ -84,6 +85,7 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
           if (!OPEN.includes(next.status)) {
             loadHistory();
             onFinished();
+            void queueAfter(next);
           }
         },
         (reason) => setError(errorText(reason)),
@@ -93,8 +95,8 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.id, current?.status]);
 
-  /** Starts a run with this request (the box's, or the next roadmap step's). */
-  const start = async (request: string, runKind: typeof kind) => {
+  /** Starts a run with this request (the box's, or the next roadmap step's); its id, or null when it could not start. */
+  const start = async (request: string, runKind: typeof kind): Promise<string | null> => {
     setBusy(true);
     setError(null);
     try {
@@ -103,8 +105,10 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
       setCurrent(await core.sessionProgress(id));
       setTask("");
       setKind("cycle");
+      return id;
     } catch (reason) {
       setError(errorText(reason));
+      return null;
     } finally {
       setBusy(false);
     }
@@ -134,11 +138,80 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
     return label.kind === "first" ? t("agent.run.first") : label.text;
   };
 
-  const runStep = async (item: RoadmapItem) => {
+  const runStep = async (item: RoadmapItem): Promise<string | null> => {
     rememberAsked(path, item.id);
     const ask = askForStep(path, item, true, t);
-    await start(ask.task, ask.kind);
+    return start(ask.task, ask.kind);
   };
+
+  // ---- The roadmap's queue (Run all / Run phase): one step after another until done or a reason to stop.
+  const [queue, setQueue] = useState<Queue | null>(() => readQueue(path));
+  const [queueEnd, setQueueEnd] = useState<StopReason | null>(null);
+  const moving = useRef(false);
+  const readPlan = async () => parseRoadmap((await core.readProjectFile(path, ROADMAP_FILE).catch(() => null))?.text ?? null);
+
+  /** Starts the queue's next run on `item`, or ends the queue when it cannot start. */
+  const queueRun = async (q: Queue, roadmap: NonNullable<Awaited<ReturnType<typeof readPlan>>>, item: RoadmapItem) => {
+    const next = began(q, roadmap);
+    writeQueue(path, next);
+    const id = await runStep(item);
+    if (id) writeQueue(path, { ...next, lastRun: id });
+    else {
+      writeQueue(path, null);
+      setQueueEnd("failed");
+    }
+  };
+
+  /** A run ended: if it was the queue's, start the next step or say why the queue stops. */
+  const queueAfter = async (finished: SessionProgress) => {
+    const q = readQueue(path);
+    if (!q || q.lastRun !== finished.id || moving.current) return;
+    moving.current = true;
+    try {
+      const roadmap = await readPlan();
+      const out = roadmap ? afterRun(q, roadmap, finished) : ({ stop: "failed" } as const);
+      if ("stop" in out) {
+        writeQueue(path, null);
+        setQueueEnd(out.stop);
+      } else if (roadmap) {
+        await queueRun(out.queue, roadmap, out.next);
+      }
+    } finally {
+      moving.current = false;
+    }
+  };
+
+  useEffect(() => {
+    const update = () => {
+      const q = readQueue(path);
+      setQueue(q);
+      if (q) setQueueEnd(null);
+      // A new queue from the roadmap's Run all / Run phase: its first step starts here.
+      if (q && q.runs === 0 && !moving.current) {
+        moving.current = true;
+        void readPlan()
+          .then(async (roadmap) => {
+            const first = roadmap ? openSteps(roadmap, q.scope)[0] : undefined;
+            if (roadmap && first) await queueRun(q, roadmap, first);
+            else writeQueue(path, null);
+          })
+          .finally(() => {
+            moving.current = false;
+          });
+      }
+    };
+    window.addEventListener(QUEUE_EVENT, update);
+    return () => window.removeEventListener(QUEUE_EVENT, update);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path]);
+
+  // Back on this screen after the queue's run ended elsewhere: move the queue on.
+  useEffect(() => {
+    const q = readQueue(path);
+    const last = history.find((s) => s.id === q?.lastRun);
+    if (q && last && !OPEN.includes(last.status)) void queueAfter(last);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [history]);
 
   const open = current && OPEN.includes(current.status);
   useEffect(() => onBusy?.(Boolean(open)), [open, onBusy]);
@@ -149,6 +222,22 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
     <Card>
       <CardHeader title={t("agent.title")} description={t("agent.hint")} icon={Bot} />
       <CardBody className="space-y-4">
+        {queue && (
+          <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm dark:border-brand-yellow/30 dark:bg-brand-yellow/10">
+            <Loader2 className="h-4 w-4 animate-spin text-amber-600 dark:text-brand-yellow" />
+            <span className="min-w-0 flex-1 text-amber-900 dark:text-amber-100">
+              {t("agent.queue.on", { scope: queue.scope === "all" ? t("agent.queue.all") : t(`roadmap.phase.${queue.scope}`), run: Math.max(1, queue.runs), max: queue.maxRuns })}
+            </span>
+            <Button size="sm" variant="ghost" onClick={() => writeQueue(path, null)}>
+              {t("agent.queue.stop")}
+            </Button>
+          </div>
+        )}
+        {!queue && queueEnd && (
+          <p className={clsx("rounded-lg px-3 py-2 text-sm", queueEnd === "finished" ? "bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-200" : "bg-amber-50 text-amber-900 dark:bg-amber-500/10 dark:text-amber-100")}>
+            {t(`agent.queue.end.${queueEnd}`)}
+          </p>
+        )}
         {current && (
           <div className={clsx("rounded-lg border p-4", open ? "border-indigo-200 bg-indigo-50/60 dark:border-indigo-500/30 dark:bg-indigo-500/5" : "border-zinc-200 dark:border-zinc-800")}>
             <div className="flex flex-wrap items-center gap-2 text-sm">

@@ -1,14 +1,16 @@
 import clsx from "clsx";
-import { Bot, Check, ListChecks, Lightbulb, Loader2, Sparkles } from "lucide-react";
+import { Bot, Check, ListChecks, Lightbulb, Loader2, Play, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { core, type SessionKind } from "../core";
 import type { MessageKey } from "../i18n";
 import { journeyChanged } from "../journey";
+import { openSteps, QUEUE_EVENT, readQueue, startQueue, writeQueue, type Queue, type Scope } from "../roadmapQueue";
+import { formatCredits } from "../credits";
 import { useErrorText, useLanguage } from "../language";
 import { readConcept } from "../notebook";
 import { defaultRoadmap, nextItem, parseRoadmap, ROADMAP_FILE, serializeRoadmap, toggled, type Phase, type Roadmap, type RoadmapItem } from "../roadmap";
 import { projectHref } from "../routes";
-import { Card, CardBody, CardHeader, LinkButton } from "../ui";
+import { Button, Card, CardBody, CardHeader, LinkButton } from "../ui";
 
 export type AgentAsk = { task: string; kind: SessionKind; n: number };
 
@@ -127,7 +129,7 @@ export function IdeaSummary({ path }: { path: string }) {
  * can also tick a step by hand.
  */
 export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; refresh: unknown; busy: boolean; onAsk: (ask: Omit<AgentAsk, "n">) => void }) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const errorText = useErrorText();
   const [roadmap, setRoadmap] = useState<Roadmap | null>(null);
   const [stored, setStored] = useState<{ hash: string } | null>(null);
@@ -135,6 +137,15 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
 
   const planFromConcept = useCallback(() => draftRoadmap(path, t), [path, t]);
   const [asked, setAsked] = useState<string | null>(() => askedStep(path));
+  // The roadmap's queue (Run all / Run phase), shared with the agent card through local storage.
+  const [queue, setQueue] = useState<Queue | null>(() => readQueue(path));
+  useEffect(() => {
+    const update = () => setQueue(readQueue(path));
+    update();
+    window.addEventListener(QUEUE_EVENT, update);
+    return () => window.removeEventListener(QUEUE_EVENT, update);
+  }, [path]);
+  const [confirming, setConfirming] = useState<{ scope: Scope; steps: number; estimate: number | null } | null>(null);
   // The list scrolls inside the card; it opens on the next step.
   const list = useRef<HTMLDivElement>(null);
 
@@ -179,6 +190,20 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
     }
   };
 
+  /** Asks first: how many steps and about how many credits. */
+  const askRunAll = async (scope: Scope) => {
+    const steps = openSteps(roadmap, scope).length;
+    if (steps === 0) return;
+    const wallet = await core.wallet().catch(() => null);
+    setConfirming({ scope, steps, estimate: wallet?.enforced ? wallet.estimateUsd : null });
+  };
+
+  const runAll = (scope: Scope) => {
+    setConfirming(null);
+    // The agent card starts the first step when it sees the new queue.
+    writeQueue(path, startQueue(roadmap, scope));
+  };
+
   const ask = (item: RoadmapItem) => {
     rememberAsked(path, item.id);
     setAsked(item.id);
@@ -190,9 +215,22 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
     if (items.length === 0) return null;
     return (
       <div>
-        <p className="sticky top-0 z-10 bg-white px-4 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 sm:px-5 dark:bg-zinc-900">
-          {t(`roadmap.phase.${which}`)} · {items.filter((i) => i.done).length}/{items.length}
-        </p>
+        <div className="sticky top-0 z-10 flex items-center gap-2 bg-white px-4 pb-1 pt-3 sm:px-5 dark:bg-zinc-900">
+          <p className="min-w-0 flex-1 text-[11px] font-semibold uppercase tracking-wider text-amber-600 dark:text-brand-yellow">
+            {t(`roadmap.phase.${which}`)} · {items.filter((i) => i.done).length}/{items.length}
+          </p>
+          {items.some((i) => !i.done) && (
+            <button
+              type="button"
+              disabled={busy || queue !== null}
+              onClick={() => void askRunAll(which)}
+              className="focus-ring inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-300 transition-colors hover:bg-amber-50 disabled:opacity-50 dark:text-brand-yellow dark:ring-brand-yellow/40 dark:hover:bg-brand-yellow/10"
+            >
+              <Play className="h-3 w-3" />
+              {t("roadmap.runPhase")}
+            </button>
+          )}
+        </div>
         <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
           {items.map((item) => {
             const isNext = item.id === next?.id;
@@ -254,13 +292,49 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
           title={t("roadmap.title")}
           description={started ? t("roadmap.hint") : t("roadmap.hintDraft")}
           icon={ListChecks}
-          action={<span className="text-sm font-semibold tabular-nums text-zinc-500">{t("roadmap.progress", { done, total: roadmap.items.length })}</span>}
+          action={
+            <div className="flex items-center gap-3">
+              <span className="text-sm font-semibold tabular-nums text-zinc-500">{t("roadmap.progress", { done, total: roadmap.items.length })}</span>
+              {roadmap.items.some((i) => !i.done) &&
+                (queue ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-medium text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-200">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    {t("roadmap.queueOn")}
+                  </span>
+                ) : (
+                  <Button size="sm" variant="primary" icon={Play} disabled={busy} onClick={() => void askRunAll("all")}>
+                    {t("roadmap.runAll")}
+                  </Button>
+                ))}
+            </div>
+          }
         />
         <div ref={list} className="relative max-h-[16.5rem] overflow-y-auto">
           {phase("first_test")}
           {phase("grow")}
         </div>
         {error && <p className="px-5 pb-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
+        {confirming && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true">
+            <div className="w-full max-w-md space-y-4 rounded-xl border border-zinc-200 bg-white p-5 shadow-2xl dark:border-zinc-800 dark:bg-zinc-900">
+              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-50">
+                {confirming.scope === "all" ? t("roadmap.runAllTitle", { n: confirming.steps }) : t("roadmap.runPhaseTitle", { phase: t(`roadmap.phase.${confirming.scope}`), n: confirming.steps })}
+              </h2>
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">{t("roadmap.runAllHow")}</p>
+              {confirming.estimate !== null && (
+                <p className="rounded-lg bg-zinc-50 px-3 py-2 text-sm text-zinc-700 dark:bg-zinc-950 dark:text-zinc-300">
+                  {t("roadmap.runAllCost", { each: formatCredits(confirming.estimate, language), total: formatCredits(confirming.estimate * confirming.steps, language) })}
+                </p>
+              )}
+              <div className="flex justify-end gap-2">
+                <Button onClick={() => setConfirming(null)}>{t("roadmap.runAllCancel")}</Button>
+                <Button variant="primary" icon={Play} onClick={() => runAll(confirming.scope)}>
+                  {t("roadmap.runAllYes")}
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </Card>
 
       <Card className="h-fit">
