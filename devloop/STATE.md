@@ -336,7 +336,7 @@ O usuário deixou o loop rodando as fases 2 a 6 sem poder responder. Valem até 
 
 ## Aguardando humano
 
-- [ ] Rodar uma vez `./tools/setup-release-token.ps1` (de `devloop/`): cria o token de release no Railway e no `.env` (o Claude não pode criar segredos de produção). Depois `./tools/publish-release.ps1 -Version 0.1.12` põe a 0.1.12 no feed, e as próximas `release.ps1` publicam sozinhas.
+- [x] Token de release criado e 0.1.12 publicada no feed (2026-11-22, pelo usuário; conferido: feed oferece 0.1.12 a quem está abaixo, download igual ao instalador local, `/downloads/latest/windows` aponta para ela).
 
 - (2026-11-21) Política de reembolso (F4.5c): (1) mandar ao suporte do Paddle, pelo painel, a nossa política (crédito usado não é reembolsável; o não usado é devolvido pelo app em 14 dias) e pedir que, num pedido feito direto a eles, devolvam só o não usado; (2) levar ao advogado a cláusula 6 dos termos e o aceite na recarga, conferindo o Brasil (7 dias de arrependimento do CDC em compra online) e a Europa (aceite expresso para conteúdo digital usado na hora).
 - Créditos na conta da OpenAI (2026-11-20): a geração de ícone e miniaturas (U5) está pronta, mas a conta da `OPENAI_API_KEY` respondeu "You have no credits remaining". Adicionar saldo em platform.openai.com/settings/organization/billing; depois, conferir uma imagem real pelo app.
