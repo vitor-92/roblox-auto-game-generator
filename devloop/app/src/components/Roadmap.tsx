@@ -8,7 +8,7 @@ import { openSteps, QUEUE_EVENT, readQueue, startQueue, writeQueue, type Queue, 
 import { formatCredits } from "../credits";
 import { useErrorText, useLanguage } from "../language";
 import { readConcept } from "../notebook";
-import { defaultRoadmap, nextItem, parseRoadmap, ROADMAP_FILE, serializeRoadmap, toggled, type Phase, type Roadmap, type RoadmapItem } from "../roadmap";
+import { defaultRoadmap, nextItem, parseRoadmap, ROADMAP_FILE, roadmapSections, serializeRoadmap, toggled, type Roadmap, type RoadmapItem, type RoadmapSections } from "../roadmap";
 import { projectHref } from "../routes";
 import { Button, Card, CardBody, CardHeader, LinkButton } from "../ui";
 
@@ -212,29 +212,7 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
     onAsk(askForStep(path, item, started, t));
   };
 
-  const phase = (which: Phase) => {
-    const items = roadmap.items.filter((i) => i.phase === which);
-    if (items.length === 0) return null;
-    return (
-      <div>
-        <div className="sticky top-0 z-10 flex items-center gap-2 bg-white px-4 pb-1 pt-3 sm:px-5 dark:bg-zinc-900">
-          <p className="min-w-0 flex-1 text-[11px] font-semibold uppercase tracking-wider text-amber-600 dark:text-brand-yellow">
-            {t(`roadmap.phase.${which}`)} · {items.filter((i) => i.done).length}/{items.length}
-          </p>
-          {items.some((i) => !i.done) && (
-            <button
-              type="button"
-              disabled={busy || queue !== null}
-              onClick={() => void askRunAll(which)}
-              className="focus-ring inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-300 transition-colors hover:bg-amber-50 disabled:opacity-50 dark:text-brand-yellow dark:ring-brand-yellow/40 dark:hover:bg-brand-yellow/10"
-            >
-              <Play className="h-3 w-3" />
-              {t("roadmap.runPhase")}
-            </button>
-          )}
-        </div>
-        <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
-          {items.map((item) => {
+  const row = (item: RoadmapItem) => {
             const isNext = item.id === next?.id;
             // The step the agent is working on right now.
             const working = busy && !item.done && item.id === asked;
@@ -281,15 +259,35 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
                 )}
               </li>
             );
-          })}
-        </ul>
-      </div>
-    );
   };
 
+  const sections = roadmapSections(roadmap);
+  /** One phase's open steps, under its header with Run phase. */
+  const openPhase = (section: RoadmapSections["open"][number]) => (
+    <div key={section.phase}>
+      <div className="sticky top-0 z-10 flex items-center gap-2 bg-white px-4 pb-1 pt-3 sm:px-5 dark:bg-zinc-900">
+        <p className="min-w-0 flex-1 text-[11px] font-semibold uppercase tracking-wider text-amber-600 dark:text-brand-yellow">
+          {t(`roadmap.phase.${section.phase}`)} · {section.done}/{section.total}
+        </p>
+        <button
+          type="button"
+          disabled={busy || queue !== null}
+          onClick={() => void askRunAll(section.phase)}
+          className="focus-ring inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-amber-300 transition-colors hover:bg-amber-50 disabled:opacity-50 dark:text-brand-yellow dark:ring-brand-yellow/40 dark:hover:bg-brand-yellow/10"
+        >
+          <Play className="h-3 w-3" />
+          {t("roadmap.runPhase")}
+        </button>
+      </div>
+      <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">{section.items.map(row)}</ul>
+    </div>
+  );
+  const doneCount = sections.done.reduce((n, s) => n + s.items.length, 0);
+
   return (
-    <div className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-      <Card>
+    // Both cards the same height, each list scrolling inside its card.
+    <div className="grid gap-4 xl:h-[30rem] xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+      <Card className="flex max-h-[30rem] min-h-0 flex-col overflow-hidden xl:max-h-none">
         <CardHeader
           title={t("roadmap.title")}
           description={started ? t("roadmap.hint") : t("roadmap.hintDraft")}
@@ -311,9 +309,22 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
             </div>
           }
         />
-        <div ref={list} className="relative max-h-[16.5rem] overflow-y-auto">
-          {phase("first_test")}
-          {phase("grow")}
+        {/* What comes next first, by phase; what is done goes to the end, still by phase. */}
+        <div ref={list} className="relative min-h-0 flex-1 overflow-y-auto">
+          {sections.open.map(openPhase)}
+          {doneCount > 0 && (
+            <div>
+              <div className="sticky top-0 z-10 bg-white px-4 pb-1 pt-3 sm:px-5 dark:bg-zinc-900">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">{t("roadmap.doneSection", { n: doneCount })}</p>
+              </div>
+              {sections.done.map((section) => (
+                <div key={section.phase}>
+                  <p className="px-4 pt-2 text-[11px] font-medium text-zinc-400 sm:px-5">{t(`roadmap.phase.${section.phase}`)}</p>
+                  <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">{section.items.map(row)}</ul>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
         {error && <p className="px-5 pb-3 text-sm text-red-600 dark:text-red-400">{error}</p>}
         {confirming && (
@@ -339,14 +350,14 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
         )}
       </Card>
 
-      <Card className="h-fit">
+      <Card className="flex max-h-[30rem] min-h-0 flex-col overflow-hidden xl:max-h-none">
         <CardHeader title={t("roadmap.features")} description={t("roadmap.featuresHint")} icon={Sparkles} />
         {roadmap.features.length === 0 ? (
           <CardBody>
             <p className="text-sm text-zinc-500">{t("roadmap.featuresNone")}</p>
           </CardBody>
         ) : (
-          <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
+          <ul className="min-h-0 flex-1 divide-y divide-zinc-100 overflow-y-auto dark:divide-zinc-800">
             {roadmap.features.map((feature, i) => (
               <li key={`${feature.title}-${i}`} className="flex items-start gap-3 px-4 py-2.5 sm:px-5">
                 <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-emerald-500" />

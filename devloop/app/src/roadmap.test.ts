@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultRoadmap, nextItem, parseRoadmap, serializeRoadmap, toggled } from "./roadmap";
+import { defaultRoadmap, nextItem, parseRoadmap, roadmapSections, serializeRoadmap, toggled } from "./roadmap";
 
 describe("roadmap", () => {
   it("reads what the agent wrote, leniently", () => {
@@ -40,5 +40,28 @@ describe("roadmap", () => {
     const one = toggled(start, "core_action");
     expect(nextItem(one)?.id).toBe("first_minute");
     expect(parseRoadmap(serializeRoadmap(one))).toEqual(one);
+  });
+});
+
+describe("roadmap sections", () => {
+  const item = (id: string, phase: "first_test" | "grow", done: boolean) => ({ id, phase, title: id, detail: "", done });
+  it("puts open steps first by phase and done ones at the end, still by phase", () => {
+    const sections = roadmapSections({
+      items: [item("a", "first_test", true), item("b", "first_test", false), item("c", "grow", true), item("d", "grow", false), item("e", "first_test", true)],
+      features: [],
+    });
+    expect(sections.open.map((s) => [s.phase, s.items.map((i) => i.id), s.done, s.total])).toEqual([
+      ["first_test", ["b"], 2, 3],
+      ["grow", ["d"], 1, 2],
+    ]);
+    expect(sections.done.map((s) => [s.phase, s.items.map((i) => i.id)])).toEqual([
+      ["first_test", ["a", "e"]],
+      ["grow", ["c"]],
+    ]);
+  });
+  it("a finished phase leaves the open part; nothing done means no done part", () => {
+    const allDone = roadmapSections({ items: [item("a", "first_test", true), item("b", "grow", false)], features: [] });
+    expect(allDone.open.map((s) => s.phase)).toEqual(["grow"]);
+    expect(roadmapSections({ items: [item("a", "grow", false)], features: [] }).done).toEqual([]);
   });
 });

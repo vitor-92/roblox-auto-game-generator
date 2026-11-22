@@ -88,3 +88,24 @@ export function toggled(roadmap: Roadmap, id: string): Roadmap {
 export function nextItem(roadmap: Roadmap): RoadmapItem | undefined {
   return roadmap.items.find((i) => i.phase === "first_test" && !i.done) ?? roadmap.items.find((i) => !i.done);
 }
+
+export const PHASES: Phase[] = ["first_test", "grow"];
+
+export type RoadmapSections = {
+  /** Each phase with its open steps, in plan order; a phase with nothing open is left out. */
+  open: { phase: Phase; items: RoadmapItem[]; done: number; total: number }[];
+  /** What is done, at the end of the list, still by phase. */
+  done: { phase: Phase; items: RoadmapItem[] }[];
+};
+
+/** The list as shown: what comes next first, what is done at the end. */
+export function roadmapSections(roadmap: Roadmap): RoadmapSections {
+  const of = (phase: Phase) => roadmap.items.filter((i) => i.phase === phase);
+  return {
+    open: PHASES.map((phase) => {
+      const all = of(phase);
+      return { phase, items: all.filter((i) => !i.done), done: all.filter((i) => i.done).length, total: all.length };
+    }).filter((s) => s.items.length > 0),
+    done: PHASES.map((phase) => ({ phase, items: of(phase).filter((i) => i.done) })).filter((s) => s.items.length > 0),
+  };
+}
