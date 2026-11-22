@@ -120,7 +120,7 @@ const SESSIONS: SessionProgress[] = [
 const criterion = (id: string, label: string, score: number, reason: string) => ({ id, label, score, reason });
 const IDEAS: ScoredIdea[] = [
   {
-    id: "i1",
+    id: "00000000-0000-4000-8000-000000000001",
     total: 74,
     verdict: "toy_test",
     failedRequirements: [],
@@ -144,7 +144,7 @@ const IDEAS: ScoredIdea[] = [
     ],
   },
   {
-    id: "i2",
+    id: "00000000-0000-4000-8000-000000000002",
     total: 61,
     verdict: "revise",
     failedRequirements: [],
@@ -152,11 +152,11 @@ const IDEAS: ScoredIdea[] = [
     criteria: [],
   },
   {
-    id: "i4",
+    id: "00000000-0000-4000-8000-000000000004",
     total: 46,
     verdict: "review",
     failedRequirements: [],
-    revisionOf: "i3",
+    revisionOf: "00000000-0000-4000-8000-000000000003",
     changes: "The quiz is now a race: each right answer moves your elevator up, and you can see the others climbing. Wrong answers drop you one floor, so every question is a small bet.",
     idea: {
       title: "Elevator Race Trivia",
@@ -172,7 +172,7 @@ const IDEAS: ScoredIdea[] = [
     criteria: [criterion("core_action", "Core action", 2, "Choosing an answer under time is clear, but there is little skill beyond knowing it."), criterion("empty_server", "Works on an empty server", 2, "Playable alone against the clock.")],
   },
   {
-    id: "i3",
+    id: "00000000-0000-4000-8000-000000000003",
     total: 43,
     verdict: "discard",
     failedRequirements: [],

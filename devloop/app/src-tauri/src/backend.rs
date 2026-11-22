@@ -2075,6 +2075,7 @@ impl<S: SecretStore> Backend<S> {
         id: &str,
         focus: &str,
         language: &str,
+        change: &str,
     ) -> Result<serde_json::Value> {
         if !(id.len() == 36 && id.chars().all(|c| c.is_ascii_hexdigit() || c == '-')) {
             return Err(CommandError::new("not_found", "no such idea"));
@@ -2085,6 +2086,17 @@ impl<S: SecretStore> Backend<S> {
             body["focus"] = focus;
         }
         body["live"] = serde_json::Value::Bool(true);
+        // What the creator wants changed in the idea (optional, at most 1000 characters).
+        let change = change.trim();
+        if change.chars().count() > 1000 {
+            return Err(CommandError::new(
+                "invalid_theme",
+                "the change has more than 1000 characters",
+            ));
+        }
+        if !change.is_empty() {
+            body["change"] = serde_json::Value::String(change.to_owned());
+        }
         self.account.authed(
             transport,
             &self.vault,

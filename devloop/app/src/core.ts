@@ -271,7 +271,7 @@ export const core = {
   sessionProgress: (id: string) => invoke<SessionProgress>("session_progress", { id }),
   stopSession: (id: string) => invoke<unknown>("stop_session", { id }),
   newIdea: (theme: string, language: string) => invoke<{ jobId: string }>("new_idea", { theme, language }),
-  reviewIdea: (id: string, focus: string, language: string) => invoke<{ jobId: string }>("review_idea", { id, focus, language }),
+  reviewIdea: (id: string, focus: string, language: string, change = "") => invoke<{ jobId: string }>("review_idea", { id, focus, language, change }),
   ideaJob: (id: string) => invoke<IdeaJob>("idea_job", { id }),
   subscribe: (plan: string) => invoke<string>("subscribe", { plan }),
   listIdeas: () => invoke<{ ideas: ScoredIdea[] }>("list_ideas"),

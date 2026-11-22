@@ -20,7 +20,7 @@ export type Route =
   | { page: "home"; create?: boolean }
   | { page: "project"; path: string; stage: Stage; file?: string }
   | { page: "settings"; tab: SettingsTab }
-  | { page: "ideas" }
+  | { page: "ideas"; id?: string }
   | { page: "plans" }
   | { page: "notifications" }
   | { page: "legal"; kind: "terms" | "privacy" };
@@ -57,6 +57,8 @@ export function parseRoute(hash: string): Route {
   if (hash.startsWith("#/account") || hash.startsWith("#/settings")) return { page: "settings", tab: "account" };
   if (hash.startsWith("#/legal/terms")) return { page: "legal", kind: "terms" };
   if (hash.startsWith("#/legal/privacy")) return { page: "legal", kind: "privacy" };
+  const idea = /^#\/ideas\/([0-9a-f-]{36})$/.exec(hash);
+  if (idea) return { page: "ideas", id: idea[1] };
   if (hash.startsWith("#/ideas")) return { page: "ideas" };
   if (hash.startsWith("#/plans")) return { page: "plans" };
   if (hash.startsWith("#/notifications")) return { page: "notifications" };

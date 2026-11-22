@@ -12,7 +12,7 @@ import { PgSessions, type SessionStatus, type SessionStore } from "./sessions.js
 import { commitMessage, loadSkill, MAX_ITERATIONS, sessionKind } from "./skills.js";
 import { randomUUID } from "node:crypto";
 import { serverDetector, SessionGuard, stringsOf, type Leak } from "./guard.js";
-import { IdeaStore, languageOf, MAX_REVISIONS, newIdea, partialFields, reviseIdea, type IdeaLive, type IdeaStage, type ScoredIdea } from "./ideas.js";
+import { IdeaStore, languageOf, MAX_EDITS, MAX_REVISIONS, newIdea, partialFields, reviseIdea, type IdeaLive, type IdeaStage, type ScoredIdea } from "./ideas.js";
 import { MapStore, renderMap, updateMap } from "./projectmap.js";
 import { IMAGE_SIZE, imageCost, imagePrompt, readBrief, type GenerateImage, type ImagePrices } from "./images.js";
 import { gameMetrics } from "./gamemetrics.js";
@@ -330,7 +330,7 @@ export class SessionManager {
    * idea. Answers once the work started, so a refusal (free ideas used up,
    * no credits, busy) still comes back as an error of this request.
    */
-  async startIdeaJob(principal: Principal, request: { kind: "new"; theme: unknown; language: unknown } | { kind: "review"; id: string; focus: unknown; language: unknown }): Promise<{ jobId: string }> {
+  async startIdeaJob(principal: Principal, request: { kind: "new"; theme: unknown; language: unknown } | { kind: "review"; id: string; focus: unknown; language: unknown; change?: unknown }): Promise<{ jobId: string }> {
     const now = Date.now();
     for (const [id, job] of this.ideaJobs) if (job.finishedAt && now - job.finishedAt > IDEA_JOB_KEEP_MS) this.ideaJobs.delete(id);
     const jobId = randomUUID();
@@ -348,7 +348,7 @@ export class SessionManager {
           onConcept: (text) => void (job.text = text),
         }
       : undefined;
-    const work = (request.kind === "new" ? this.newIdea(principal, request.theme, request.language, live) : this.reviseIdea(principal, request.id, request.focus, request.language, live)).then(
+    const work = (request.kind === "new" ? this.newIdea(principal, request.theme, request.language, live) : this.reviseIdea(principal, request.id, request.focus, request.language, live, request.change)).then(
       (result) => {
         job.result = result;
         job.stage = "done";
@@ -402,16 +402,19 @@ export class SessionManager {
    * Improves one of the account's ideas where it scored weakest and scores
    * the result blind. The new idea is saved next to the old one, pointing to it.
    */
-  async reviseIdea(principal: Principal, id: string, rawFocus: unknown, rawLanguage?: unknown, live?: IdeaLive) {
+  async reviseIdea(principal: Principal, id: string, rawFocus: unknown, rawLanguage?: unknown, live?: IdeaLive, rawChange?: unknown) {
     if (!this.options.createMessage) throw new SessionError("not_configured", "the agent is not configured on this server");
     if (this.ideasRunning.has(principal.accountId)) throw new SessionError("busy", "an idea is already being written for this account");
     this.ideasRunning.add(principal.accountId);
     try {
       const previous = await new IdeaStore(this.options.db).one(principal.accountId, id);
       if (!previous) throw new SessionError("not_found", "no such idea");
-      if (previous.revisions >= MAX_REVISIONS) throw new SessionError("review_limit", `this idea was already revised ${MAX_REVISIONS} times; a new idea is a better use of your credits`);
+      // A change the creator asks for (what they want) has more room than an automatic improvement (what we think).
+      const change = typeof rawChange === "string" && rawChange.trim() ? rawChange.trim().slice(0, 1000) : undefined;
+      const limit = change ? MAX_EDITS : MAX_REVISIONS;
+      if (previous.revisions >= limit) throw new SessionError("review_limit", `this idea already has ${limit} versions; a new idea is a better use of your credits`);
       const focus = typeof rawFocus === "string" ? rawFocus : undefined;
-      const made = await this.writeIdea(principal, (create) => reviseIdea(create, previous, focus, languageOf(rawLanguage), live), id);
+      const made = await this.writeIdea(principal, (create) => reviseIdea(create, previous, focus, languageOf(rawLanguage), live, change), id);
       return { ...made, revisionOf: id, previousTotal: previous.total };
     } finally {
       this.ideasRunning.delete(principal.accountId);

@@ -409,8 +409,8 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
       if (principal.kind === "web") throw new HttpError(403, "app_only", "use the PilotBlox app for this");
       if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
       const body = await readJson(req);
-      if (body.live === true) return send(res, 202, await manager.startIdeaJob(principal, { kind: "review", id: ideaReview[1], focus: body.focus, language: body.language }));
-      return send(res, 201, await manager.reviseIdea(principal, ideaReview[1], body.focus, body.language));
+      if (body.live === true) return send(res, 202, await manager.startIdeaJob(principal, { kind: "review", id: ideaReview[1], focus: body.focus, language: body.language, change: body.change }));
+      return send(res, 201, await manager.reviseIdea(principal, ideaReview[1], body.focus, body.language, undefined, body.change));
     }
     // An idea being written: its stage and the fields so far (the app asks about once a second).
     const ideaJob = req.method === "GET" ? /^\/ideas\/jobs\/([0-9a-f-]{36})$/.exec(url.pathname) : null;

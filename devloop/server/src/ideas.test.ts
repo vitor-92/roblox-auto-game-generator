@@ -142,10 +142,15 @@ describe("ideas over HTTP", () => {
     const both = (await (await fetch(base + "/ideas", { headers: { authorization: `Bearer ${me.accessToken}` } })).json()) as { ideas: { id: string; revisionOf: string | null; changes: string | null }[] };
     expect(both.ideas.find((i) => i.id === revised.id)).toMatchObject({ revisionOf: made.id, changes: "The partner pass is now the main action." });
 
-    // Someone else's idea is not found; a chain stops at the revision limit.
+    // A change the creator asks for reaches the improver word for word.
+    answers.push({ ...better, title: "Kite Clash Space", changes: "Moved to space." }, scoresOf(1));
+    const asked = await post(`/ideas/${revised.id}/review`, { change: "set it in space" }, me.accessToken);
+    expect(asked).toMatchObject({ idea: { title: "Kite Clash Space" }, revisionOf: revised.id });
+    expect(String(requests.at(-2)!.messages[0].content)).toContain("Change the creator asks for: set it in space");
+    // Someone else's idea is not found; automatic improvements stop at their limit (changes have a larger one).
     expect((await post(`/ideas/${made.id.replace(/^./, (c: string) => (c === "0" ? "1" : "0"))}/review`, {}, me.accessToken)).error).toBe("not_found");
-    let last = revised.id as string;
-    for (let i = 1; i < MAX_REVISIONS; i += 1) {
+    let last = asked.id as string;
+    for (let i = 2; i < MAX_REVISIONS; i += 1) {
       answers.push({ ...better, changes: "Again." }, scoresOf(1));
       last = (await post(`/ideas/${last}/review`, {}, me.accessToken)).id;
     }

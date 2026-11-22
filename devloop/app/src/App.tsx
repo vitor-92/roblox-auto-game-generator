@@ -40,7 +40,7 @@ export function App() {
   if (route.page === "settings") {
     page = <Settings tab={route.tab} />;
   } else if (route.page === "ideas") {
-    page = <Ideas />;
+    page = <Ideas id={route.id} />;
   } else if (route.page === "plans") {
     page = <Plans />;
   } else if (route.page === "legal") {

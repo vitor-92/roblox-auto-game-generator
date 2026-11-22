@@ -129,8 +129,10 @@ export function languageOf(raw: unknown): string {
  */
 export const SECOND_PASS_AT = 48;
 
-/** Revisions one idea may get; after that it is cheaper to write a new idea than to insist. */
+/** Automatic improvements one idea may get; after that it is cheaper to write a new idea than to insist. */
 export const MAX_REVISIONS = 3;
+/** Versions one idea may reach through changes the creator asks for (each one is scored again). */
+export const MAX_EDITS = 10;
 
 /**
  * The median of each criterion and the majority of each requirement over
@@ -290,6 +292,7 @@ export async function reviseIdea(
   focus: string | undefined,
   language = "English",
   live?: IdeaLive,
+  change?: string,
 ): Promise<ScoredIdea & Spent & { changes: string }> {
   const criteria = loadCriteria();
   const { call, spent } = meter(createMessage, live?.stream);
@@ -302,6 +305,7 @@ export async function reviseIdea(
       `Its score: ${previous.total} of 100.`,
       `The reviewer, per criterion (0 to ${criteria.maxScore}):\n${previous.criteria.map((c) => `- ${c.id} (${c.label}): ${c.score}. ${c.reason}`).join("\n")}`,
       previous.failedRequirements.length ? `Failed requirements: ${previous.failedRequirements.join(", ")}.` : "",
+      change?.trim() ? `Change the creator asks for: ${change.trim().slice(0, 1000)}` : "",
       focus?.trim() ? `Focus from the creator: ${focus.trim().slice(0, 500)}` : "",
       `Write every field in ${language}.`,
     ]

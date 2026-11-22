@@ -384,8 +384,15 @@ fn review_idea(
     id: String,
     focus: String,
     language: String,
+    change: Option<String>,
 ) -> Answer<serde_json::Value> {
-    app.review_idea(&UreqTransport::new(), &id, &focus, &language)
+    app.review_idea(
+        &UreqTransport::new(),
+        &id,
+        &focus,
+        &language,
+        change.as_deref().unwrap_or(""),
+    )
 }
 
 #[tauri::command(async)]

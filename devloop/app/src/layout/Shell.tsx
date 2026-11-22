@@ -8,6 +8,7 @@ import { core, type BridgeState, type ProjectRow } from "../core";
 import { useErrorText, useLanguage } from "../language";
 import { ApprovalDialog } from "./ApprovalDialog";
 import { useJourney } from "../journey";
+import { ideaHref, latestVersions, useIdeas, VERDICT_DOT, versionsOf } from "../ideasStore";
 import { useLicense } from "../license";
 import { planOf } from "../pages/Plans";
 import type { MessageKey } from "../i18n";
@@ -154,6 +155,40 @@ function useUpdate(): { version: string } | null {
   return update;
 }
 
+/** The ideas under "Ideas": the latest version of each, with its score colored by verdict. */
+function IdeaList({ open, onClick }: { open?: string; onClick: () => void }) {
+  const { t } = useLanguage();
+  const { ideas } = useIdeas();
+  if (!ideas || ideas.length === 0) return null;
+  const latest = latestVersions(ideas);
+  // The open idea's chain, so any of its versions lights its row; without one, the newest.
+  const openChain = new Set(open ? versionsOf(open, ideas).map((i) => i.id) : [latest[0]?.id]);
+  return (
+    <ol className="ml-5 space-y-0.5 border-l border-white/10 py-1 pl-2">
+      {latest.map((idea) => {
+        const active = openChain.has(idea.id);
+        return (
+          <li key={idea.id}>
+            <a
+              href={ideaHref(idea.id)}
+              onClick={onClick}
+              aria-current={active ? "page" : undefined}
+              title={`${idea.idea.title}: ${idea.total} (${t(`ideas.verdict.${idea.verdict}`)})`}
+              className={clsx(
+                "focus-ring flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors focus-visible:ring-brand-yellow focus-visible:ring-offset-indigo-950",
+                active ? "bg-white/10 font-medium text-white" : "text-indigo-100/70 hover:bg-white/5 hover:text-white",
+              )}
+            >
+              <span className={clsx("flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold tabular-nums", VERDICT_DOT[idea.verdict])}>{idea.total}</span>
+              <span className="truncate">{idea.idea.title}</span>
+            </a>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
 export function Shell({ route, projects, children }: { route: Route; projects: ProjectRow[] | null; children: ReactNode }) {
   const { t, language } = useLanguage();
   const errorText = useErrorText();
@@ -225,6 +260,7 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
         <div className="space-y-0.5">
           <NavItem href="#/" icon={Home} label={t("nav.home")} active={route.page === "home"} onClick={close} />
           <NavItem href="#/ideas" icon={Lightbulb} label={t("nav.ideas")} active={route.page === "ideas"} onClick={close} />
+          {route.page === "ideas" && <IdeaList open={route.id} onClick={close} />}
         </div>
         <div className="space-y-0.5">
           <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-indigo-200/50">{t("nav.games")}</p>
