@@ -24,7 +24,7 @@ const write = (path, text) => writeFileSync(resolve(ROOT, path), text);
 /** Every place that holds the version, and what it says. */
 export function versions() {
   const found = [];
-  const cargo = /\[workspace\.package\][^[]*?\nversion = "([^"]+)"/.exec(read("Cargo.toml"));
+  const cargo = /\[workspace\.package\][^[]*?\r?\nversion = "([^"]+)"/.exec(read("Cargo.toml"));
   found.push(["Cargo.toml", cargo?.[1] ?? null]);
   found.push(["app/src-tauri/tauri.conf.json", JSON.parse(read("app/src-tauri/tauri.conf.json")).version ?? null]);
   for (const pkg of PACKAGES) {
@@ -33,9 +33,15 @@ export function versions() {
     found.push([`${pkg}/package-lock.json`, lock.version === lock.packages?.[""]?.version ? lock.version : null]);
   }
   const lock = read("Cargo.lock");
-  for (const match of lock.matchAll(/\[\[package\]\]\nname = "([^"]+)"\nversion = "([^"]+)"/g)) {
-    if (CRATES.test(match[1])) found.push([`Cargo.lock (${match[1]})`, match[2]]);
+  let crates = 0;
+  // Windows checkouts may have CRLF line ends: accept both.
+  for (const match of lock.matchAll(/\[\[package\]\]\r?\nname = "([^"]+)"\r?\nversion = "([^"]+)"/g)) {
+    if (CRATES.test(match[1])) {
+      crates += 1;
+      found.push([`Cargo.lock (${match[1]})`, match[2]]);
+    }
   }
+  if (crates === 0) found.push(["Cargo.lock (no pilotblox crates found)", null]);
   return found;
 }
 
@@ -64,18 +70,21 @@ export function next(version, kind = "patch") {
 
 function setJson(path, update) {
   const text = read(path);
-  const indent = /^(\s+)"/m.exec(text)?.[1] ?? "  ";
+  // Spaces or tabs only: with CRLF line ends, \s would also take the line break.
+  const indent = /^([ \t]+)"/m.exec(text.replaceAll("\r\n", "\n"))?.[1] ?? "  ";
   const value = JSON.parse(text);
   update(value);
-  write(path, JSON.stringify(value, null, indent) + (text.endsWith("\n") ? "\n" : ""));
+  // Keep the file's own line ends (CRLF in a Windows checkout), so only the version changes.
+  const out = JSON.stringify(value, null, indent) + (text.endsWith("\n") ? "\n" : "");
+  write(path, text.includes("\r\n") ? out.replaceAll("\n", "\r\n") : out);
 }
 
 /** Writes `to` in every file that holds the version. */
 export function apply(to) {
-  write("Cargo.toml", read("Cargo.toml").replace(/(\[workspace\.package\][^[]*?\nversion = ")[^"]+(")/, `$1${to}$2`));
+  write("Cargo.toml", read("Cargo.toml").replace(/(\[workspace\.package\][^[]*?\r?\nversion = ")[^"]+(")/, `$1${to}$2`));
   write(
     "Cargo.lock",
-    read("Cargo.lock").replace(/(\[\[package\]\]\nname = "([^"]+)"\nversion = ")[^"]+(")/g, (all, head, name, tail) => (CRATES.test(name) ? `${head}${to}${tail}` : all)),
+    read("Cargo.lock").replace(/(\[\[package\]\]\r?\nname = "([^"]+)"\r?\nversion = ")[^"]+(")/g, (all, head, name, tail) => (CRATES.test(name) ? `${head}${to}${tail}` : all)),
   );
   setJson("app/src-tauri/tauri.conf.json", (v) => (v.version = to));
   for (const pkg of PACKAGES) {
