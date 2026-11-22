@@ -23,7 +23,7 @@ export function errorLines(output: string): string[] {
 
 /** Hands the errors to the agent: the Build step opens with the request written. */
 export function askAgentToFix(path: string, request: string): void {
-  offerTask(path, request);
+  offerTask(path, request, "fix");
   window.location.hash = projectHref(path, "build");
 }
 

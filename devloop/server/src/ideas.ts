@@ -115,7 +115,6 @@ function firstJson(message: Anthropic.Beta.BetaMessage): unknown {
   return JSON.parse(block.text);
 }
 
-/** Writes and scores one idea. Returns it with the cost of both calls. */
 /** Languages the app speaks; the concept and the reasons are written in the creator's. */
 export const IDEA_LANGUAGES: Record<string, string> = { en: "English", es: "Spanish", pt: "Brazilian Portuguese", zh: "Simplified Chinese" };
 
@@ -123,13 +122,43 @@ export function languageOf(raw: unknown): string {
   return typeof raw === "string" && raw in IDEA_LANGUAGES ? IDEA_LANGUAGES[raw] : IDEA_LANGUAGES.en;
 }
 
-export async function newIdea(createMessage: CreateMessage, theme: string | undefined, language = "English"): Promise<ScoredIdea & { costUsd: number; model: string; tokens: Tokens }> {
-  const criteria = loadCriteria();
-  const reference = `## Criteria (criteria.json)\n${read(KNOWLEDGE, "criteria.json")}\n\n## Criteria explained (CRITERIA.md)\n${read(KNOWLEDGE, "CRITERIA.md")}\n\n## Market (MARKET.md)\n${read(KNOWLEDGE, "MARKET.md")}`;
-  let cost = 0;
-  let model: string = DEFAULT_MODEL;
-  const tokens: Tokens = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };
-  const call = async (system: string, user: string, schema: Record<string, unknown>) => {
+/**
+ * An idea at or above this total on the first pass gets two more blind
+ * scorers and the median counts (knowledge/BLIND_SCORING.md): near the cut,
+ * one reviewer's mood should not decide. Below it, one pass is enough.
+ */
+export const SECOND_PASS_AT = 48;
+
+/** Revisions one idea may get; after that it is cheaper to write a new idea than to insist. */
+export const MAX_REVISIONS = 3;
+
+/**
+ * The median of each criterion and the majority of each requirement over
+ * several scorers. Each reason comes from a scorer who gave the median. Pure.
+ */
+export function medianScores(criteria: CriteriaFile, all: Scores[]): Scores {
+  const clamp = (raw: number) => (Number.isFinite(raw) ? Math.max(0, Math.min(criteria.maxScore, Math.round(raw))) : 0);
+  const requirements = Object.fromEntries(criteria.requirements.map((r) => [r.id, all.filter((s) => s.requirements[r.id] === true).length * 2 > all.length]));
+  const scores: Record<string, number> = {};
+  const reasons: Record<string, string> = {};
+  for (const c of criteria.criteria) {
+    const sorted = all.map((s) => clamp(s.scores[c.id])).sort((a, b) => a - b);
+    const median = sorted[Math.floor((sorted.length - 1) / 2)];
+    scores[c.id] = median;
+    reasons[c.id] = (all.find((s) => clamp(s.scores[c.id]) === median) ?? all[0]).reasons[c.id] ?? "";
+  }
+  return { requirements, scores, reasons };
+}
+
+type Call = (system: string, user: string, schema: Record<string, unknown>) => Promise<unknown>;
+type Spent = { costUsd: number; model: string; tokens: Tokens };
+
+const reference = () => `## Criteria (criteria.json)\n${read(KNOWLEDGE, "criteria.json")}\n\n## Criteria explained (CRITERIA.md)\n${read(KNOWLEDGE, "CRITERIA.md")}\n\n## Market (MARKET.md)\n${read(KNOWLEDGE, "MARKET.md")}`;
+
+/** Model calls that answer in JSON, with what they cost added up. */
+function meter(createMessage: CreateMessage): { call: Call; spent: Spent } {
+  const spent: Spent = { costUsd: 0, model: DEFAULT_MODEL, tokens: { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 } };
+  const call: Call = async (system, user, schema) => {
     const response = await createMessage({
       model: DEFAULT_MODEL,
       max_tokens: 8000,
@@ -143,41 +172,117 @@ export async function newIdea(createMessage: CreateMessage, theme: string | unde
       fallbacks: "default",
     } as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming);
     const used = tokensOf(response.usage);
-    cost += costUsd(response.model, used);
-    model = response.model;
-    for (const key of Object.keys(tokens) as (keyof Tokens)[]) tokens[key] += used[key];
+    spent.costUsd += costUsd(response.model, used);
+    spent.model = response.model;
+    for (const key of Object.keys(spent.tokens) as (keyof Tokens)[]) spent.tokens[key] += used[key];
     if (response.stop_reason === "refusal") throw new Error("the model declined this request");
     return firstJson(response);
   };
+  return { call, spent };
+}
 
+/**
+ * Scores a concept blind: each scorer sees the concept only, never who wrote
+ * it, an earlier version or any other score. One pass, and two more with the
+ * median when the first lands near or above the cut.
+ */
+async function blindScore(call: Call, criteria: CriteriaFile, idea: Idea, language: string): Promise<ScoredIdea> {
+  const system = `${read(SKILLS, "idea-score.md")}\n\n${reference()}\n\n${confidentialNote()}`;
+  const one = async () => (await call(system, `Concept to score:\n${JSON.stringify(idea, null, 2)}\n\nWrite the reasons in ${language}.`, scoreSchema(criteria))) as Scores;
+  let scores = await one();
+  if (evaluate(criteria, scores).total >= SECOND_PASS_AT) scores = medianScores(criteria, [scores, ...(await Promise.all([one(), one()]))]);
+  return {
+    idea,
+    ...evaluate(criteria, scores),
+    criteria: criteria.criteria.map((c) => ({ id: c.id, label: CRITERION_LABELS[c.id] ?? c.id, score: scores.scores[c.id] ?? 0, reason: scores.reasons[c.id] ?? "" })),
+  };
+}
+
+/** Writes and scores one idea. Returns it with the cost of every call. */
+export async function newIdea(createMessage: CreateMessage, theme: string | undefined, language = "English"): Promise<ScoredIdea & Spent> {
+  const criteria = loadCriteria();
+  const { call, spent } = meter(createMessage);
   const idea = (await call(
-    `${read(SKILLS, "idea-new.md")}\n\n${reference}\n\n${confidentialNote()}`,
+    `${read(SKILLS, "idea-new.md")}\n\n${reference()}\n\n${confidentialNote()}`,
     `${theme?.trim() ? `Theme from the creator: ${theme.trim().slice(0, 500)}` : "No theme: choose one."}\nWrite every field in ${language}.`,
     ideaSchema(),
   )) as Idea;
+  const scored = await blindScore(call, criteria, idea, language);
+  return { ...scored, ...spent };
+}
 
-  // Blind: the scorer sees the concept only, never who wrote it or any earlier score.
-  const scores = (await call(`${read(SKILLS, "idea-score.md")}\n\n${reference}\n\n${confidentialNote()}`, `Concept to score:\n${JSON.stringify(idea, null, 2)}\n\nWrite the reasons in ${language}.`, scoreSchema(criteria))) as Scores;
-  const result = evaluate(criteria, scores);
-  return {
-    idea,
-    ...result,
-    criteria: criteria.criteria.map((c) => ({ id: c.id, label: CRITERION_LABELS[c.id] ?? c.id, score: scores.scores[c.id] ?? 0, reason: scores.reasons[c.id] ?? "" })),
-    costUsd: cost,
-    model,
-    tokens,
-  };
+/**
+ * Improves an idea where its score was weakest and scores the new concept
+ * blind. The improver sees the old concept and the reviewer's sentences; the
+ * new scorers see only the new concept.
+ */
+export async function reviseIdea(
+  createMessage: CreateMessage,
+  previous: Pick<ScoredIdea, "idea" | "total" | "criteria" | "failedRequirements">,
+  focus: string | undefined,
+  language = "English",
+): Promise<ScoredIdea & Spent & { changes: string }> {
+  const criteria = loadCriteria();
+  const { call, spent } = meter(createMessage);
+  const schema = ideaSchema();
+  const revised = (await call(
+    `${read(SKILLS, "idea-review.md")}\n\n${reference()}\n\n${confidentialNote()}`,
+    [
+      `Concept to improve:\n${JSON.stringify(previous.idea, null, 2)}`,
+      `Its score: ${previous.total} of 100.`,
+      `The reviewer, per criterion (0 to ${criteria.maxScore}):\n${previous.criteria.map((c) => `- ${c.id} (${c.label}): ${c.score}. ${c.reason}`).join("\n")}`,
+      previous.failedRequirements.length ? `Failed requirements: ${previous.failedRequirements.join(", ")}.` : "",
+      focus?.trim() ? `Focus from the creator: ${focus.trim().slice(0, 500)}` : "",
+      `Write every field in ${language}.`,
+    ]
+      .filter(Boolean)
+      .join("\n\n"),
+    { ...schema, properties: { ...schema.properties, changes: text("What changed in the game and why, in two or three plain sentences for the creator.") }, required: [...schema.required, "changes"] },
+  )) as Idea & { changes: string };
+  const { changes, ...idea } = revised;
+  const scored = await blindScore(call, criteria, idea, language);
+  return { ...scored, ...spent, changes: String(changes ?? "") };
 }
 
 export class IdeaStore {
   constructor(private readonly db: Db) {}
 
-  async save(accountId: string, scored: ScoredIdea & { costUsd: number }, allowance: { free: boolean; machine: string | null } = { free: false, machine: null }): Promise<string> {
+  async save(
+    accountId: string,
+    scored: ScoredIdea & { costUsd: number },
+    allowance: { free: boolean; machine: string | null } = { free: false, machine: null },
+    revision: { of: string; changes: string } | null = null,
+  ): Promise<string> {
     const [row] = await this.db.query<{ id: string }>(
-      "INSERT INTO ideas (account_id, idea, criteria, total, verdict, cost_usd, free, machine_hash) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
-      [accountId, JSON.stringify(scored.idea), JSON.stringify({ criteria: scored.criteria, failedRequirements: scored.failedRequirements }), scored.total, scored.verdict, scored.costUsd, allowance.free, allowance.machine],
+      "INSERT INTO ideas (account_id, idea, criteria, total, verdict, cost_usd, free, machine_hash, revision_of, changes) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id",
+      [
+        accountId,
+        JSON.stringify(scored.idea),
+        JSON.stringify({ criteria: scored.criteria, failedRequirements: scored.failedRequirements }),
+        scored.total,
+        scored.verdict,
+        scored.costUsd,
+        allowance.free,
+        allowance.machine,
+        revision?.of ?? null,
+        revision?.changes ?? null,
+      ],
     );
     return row.id;
+  }
+
+  /** One of the account's ideas as it was scored, and how many revisions led to it. */
+  async one(accountId: string, id: string): Promise<(Pick<ScoredIdea, "idea" | "total" | "criteria" | "failedRequirements"> & { revisions: number }) | null> {
+    const [row] = await this.db.query<{ idea: Idea; criteria: { criteria: ScoredIdea["criteria"]; failedRequirements: string[] }; total: number }>(
+      "SELECT idea, criteria, total FROM ideas WHERE id = $1 AND account_id = $2 AND verdict <> 'withheld'",
+      [id, accountId],
+    );
+    if (!row) return null;
+    const [chain] = await this.db.query<{ n: number }>(
+      "WITH RECURSIVE chain AS (SELECT id, revision_of FROM ideas WHERE id = $1 UNION ALL SELECT i.id, i.revision_of FROM ideas i JOIN chain c ON i.id = c.revision_of) SELECT count(*)::int AS n FROM chain",
+      [id],
+    );
+    return { idea: row.idea, total: row.total, criteria: row.criteria.criteria ?? [], failedRequirements: row.criteria.failedRequirements ?? [], revisions: Math.max(0, (chain?.n ?? 1) - 1) };
   }
 
   /** An idea that was not shown (it leaked the instructions): only its cost is kept. */
@@ -191,11 +296,11 @@ export class IdeaStore {
   }
 
   async list(accountId: string) {
-    const rows = await this.db.query<{ id: string; idea: Idea; criteria: { criteria: ScoredIdea["criteria"]; failedRequirements: string[] }; total: number; verdict: Verdict; created_at: Date }>(
-      "SELECT id, idea, criteria, total, verdict, created_at FROM ideas WHERE account_id = $1 AND verdict <> 'withheld' ORDER BY created_at DESC LIMIT 50",
+    const rows = await this.db.query<{ id: string; idea: Idea; criteria: { criteria: ScoredIdea["criteria"]; failedRequirements: string[] }; total: number; verdict: Verdict; created_at: Date; revision_of: string | null; changes: string | null }>(
+      "SELECT id, idea, criteria, total, verdict, created_at, revision_of, changes FROM ideas WHERE account_id = $1 AND verdict <> 'withheld' ORDER BY created_at DESC LIMIT 50",
       [accountId],
     );
-    return rows.map((r) => ({ id: r.id, idea: r.idea, total: r.total, verdict: r.verdict, ...r.criteria, createdAt: new Date(r.created_at).toISOString() }));
+    return rows.map((r) => ({ id: r.id, idea: r.idea, total: r.total, verdict: r.verdict, ...r.criteria, createdAt: new Date(r.created_at).toISOString(), revisionOf: r.revision_of, changes: r.changes }));
   }
 
   async count(accountId: string): Promise<number> {

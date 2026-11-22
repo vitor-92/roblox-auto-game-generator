@@ -119,6 +119,7 @@ const SESSION_STATUS: Record<SessionError["code"], number> = {
   invalid_limits: 400,
   too_many_schedules: 409,
   invalid_schedule: 400,
+  review_limit: 409,
   not_roblox_project: 422,
   invalid_image: 400,
   image_refused: 422,
@@ -402,7 +403,14 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
       if (!imageLimiter.allow(principal.accountId)) throw new HttpError(429, "rate_limited", "too many images at once; try again in a minute");
       return send(res, 201, await manager.newImage(principal, await readJson(req)));
     }
-    if (route === "POST /ideas" && !ideaLimiter.allow(principal.accountId)) throw new HttpError(429, "rate_limited", "too many ideas at once; try again in a minute");
+    const ideaReview = req.method === "POST" ? /^\/ideas\/([0-9a-f-]{36})\/review$/.exec(url.pathname) : null;
+    if ((route === "POST /ideas" || ideaReview) && !ideaLimiter.allow(principal.accountId)) throw new HttpError(429, "rate_limited", "too many ideas at once; try again in a minute");
+    if (ideaReview) {
+      if (principal.kind === "web") throw new HttpError(403, "app_only", "use the PilotBlox app for this");
+      if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
+      const body = await readJson(req);
+      return send(res, 201, await manager.reviseIdea(principal, ideaReview[1], body.focus, body.language));
+    }
     if (route === "POST /ideas" || route === "GET /ideas") {
       if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
       if (route === "GET /ideas") return send(res, 200, { ideas: await manager.ideas(principal) });
@@ -413,7 +421,7 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
       if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
       if (route === "POST /sessions") {
         const body = await readJson(req);
-        return send(res, 201, { id: await manager.start(principal, body.task, body.projectId) });
+        return send(res, 201, { id: await manager.start(principal, body.task, body.projectId, body.kind) });
       }
       if (route === "GET /sessions") return send(res, 200, { sessions: await manager.list(principal) });
       const one = /^\/sessions\/([0-9a-f-]{36})(\/stop)?$/.exec(url.pathname);

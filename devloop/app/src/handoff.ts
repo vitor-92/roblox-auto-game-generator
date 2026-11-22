@@ -2,6 +2,7 @@
 // first request waiting for the agent on that game's Build step. Session
 // storage, so nothing survives closing the app.
 
+import type { SessionKind } from "./core";
 import { saveConcept, type Concept } from "./notebook";
 
 const IDEA_KEY = "pilotblox.idea";
@@ -41,7 +42,7 @@ export function pendingIdea(): IdeaBrief | null {
     // The new game keeps the idea as its concept (step 1) and opens Build with the request written.
     handTo: (path) => {
       saveConcept(path, { idea: idea.idea ?? null, note: "" });
-      write(TASK_KEY, { path, task: idea.task });
+      write(TASK_KEY, { path, task: idea.task, kind: "first_build" });
     },
   };
 }
@@ -51,14 +52,14 @@ export function clearIdea(): void {
 }
 
 /** Writes a request for this game's agent, to be found on its Build step. */
-export function offerTask(path: string, task: string): void {
-  write(TASK_KEY, { path, task });
+export function offerTask(path: string, task: string, kind: SessionKind = "cycle"): void {
+  write(TASK_KEY, { path, task, kind });
 }
 
-/** The request written for this game's agent. */
-export function pendingTask(path: string): string {
-  const waiting = read<{ path: string; task: string }>(TASK_KEY);
-  return waiting && waiting.path === path ? waiting.task : "";
+/** The request written for this game's agent, and what kind of run it asks for. */
+export function pendingTask(path: string): { task: string; kind: SessionKind } {
+  const waiting = read<{ path: string; task: string; kind?: SessionKind }>(TASK_KEY);
+  return waiting && waiting.path === path ? { task: waiting.task, kind: waiting.kind ?? "cycle" } : { task: "", kind: "cycle" };
 }
 
 export function clearTask(): void {

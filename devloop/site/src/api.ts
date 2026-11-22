@@ -109,6 +109,7 @@ export const api = {
       guard: { kind: string; n: number }[];
       topAccounts: { account: string; usd: number }[];
       sources?: { source: string; visits: number; waitlist: number; accounts: number; paying: number }[];
+      market?: { updated: string | null; days: number | null; stale: boolean };
     }>("GET", "/admin/overview"),
   removeDevice: (id: string) => authed("DELETE", `/devices/${id}`),
   billing: () => authed<{ plan: string; status: string; periodEnd: string | null; enforced?: boolean }>("GET", "/billing"),

@@ -1623,11 +1623,14 @@ impl<S: SecretStore> Backend<S> {
         }
     }
 
-    /// Asks the agent to work on `task` in the open project.
+    /// Asks the agent to work on `task` in the open project. `kind` says
+    /// what the run is for (the server picks its instructions from it);
+    /// without one it is a plain work cycle.
     pub fn start_session(
         &self,
         transport: &dyn Transport,
         task: &str,
+        kind: Option<&str>,
     ) -> Result<serde_json::Value> {
         let Some(project) = self.agent_project.lock().ok().and_then(|p| p.clone()) else {
             return Err(CommandError::new("no_project", "open a project first"));
@@ -1639,7 +1642,7 @@ impl<S: SecretStore> Backend<S> {
             &self.vault,
             pilotblox_roblox::http::Method::Post,
             "/sessions",
-            Some(serde_json::json!({ "task": task, "projectId": project_id })),
+            Some(serde_json::json!({ "task": task, "projectId": project_id, "kind": kind })),
         )
     }
 
@@ -2014,6 +2017,32 @@ impl<S: SecretStore> Backend<S> {
             pilotblox_roblox::http::Method::Post,
             "/ideas",
             Some(Self::idea_request(theme, language)?),
+        )
+    }
+
+    /// Improves one of the account's ideas on the server and scores the new
+    /// version (about a minute). `focus` is optional, at most 500 characters.
+    pub fn review_idea(
+        &self,
+        transport: &dyn Transport,
+        id: &str,
+        focus: &str,
+        language: &str,
+    ) -> Result<serde_json::Value> {
+        if !(id.len() == 36 && id.chars().all(|c| c.is_ascii_hexdigit() || c == '-')) {
+            return Err(CommandError::new("not_found", "no such idea"));
+        }
+        // Same rules as a theme: trimmed, optional, at most 500 characters.
+        let mut body = Self::idea_request(focus, language)?;
+        if let Some(focus) = body.as_object_mut().and_then(|map| map.remove("theme")) {
+            body["focus"] = focus;
+        }
+        self.account.authed(
+            transport,
+            &self.vault,
+            pilotblox_roblox::http::Method::Post,
+            &format!("/ideas/{id}/review"),
+            Some(body),
         )
     }
 

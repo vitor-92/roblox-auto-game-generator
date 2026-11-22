@@ -29,11 +29,10 @@ export type Schedule = {
 
 export type ScheduleInput = Pick<Schedule, "projectId" | "projectName" | "kind" | "weekday" | "hour" | "minute" | "timezone" | "enabled">;
 
-/** The task each kind gives the agent (the cycle skill does the rest). */
+/** The task each kind gives the agent; the session kind of the same name picks the instructions (skills.ts). */
 export const SCHEDULED_TASKS: Record<ScheduleKind, string> = {
   cycle: "Scheduled nightly cycle: choose the most important task yourself and do it.",
-  analysis:
-    "Scheduled weekly analysis: run the checks, read STATE.md and the game's latest metrics if the project has them, and write a short weekly report into STATE.md (what changed, what worked, the next three tasks). Do not change game code in this cycle.",
+  analysis: "Scheduled weekly analysis.",
 };
 
 /** A due schedule runs only within this many minutes after its time (no surprise runs hours late). */
@@ -229,7 +228,7 @@ export class Scheduler {
       const opened = await bridge.call("select_project", { projectId: schedule.projectId }, 30_000, `select-${schedule.id}-${Date.now()}`);
       if (!opened.ok) return { status: "refused", code: opened.error.code, sessionId: null };
       const principal = { accountId: schedule.accountId, deviceId: schedule.deviceId } as Principal;
-      const sessionId = await this.deps.manager.start(principal, SCHEDULED_TASKS[schedule.kind], schedule.projectId);
+      const sessionId = await this.deps.manager.start(principal, SCHEDULED_TASKS[schedule.kind], schedule.projectId, schedule.kind);
       return { status: "started", code: null, sessionId };
     } catch (error) {
       if (error instanceof SessionError) return { status: error.code === "app_not_connected" ? "missed" : "refused", code: error.code, sessionId: null };

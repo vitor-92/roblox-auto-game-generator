@@ -6,6 +6,7 @@
 // No customer content (tasks, code, ideas) is shown here.
 import type { Db } from "./db.js";
 import type { Notifier } from "./alerts.js";
+import { marketAge } from "./skills.js";
 import { sourcesSince } from "./sources.js";
 
 export function adminEmails(raw: string | undefined): Set<string> {
@@ -98,6 +99,8 @@ export class Admin {
       topAccounts: topAccounts.map((a) => ({ account: a.account, usd: round(a.usd) })),
       // Visits, waiting list, accounts and paying accounts per origin (U4).
       sources: await sourcesSince(this.db, from),
+      // How old the market notes behind the idea scores are (refresh them every 30 days).
+      market: marketAge(),
     };
   }
 }

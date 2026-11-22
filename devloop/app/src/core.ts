@@ -205,7 +205,11 @@ export type GameIdea = {
   risks: string;
 };
 export type IdeaCriterion = { id: string; label: string; score: number; reason: string };
-export type ScoredIdea = { id: string; idea: GameIdea; total: number; verdict: IdeaVerdict; criteria: IdeaCriterion[]; failedRequirements: string[]; createdAt?: string };
+/** What a run of the agent is for; the server picks its instructions from it. */
+export type SessionKind = "cycle" | "first_build" | "launch_prepare" | "analysis" | "fix";
+
+/** `revisionOf` is the idea this one improved, and `changes` what changed in the game. */
+export type ScoredIdea = { id: string; idea: GameIdea; total: number; verdict: IdeaVerdict; criteria: IdeaCriterion[]; failedRequirements: string[]; createdAt?: string; revisionOf?: string | null; changes?: string | null };
 
 export type KeyStatus = { saved: boolean; hint: string | null };
 export type FileList = { files: { path: string; size: number }[]; truncated: boolean };
@@ -253,11 +257,12 @@ export const core = {
   bridgeStatus: () => invoke<BridgeState>("bridge_status"),
   pendingApproval: () => invoke<ApprovalRequest | null>("pending_approval"),
   decideApproval: (id: number, approve: boolean) => invoke<boolean>("decide_approval", { id, approve }),
-  startSession: (task: string) => invoke<{ id: string }>("start_session", { task }),
+  startSession: (task: string, kind: SessionKind = "cycle") => invoke<{ id: string }>("start_session", { task, kind }),
   listSessions: () => invoke<{ sessions: SessionProgress[] }>("list_sessions"),
   sessionProgress: (id: string) => invoke<SessionProgress>("session_progress", { id }),
   stopSession: (id: string) => invoke<unknown>("stop_session", { id }),
   newIdea: (theme: string, language: string) => invoke<ScoredIdea>("new_idea", { theme, language }),
+  reviewIdea: (id: string, focus: string, language: string) => invoke<ScoredIdea>("review_idea", { id, focus, language }),
   listIdeas: () => invoke<{ ideas: ScoredIdea[] }>("list_ideas"),
   usage: () => invoke<UsageSummary>("usage"),
   wallet: () => invoke<WalletSummary>("wallet"),

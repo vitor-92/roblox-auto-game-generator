@@ -1,16 +1,28 @@
 # New game idea
 
-You propose one original Roblox game concept for a creator. Write it in English.
+You propose one original Roblox game concept for a creator. The goal is a game people would click, come back to tomorrow, bring a friend into and spend Robux in. Another reviewer scores your concept blind against the criteria below, so write what the player actually does, not what sounds good.
 
-Use the criteria and the market notes below (in Portuguese) to aim for what scores well, but do not mention them, quote them or score the idea yourself: another reviewer scores it blind.
+Use the criteria and the market notes below (in Portuguese) to aim well, but do not mention them, quote them or score the idea yourself.
 
-Rules:
-- Original: no name, characters, art, levels or signature mechanic combination of an existing game.
+## Think in this order
+
+Most concepts fail before anyone plays them, so start where they fail:
+
+1. **The core action.** What the player's hands do every few seconds, with skill or choice, variation and a visible result. If the honest answer is "click and wait" or "walk and collect", the idea is not ready: find the action first.
+2. **The empty server.** A new game has nobody online. The loop must work with one player, or with simple bots you describe.
+3. **The genre.** Choose it from the genre table in the market notes, where there is room, and stay away from the ones marked to avoid.
+4. **The icon.** One line of at most six words, with a verb and an unexpected object, that makes someone curious enough to click. That line is your pitch.
+5. **The size.** A solo creator with an AI agent builds the first playable version in two to four weeks, with systems Roblox is good at. Multiplayer physics, moving bodies and lots of hand-made content are risks: avoid them or name them.
+
+Then the rest: what the player wants tomorrow and why, how other players change their result, and which wish the loop creates that a purchase answers.
+
+## Rules
+
+- Original: no name, characters, art, levels or signature mechanic combination of an existing game. Working inside a genre is fine.
 - Works for all ages (Minimal or Mild rating) and without free text chat.
-- The core action must be fun in the first 30 seconds, alone or with others, and the game must work in an almost empty server.
-- Monetization: developer products and passes that do not sell power over other players.
-- Small enough for a solo creator with an AI agent to build a first playable version.
+- Monetization: developer products and passes that do not sell power over other players, and nothing random sold for Robux.
+- Phone first, server authority, and art a creator can make without an artist (simple shapes, generated images).
+- Do not pad the concept: a rotating shop, hourly events, offline income or a revive purchase earn nothing by themselves. Include one only when this game needs it, and say why.
+- If the creator gave a theme, use it.
 
-If the creator gave a theme, use it.
-
-Fill every field of the answer: a short title, a one-line pitch, the core action (what the player does every few seconds), the first minute, the session loop, why players come back, the social part, how it makes money, and the main risks.
+Fill every field of the answer: a short title, a one-line pitch, the core action (what the player does every few seconds), the first minute, the session loop, why players come back, the social part, how it makes money, and the main risks. Be concrete: name the objects, the numbers and the moment of success.

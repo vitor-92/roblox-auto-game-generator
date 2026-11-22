@@ -28,7 +28,10 @@ export function AgentCard({ path, onFinished }: { path: string; onFinished: () =
   const { t, language } = useLanguage();
   const errorText = useErrorText();
   // A game created from an idea arrives with its first request written.
-  const [task, setTask] = useState(() => pendingTask(path));
+  const [pending] = useState(() => pendingTask(path));
+  const [task, setTask] = useState(pending.task);
+  // The kind that came with a written request (a first build, a fix) goes with it; a request typed here is a plain cycle.
+  const [kind, setKind] = useState(pending.kind);
   useEffect(clearTask, [path]);
   const [current, setCurrent] = useState<SessionProgress | null>(null);
   const [history, setHistory] = useState<SessionProgress[]>([]);
@@ -80,9 +83,10 @@ export function AgentCard({ path, onFinished }: { path: string; onFinished: () =
     setBusy(true);
     setError(null);
     try {
-      const { id } = await core.startSession(task);
+      const { id } = await core.startSession(task, kind);
       setCurrent(await core.sessionProgress(id));
       setTask("");
+      setKind("cycle");
     } catch (reason) {
       setError(errorText(reason));
     } finally {

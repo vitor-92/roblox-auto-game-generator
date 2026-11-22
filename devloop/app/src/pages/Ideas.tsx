@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Hammer, Lightbulb, Loader2, Sparkles } from "lucide-react";
+import { Hammer, Lightbulb, Loader2, Sparkles, Wand2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { core, type GameIdea, type IdeaVerdict, type ScoredIdea } from "../core";
 import { offerIdea } from "../handoff";
@@ -29,7 +29,44 @@ function ScoreBar({ score }: { score: number }) {
   );
 }
 
-function IdeaDetail({ idea }: { idea: ScoredIdea }) {
+/** Verdicts worth another round: close to the cut, or held back by one weak point. */
+const IMPROVABLE: IdeaVerdict[] = ["review", "revise"];
+
+/** Asks the server to improve the idea where it scored weakest; the new version is scored blind again. */
+function Improve({ idea, onRevised }: { idea: ScoredIdea; onRevised: (made: ScoredIdea) => void }) {
+  const { t, language } = useLanguage();
+  const errorText = useErrorText();
+  const [focus, setFocus] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const improve = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      onRevised(await core.reviewIdea(idea.id, focus, language));
+      setFocus("");
+    } catch (reason) {
+      setError(errorText(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form className="space-y-2 rounded-xl border border-zinc-200 px-4 py-3 dark:border-zinc-800" onSubmit={improve}>
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">{t("ideas.improveHint")}</p>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <input className="input flex-1" maxLength={500} placeholder={t("ideas.improveFocus")} value={focus} onChange={(e) => setFocus(e.target.value)} disabled={busy} />
+        <Button type="submit" icon={busy ? Loader2 : Wand2} disabled={busy}>
+          {busy ? t("ideas.improving") : t("ideas.improve")}
+        </Button>
+      </div>
+      {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
+    </form>
+  );
+}
+
+function IdeaDetail({ idea, before, onRevised }: { idea: ScoredIdea; before: ScoredIdea | null; onRevised: (made: ScoredIdea) => void }) {
   const { t } = useLanguage();
   // Step 1 hands over to step 2: the new game opens on Build with this request written.
   const build = () => {
@@ -64,6 +101,13 @@ function IdeaDetail({ idea }: { idea: ScoredIdea }) {
             {t("ideas.build")}
           </Button>
         </div>
+        {idea.revisionOf && (
+          <div className="rounded-xl bg-zinc-50 px-4 py-3 text-sm dark:bg-zinc-800/50">
+            <p className="font-medium text-zinc-800 dark:text-zinc-200">{before ? t("ideas.revisedFrom", { before: before.total, after: idea.total }) : t("ideas.revised")}</p>
+            {idea.changes && <p className="mt-1 text-zinc-600 dark:text-zinc-400">{idea.changes}</p>}
+          </div>
+        )}
+        {IMPROVABLE.includes(idea.verdict) && <Improve key={idea.id} idea={idea} onRevised={onRevised} />}
         <dl className="grid gap-4 sm:grid-cols-2">
           {SECTIONS.map((section) => (
             <div key={section}>
@@ -181,7 +225,16 @@ export function Ideas() {
               ))}
             </ul>
           </Card>
-          {current && <IdeaDetail idea={current} />}
+          {current && (
+            <IdeaDetail
+              idea={current}
+              before={ideas.find((i) => i.id === current.revisionOf) ?? null}
+              onRevised={(made) => {
+                setIdeas((list) => [made, ...(list ?? [])]);
+                setSelected(made.id);
+              }}
+            />
+          )}
         </div>
       )}
     </div>

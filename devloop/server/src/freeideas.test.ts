@@ -35,12 +35,12 @@ describe("free plan ideas (gap 3)", () => {
       reasons: Object.fromEntries(criteria.criteria.map((c) => [c.id, "ok"])),
     };
     const idea = { title: "T", pitch: "P", coreAction: "C", firstMinute: "F", loop: "L", comeBack: "B", social: "S", monetization: "M", risks: "R" };
-    let turn = 0;
     const manager = new SessionManager({
       db,
       bridgeFor: () => undefined,
-      createMessage: async () =>
-        ({ id: "m", type: "message", role: "assistant", model: "claude-opus-5-5", stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(turn++ % 2 === 0 ? idea : scores) }], usage: { input_tokens: 10, output_tokens: 5, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } }) as unknown as Anthropic.Beta.BetaMessage,
+      // The scorer is told apart by its instructions (an idea near the cut gets three of them).
+      createMessage: async (params) =>
+        ({ id: "m", type: "message", role: "assistant", model: "claude-opus-5-5", stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(String(params.system).includes("# Blind idea score") ? scores : idea) }], usage: { input_tokens: 10, output_tokens: 5, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } }) as unknown as Anthropic.Beta.BetaMessage,
       spendCapUsd: 10,
       entitlements: new Entitlements(db, billing),
     });

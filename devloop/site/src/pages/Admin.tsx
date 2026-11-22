@@ -1,8 +1,8 @@
-import { CalendarDays, Megaphone, ShieldAlert } from "lucide-react";
+import { CalendarDays, Megaphone, ShieldAlert, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { useErrorText, useLanguage } from "../language";
-import { Card, CardBody, CardHeader, Page, PageHeader, Skeleton, Stat } from "../ui";
+import { Callout, Card, CardBody, CardHeader, Page, PageHeader, Skeleton, Stat } from "../ui";
 
 type Overview = Awaited<ReturnType<typeof api.adminOverview>>;
 type SourceRow = NonNullable<Overview["sources"]>[number];
@@ -47,6 +47,11 @@ export function Admin() {
   return (
     <Page>
       <PageHeader eyebrow={t("admin.eyebrow")} title={t("admin.title")} description={t("admin.hint", { days: data.days })} />
+      {data.market?.stale && (
+        <Callout tone="amber" icon={TriangleAlert}>
+          {t("admin.marketStale", { days: data.market.days ?? "?", date: data.market.updated ?? "?" })}
+        </Callout>
+      )}
       <div className="grid gap-4 sm:grid-cols-3">
         {cards.map(([label, value]) => (
           <Stat key={label} label={label} value={value} />

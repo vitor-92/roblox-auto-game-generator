@@ -31,7 +31,7 @@ App (Tauri 2)                               Servidor (nosso)
 
 | Fica no app | Fica no servidor |
 |---|---|
-| Interface, projetos, arquivos do jogo | Prompts de sistema, skills (`cycle`, `idea-new`, `idea-review`) |
+| Interface, projetos, arquivos do jogo | Prompts de sistema, skills por tipo de sessão (`cycle`, `first-build`, `launch-prepare`, `analysis`, `fix`, com as regras comuns de `base`), skills de ideia (`idea-new`, `idea-score`, `idea-review`) e notas de ofício Roblox; o app manda só o tipo da sessão |
 | Chave Roblox (cofre do SO) | Critérios (`CRITERIA.md`), calibração, avaliação às cegas |
 | Execução de build, lint, teste, publicação | Dados de mercado (`MARKET.md`) e regras de decisão (`rules.json`) |
 | Envio de telemetria do jogo para o servidor | Métricas, painéis e análise (param ao cancelar) |

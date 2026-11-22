@@ -13,6 +13,7 @@
     "redteam": "tsx src/redteam.ts",
     "recent": "tsx src/recent.ts",
     "scope": "tsx src/scope-check.ts",
+    "eval": "tsx src/eval.ts",
     "release:add": "tsx src/release-add.ts"
   },
   "devDependencies": {

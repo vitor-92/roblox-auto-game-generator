@@ -9,10 +9,10 @@ import type { Principal } from "./auth.js";
 import type { ToolBridge, ToolResult } from "./bridge.js";
 import type { Db } from "./db.js";
 import { PgSessions, type SessionStatus, type SessionStore } from "./sessions.js";
-import { commitMessage, loadSkill } from "./skills.js";
+import { commitMessage, loadSkill, MAX_ITERATIONS, sessionKind } from "./skills.js";
 import { randomUUID } from "node:crypto";
 import { serverDetector, SessionGuard, stringsOf, type Leak } from "./guard.js";
-import { IdeaStore, languageOf, newIdea } from "./ideas.js";
+import { IdeaStore, languageOf, MAX_REVISIONS, newIdea, reviseIdea, type ScoredIdea } from "./ideas.js";
 import { MapStore, renderMap, updateMap } from "./projectmap.js";
 import { IMAGE_SIZE, imageCost, imagePrompt, readBrief, type GenerateImage, type ImagePrices } from "./images.js";
 import { gameMetrics } from "./gamemetrics.js";
@@ -26,7 +26,7 @@ import { costForPrice, MIN_START_MICROS, payableUsd, priceMicros, priceUsd, usd,
 
 export class SessionError extends Error {
   constructor(
-    readonly code: "app_not_connected" | "busy" | "spend_cap" | "not_found" | "invalid_task" | "not_configured" | "account_review" | "blocked" | "daily_limit" | "monthly_limit" | "no_credits" | "billing_blocked" | "too_many_sessions" | "invalid_limits" | "too_many_schedules" | "invalid_schedule" | "not_roblox_project" | "invalid_image" | "image_refused",
+    readonly code: "app_not_connected" | "busy" | "spend_cap" | "not_found" | "invalid_task" | "not_configured" | "account_review" | "blocked" | "daily_limit" | "monthly_limit" | "no_credits" | "billing_blocked" | "too_many_sessions" | "invalid_limits" | "too_many_schedules" | "invalid_schedule" | "not_roblox_project" | "invalid_image" | "image_refused" | "review_limit",
     message: string,
   ) {
     super(message);
@@ -136,7 +136,7 @@ export class SessionManager {
     return Number(rows[0]?.total ?? 0);
   }
 
-  async start(principal: Principal, rawTask: unknown, rawProjectId?: unknown): Promise<string> {
+  async start(principal: Principal, rawTask: unknown, rawProjectId?: unknown, rawKind?: unknown): Promise<string> {
     // The app's id for the game (a hash of its local path), for per-game history.
     const projectId = typeof rawProjectId === "string" && /^[0-9a-f]{16,64}$/.test(rawProjectId) ? rawProjectId : null;
     const task = typeof rawTask === "string" ? rawTask.trim() : "";
@@ -158,7 +158,7 @@ export class SessionManager {
       throw new SessionError("not_roblox_project", "PilotBlox only works in a Rojo project (default.project.json)");
     }
 
-    const id = await this.sessions.create(principal.accountId, principal.deviceId, task, projectId);
+    const id = await this.sessions.create(principal.accountId, principal.deviceId, task, projectId, sessionKind(rawKind));
     this.launch(id, principal.deviceId, principal.accountId, bridge);
     return id;
   }
@@ -191,7 +191,7 @@ export class SessionManager {
       const balance = wallet?.enforced ? await wallet.balance(accountId) : Number.POSITIVE_INFINITY;
       // The per-run cap is set in credits (a price): the budget is the real cost it pays for.
       const budgetUsd = Math.min(this.options.sessionBudgetUsd ?? costForPrice(limits.sessionUsd), payableUsd(balance));
-      const [own] = await this.options.db.query<{ project_id: string | null }>("SELECT project_id FROM agent_sessions WHERE id = $1", [id]);
+      const [own] = await this.options.db.query<{ project_id: string | null; kind: string }>("SELECT project_id, kind FROM agent_sessions WHERE id = $1", [id]);
       const store = this.sessions.store(id);
       const recordUsage = async (usage: { model: string; tokens: Tokens; costUsd: number }) => {
         await this.usage.record(accountId, { sessionId: id, kind: "agent_turn", ...usage });
@@ -205,7 +205,8 @@ export class SessionManager {
         budgetUsd,
         readRanges: this.options.readRanges,
         shouldStop: () => entry.stop,
-        skill: loadSkill("cycle"),
+        skill: loadSkill(sessionKind(own?.kind)),
+        maxIterations: MAX_ITERATIONS[sessionKind(own?.kind)],
         guard: new SessionGuard(serverDetector([SYSTEM]), (leak) => this.recordLeak(leak, { sessionId: id })),
         beforeTurn: async () => (await this.usage.blocker(accountId)) ?? (await wallet?.blocker(accountId)) ?? null,
         onApprovalWait: async (tool) => {
@@ -317,31 +318,51 @@ export class SessionManager {
     if (this.ideasRunning.has(principal.accountId)) throw new SessionError("busy", "an idea is already being written for this account");
     this.ideasRunning.add(principal.accountId);
     try {
-      return await this.writeIdea(principal, rawTheme, rawLanguage);
+      const theme = typeof rawTheme === "string" ? rawTheme : undefined;
+      return await this.writeIdea(principal, (create) => newIdea(create, theme, languageOf(rawLanguage)));
     } finally {
       this.ideasRunning.delete(principal.accountId);
     }
   }
 
-  private async writeIdea(principal: Principal, rawTheme: unknown, rawLanguage?: unknown) {
+  /**
+   * Improves one of the account's ideas where it scored weakest and scores
+   * the result blind. The new idea is saved next to the old one, pointing to it.
+   */
+  async reviseIdea(principal: Principal, id: string, rawFocus: unknown, rawLanguage?: unknown) {
+    if (!this.options.createMessage) throw new SessionError("not_configured", "the agent is not configured on this server");
+    if (this.ideasRunning.has(principal.accountId)) throw new SessionError("busy", "an idea is already being written for this account");
+    this.ideasRunning.add(principal.accountId);
+    try {
+      const previous = await new IdeaStore(this.options.db).one(principal.accountId, id);
+      if (!previous) throw new SessionError("not_found", "no such idea");
+      if (previous.revisions >= MAX_REVISIONS) throw new SessionError("review_limit", `this idea was already revised ${MAX_REVISIONS} times; a new idea is a better use of your credits`);
+      const focus = typeof rawFocus === "string" ? rawFocus : undefined;
+      const made = await this.writeIdea(principal, (create) => reviseIdea(create, previous, focus, languageOf(rawLanguage)), id);
+      return { ...made, revisionOf: id, previousTotal: previous.total };
+    } finally {
+      this.ideasRunning.delete(principal.accountId);
+    }
+  }
+
+  private async writeIdea(principal: Principal, make: (create: CreateMessage) => Promise<ScoredIdea & { costUsd: number; model: string; tokens: Tokens; changes?: string }>, revisionOf: string | null = null) {
     if ((await this.spentUsd()) >= this.options.spendCapUsd) throw new SessionError("spend_cap", "the testing spend cap was reached");
     await this.checkStanding(principal.accountId);
     await this.checkLimits(principal.accountId);
     const allowance = this.options.entitlements ? await this.options.entitlements.ideaAllowance(principal.accountId, principal.deviceId) : { free: false, machine: null };
     // A free-plan idea is on us; any other is paid from the credits.
     if (!allowance.free) await this.checkCredit(principal.accountId);
-    const theme = typeof rawTheme === "string" ? rawTheme : undefined;
-    const scored = await newIdea(this.queued(principal.accountId), theme, languageOf(rawLanguage));
+    const scored = await make(this.queued(principal.accountId));
     await this.usage.record(principal.accountId, { kind: "idea", model: scored.model, tokens: scored.tokens, costUsd: scored.costUsd });
     if (!allowance.free) await this.options.wallet?.charge(principal.accountId, scored.costUsd, { kind: "idea" });
     const store = new IdeaStore(this.options.db);
     const guard = new SessionGuard(serverDetector([SYSTEM]), (leak) => this.recordLeak(leak, { accountId: principal.accountId }));
-    if (await guard.check("idea", stringsOf({ idea: scored.idea, reasons: scored.criteria.map((c) => c.reason) }))) {
+    if (await guard.check("idea", stringsOf({ idea: scored.idea, reasons: scored.criteria.map((c) => c.reason), changes: scored.changes ?? "" }))) {
       // Kept only for the spend total; never listed.
       await store.withhold(principal.accountId, scored.costUsd, allowance);
       throw new SessionError("blocked", "this idea was withheld because it repeated PilotBlox's private instructions");
     }
-    const id = await store.save(principal.accountId, scored, allowance);
+    const id = await store.save(principal.accountId, scored, allowance, revisionOf ? { of: revisionOf, changes: scored.changes ?? "" } : null);
     const { costUsd: _cost, model: _model, tokens: _tokens, ...shown } = scored;
     void _cost, _model, _tokens;
     return { id, ...shown };

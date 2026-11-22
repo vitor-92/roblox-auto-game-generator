@@ -225,19 +225,29 @@ const TOOL_NAMES = new Set<string>(TOOLS.map((tool) => tool.name));
 /** Tools the server answers itself; they never reach the app. */
 const SERVER_TOOLS = new Set(["decline_request", "game_metrics"]);
 
-// Prototype system prompt. The product's real prompts and skills stay in
-// this server package and are never sent to the app.
+// The part of the system prompt every session shares. What a session is for
+// comes from its skill (skills.ts); both stay in this server package and are
+// never sent to the app.
 export const SYSTEM = [
-  "You are PilotBlox's coding agent working on a Roblox game project (Luau, Rojo layout).",
-  "You can only work inside the project, through the tools: read, search, list, edit, write and delete files, run the checks, and see the git status.",
-  "Read a file before editing it, make the smallest change that completes the task, and keep the project's style.",
-  "When the task is done, reply with one short paragraph saying what changed.",
+  "You are PilotBlox's agent, working on one creator's Roblox game project (Luau, Rojo layout) on the creator's own computer.",
+  "You act only through the tools, and only inside this project: read, search, list, edit, write and delete files; run the project's checks; see the git status; read the game's metrics; and, when Roblox Studio has the game open, start a play test and read its output. Publishing, creating products and cloud tests exist as tools too, but each one waits for the creator's approval on screen.",
+  "The creator may not be a programmer and is not watching each step: decide the details yourself, read a file before editing it, and keep the project's style.",
+  "When the work is done, reply with one short paragraph saying what changed.",
 ].join("\n");
 
 /** Share of the budget after which the agent is told to wrap up. */
 export const WRAP_UP_AT = 0.6;
 export const WRAP_UP =
   "PilotBlox: this run is close to its limit. Wrap up now: finish the change or undo it so the checks pass, update STATE.md with what is left for the next cycle, and reply with your summary. Do not start anything new.";
+
+/**
+ * A reply that hit the output limit is cut in the middle (often inside a file
+ * being written), so nothing in it can be used. The agent is told once or
+ * twice to go on in smaller steps before the session gives up.
+ */
+export const MAX_CUT_OFFS = 2;
+export const CUT_OFF =
+  "PilotBlox: your last reply was too long and was cut off, so nothing in it was done. Go on in smaller steps: one file per tool call, each file at most a few hundred lines (split a longer one into modules), and no long explanations between calls.";
 
 /** Dollars per million tokens. Cache writes use the 5-minute TTL price. */
 export type Price = { input: number; output: number; cacheWrite: number; cacheRead: number };
@@ -299,6 +309,8 @@ export type AgentRun = {
   declined?: boolean;
   /** The wrap-up notice was sent (near the budget or the turn limit). */
   wrapUp?: boolean;
+  /** Replies cut off at the output limit and asked again in smaller steps. */
+  cutOffs?: number;
   stopReason: string | null;
   finalText: string;
   iterations: number;
@@ -541,6 +553,16 @@ export async function runSession(options: SessionOptions): Promise<AgentRun> {
       .map((block) => block.text)
       .join("\n");
     if (run.finalText && (await guard.check("reply", run.finalText))) run.finalText = WITHHELD_REPLY;
+
+    if (response.stop_reason === "max_tokens" && (run.cutOffs ?? 0) < MAX_CUT_OFFS) {
+      // The cut reply is dropped (a half-written tool call cannot run); the agent tries again, smaller.
+      run.cutOffs = (run.cutOffs ?? 0) + 1;
+      const notice: MessageParam = { role: "user", content: [{ type: "text", text: CUT_OFF }] };
+      messages.push(notice);
+      await store.append(notice);
+      await save("running");
+      continue;
+    }
 
     // Keep the whole content (thinking blocks included) for the next turn.
     const message: MessageParam = { role: "assistant", content: response.content };

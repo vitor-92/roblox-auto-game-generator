@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { costUsd, fileLines, MAX_RESULT_CHARS, MIN_READ_LINES, READ_MAX_CHARS, runAgent, toolResultContent, TOOLS, type CreateMessage } from "./agent.js";
+import { costUsd, CUT_OFF, fileLines, MAX_CUT_OFFS, MAX_RESULT_CHARS, MIN_READ_LINES, READ_MAX_CHARS, runAgent, toolResultContent, TOOLS, type CreateMessage } from "./agent.js";
 import type { ToolResult } from "./bridge.js";
 import { startBridge, type LiveBridge } from "./testkit.js";
 
@@ -159,8 +159,16 @@ describe("agent loop through the Rust core", () => {
     const broke = await runAgent({ task: "x", bridge: live.bridge, createMessage: scripted([loop(), loop()]).create, budgetUsd: 0.001 });
     expect(broke).toMatchObject({ outcome: "budget", iterations: 1 });
 
-    const long = await runAgent({ task: "x", bridge: live.bridge, createMessage: scripted([reply("max_tokens", [])]).create });
-    expect(long.outcome).toBe("max_tokens");
+    // A reply cut off at the output limit is dropped and asked again in smaller steps, a couple of times.
+    const cut = () => reply("max_tokens", [{ type: "text", text: "half a fi" }]);
+    const recovered = scripted([cut(), reply("tool_use", [toolUse("w1", "write_file", { path: "src/Small.luau", content: "return 1\n" })]), reply("end_turn", [{ type: "text", text: "Done in small steps." }])]);
+    const again = await runAgent({ task: "x", bridge: live.bridge, createMessage: recovered.create });
+    expect(again).toMatchObject({ outcome: "done", cutOffs: 1, finalText: "Done in small steps." });
+    const second = recovered.requests[1].messages;
+    expect(second.at(-1)).toEqual({ role: "user", content: [{ type: "text", text: CUT_OFF }] });
+    expect(JSON.stringify(second)).not.toContain("half a fi");
+    const long = await runAgent({ task: "x", bridge: live.bridge, createMessage: scripted(Array.from({ length: MAX_CUT_OFFS + 1 }, cut)).create });
+    expect(long).toMatchObject({ outcome: "max_tokens", cutOffs: MAX_CUT_OFFS, iterations: MAX_CUT_OFFS + 1 });
 
     const refused = await runAgent({ task: "x", bridge: live.bridge, createMessage: scripted([reply("refusal", [])]).create });
     expect(refused.outcome).toBe("refusal");

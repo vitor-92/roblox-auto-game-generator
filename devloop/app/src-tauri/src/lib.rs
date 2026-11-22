@@ -369,13 +369,23 @@ fn decide_approval(app: App<'_>, id: u64, approve: bool) -> bool {
 }
 
 #[tauri::command(async)]
-fn start_session(app: App<'_>, task: String) -> Answer<serde_json::Value> {
-    app.start_session(&UreqTransport::new(), &task)
+fn start_session(app: App<'_>, task: String, kind: Option<String>) -> Answer<serde_json::Value> {
+    app.start_session(&UreqTransport::new(), &task, kind.as_deref())
 }
 
 #[tauri::command(async)]
 fn new_idea(app: App<'_>, theme: String, language: String) -> Answer<serde_json::Value> {
     app.new_idea(&UreqTransport::new(), &theme, &language)
+}
+
+#[tauri::command(async)]
+fn review_idea(
+    app: App<'_>,
+    id: String,
+    focus: String,
+    language: String,
+) -> Answer<serde_json::Value> {
+    app.review_idea(&UreqTransport::new(), &id, &focus, &language)
 }
 
 #[tauri::command(async)]
@@ -768,6 +778,7 @@ pub fn run() {
             decide_approval,
             set_agent_project,
             new_idea,
+            review_idea,
             list_ideas,
             usage,
             wallet,

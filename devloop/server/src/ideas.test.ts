@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Auth } from "./auth.js";
 import { migrate, type Db } from "./db.js";
 import { app } from "./http.js";
-import { CRITERION_LABELS, evaluate, languageOf, loadCriteria, type Scores } from "./ideas.js";
+import { CRITERION_LABELS, evaluate, languageOf, loadCriteria, MAX_REVISIONS, medianScores, type Scores } from "./ideas.js";
 import { SessionManager } from "./manager.js";
 import { testDb } from "./testdb.js";
 
@@ -33,6 +33,19 @@ describe("idea score", () => {
     expect(evaluate(criteria, { ...scoresOf(3), scores: {} }).total).toBe(0);
   });
 
+  it("several scorers count by the median of each criterion and the majority of each requirement", () => {
+    const first = criteria.criteria[0].id;
+    const strict = { ...scoresOf(1), reasons: { ...scoresOf(1).reasons, [first]: "strict" } };
+    const merged = medianScores(criteria, [scoresOf(3), strict, scoresOf(2)]);
+    expect(merged.scores[first]).toBe(2);
+    // The sentence comes from a scorer who gave the median, not from the first one.
+    expect(merged.reasons[first]).toBe(`why ${first}`);
+    expect(medianScores(criteria, [scoresOf(3, { [first]: 0 }), scoresOf(3, { [first]: 4 }), scoresOf(3, { [first]: 4 })]).scores[first]).toBe(4);
+    const failing = { ...scoresOf(3), requirements: { ...allTrue, original: false } };
+    expect(medianScores(criteria, [failing, scoresOf(3), scoresOf(3)]).requirements.original).toBe(true);
+    expect(medianScores(criteria, [failing, failing, scoresOf(3)]).requirements.original).toBe(false);
+  });
+
   it("every criterion has a plain label", () => {
     for (const c of criteria.criteria) expect(CRITERION_LABELS[c.id], c.id).toBeTruthy();
   });
@@ -53,7 +66,8 @@ describe("ideas over HTTP", () => {
     const auth = new Auth(db, "ideas-test-secret-0123456789-0123456789", async (_e, code) => void outbox.push(code));
     const requests: Anthropic.Beta.Messages.MessageCreateParamsNonStreaming[] = [];
     const idea = { title: "Kite Clash", pitch: "Fly kites, cut lines.", coreAction: "Steer and dive", firstMinute: "Launch", loop: "Rounds", comeBack: "Daily winds", social: "Teams", monetization: "Kite skins", risks: "Physics" };
-    const answers = [idea, scoresOf(3)];
+    // 75 on the first pass is above the second-pass line: two more scorers, and the median counts.
+    const answers: unknown[] = [idea, scoresOf(3), scoresOf(4), scoresOf(1)];
     const manager = new SessionManager({
       db,
       bridgeFor: () => undefined,
@@ -96,6 +110,35 @@ describe("ideas over HTTP", () => {
     const list = (await (await fetch(base + "/ideas", { headers: { authorization: `Bearer ${me.accessToken}` } })).json()) as { ideas: { id: string }[] };
     expect(list.ideas.map((i) => i.id)).toEqual([made.id]);
     // The idea's cost counts toward the spend cap.
-    expect(await manager.spentUsd()).toBeCloseTo(2 * ((10000 * 4 + 500 * 20) / 1_000_000));
+    const CALL = (10000 * 4 + 500 * 20) / 1_000_000;
+    expect(requests).toHaveLength(4);
+    expect(await manager.spentUsd()).toBeCloseTo(4 * CALL);
+
+    // Improving it: the improver sees the old concept and the reviewer's sentences; the new scorer sees only the new concept.
+    const better = { ...idea, title: "Kite Clash Duo", coreAction: "Steer, dive and pass the kite to a partner" };
+    answers.push({ ...better, changes: "The partner pass is now the main action." }, scoresOf(1));
+    const revised = await post(`/ideas/${made.id}/review`, { focus: "friends", language: "pt" }, me.accessToken);
+    expect(revised).toMatchObject({ idea: { title: "Kite Clash Duo" }, total: 25, verdict: "discard", revisionOf: made.id, previousTotal: 75, changes: "The partner pass is now the main action." });
+    expect(revised.idea.changes).toBeUndefined();
+    expect(String(requests[4].system)).toContain("# Improve a game idea");
+    expect(String(requests[4].messages[0].content)).toContain("why icon");
+    expect(String(requests[4].messages[0].content)).toContain("Focus from the creator: friends");
+    expect(String(requests[5].system)).toContain("# Blind idea score");
+    expect(String(requests[5].messages[0].content)).toContain("Kite Clash Duo");
+    expect(String(requests[5].messages[0].content)).not.toContain("why icon");
+    expect(String(requests[5].messages[0].content)).not.toContain("partner pass is now");
+    // Below the second-pass line one scorer is enough.
+    expect(requests).toHaveLength(6);
+    const both = (await (await fetch(base + "/ideas", { headers: { authorization: `Bearer ${me.accessToken}` } })).json()) as { ideas: { id: string; revisionOf: string | null; changes: string | null }[] };
+    expect(both.ideas.find((i) => i.id === revised.id)).toMatchObject({ revisionOf: made.id, changes: "The partner pass is now the main action." });
+
+    // Someone else's idea is not found; a chain stops at the revision limit.
+    expect((await post(`/ideas/${made.id.replace(/^./, (c: string) => (c === "0" ? "1" : "0"))}/review`, {}, me.accessToken)).error).toBe("not_found");
+    let last = revised.id as string;
+    for (let i = 1; i < MAX_REVISIONS; i += 1) {
+      answers.push({ ...better, changes: "Again." }, scoresOf(1));
+      last = (await post(`/ideas/${last}/review`, {}, me.accessToken)).id;
+    }
+    expect((await post(`/ideas/${last}/review`, {}, me.accessToken)).error).toBe("review_limit");
   });
 });

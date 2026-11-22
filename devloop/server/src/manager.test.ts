@@ -103,7 +103,7 @@ describe("agent sessions over HTTP", () => {
     expect(progress.body).not.toHaveProperty("costUsd");
     const text = JSON.stringify(progress.body);
     expect(text).not.toContain("secret plan");
-    expect(text).not.toContain("coding agent");
+    expect(text).not.toContain("PilotBlox's agent");
     expect(toolLog[0]).toBe('write_file {"path":"src/Bonus.luau","content":"return 10"}');
     // The finished cycle is committed with the task and the agent's summary.
     expect(toolLog[1]).toBe('git_commit {"message":"PilotBlox: add a bonus\\n\\nAdded a bonus module."}');
@@ -114,6 +114,27 @@ describe("agent sessions over HTTP", () => {
 
     const list = await http("GET", "/sessions", me.accessToken);
     expect(list.body.sessions.map((s: { id: string }) => s.id)).toEqual([started.body.id]);
+
+    // The kind picks the instructions; the app sends no instructions of its own.
+    const systemOf = async (kind: unknown) => {
+      model = async (params) => {
+        system = JSON.stringify(params.system);
+        return reply("end_turn", [{ type: "text", text: "Done." }]);
+      };
+      const next = await http("POST", "/sessions", me.accessToken, { task: "Prepare the page", kind });
+      await manager.settled(next.body.id);
+      return system;
+    };
+    const launch = await systemOf("launch_prepare");
+    expect(launch).toContain("# Prepare the launch");
+    expect(launch).toContain("# Rules for every run");
+    expect(launch).not.toContain("# Work cycle");
+    expect(launch).not.toContain("# Roblox craft notes");
+    expect(await systemOf("first_build")).toContain("# Roblox craft notes");
+    expect(await systemOf("analysis")).toContain("# Weekly analysis");
+    expect(await systemOf("fix")).toContain("# Fix what is broken");
+    // An unknown kind is a plain work cycle, like an app that sends none.
+    expect(await systemOf("write my homework")).toContain("# Work cycle");
 
     const other = await signIn("other@devloop.test");
     expect((await http("GET", `/sessions/${started.body.id}`, other.accessToken)).status).toBe(404);

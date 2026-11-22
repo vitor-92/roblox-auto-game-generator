@@ -31,10 +31,6 @@ export function kitKind(item: Pick<KitItem, "id">): { kind: string; language?: s
 
 const KIT_STEPS: Record<string, number> = { name: 2, description: 2, translation: 3, questionnaire: 3, server_size: 2, go_public: 3 };
 
-/** The task the agent gets to prepare the page files (it writes them in the project, like any cycle). */
-export const PREPARE_TASK =
-  "Prepare this game's Roblox page for launch. Write page.json at the project root with: name (at most 50 characters), description (at most 1000 characters, what the game is and why it is fun), translations for pt, es and zh-cn (languageCode, name, description), icon and thumbnails (files under assets/, with altText) if images exist, and serverSize if the game design says it. If products.json is missing and the game sells developer products, write it from the code (key, name, price in Robux, description). Do not invent features the game does not have. Run the checks and update STATE.md.";
-
 /** The game's launch (F5.5), in numbered parts like the journey: one part on screen at a time. */
 export function Launch({ path }: { path: string }) {
   const { t } = useLanguage();
@@ -54,7 +50,8 @@ export function Launch({ path }: { path: string }) {
   const prepare = async () => {
     try {
       await core.setAgentProject(path);
-      await core.startSession(PREPARE_TASK);
+      // Only the kind and a title go: what to write and how is the server's.
+      await core.startSession(t("launch.prepare.title"), "launch_prepare");
       window.location.hash = projectHref(path, "build");
     } catch (reason) {
       setError(errorText(reason));

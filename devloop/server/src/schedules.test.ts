@@ -123,6 +123,8 @@ describe("scheduler", () => {
     expect(started.status).toBe("started");
     await manager.settled(started.sessionId!);
     expect(tasks[0]).toBe(SCHEDULED_TASKS.cycle);
+    // The weekly analysis asks for its own kind of session, with its own instructions.
+    expect(SCHEDULED_TASKS.analysis).not.toMatch(/STATE\.md|report/);
     expect(listed.find((s) => s.id === analysis)!.lastRun).toBeNull();
     expect(JSON.stringify(listed)).not.toContain("accountId");
 
