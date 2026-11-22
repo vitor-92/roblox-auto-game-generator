@@ -4532,7 +4532,7 @@ dependencies = [
 
 [[package]]
 name = "pilotblox-app"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "base64 0.22.1",
  "pilotblox-bridge",
@@ -4554,7 +4554,7 @@ dependencies = [
 
 [[package]]
 name = "pilotblox-bridge"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "pilotblox-core",
  "rustls 0.23.46",
@@ -4564,7 +4564,7 @@ dependencies = [
 
 [[package]]
 name = "pilotblox-core"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
  "serde_json",
@@ -4574,7 +4574,7 @@ dependencies = [
 
 [[package]]
 name = "pilotblox-projects"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "git2",
  "serde",
@@ -4585,7 +4585,7 @@ dependencies = [
 
 [[package]]
 name = "pilotblox-roblox"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "keyring",
  "serde",
@@ -4598,7 +4598,7 @@ dependencies = [
 
 [[package]]
 name = "pilotblox-toolchain"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "async-io",
  "full_moon 2.2.0",
