@@ -89,6 +89,9 @@ struct Me {
 pub struct Account {
     server: String,
     access: Mutex<Option<(Zeroizing<String>, Instant)>>,
+    /// One renewal at a time: the refresh token changes on every use, so two
+    /// renewals with the same one would sign the second out.
+    renewing: Mutex<()>,
 }
 
 fn server_error(status: u16, body: &str) -> CommandError {
@@ -118,6 +121,7 @@ impl Account {
         Self {
             server: server.into().trim_end_matches('/').to_owned(),
             access: Mutex::new(None),
+            renewing: Mutex::new(()),
         }
     }
 
@@ -218,49 +222,73 @@ impl Account {
         transport: &dyn Transport,
         vault: &Vault<S>,
     ) -> Result<Option<Zeroizing<String>>, CommandError> {
-        if let Some((token, until)) = self
+        if let Some(token) = self.fresh_access()? {
+            return Ok(Some(token));
+        }
+        // Calls that arrive together wait here; the first renews and the others use its token.
+        let _renewing = self
+            .renewing
+            .lock()
+            .map_err(|_| CommandError::owned("io".to_owned(), "lock".to_owned()))?;
+        if let Some(token) = self.fresh_access()? {
+            return Ok(Some(token));
+        }
+        // Twice at most: another copy of the app may have renewed the session in between.
+        let mut tried: Option<String> = None;
+        loop {
+            let Some(stored) = vault.read_secret(SESSION_ENTRY)? else {
+                return Ok(None);
+            };
+            let Ok(session) = serde_json::from_str::<StoredSession>(&stored) else {
+                vault.forget_secret(SESSION_ENTRY)?;
+                return Ok(None);
+            };
+            let renewed = self.call(
+                transport,
+                Method::Post,
+                "/auth/refresh",
+                Some(serde_json::json!({ "deviceId": session.device_id, "refreshToken": session.refresh_token })),
+                None,
+            );
+            match renewed {
+                Ok(answer) => {
+                    let tokens: Tokens = serde_json::from_value(answer).map_err(|_| {
+                        CommandError::owned("server".to_owned(), "unreadable answer".to_owned())
+                    })?;
+                    self.keep(vault, tokens)?;
+                    return self.fresh_access();
+                }
+                Err(error) if error.code == "invalid_token" => {
+                    // A token that changed in the vault since we read it was renewed by
+                    // another copy of the app: try once more with the new one.
+                    let now = vault.read_secret(SESSION_ENTRY)?;
+                    if tried.is_none()
+                        && now.as_ref().is_some_and(|n| n.as_str() != stored.as_str())
+                    {
+                        tried = Some(stored.to_string());
+                        continue;
+                    }
+                    // The same session was refused: the server no longer knows this
+                    // device (removed elsewhere). Signed out.
+                    if now.as_ref().map(|n| n.as_str()) == Some(stored.as_str()) {
+                        vault.forget_secret(SESSION_ENTRY)?;
+                    }
+                    return Ok(None);
+                }
+                Err(error) => return Err(error),
+            }
+        }
+    }
+
+    /// The access token kept in memory, while it is still good.
+    fn fresh_access(&self) -> Result<Option<Zeroizing<String>>, CommandError> {
+        Ok(self
             .access
             .lock()
             .map_err(|_| CommandError::owned("io".to_owned(), "lock".to_owned()))?
             .as_ref()
-            && Instant::now() < *until
-        {
-            return Ok(Some(token.clone()));
-        }
-        let Some(stored) = vault.read_secret(SESSION_ENTRY)? else {
-            return Ok(None);
-        };
-        let Ok(session) = serde_json::from_str::<StoredSession>(&stored) else {
-            vault.forget_secret(SESSION_ENTRY)?;
-            return Ok(None);
-        };
-        let renewed = self.call(
-            transport,
-            Method::Post,
-            "/auth/refresh",
-            Some(serde_json::json!({ "deviceId": session.device_id, "refreshToken": session.refresh_token })),
-            None,
-        );
-        match renewed {
-            Ok(answer) => {
-                let tokens: Tokens = serde_json::from_value(answer).map_err(|_| {
-                    CommandError::owned("server".to_owned(), "unreadable answer".to_owned())
-                })?;
-                self.keep(vault, tokens)?;
-                Ok(self
-                    .access
-                    .lock()
-                    .map_err(|_| CommandError::owned("io".to_owned(), "lock".to_owned()))?
-                    .as_ref()
-                    .map(|(t, _)| t.clone()))
-            }
-            // The server no longer knows this device (removed elsewhere): signed out.
-            Err(error) if error.code == "invalid_token" => {
-                vault.forget_secret(SESSION_ENTRY)?;
-                Ok(None)
-            }
-            Err(error) => Err(error),
-        }
+            .filter(|(_, until)| Instant::now() < *until)
+            .map(|(token, _)| token.clone()))
     }
 
     pub fn status<S: SecretStore>(
@@ -536,6 +564,84 @@ mod tests {
         assert!(
             vault.read_secret(SESSION_ENTRY).unwrap().is_none(),
             "dead session forgotten"
+        );
+    }
+
+    /// A server that rotates the refresh token, while another copy of the app
+    /// (sharing the vault) renews the session just before this one does.
+    struct RacedServer<'a> {
+        vault: &'a Vault<MemoryStore>,
+        current: RefCell<String>,
+        raced: RefCell<bool>,
+    }
+
+    impl Transport for RacedServer<'_> {
+        fn send(&self, request: &Request<'_>) -> Result<Response, HttpError> {
+            let Body::Json(body) = &request.body else {
+                return Ok(Response {
+                    status: 404,
+                    body: String::new(),
+                });
+            };
+            // The other copy wins the race: it rotates the token and writes the new one.
+            if !*self.raced.borrow() {
+                *self.raced.borrow_mut() = true;
+                *self.current.borrow_mut() = "refresh-other".to_owned();
+                self.vault
+                    .write_secret(
+                        SESSION_ENTRY,
+                        &format!(r#"{{"deviceId":"{DEVICE}","refreshToken":"refresh-other"}}"#),
+                    )
+                    .unwrap();
+            }
+            let sent: serde_json::Value = serde_json::from_str(body).unwrap();
+            if sent["refreshToken"] != *self.current.borrow() {
+                return Ok(Response {
+                    status: 401,
+                    body: r#"{"error":"invalid_token","message":"sign in again"}"#.to_owned(),
+                });
+            }
+            *self.current.borrow_mut() = "refresh-mine".to_owned();
+            Ok(Response {
+                status: 200,
+                body: format!(
+                    r#"{{"accessToken":"access-mine","refreshToken":"refresh-mine","deviceId":"{DEVICE}","expiresIn":900}}"#
+                ),
+            })
+        }
+    }
+
+    #[test]
+    fn a_session_renewed_by_another_copy_of_the_app_is_not_signed_out() {
+        let vault = Vault::new(MemoryStore::default());
+        vault
+            .write_secret(
+                SESSION_ENTRY,
+                &format!(r#"{{"deviceId":"{DEVICE}","refreshToken":"refresh-0"}}"#),
+            )
+            .unwrap();
+        let server = RacedServer {
+            vault: &vault,
+            current: RefCell::new("refresh-0".to_owned()),
+            raced: RefCell::new(false),
+        };
+        let account = Account::new("https://devloop.test");
+        // refresh-0 is refused (the other copy used it), the vault has a newer one: use it.
+        assert_eq!(
+            account
+                .access_token(&server, &vault)
+                .unwrap()
+                .unwrap()
+                .as_str(),
+            "access-mine"
+        );
+        assert!(
+            vault
+                .read_secret(SESSION_ENTRY)
+                .unwrap()
+                .unwrap()
+                .contains("refresh-mine"),
+            "still signed in, with the newest token"
         );
     }
 

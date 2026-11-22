@@ -319,6 +319,8 @@ O usuário deixou o loop rodando as fases 2 a 6 sem poder responder. Valem até 
 
 ## Bugs
 
+- (resolvido 2026-11-22) O app deslogava sozinho ("Sign in first" com a conexão ativa): o refresh token muda a cada uso, e duas renovações ao mesmo tempo (duas cópias do app abertas, ou várias telas pedindo dados juntas ao abrir) faziam a segunda ser recusada; ao receber a recusa, o app apagava a sessão do cofre como se o computador tivesse sido removido. Agora a renovação é uma por vez dentro do app, e uma recusa só apaga a sessão se o cofre ainda guarda o mesmo token recusado; se outra cópia já gravou um token novo, o app tenta com ele (`account.rs`, teste `a_session_renewed_by_another_copy_of_the_app_is_not_signed_out`).
+
 - (corrigido 2026-11-20) O histórico "Execuções anteriores" mostrava as sessões de todos os jogos da conta. Agora a sessão guarda o id do jogo (migração 009, `project_id`; vem do app, da agenda e do modo autônomo; id inválido vira nulo) e o cartão do agente filtra pelo jogo aberto. Conferido: testes do servidor (72, com o id nas sessões autônomas, manual e inválida), `tsc`, clippy e testes do app. Não conferido ao vivo (sessões antigas, sem id, somem do histórico).
 
 ## Aguardando humano
