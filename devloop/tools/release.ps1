@@ -22,7 +22,11 @@ param(
   [switch]$NoBump
 )
 $ErrorActionPreference = "Continue"
-Set-Location (Split-Path -Parent $PSScriptRoot)
+$root = Split-Path -Parent $PSScriptRoot
+Set-Location $root
+
+# A running dev server (npx tauri dev or vite, port 1420) holds files in app/node_modules and npm ci cannot replace them.
+if (Get-NetTCPConnection -LocalPort 1420 -State Listen -ErrorAction SilentlyContinue) { throw "close the app's dev server (npx tauri dev / npm run dev, port 1420) before a release" }
 
 $version = node tools/version.mjs
 if ($LASTEXITCODE -ne 0) { throw "the version files disagree: $version" }
@@ -36,7 +40,8 @@ if (-not $NoBump) {
 Write-Host "PilotBlox $version"
 
 function Undo-Bump {
-  if (-not $NoBump) { git checkout -- @versionFiles; Write-Warning "build failed: the version is back to what it was" }
+  # From the repository root whatever folder the build was in.
+  if (-not $NoBump) { git -C $root checkout -- @versionFiles app/src-tauri/resources/THIRD-PARTY-NOTICES.txt; Write-Warning "build failed: the version is back to what it was" }
 }
 $triple = ((rustc -vV) | Select-String "^host: (.+)$").Matches[0].Groups[1].Value
 
@@ -84,7 +89,7 @@ Get-ChildItem target/release/bundle/nsis/*.exe, target/release/bundle/msi/*.msi,
 $bundle = "target/release/bundle"
 if (-not $NoBump) {
   Set-Content -Path "$bundle/nsis/release-notes.txt" -Value $notes -Encoding utf8
-  git add -- @versionFiles
+  git add -- @versionFiles app/src-tauri/resources/THIRD-PARTY-NOTICES.txt
   git commit -q -m "Release $version"
   git tag "v$version"
   Write-Host "committed and tagged v$version (not pushed: git push --follow-tags)"
