@@ -37,6 +37,18 @@ if (-not $token -and (Test-Path "$repo/.env")) {
 }
 if (-not $token) { throw "PILOTBLOX_RELEASE_TOKEN is not set (environment or .env)" }
 $auth = @{ Authorization = "Bearer $token" }
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+
+# The token first, with an empty request: a wrong token on the upload only shows as "connection closed".
+try {
+  Invoke-RestMethod -Method Post -Uri "$Api/releases" -Headers $auth -Body "{}" -ContentType "application/json" | Out-Null
+} catch {
+  $status = [int]$_.Exception.Response.StatusCode
+  if ($status -eq 401) { throw "the server refused the release token: run ./tools/setup-release-token.ps1 and wait for Railway's redeploy (about 2 minutes)" }
+  if ($status -eq 503) { throw "the server has no database configured" }
+  if ($status -ne 400) { throw "the server did not answer as expected ($status): $($_.Exception.Message)" }
+  # 400 ("upload the installer first"): the token is right.
+}
 
 Write-Host "uploading $file to $Api ..."
 $uploaded = Invoke-RestMethod -Method Put -Uri "$Api/releases/files/$file" -Headers $auth -InFile $installer -ContentType "application/octet-stream" -TimeoutSec 600

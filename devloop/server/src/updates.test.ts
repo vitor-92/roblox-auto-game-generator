@@ -90,5 +90,8 @@ describe("update feed (F5.4)", () => {
     expect(isReleaseToken(`Bearer ${"a".repeat(40)}`, "b".repeat(40))).toBe(false);
     expect(isReleaseToken("Bearer short", "short")).toBe(false);
     expect(isReleaseToken(undefined, "a".repeat(40))).toBe(false);
+    // A value set through a pipe keeps its line break; it is still the same token.
+    expect(isReleaseToken(`Bearer ${"a".repeat(40)}`, `${"a".repeat(40)}
+`)).toBe(true);
   });
 });

@@ -21,6 +21,7 @@ $token = -join ($bytes | ForEach-Object { $_.ToString("x2") })
 Push-Location (Join-Path $root "server")
 try {
   # From stdin, so the token is not in the command line; the next deploy picks it up.
+  # PowerShell's pipe adds a line break after it; the server trims it.
   $token | railway variables --service server --set-from-stdin DEVLOOP_RELEASE_TOKEN *> $null
   if ($LASTEXITCODE -ne 0) { throw "railway could not set DEVLOOP_RELEASE_TOKEN (railway login / railway link?)" }
 } finally {

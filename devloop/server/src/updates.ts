@@ -14,9 +14,11 @@ export const RELEASE_FILE = /^PilotBlox_\d+\.\d+\.\d+_[a-z0-9]+-setup\.exe$/;
 const KEEP_FILES = 3;
 
 /** Whether the request carries the release token (compared in constant time). */
-export function isReleaseToken(header: unknown, token: string | undefined): boolean {
+export function isReleaseToken(header: unknown, raw: string | undefined): boolean {
+  // Spaces and line breaks around the token are not part of it (a value set through a pipe ends with one).
+  const token = raw?.trim();
   if (!token || token.length < 32 || typeof header !== "string" || !header.startsWith("Bearer ")) return false;
-  const a = createHash("sha256").update(header.slice(7)).digest();
+  const a = createHash("sha256").update(header.slice(7).trim()).digest();
   const b = createHash("sha256").update(token).digest();
   return timingSafeEqual(a, b);
 }
