@@ -27,15 +27,15 @@ export type BillingDeps = {
   /** Moves the subscription to a bigger plan now (prorated). */
   changePlan?: ((subscriptionId: string, priceId: string) => Promise<void>) | null;
 };
-
-/** Plans from smallest to biggest: an upgrade goes right. */
-const PLAN_ORDER = ["free", "creator", "pro", "studio"];
 import type { Notifier } from "./alerts.js";
 import type { Db } from "./db.js";
 import { databaseUp } from "./db.js";
 import { health, healthStatus } from "./health.js";
 import { brief } from "./retention.js";
 import { attribution, countVisit } from "./sources.js";
+
+/** Plans from smallest to biggest: an upgrade goes right. */
+const PLAN_ORDER = ["free", "creator", "pro", "studio"];
 
 const MAX_BODY = 16 * 1024;
 
@@ -252,7 +252,10 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
     }
     if (route === "POST /auth/verify") {
       const body = await readJson(req);
-      return send(res, 200, await auth.verify(body.email, body.code, body.deviceName, body.machine, body.kind, body.acceptTerms, body.source));
+      const { replaced, ...tokens } = await auth.verify(body.email, body.code, body.deviceName, body.machine, body.kind, body.acceptTerms, body.source, body.install);
+      // The same app signed in again: its older session's bridge (if still up) gives way.
+      if (replaced) bridges?.disconnect(tokens.deviceId, "signed in again");
+      return send(res, 200, tokens);
     }
     if (route === "POST /auth/refresh") {
       const body = await readJson(req);
@@ -320,16 +323,26 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
       if (!sub || sub.status === "canceled") throw new HttpError(404, "not_found", "this account has no subscription to cancel");
       // At the end of the paid period; Paddle's webhook then turns the plan off.
       await billing.cancel(sub.paddle_subscription_id);
+      // Pending until then (the webhook confirms it): no upgrades on a subscription that is ending.
+      await db.query("UPDATE subscriptions SET cancel_scheduled = true WHERE account_id = $1", [principal.accountId]);
       return send(res, 202, { ok: true });
     }
     // A bigger plan on the same subscription (downgrades and cancelling are on the account page).
     if (route === "POST /billing/upgrade") {
       if (!billing?.changePlan || !db) throw new BillingError(503, "not_configured", "billing is not configured on this server");
       const body = await readJson(req);
-      const priceId = Object.entries(billing.prices).find(([, plan]) => plan === body.plan)?.[0];
-      if (!priceId) throw new BillingError(400, "invalid_plan", "choose creator, pro or studio");
-      const [sub] = await db.query<{ paddle_subscription_id: string; status: string; plan: string }>("SELECT paddle_subscription_id, status, plan FROM subscriptions WHERE account_id = $1", [principal.accountId]);
+      const matching = Object.entries(billing.prices).filter(([, plan]) => plan === body.plan);
+      if (matching.length === 0) throw new BillingError(400, "invalid_plan", "choose creator, pro or studio");
+      // One price per plan: with several (monthly and yearly) the upgrade could switch the billing interval.
+      if (matching.length > 1) throw new BillingError(503, "not_configured", "more than one price is set for this plan; upgrades need exactly one");
+      const priceId = matching[0][0];
+      const [sub] = await db.query<{ paddle_subscription_id: string; status: string; plan: string; cancel_scheduled: boolean }>(
+        "SELECT paddle_subscription_id, status, plan, cancel_scheduled FROM subscriptions WHERE account_id = $1",
+        [principal.accountId],
+      );
+      if (sub?.status === "past_due") throw new BillingError(409, "payment_overdue", "the last payment failed; update the payment method first");
       if (!sub || (sub.status !== "active" && sub.status !== "trialing")) throw new BillingError(409, "invalid_plan", "this account has no active subscription; subscribe first");
+      if (sub.cancel_scheduled) throw new BillingError(409, "cancel_pending", "this subscription ends at the end of the period; it cannot be upgraded");
       if (PLAN_ORDER.indexOf(String(body.plan)) <= PLAN_ORDER.indexOf(sub.plan)) throw new BillingError(409, "invalid_plan", "that plan is not bigger than the current one");
       await billing.changePlan(sub.paddle_subscription_id, priceId);
       return send(res, 202, { ok: true });

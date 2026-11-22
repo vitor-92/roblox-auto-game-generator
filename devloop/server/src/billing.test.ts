@@ -140,5 +140,19 @@ describe("subscription states", () => {
     expect((await call("POST", "/billing/upgrade", auth_, JSON.stringify({ plan: "pro" }))).body.error).toBe("invalid_plan");
     expect((await call("POST", "/billing/upgrade", auth_, JSON.stringify({ plan: "studio" }))).status).toBe(202);
     expect(changes).toEqual([["sub_web", "pri_studio"]]);
+
+    // A cancellation waiting for the period's end blocks upgrades, and the account page sees it.
+    const ending = JSON.stringify({
+      event_id: "evt_web_cancel",
+      event_type: "subscription.updated",
+      occurred_at: new Date(Date.now() + 5000).toISOString(),
+      data: { id: "sub_web", status: "active", custom_data: { accountId: account.id }, items: [{ price: { id: "pri_pro" } }], scheduled_change: { action: "cancel" } },
+    });
+    expect((await call("POST", "/billing/webhook", { "paddle-signature": sign(ending) }, ending)).body).toEqual({ result: "applied" });
+    expect((await call("GET", "/billing", auth_)).body).toMatchObject({ plan: "pro", status: "active", cancelScheduled: true });
+    expect((await call("POST", "/billing/upgrade", auth_, JSON.stringify({ plan: "studio" }))).body.error).toBe("cancel_pending");
+    // A failed payment: fix the payment first.
+    await db.query("UPDATE subscriptions SET status = 'past_due', past_due_since = now(), cancel_scheduled = false WHERE account_id = $1", [account.id]);
+    expect((await call("POST", "/billing/upgrade", auth_, JSON.stringify({ plan: "studio" }))).body.error).toBe("payment_overdue");
   });
 });

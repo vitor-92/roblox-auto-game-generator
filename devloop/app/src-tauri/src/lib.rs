@@ -414,6 +414,11 @@ fn idea_job(app: App<'_>, id: String) -> Answer<serde_json::Value> {
 }
 
 #[tauri::command(async)]
+fn billing_status(app: App<'_>) -> Answer<serde_json::Value> {
+    app.billing_status(&UreqTransport::new())
+}
+
+#[tauri::command(async)]
 fn upgrade_plan(app: App<'_>, plan: String) -> Answer<serde_json::Value> {
     app.upgrade_plan(&UreqTransport::new(), &plan)
 }
@@ -825,6 +830,7 @@ pub fn run() {
             open_github_token_page,
             subscribe,
             upgrade_plan,
+            billing_status,
             list_ideas,
             usage,
             wallet,

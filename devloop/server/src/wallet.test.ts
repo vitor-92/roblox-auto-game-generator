@@ -191,6 +191,12 @@ describe("credit included in the plan", () => {
     expect(lots.map((l) => new Date(l.expires_at).toISOString())).toEqual([end1, end2]);
     // A period that already ended grants nothing.
     expect(await wallet.planCredit(account.id, MICROS, new Date(Date.now() - 1000).toISOString())).toBe("repeat");
+    // An upgrade inside the period adds only the difference to the bigger plan's credit, once.
+    expect(await wallet.planCredit(account.id, 40 * MICROS, end2)).toBe("granted");
+    expect(await wallet.planCredit(account.id, 40 * MICROS, end2)).toBe("repeat");
+    expect(await wallet.balance(account.id)).toBe(WELCOME_MICROS + 15 * MICROS + 40 * MICROS);
+    // A smaller plan in the same period takes nothing back and adds nothing.
+    expect(await wallet.planCredit(account.id, 5 * MICROS, end2)).toBe("repeat");
   });
 });
 

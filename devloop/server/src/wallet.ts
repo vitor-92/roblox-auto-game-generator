@@ -144,10 +144,16 @@ export class Wallet {
    * (the period's end is in the ref), and it expires with the period, so
    * unused credit does not pile up.
    */
-  planCredit(accountId: string, micros: number, periodEnd: string, tx?: Query) {
+  async planCredit(accountId: string, micros: number, periodEnd: string, tx?: Query): Promise<"granted" | "repeat"> {
     const end = new Date(periodEnd);
-    if (micros <= 0 || Number.isNaN(end.getTime()) || end <= this.now()) return Promise.resolve("repeat" as const);
-    return this.grant(accountId, "bonus", micros, `plan:${accountId}:${end.toISOString()}`, tx, end);
+    if (micros <= 0 || Number.isNaN(end.getTime()) || end <= this.now()) return "repeat";
+    const base = `plan:${accountId}:${end.toISOString()}`;
+    const q = tx ?? this.db;
+    // An upgrade inside the period tops the period's credit up to the bigger plan's: only the difference.
+    const [given] = await q.query<{ micros: string | null }>("SELECT sum(amount_micros) AS micros FROM wallet_lots WHERE ref = $1 OR ref LIKE $2", [base, `${base}:%`]);
+    const missing = micros - Number(given?.micros ?? 0);
+    if (missing <= 0) return "repeat";
+    return this.grant(accountId, "bonus", missing, Number(given?.micros ?? 0) > 0 ? `${base}:${micros}` : base, tx, end);
   }
 
   /** The US$ 5 welcome credit, once per account, on its first subscription. */

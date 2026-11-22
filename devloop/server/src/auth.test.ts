@@ -41,10 +41,10 @@ async function call(method: string, path: string, body?: unknown, token?: string
   return { status: res.status, body: (await res.json()) as Record<string, any> };
 }
 
-async function signIn(email: string, deviceName = "PC", machineHash?: string) {
+async function signIn(email: string, deviceName = "PC", machineHash?: string, install?: string) {
   expect((await call("POST", "/auth/start", { email })).status).toBe(202);
   const code = outbox.at(-1)!.code;
-  return call("POST", "/auth/verify", { email, code, deviceName, acceptTerms: true, ...(machineHash ? { machine: machineHash } : {}) });
+  return call("POST", "/auth/verify", { email, code, deviceName, acceptTerms: true, ...(machineHash ? { machine: machineHash } : {}), ...(install ? { install } : {}) });
 }
 
 describe("accounts", () => {
@@ -126,18 +126,26 @@ describe("accounts", () => {
     expect((await signIn("d@e.fg", "PC 4")).status).toBe(200);
   });
 
-  it("signing in again on the same computer keeps its device", async () => {
+  it("signing in again with the same app on the same computer keeps its device", async () => {
     const machine = "a".repeat(64);
-    const first = (await signIn("same@pc.io", "PC", machine)).body;
-    const again = (await signIn("same@pc.io", "PC renamed", machine)).body;
+    const install = "c".repeat(64);
+    const first = (await signIn("same@pc.io", "PC", machine, install)).body;
+    const again = (await signIn("same@pc.io", "PC renamed", machine, install)).body;
     expect(again.deviceId).toBe(first.deviceId);
-    // The old session ends; the new one works, and the account still has one computer.
+    expect(again.replaced).toBeUndefined();
+    // The old session ends at once: its refresh token and its access token.
     expect((await call("POST", "/auth/refresh", { deviceId: first.deviceId, refreshToken: first.refreshToken })).status).toBe(401);
+    expect((await call("GET", "/me", undefined, first.accessToken)).status).toBe(401);
+    // Another install on the same machine (another OS user, a cloned VM) is another device.
+    const other = (await signIn("same@pc.io", "Other user", machine, "d".repeat(64))).body;
+    expect(other.deviceId).not.toBe(first.deviceId);
+    expect((await call("DELETE", `/devices/${other.deviceId}`, undefined, again.accessToken)).status).toBe(200);
     const me = await call("GET", "/me", undefined, again.accessToken);
     expect(me.body.devices.filter((d: { kind?: string }) => d.kind !== "web")).toHaveLength(1);
     expect(me.body.devices[0].name).toBe("PC renamed");
-    // Another computer is another device.
-    expect((await signIn("same@pc.io", "Laptop", "b".repeat(64))).body.deviceId).not.toBe(first.deviceId);
+    // Another computer is another device, and an app that sends no install id never reuses one.
+    expect((await signIn("same@pc.io", "Laptop", "b".repeat(64), install)).body.deviceId).not.toBe(first.deviceId);
+    expect((await signIn("same@pc.io", "Old app", machine)).body.deviceId).not.toBe(first.deviceId);
   });
 
   it("refresh rotates the token; logout and expiry end access", async () => {

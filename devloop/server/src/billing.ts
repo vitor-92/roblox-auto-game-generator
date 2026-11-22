@@ -22,7 +22,7 @@ export const SIGNATURE_TOLERANCE_S = 300;
 export class BillingError extends Error {
   constructor(
     readonly status: number,
-    readonly code: "bad_signature" | "bad_event" | "not_configured" | "invalid_plan" | "checkout_failed" | "refund_failed",
+    readonly code: "bad_signature" | "bad_event" | "not_configured" | "invalid_plan" | "checkout_failed" | "refund_failed" | "payment_overdue" | "cancel_pending" | "upgrade_failed" | "payment_declined",
     message: string,
   ) {
     super(message);
@@ -71,6 +71,8 @@ export type PaddleEvent = {
     custom_data?: { accountId?: string; topupId?: string } | null;
     items?: { price?: { id?: string } }[];
     current_billing_period?: { ends_at?: string } | null;
+    /** A change waiting for the period's end (a cancellation, a pause). */
+    scheduled_change?: { action?: string } | null;
   };
 };
 
@@ -127,12 +129,15 @@ export class Billing {
       const price = data.items?.[0]?.price?.id;
       const plan = (price && this.prices[price]) || undefined;
       const pastDueSince = status === "past_due" ? (existing?.status === "past_due" && existing.past_due_since ? existing.past_due_since : new Date(at)) : null;
+      // Paddle sends the whole subscription: no scheduled change means none is pending.
+      const cancelScheduled = data.scheduled_change?.action === "cancel";
       await tx.query(
-        `INSERT INTO subscriptions (account_id, paddle_subscription_id, paddle_customer_id, plan, status, past_due_since, current_period_end, last_event_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        `INSERT INTO subscriptions (account_id, paddle_subscription_id, paddle_customer_id, plan, status, past_due_since, current_period_end, last_event_at, cancel_scheduled)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $10)
          ON CONFLICT (account_id) DO UPDATE SET paddle_subscription_id = $2, paddle_customer_id = COALESCE($3, subscriptions.paddle_customer_id),
-           plan = COALESCE($9, subscriptions.plan), status = $5, past_due_since = $6, current_period_end = COALESCE($7, subscriptions.current_period_end), last_event_at = $8, updated_at = now()`,
-        [accountId, data.id, data.customer_id ?? null, plan ?? "creator", status, pastDueSince, data.current_billing_period?.ends_at ?? null, at, plan ?? null],
+           plan = COALESCE($9, subscriptions.plan), status = $5, past_due_since = $6, current_period_end = COALESCE($7, subscriptions.current_period_end), last_event_at = $8,
+           cancel_scheduled = $10, updated_at = now()`,
+        [accountId, data.id, data.customer_id ?? null, plan ?? "creator", status, pastDueSince, data.current_billing_period?.ends_at ?? null, at, plan ?? null, cancelScheduled],
       );
       // Cancelled: the games' telemetry stops; the data waits 90 days (F3.8).
       if (status === "active" || status === "trialing") {
@@ -146,14 +151,14 @@ export class Billing {
   }
 
   /** What the account can use right now. */
-  async access(accountId: string): Promise<{ plan: Plan; status: string; graceUntil: string | null; periodEnd: string | null }> {
-    const [sub] = await this.db.query<{ plan: Exclude<Plan, "free">; status: string; past_due_since: Date | null; current_period_end: Date | null }>(
-      "SELECT plan, status, past_due_since, current_period_end FROM subscriptions WHERE account_id = $1",
+  async access(accountId: string): Promise<{ plan: Plan; status: string; graceUntil: string | null; periodEnd: string | null; cancelScheduled?: boolean }> {
+    const [sub] = await this.db.query<{ plan: Exclude<Plan, "free">; status: string; past_due_since: Date | null; current_period_end: Date | null; cancel_scheduled: boolean }>(
+      "SELECT plan, status, past_due_since, current_period_end, cancel_scheduled FROM subscriptions WHERE account_id = $1",
       [accountId],
     );
     const periodEnd = sub?.current_period_end ? new Date(sub.current_period_end).toISOString() : null;
     if (!sub) return { plan: "free", status: "free", graceUntil: null, periodEnd: null };
-    if (sub.status === "active" || sub.status === "trialing") return { plan: sub.plan, status: "active", graceUntil: null, periodEnd };
+    if (sub.status === "active" || sub.status === "trialing") return { plan: sub.plan, status: "active", graceUntil: null, periodEnd, cancelScheduled: sub.cancel_scheduled };
     if (sub.status === "past_due" && sub.past_due_since) {
       const until = new Date(new Date(sub.past_due_since).getTime() + GRACE_DAYS * 86_400_000);
       if (this.now() < until) return { plan: sub.plan, status: "past_due", graceUntil: until.toISOString(), periodEnd };
@@ -217,14 +222,19 @@ export function paddleChangePlan(apiKey: string | undefined, allowLive = false, 
   if (live && !allowLive) return null;
   const base = live ? "https://api.paddle.com" : "https://sandbox-api.paddle.com";
   return async (subscriptionId, priceId) => {
-    if (!/^sub_[a-z0-9]+$/.test(subscriptionId) || !/^pri_[a-z0-9]+$/.test(priceId)) throw new BillingError(400, "bad_event", "not a Paddle subscription or price id");
+    if (!/^sub_[a-z0-9]+$/.test(subscriptionId) || !/^pri_[a-z0-9]+$/.test(priceId)) throw new BillingError(400, "upgrade_failed", "not a Paddle subscription or price id");
     const res = await send(`${base}/subscriptions/${subscriptionId}`, {
       method: "PATCH",
       headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
       body: JSON.stringify({ items: [{ price_id: priceId, quantity: 1 }], proration_billing_mode: "prorated_immediately" }),
       signal: AbortSignal.timeout(15_000),
     });
-    if (!res.ok) throw new BillingError(502, "checkout_failed", `Paddle answered ${res.status}`);
+    if (!res.ok) {
+      // The prorated charge runs at once: a declined card is the usual refusal.
+      const answer = (await res.json().catch(() => ({}))) as { error?: { code?: string } };
+      if (String(answer.error?.code ?? "").includes("declined")) throw new BillingError(402, "payment_declined", "the card was declined for the upgrade's charge");
+      throw new BillingError(502, "upgrade_failed", `Paddle answered ${res.status}`);
+    }
   };
 }
 

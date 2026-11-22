@@ -3,6 +3,7 @@
 // storage, so nothing survives closing the app.
 
 import type { SessionKind } from "./core";
+import { useEffect, useState } from "react";
 import { saveConcept, type Concept } from "./notebook";
 
 const IDEA_KEY = "pilotblox.idea";
@@ -46,12 +47,45 @@ export function gamesFromIdeas(): Record<string, string> {
   }
 }
 
+const BUILT_EVENT = "pilotblox:ideagames";
+
 function rememberGame(ideaId: string, path: string): void {
   try {
     localStorage.setItem(BUILT_KEY, JSON.stringify({ ...gamesFromIdeas(), [ideaId]: path }));
+    // The Ideas page and the sidebar show it at once.
+    window.dispatchEvent(new Event(BUILT_EVENT));
   } catch {
     // storage unavailable: the idea just does not show its game
   }
+}
+
+/**
+ * Ideas that became games, kept to games still in the project list (a game
+ * removed or deleted no longer marks its idea). Updates when a game is made.
+ */
+export function useGamesFromIdeas(projects: string[] | null): Record<string, string> {
+  const [map, setMap] = useState(gamesFromIdeas);
+  useEffect(() => {
+    const update = () => setMap(gamesFromIdeas());
+    window.addEventListener(BUILT_EVENT, update);
+    window.addEventListener("storage", update);
+    return () => {
+      window.removeEventListener(BUILT_EVENT, update);
+      window.removeEventListener("storage", update);
+    };
+  }, []);
+  if (!projects) return {};
+  const known = new Set(projects);
+  return Object.fromEntries(Object.entries(map).filter(([, path]) => known.has(path)));
+}
+
+/** The game of the newest version of an idea that has one (versions oldest first). */
+export function gameOfIdea(versionIds: string[], games: Record<string, string>): string | undefined {
+  for (let i = versionIds.length - 1; i >= 0; i -= 1) {
+    const game = games[versionIds[i]];
+    if (game) return game;
+  }
+  return undefined;
 }
 
 /** The idea waiting to become a game. */

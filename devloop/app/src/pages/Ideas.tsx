@@ -1,9 +1,9 @@
 import clsx from "clsx";
 import { AlertTriangle, Ban, BarChart3, Check, CircleAlert, Coins, Gamepad2, Hammer, LayoutGrid, Lightbulb, Loader2, PencilLine, Play, RefreshCw, Repeat, Sparkles, Terminal, TrendingUp, Wand2, X, type LucideIcon } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { core, type GameIdea, type IdeaVerdict, type ScoredIdea } from "../core";
 import { LiveIdea } from "../components/LiveIdea";
-import { gamesFromIdeas, offerIdea } from "../handoff";
+import { gameOfIdea, offerIdea, useGamesFromIdeas } from "../handoff";
 import { projectHref } from "../routes";
 import { isMessageKey } from "../i18n";
 import { addIdea, ideaHref, latestVersions, useIdeas, VERDICT_DOT, versionsOf } from "../ideasStore";
@@ -142,7 +142,7 @@ const VERDICT_PILL: Record<IdeaVerdict, string> = {
 /** A criterion counts as passed from 2 (3 is the most a concept gets on paper). */
 const PASSED_AT = 2;
 
-function IdeaDetail({ idea, versions, onStarted, running }: { idea: ScoredIdea; versions: ScoredIdea[]; onStarted: (jobId: string) => void; running: boolean }) {
+function IdeaDetail({ idea, versions, onStarted, running, projects }: { idea: ScoredIdea; versions: ScoredIdea[]; onStarted: (jobId: string) => void; running: boolean; projects: string[] | null }) {
   const { t } = useLanguage();
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("overview");
   const before = versions[versions.findIndex((v) => v.id === idea.id) - 1] ?? null;
@@ -165,9 +165,9 @@ function IdeaDetail({ idea, versions, onStarted, running }: { idea: ScoredIdea; 
     return isMessageKey(key) ? t(key) : fallback;
   };
   const VerdictIcon = VERDICT_ICON[idea.verdict];
-  // A game was already created from this idea (any of its versions) on this computer.
-  const built = gamesFromIdeas();
-  const game = versions.map((v) => built[v.id]).find(Boolean) ?? built[idea.id];
+  // A game was already created from this idea (the newest version that has one wins) and is still in the list.
+  const built = useGamesFromIdeas(projects);
+  const game = built[idea.id] ?? gameOfIdea(versions.map((v) => v.id), built);
   const passed = idea.criteria.filter((c) => c.score >= PASSED_AT).length;
   const shown = TABS.find((x) => x.id === tab) ?? TABS[0];
 
@@ -329,6 +329,11 @@ export function Ideas({ id }: { id?: string }) {
   const [error, setError] = useState<{ text: string; plan: boolean } | null>(null);
   // The idea being written right now, followed live.
   const [job, setJob] = useState<string | null>(null);
+  // The games on this computer, to tell which ideas are still in development.
+  const [projects, setProjects] = useState<string[] | null>(null);
+  useEffect(() => {
+    core.listProjects().then((list) => setProjects(list.map((p) => p.path)), () => setProjects([]));
+  }, []);
 
   const generate = async (event: FormEvent) => {
     event.preventDefault();
@@ -395,7 +400,7 @@ export function Ideas({ id }: { id?: string }) {
           </Card>
         )
       ) : (
-        <IdeaDetail idea={current} versions={versionsOf(current.id, ideas)} onStarted={started} running={working} />
+        <IdeaDetail idea={current} versions={versionsOf(current.id, ideas)} onStarted={started} running={working} projects={projects} />
       )}
     </div>
   );

@@ -275,6 +275,7 @@ export const core = {
   ideaJob: (id: string) => invoke<IdeaJob>("idea_job", { id }),
   subscribe: (plan: string) => invoke<string>("subscribe", { plan }),
   upgradePlan: (plan: string) => invoke<{ ok: boolean }>("upgrade_plan", { plan }),
+  billingStatus: () => invoke<{ plan: string; status: string; graceUntil: string | null; periodEnd: string | null; cancelScheduled?: boolean }>("billing_status"),
   listIdeas: () => invoke<{ ideas: ScoredIdea[] }>("list_ideas"),
   usage: () => invoke<UsageSummary>("usage"),
   wallet: () => invoke<WalletSummary>("wallet"),

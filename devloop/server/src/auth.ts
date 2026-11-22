@@ -45,7 +45,7 @@ export type Mailer = (email: string, code: string) => Promise<void>;
 export type Clock = () => Date;
 
 export type Tokens = { accessToken: string; refreshToken: string; deviceId: string; expiresIn: number };
-export type Principal = { accountId: string; deviceId: string; kind?: "app" | "web" };
+export type Principal = { accountId: string; deviceId: string; kind?: "app" | "web"; /** The device's session number (it goes up when the device signs in again). */ epoch?: number };
 
 const sha256 = (text: string) => createHash("sha256").update(text).digest("hex");
 const base64url = (data: Buffer | string) => Buffer.from(data).toString("base64url");
@@ -87,7 +87,18 @@ export class Auth {
   }
 
   /** Step 2: the code signs in (creating the account the first time) and registers this device. */
-  async verify(rawEmail: unknown, rawCode: unknown, rawDeviceName: unknown, rawMachine?: unknown, rawKind?: unknown, rawAcceptTerms?: unknown, rawSource?: unknown): Promise<Tokens> {
+  async verify(
+    rawEmail: unknown,
+    rawCode: unknown,
+    rawDeviceName: unknown,
+    rawMachine?: unknown,
+    rawKind?: unknown,
+    rawAcceptTerms?: unknown,
+    rawSource?: unknown,
+    rawInstall?: unknown,
+  ): Promise<Tokens & { replaced?: boolean }> {
+    // The app's own install id (per OS user): with the machine, it tells "this same app again" apart from a clone.
+    const install = typeof rawInstall === "string" && /^[0-9a-f]{32,64}$/.test(rawInstall) ? rawInstall : null;
     // Accepting the terms (18+, used credit not refundable...) is required to create an account.
     const acceptTerms = rawAcceptTerms === true;
     // The website signs in as a "web" device: not one of the 3 computers.
@@ -141,21 +152,21 @@ export class Auth {
           [account.id, now, MAX_WEB_SESSIONS - 1],
         );
       } else {
-        // Signing in again on the same computer keeps its device (same id, history and runs), with a new session.
-        if (machine) {
-          const [same] = await tx.query<{ id: string }>(
-            "SELECT id FROM devices WHERE account_id = $1 AND kind = 'app' AND machine_hash = $2 AND revoked_at IS NULL ORDER BY last_seen_at DESC LIMIT 1",
-            [account.id, machine],
+        // Signing in again with the same app on the same computer keeps its device (same id, history
+        // and runs) with a new session; the old session's tokens and bridge stop.
+        if (machine && install) {
+          const [same] = await tx.query<{ id: string; session_epoch: number }>(
+            "SELECT id, session_epoch FROM devices WHERE account_id = $1 AND kind = 'app' AND machine_hash = $2 AND install_hash = $3 AND revoked_at IS NULL ORDER BY last_seen_at DESC LIMIT 1",
+            [account.id, machine, sha256(install)],
           );
           if (same) {
             const refreshToken = base64url(randomBytes(32));
-            await tx.query("UPDATE devices SET name = $2, refresh_hash = $3, prev_refresh_hash = NULL, refreshed_at = NULL, last_seen_at = $4 WHERE id = $1", [
-              same.id,
-              deviceName,
-              sha256(refreshToken),
-              now,
-            ]);
-            return this.tokens({ accountId: account.id, deviceId: same.id }, refreshToken);
+            const epoch = same.session_epoch + 1;
+            await tx.query(
+              "UPDATE devices SET name = $2, refresh_hash = $3, prev_refresh_hash = NULL, refreshed_at = NULL, last_seen_at = $4, session_epoch = $5 WHERE id = $1",
+              [same.id, deviceName, sha256(refreshToken), now, epoch],
+            );
+            return { ...this.tokens({ accountId: account.id, deviceId: same.id, epoch }, refreshToken), replaced: true };
           }
         }
         const active = await tx.query<{ n: number }>(
@@ -169,8 +180,8 @@ export class Auth {
       const refreshToken = base64url(randomBytes(32));
       const device = (
         await tx.query<{ id: string }>(
-          "INSERT INTO devices (account_id, name, refresh_hash, created_at, last_seen_at, machine_hash, kind) VALUES ($1, $2, $3, $4, $4, $5, $6) RETURNING id",
-          [account.id, deviceName, sha256(refreshToken), now, web ? null : machine, web ? "web" : "app"],
+          "INSERT INTO devices (account_id, name, refresh_hash, created_at, last_seen_at, machine_hash, kind, install_hash) VALUES ($1, $2, $3, $4, $4, $5, $6, $7) RETURNING id",
+          [account.id, deviceName, sha256(refreshToken), now, web ? null : machine, web ? "web" : "app", web || !install ? null : sha256(install)],
         )
       )[0];
       return this.tokens({ accountId: account.id, deviceId: device.id }, refreshToken);
@@ -183,8 +194,8 @@ export class Auth {
     const refreshToken = typeof rawRefreshToken === "string" ? rawRefreshToken : "";
     if (!/^[0-9a-f-]{36}$/.test(deviceId) || !refreshToken) throw new AuthError("invalid_token", "sign in again");
     return this.db.transaction(async (tx) => {
-      const rows = await tx.query<{ account_id: string; refresh_hash: string; prev_refresh_hash: string | null; refreshed_at: Date | null }>(
-        "SELECT account_id, refresh_hash, prev_refresh_hash, refreshed_at FROM devices WHERE id = $1 AND revoked_at IS NULL FOR UPDATE",
+      const rows = await tx.query<{ account_id: string; refresh_hash: string; prev_refresh_hash: string | null; refreshed_at: Date | null; session_epoch: number }>(
+        "SELECT account_id, refresh_hash, prev_refresh_hash, refreshed_at, session_epoch FROM devices WHERE id = $1 AND revoked_at IS NULL FOR UPDATE",
         [deviceId],
       );
       const device = rows[0];
@@ -198,10 +209,12 @@ export class Auth {
         this.now().getTime() - new Date(device.refreshed_at).getTime() < REFRESH_GRACE_SECONDS * 1000 &&
         safeEqual(device.prev_refresh_hash, presented);
       if (!device || (!current && !previous)) throw new AuthError("invalid_token", "sign in again");
+      // Worth a look in the logs: a lost answer, or a copied token used within the grace.
+      if (previous) console.warn(`auth: previous refresh token used for device ${deviceId.slice(0, 8)}`);
       const next = base64url(randomBytes(32));
       // The token that was current becomes the previous one (a used previous token never works twice).
       await tx.query("UPDATE devices SET refresh_hash = $2, prev_refresh_hash = $3, refreshed_at = $4, last_seen_at = $4 WHERE id = $1", [deviceId, sha256(next), device.refresh_hash, this.now()]);
-      return this.tokens({ accountId: device.account_id, deviceId }, next);
+      return this.tokens({ accountId: device.account_id, deviceId, epoch: device.session_epoch }, next);
     });
   }
 
@@ -209,11 +222,12 @@ export class Auth {
   async authenticate(header: string | undefined): Promise<Principal> {
     const token = header?.startsWith("Bearer ") ? header.slice(7) : "";
     const principal = this.readAccessToken(token);
-    const rows = await this.db.query<{ kind: "app" | "web" }>("SELECT kind FROM devices WHERE id = $1 AND account_id = $2 AND revoked_at IS NULL", [
+    const rows = await this.db.query<{ kind: "app" | "web"; session_epoch: number }>("SELECT kind, session_epoch FROM devices WHERE id = $1 AND account_id = $2 AND revoked_at IS NULL", [
       principal.deviceId,
       principal.accountId,
     ]);
-    if (rows.length === 0) throw new AuthError("invalid_token", "sign in again");
+    // An access token of a session the device replaced by signing in again no longer works.
+    if (rows.length === 0 || (principal.epoch ?? 0) !== rows[0].session_epoch) throw new AuthError("invalid_token", "sign in again");
     return { ...principal, kind: rows[0].kind };
   }
 
@@ -250,7 +264,7 @@ export class Auth {
 
   signAccessToken(principal: Principal): string {
     const payload = base64url(
-      JSON.stringify({ a: principal.accountId, d: principal.deviceId, e: Math.floor(this.now().getTime() / 1000) + ACCESS_TTL_SECONDS }),
+      JSON.stringify({ a: principal.accountId, d: principal.deviceId, e: Math.floor(this.now().getTime() / 1000) + ACCESS_TTL_SECONDS, ...(principal.epoch ? { s: principal.epoch } : {}) }),
     );
     return `${payload}.${this.sign(payload)}`;
   }
@@ -258,7 +272,7 @@ export class Auth {
   readAccessToken(token: string): Principal {
     const [payload, signature, extra] = token.split(".");
     if (!payload || !signature || extra !== undefined || !safeEqual(signature, this.sign(payload))) throw new AuthError("invalid_token", "sign in again");
-    let body: { a?: unknown; d?: unknown; e?: unknown };
+    let body: { a?: unknown; d?: unknown; e?: unknown; s?: unknown };
     try {
       body = JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
     } catch {
@@ -266,7 +280,7 @@ export class Auth {
     }
     if (typeof body.a !== "string" || typeof body.d !== "string" || typeof body.e !== "number") throw new AuthError("invalid_token", "sign in again");
     if (body.e * 1000 <= this.now().getTime()) throw new AuthError("invalid_token", "session expired");
-    return { accountId: body.a, deviceId: body.d };
+    return { accountId: body.a, deviceId: body.d, epoch: typeof body.s === "number" ? body.s : 0 };
   }
 
   private sign(payload: string): string {

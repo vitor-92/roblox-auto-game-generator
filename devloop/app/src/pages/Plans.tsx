@@ -35,6 +35,12 @@ export function Plans() {
   const [busy, setBusy] = useState<string | null>(null);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const started = useRef<{ from: string; at: number } | null>(null);
+  // The subscription itself: a failed payment or a scheduled cancellation means no upgrade buttons.
+  const [billing, setBilling] = useState<Awaited<ReturnType<typeof core.billingStatus>> | null>(null);
+  useEffect(() => {
+    if (signedOut) return;
+    core.billingStatus().then(setBilling, () => setBilling(null));
+  }, [signedOut, license?.plan]);
 
   // The plan changes here on its own once Paddle confirms the payment.
   useEffect(() => {
@@ -82,6 +88,10 @@ export function Plans() {
 
   const paid = current !== "free";
   const rank = (id: string) => PLANS.findIndex((p) => p.id === id);
+  const overdue = paid && billing?.status === "past_due";
+  const ending = paid && billing?.cancelScheduled === true;
+  // A paid plan can grow only while its subscription is in good standing (the server checks again).
+  const canGrow = !paid || (billing?.status === "active" && !ending);
   return (
     <div className="space-y-6">
       <PageHeader eyebrow={t("plans.eyebrow")} title={t("plans.title")} description={t("plans.subtitle")} />
@@ -93,6 +103,8 @@ export function Plans() {
         </Callout>
       )}
       {message && <Callout tone={message.ok ? "brand" : "red"}>{message.text}</Callout>}
+      {overdue && <Callout tone="amber">{t("plans.overdue")}</Callout>}
+      {ending && <Callout tone="amber">{t("plans.ending", { date: billing?.periodEnd ? new Date(billing.periodEnd).toLocaleDateString() : "" })}</Callout>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {PLANS.map((plan) => {
           const mine = plan.id === current;
@@ -114,7 +126,7 @@ export function Plans() {
                   </li>
                 ))}
               </ul>
-              {plan.id !== "free" && rank(plan.id) > rank(current) && (
+              {plan.id !== "free" && rank(plan.id) > rank(current) && canGrow && (
                 <Button className="mt-4" variant={plan.highlight || paid ? "primary" : "secondary"} icon={busy === plan.id ? Loader2 : paid ? ArrowUpCircle : CreditCard} disabled={busy !== null || signedOut} onClick={() => void subscribe(plan.id)}>
                   {paid ? t("plans.upgradeTo", { plan: t(`plan.${plan.id}` as MessageKey) }) : t("plans.subscribe", { plan: t(`plan.${plan.id}` as MessageKey) })}
                 </Button>

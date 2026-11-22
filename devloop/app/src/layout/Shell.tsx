@@ -8,7 +8,7 @@ import { core, type BridgeState, type ProjectRow } from "../core";
 import { useErrorText, useLanguage } from "../language";
 import { ApprovalDialog } from "./ApprovalDialog";
 import { useJourney } from "../journey";
-import { gamesFromIdeas } from "../handoff";
+import { useGamesFromIdeas } from "../handoff";
 import { ideaHref, latestVersions, useIdeas, VERDICT_DOT, versionsOf } from "../ideasStore";
 import { useLicense } from "../license";
 import { planOf } from "../pages/Plans";
@@ -157,10 +157,10 @@ function useUpdate(): { version: string } | null {
 }
 
 /** The ideas under "Ideas": the latest version of each, with its score colored by verdict. */
-function IdeaList({ open, onClick }: { open?: string; onClick: () => void }) {
+function IdeaList({ open, onClick, projects }: { open?: string; onClick: () => void; projects: string[] | null }) {
   const { t } = useLanguage();
   const { ideas } = useIdeas();
-  const built = gamesFromIdeas();
+  const built = useGamesFromIdeas(projects);
   if (!ideas || ideas.length === 0) return null;
   const latest = latestVersions(ideas);
   // The open idea's chain, so any of its versions lights its row; without one, the newest.
@@ -263,7 +263,7 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
         <div className="space-y-0.5">
           <NavItem href="#/" icon={Home} label={t("nav.home")} active={route.page === "home"} onClick={close} />
           <NavItem href="#/ideas" icon={Lightbulb} label={t("nav.ideas")} active={route.page === "ideas"} onClick={close} />
-          {route.page === "ideas" && <IdeaList open={route.id} onClick={close} />}
+          {route.page === "ideas" && <IdeaList open={route.id} onClick={close} projects={projects ? projects.map((p) => p.path) : null} />}
         </div>
         <div className="space-y-0.5">
           <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-indigo-200/50">{t("nav.games")}</p>

@@ -1156,6 +1156,7 @@ impl<S: SecretStore> Backend<S> {
         device_name: &str,
         accept_terms: bool,
     ) -> Result<crate::account::AccountStatus> {
+        let install = self.install_id();
         self.account.verify(
             transport,
             &self.vault,
@@ -1163,7 +1164,34 @@ impl<S: SecretStore> Backend<S> {
             code,
             device_name,
             accept_terms,
+            install.as_deref(),
         )
+    }
+
+    /// This install's own id (in the app's data folder, so per OS user):
+    /// signing in again with the same install keeps the same device.
+    fn install_id(&self) -> Option<String> {
+        let file = self.registry_file.with_file_name("install-id");
+        let valid = |s: &str| s.len() == 64 && s.chars().all(|c| c.is_ascii_hexdigit());
+        if let Ok(text) = std::fs::read_to_string(&file) {
+            let text = text.trim().to_owned();
+            if valid(&text) {
+                return Some(text);
+            }
+        }
+        // Unique enough for one computer: time, process and an address, hashed.
+        let seed = format!(
+            "{:?}-{}-{:p}",
+            std::time::SystemTime::now(),
+            std::process::id(),
+            &file
+        );
+        let id = format!(
+            "{:x}",
+            <sha2::Sha256 as sha2::Digest>::digest(seed.as_bytes())
+        );
+        std::fs::write(&file, &id).ok()?;
+        Some(id)
     }
 
     /// Chooses the project the agent's tools act on; it must be in the list.
@@ -2167,6 +2195,18 @@ impl<S: SecretStore> Backend<S> {
             &self.vault,
             pilotblox_roblox::http::Method::Get,
             "/usage",
+            None,
+        )
+    }
+
+    /// The subscription as the server sees it: plan, status (active, past_due…),
+    /// whether a cancellation is scheduled.
+    pub fn billing_status(&self, transport: &dyn Transport) -> Result<serde_json::Value> {
+        self.account.authed(
+            transport,
+            &self.vault,
+            pilotblox_roblox::http::Method::Get,
+            "/billing",
             None,
         )
     }

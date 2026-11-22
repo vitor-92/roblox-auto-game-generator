@@ -23,3 +23,11 @@ describe("idea versions", () => {
     expect(versionsOf("c", [idea("c", "b"), idea("b", "gone")]).map((i) => i.id)).toEqual(["b", "c"]);
   });
 });
+
+describe("games made from ideas", () => {
+  it("the newest version that has a game wins", async () => {
+    const { gameOfIdea } = await import("./handoff");
+    expect(gameOfIdea(["v1", "v2", "v3"], { v1: "C:/g1", v2: "C:/g2" })).toBe("C:/g2");
+    expect(gameOfIdea(["v1"], {})).toBeUndefined();
+  });
+});
