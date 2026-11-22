@@ -5,8 +5,9 @@ import { existsSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { resolve } from "node:path";
-import type { WebSocketServer } from "ws";
-import { attachBridge, type ToolBridge } from "./bridge.js";
+import { WebSocketServer } from "ws";
+import { MAX_REPLY_BYTES, ToolBridge } from "./bridge.js";
+import { keepAlive, PING_INTERVAL_MS } from "./bridges.js";
 
 export const BRIDGE_EXE = resolve(
   import.meta.dirname,
@@ -22,7 +23,12 @@ export async function startBridge(project: string): Promise<LiveBridge> {
   const server: Server = createServer();
   let wss: WebSocketServer | undefined;
   const connected = new Promise<ToolBridge>((done) => {
-    wss = attachBridge(server, done);
+    // Pings like the real server, or the core drops the link while the model thinks for a long turn.
+    wss = new WebSocketServer({ server, path: "/bridge", maxPayload: MAX_REPLY_BYTES });
+    wss.on("connection", (socket) => {
+      keepAlive(socket, PING_INTERVAL_MS);
+      done(new ToolBridge(socket));
+    });
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address() as AddressInfo;
@@ -31,7 +37,8 @@ export async function startBridge(project: string): Promise<LiveBridge> {
   return {
     bridge,
     stop: async () => {
-      const exited = new Promise((done) => child.once("exit", done));
+      // A child that already exited never fires "exit" again.
+      const exited = child.exitCode !== null || child.signalCode !== null ? Promise.resolve() : new Promise((done) => child.once("exit", done));
       bridge.close();
       await exited;
       wss?.close();

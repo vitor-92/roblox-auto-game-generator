@@ -79,7 +79,7 @@ export function attachAuthenticatedBridges(
   return wss;
 }
 
-function keepAlive(ws: WebSocket, pingMs: number) {
+export function keepAlive(ws: WebSocket, pingMs: number) {
   let alive = true;
   ws.on("pong", () => (alive = true));
   const timer = setInterval(() => {
