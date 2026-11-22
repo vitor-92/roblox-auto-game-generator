@@ -77,6 +77,8 @@ describe("update feed (F5.4)", () => {
     expect(download.status).toBe(200);
     expect(Buffer.from(await download.arrayBuffer()).equals(exe)).toBe(true);
     expect((await fetch(`${base}/downloads/nope.exe`)).status).toBe(404);
+    const head = await fetch(`${base}/downloads/PilotBlox_0.3.0_x64-setup.exe`, { method: "HEAD" });
+    expect([head.status, head.headers.get("content-length")]).toEqual([200, String(exe.length)]);
     const latest = await fetch(`${base}/downloads/latest/windows`, { redirect: "manual" });
     expect(latest.headers.get("location")).toBe(`${base}/downloads/PilotBlox_0.3.0_x64-setup.exe`);
 

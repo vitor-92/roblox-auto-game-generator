@@ -225,7 +225,7 @@ export function app({ releaseToken, version, db, auth, bridges, manager, autonom
 
     // Installers, served from the database: the updater's packages and the site's download.
     const download = /^\/downloads\/([A-Za-z0-9_.-]+)$/.exec(url.pathname);
-    if (download && req.method === "GET") {
+    if (download && (req.method === "GET" || req.method === "HEAD")) {
       if (!db) throw new HttpError(503, "not_configured", "the database is not configured");
       const file = await new Updates(db).file(download[1]);
       if (!file) throw new HttpError(404, "not_found", "no such file");
@@ -236,7 +236,7 @@ export function app({ releaseToken, version, db, auth, bridges, manager, autonom
         "cache-control": "public, max-age=31536000, immutable",
         etag: `"${file.sha256}"`,
       });
-      res.end(file.content);
+      res.end(req.method === "HEAD" ? undefined : file.content);
       return;
     }
     if (route === "GET /downloads/latest/windows") {
