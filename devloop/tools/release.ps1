@@ -1,6 +1,13 @@
 # Windows release of the PilotBlox app (F5.1): one command, from devloop/.
 #
-#   ./tools/release.ps1
+#   ./tools/release.ps1 [-Bump patch|minor|major|x.y.z] [-NoBump]
+#
+# 0. the next version (tools/version.mjs: patch by default) written in every
+# file that holds it; the working tree must be clean so the release commit
+# holds only that. After a good build: one commit "Release x.y.z", the tag
+# vx.y.z, and release-notes.txt next to the installers (the commits since the
+# last release). A failed build puts the old version back. -NoBump rebuilds
+# the current version without a commit or tag.
 #
 # 1. third-party notices (tools/notices.mjs), 2. the toolchain sidecar in
 # release mode, copied where Tauri expects it, 3. the app and its installers
@@ -10,8 +17,27 @@
 # Signing the installer comes with F5.2 (certificate).
 # Native tools write progress to stderr; Windows PowerShell 5.1 would turn that
 # into errors under "Stop", so each step checks its exit code instead.
+param(
+  [string]$Bump = "patch",
+  [switch]$NoBump
+)
 $ErrorActionPreference = "Continue"
 Set-Location (Split-Path -Parent $PSScriptRoot)
+
+$version = node tools/version.mjs
+if ($LASTEXITCODE -ne 0) { throw "the version files disagree: $version" }
+$versionFiles = @("Cargo.toml", "Cargo.lock", "app/src-tauri/tauri.conf.json", "app/package.json", "app/package-lock.json", "server/package.json", "server/package-lock.json", "site/package.json", "site/package-lock.json")
+if (-not $NoBump) {
+  if (git status --porcelain -- .) { throw "commit or stash your changes first: the release commit must hold only the new version" }
+  $notes = node tools/version.mjs notes
+  $version = node tools/version.mjs bump $Bump
+  if ($LASTEXITCODE -ne 0) { throw "version bump failed: $version" }
+}
+Write-Host "PilotBlox $version"
+
+function Undo-Bump {
+  if (-not $NoBump) { git checkout -- @versionFiles; Write-Warning "build failed: the version is back to what it was" }
+}
 $triple = ((rustc -vV) | Select-String "^host: (.+)$").Matches[0].Groups[1].Value
 
 # The Roblox API the linter knows: regenerated for each release when the selene CLI is installed (F5.4).
@@ -30,22 +56,22 @@ if (-not $env:TAURI_SIGNING_PRIVATE_KEY -and (Test-Path $key)) {
   $env:TAURI_SIGNING_PRIVATE_KEY = (Get-Content $key -Raw).Trim()
   $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = ""
 }
-if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { throw "the updater key is missing: put it in $key or in TAURI_SIGNING_PRIVATE_KEY" }
+if (-not $env:TAURI_SIGNING_PRIVATE_KEY) { Undo-Bump; throw "the updater key is missing: put it in $key or in TAURI_SIGNING_PRIVATE_KEY" }
 
 node tools/notices.mjs $triple
-if ($LASTEXITCODE -ne 0) { throw "notices failed" }
+if ($LASTEXITCODE -ne 0) { Undo-Bump; throw "notices failed" }
 
 cargo build --release --locked -p pilotblox-toolchain
-if ($LASTEXITCODE -ne 0) { throw "toolchain build failed" }
+if ($LASTEXITCODE -ne 0) { Undo-Bump; throw "toolchain build failed" }
 New-Item -ItemType Directory -Force app/src-tauri/binaries | Out-Null
 Copy-Item target/release/pilotblox-toolchain.exe "app/src-tauri/binaries/pilotblox-toolchain-$triple.exe" -Force -ErrorAction Stop
 
 Push-Location app
 try {
   npm ci --no-audit --no-fund
-  if ($LASTEXITCODE -ne 0) { throw "npm ci failed" }
+  if ($LASTEXITCODE -ne 0) { Undo-Bump; throw "npm ci failed" }
   npx tauri build --config src-tauri/tauri.release.conf.json --bundles nsis msi -- --locked
-  if ($LASTEXITCODE -ne 0) { throw "tauri build failed" }
+  if ($LASTEXITCODE -ne 0) { Undo-Bump; throw "tauri build failed" }
 } finally {
   Pop-Location
 }
@@ -53,3 +79,17 @@ try {
 Get-ChildItem target/release/bundle/nsis/*.exe, target/release/bundle/msi/*.msi, target/release/bundle/nsis/*.sig | ForEach-Object {
   "{0}  {1}  {2:N1} MB" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.FullName, ($_.Length / 1MB)
 }
+
+# Only this version's installers: older ones stay in the folder from earlier builds.
+$bundle = "target/release/bundle"
+if (-not $NoBump) {
+  Set-Content -Path "$bundle/nsis/release-notes.txt" -Value $notes -Encoding utf8
+  git add -- @versionFiles
+  git commit -q -m "Release $version"
+  git tag "v$version"
+  Write-Host "committed and tagged v$version (not pushed: git push --follow-tags)"
+}
+Write-Host ""
+Write-Host "Install on this computer: $bundle/nsis/PilotBlox_${version}_x64-setup.exe"
+Write-Host "To offer it as an update, upload the installer over https, then on the server:"
+Write-Host "  npm run release:add -- --version $version --target windows --arch x86_64 --url <https url> --signature (Get-Content $bundle/nsis/PilotBlox_${version}_x64-setup.exe.sig) --notes (Get-Content $bundle/nsis/release-notes.txt -Raw)"
