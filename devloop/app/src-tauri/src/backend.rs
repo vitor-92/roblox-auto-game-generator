@@ -1535,6 +1535,14 @@ impl<S: SecretStore> Backend<S> {
             "Publishes a saved version (not live for players), built from the project's current files".to_owned(),
             format!("Runs {script_path} on Roblox's servers; it can read and write this game's DataStores"),
         ];
+        // Roblox answers "busy" to every publish while the place is open in Studio:
+        // say so now instead of retrying for minutes after the creator approved.
+        if crate::studio::place_open(place) {
+            return Err(CommandError::new(
+                "studio_has_place",
+                "this game is open in Roblox Studio, and Roblox does not publish a place while it is open there: test it in Studio (studio_play and studio_output) instead",
+            ));
+        }
         self.ask("cloud_test", root, details, input, wait)?;
         let published = self.publish(root, false, None, transport, sleep)?;
         let run = pilotblox_roblox::run_cloud_test(

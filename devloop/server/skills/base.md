@@ -16,7 +16,7 @@ These rules apply to every kind of run. The section above says what this run is 
 
 1. Run `run_checks`. Build errors, lint errors, failing tests and formatting problems are fixed in this run. If a check cannot pass, undo the change and record the problem as a bug in `STATE.md`.
 2. If the change affects what happens when the game runs and `studio_state` shows this game open in Roblox Studio, test it there: `studio_play` start, wait a few seconds, read `studio_output`, then `studio_play` stop. Errors in the output are bugs of this run. If Studio is not open, do not ask for it; `run_checks` is enough.
-3. When the creator asked for a cloud test, or the change needs the real engine and Studio is not open, use `cloud_test` with a script under `tests/` that requires the game's modules, checks them and prints the results. The script never touches DataStores: it runs on Roblox's servers against the real game.
+3. When the creator asked for a cloud test, or the change needs the real engine and Studio is not open, use `cloud_test` (never while this game is open in Studio: Roblox does not publish a place that is open there; test in Studio instead) with a script under `tests/` that requires the game's modules, checks them and prints the results. The script never touches DataStores: it runs on Roblox's servers against the real game.
 
 ## Record
 

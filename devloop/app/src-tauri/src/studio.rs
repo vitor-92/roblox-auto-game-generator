@@ -304,6 +304,20 @@ fn studios(place_id: Option<u64>) -> Result<(Value, Option<String>), StudioError
     Ok((list, chosen))
 }
 
+/// Whether a Studio window has exactly this place open (Roblox refuses to
+/// publish a place while it is open in Studio). False when Studio cannot be asked.
+pub fn place_open(place_id: u64) -> bool {
+    studios(Some(place_id))
+        .ok()
+        .and_then(|(list, _)| list.get("studios").and_then(Value::as_array).cloned())
+        .is_some_and(|studios| studios.iter().any(|s| is_place(s, place_id)))
+}
+
+fn is_place(studio: &Value, place_id: u64) -> bool {
+    studio.get("placeId").and_then(Value::as_u64) == Some(place_id)
+        || studio.get("placeId").and_then(Value::as_str) == Some(place_id.to_string().as_str())
+}
+
 fn chosen_or_error(place_id: Option<u64>) -> Result<String, StudioError> {
     studios(place_id)?.1.ok_or_else(|| {
         StudioError::new(
@@ -467,6 +481,14 @@ mod tests {
             Some(old.join(STUDIO_EXE))
         );
         std::fs::remove_dir_all(&base).ok();
+    }
+
+    #[test]
+    fn tells_a_studio_with_this_place_apart() {
+        assert!(is_place(&json!({ "placeId": 222 }), 222));
+        assert!(is_place(&json!({ "placeId": "222" }), 222));
+        assert!(!is_place(&json!({ "placeId": 111 }), 222));
+        assert!(!is_place(&json!({ "name": "Baseplate" }), 222));
     }
 
     #[test]

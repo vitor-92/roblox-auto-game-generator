@@ -75,6 +75,10 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
     core.wallet().then(setWallet, () => undefined);
   }, [current?.status]);
 
+  // The server says "waiting for approval" until the approved action ends; once
+  // the creator has answered here, it is the approved action that is running.
+  const [approvedRunning, setApprovedRunning] = useState(false);
+
   // Live progress every 2 s while a session is open.
   useEffect(() => {
     if (!current || !OPEN.includes(current.status)) return;
@@ -82,6 +86,8 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
       core.sessionProgress(current.id).then(
         (next) => {
           setCurrent(next);
+          if (next.status === "waiting_approval") core.pendingApproval().then((p) => setApprovedRunning(p === null), () => undefined);
+          else setApprovedRunning(false);
           if (!OPEN.includes(next.status)) {
             loadHistory();
             onFinished();
@@ -243,7 +249,9 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
             <div className="flex flex-wrap items-center gap-2 text-sm">
               {open ? <Loader2 className="h-4 w-4 animate-spin text-indigo-500" /> : current.status === "done" ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : <XCircle className="h-4 w-4 text-zinc-400" />}
               <span className="font-semibold text-zinc-900 dark:text-zinc-100">{open ? t("agent.working") : t("agent.lastRun")}</span>
-              <Badge tone={STATUS_TONE[current.status]}>{t(`status.${current.status}`)}</Badge>
+              <Badge tone={approvedRunning && current.status === "waiting_approval" ? "blue" : STATUS_TONE[current.status]}>
+                {approvedRunning && current.status === "waiting_approval" ? t("status.approvedRunning") : t(`status.${current.status}`)}
+              </Badge>
               <span className="ml-auto text-xs text-zinc-500">
                 {t("agent.steps", { n: current.steps.length })} · {chargeText(current)}
               </span>
