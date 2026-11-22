@@ -38,6 +38,18 @@ type Answer<T> = Result<T, CommandError>;
 struct UpdateInfo {
     version: String,
     notes: Option<String>,
+    /// The feed says this app may not go on without updating.
+    mandatory: bool,
+    /// The version running now.
+    current: String,
+}
+
+/// Download progress of an update, sent to the interface as `update-progress`.
+#[derive(Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateProgress {
+    downloaded: u64,
+    total: Option<u64>,
 }
 
 fn update_error(error: tauri_plugin_updater::Error) -> CommandError {
@@ -55,6 +67,12 @@ async fn check_update(handle: AppHandle) -> Answer<Option<UpdateInfo>> {
         .await
         .map_err(update_error)?;
     Ok(found.map(|update| UpdateInfo {
+        mandatory: update
+            .raw_json
+            .get("mandatory")
+            .and_then(serde_json::Value::as_bool)
+            .unwrap_or(false),
+        current: update.current_version.clone(),
         version: update.version,
         notes: update.body,
     }))
@@ -74,8 +92,17 @@ async fn install_update(handle: AppHandle) -> Answer<()> {
         .ok_or_else(|| {
             CommandError::owned("no_update".to_owned(), "already up to date".to_owned())
         })?;
+    use tauri::Emitter;
+    let mut downloaded: u64 = 0;
+    let progress = handle.clone();
     update
-        .download_and_install(|_, _| {}, || {})
+        .download_and_install(
+            move |chunk, total| {
+                downloaded += chunk as u64;
+                let _ = progress.emit("update-progress", UpdateProgress { downloaded, total });
+            },
+            || {},
+        )
         .await
         .map_err(update_error)?;
     handle.restart()

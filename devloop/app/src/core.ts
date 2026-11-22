@@ -261,6 +261,9 @@ export function errorKey(error: CoreError): MessageKey {
   return isMessageKey(key) ? key : "error.unknown";
 }
 
+/** A newer version on the update feed; `mandatory` when the app may not go on without it. */
+export type UpdateInfo = { version: string; notes: string | null; mandatory: boolean; current: string };
+
 /** Where Roblox Studio is on this computer (`path` null when not found; `custom` when the creator picked it). */
 export type StudioInstall = { path: string | null; custom: boolean };
 
@@ -306,7 +309,7 @@ export const core = {
   adsSetCeiling: (path: string, ceilingUsd: number) => invoke<number>("ads_set_ceiling", { path, ceilingUsd }),
   adsCreate: (path: string, draft: { name: string; dailyBudgetUsd: number; days: number; creativeAssetIds: number[]; startTime: string; paymentType: string }) => invoke<AdCampaign>("ads_create", { path, ...draft }),
   adsSetStatus: (path: string, campaignId: string, active: boolean) => invoke<AdCampaign>("ads_set_status", { path, campaignId, active }),
-  checkUpdate: () => invoke<{ version: string; notes: string | null } | null>("check_update"),
+  checkUpdate: () => invoke<UpdateInfo | null>("check_update"),
   installUpdate: () => invoke<void>("install_update"),
   walletTopup: (amountUsd: number, acceptUsedCredit: boolean) => invoke<string>("wallet_topup", { amountUsd, acceptUsedCredit }),
   refundTopup: (topupId: string) => invoke<{ refundUsd: number; status: string }>("refund_topup", { topupId }),

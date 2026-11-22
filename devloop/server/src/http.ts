@@ -13,7 +13,7 @@ import { deleteAccount, exportAccount } from "./lifecycle.js";
 import { PlanError, type Entitlements } from "./plans.js";
 import type { Wallet } from "./wallet.js";
 import type { Licenses } from "./license.js";
-import { Updates } from "./updates.js";
+import { isReleaseToken, RELEASE_FILE, Updates, validateRelease } from "./updates.js";
 import { AdminError, type Admin } from "./admin.js";
 import { TopUpError, type TopUps } from "./topups.js";
 import { BillingError, verifySignature, type Billing, type Checkout, type Plan } from "./billing.js";
@@ -93,6 +93,21 @@ async function readRaw(req: IncomingMessage, limit = MAX_BODY): Promise<string> 
   return Buffer.concat(chunks).toString("utf8");
 }
 
+/** A binary body (an installer upload), up to `limit` bytes. */
+async function readBytes(req: IncomingMessage, limit: number): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += (chunk as Buffer).length;
+    if (size > limit) throw new HttpError(413, "too_large", "request body too large");
+    chunks.push(chunk as Buffer);
+  }
+  return Buffer.concat(chunks);
+}
+
+/** Installers are about 11 MB; this leaves room. */
+const MAX_INSTALLER = 80 * 1024 * 1024;
+
 async function readJson(req: IncomingMessage, limit = MAX_BODY): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
   let size = 0;
@@ -111,7 +126,7 @@ async function readJson(req: IncomingMessage, limit = MAX_BODY): Promise<Record<
   throw new HttpError(400, "bad_json", "the body must be a JSON object");
 }
 
-export type AppDeps = { version: string; db: Db | null; auth: Auth | null; bridges?: BridgeRegistry; manager?: SessionManager; autonomy?: Autonomy; telemetry?: Telemetry; notifier?: Notifier; billing?: BillingDeps; entitlements?: Entitlements; wallet?: Wallet; topUps?: TopUps; licenses?: Licenses; siteOrigins?: string[]; admin?: Admin };
+export type AppDeps = { /** Lets the release script upload installers and add releases (DEVLOOP_RELEASE_TOKEN). */ releaseToken?: string; version: string; db: Db | null; auth: Auth | null; bridges?: BridgeRegistry; manager?: SessionManager; autonomy?: Autonomy; telemetry?: Telemetry; notifier?: Notifier; billing?: BillingDeps; entitlements?: Entitlements; wallet?: Wallet; topUps?: TopUps; licenses?: Licenses; siteOrigins?: string[]; admin?: Admin };
 
 const SESSION_STATUS: Record<SessionError["code"], number> = {
   app_not_connected: 409,
@@ -136,7 +151,7 @@ const SESSION_STATUS: Record<SessionError["code"], number> = {
   image_refused: 422,
 };
 
-export function app({ version, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements, wallet, topUps, licenses, siteOrigins = [], admin }: AppDeps): RequestListener {
+export function app({ releaseToken, version, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements, wallet, topUps, licenses, siteOrigins = [], admin }: AppDeps): RequestListener {
   const waitlistLimiter = new RateLimiter(5);
   const visitLimiter = new RateLimiter(20);
   const codeLimiter = new RateLimiter(10);
@@ -206,6 +221,62 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
         return;
       }
       return send(res, 200, latest);
+    }
+
+    // Installers, served from the database: the updater's packages and the site's download.
+    const download = /^\/downloads\/([A-Za-z0-9_.-]+)$/.exec(url.pathname);
+    if (download && req.method === "GET") {
+      if (!db) throw new HttpError(503, "not_configured", "the database is not configured");
+      const file = await new Updates(db).file(download[1]);
+      if (!file) throw new HttpError(404, "not_found", "no such file");
+      res.writeHead(200, {
+        "content-type": "application/octet-stream",
+        "content-length": String(file.content.length),
+        "content-disposition": `attachment; filename="${download[1]}"`,
+        "cache-control": "public, max-age=31536000, immutable",
+        etag: `"${file.sha256}"`,
+      });
+      res.end(file.content);
+      return;
+    }
+    if (route === "GET /downloads/latest/windows") {
+      if (!db) throw new HttpError(503, "not_configured", "the database is not configured");
+      const link = await new Updates(db).newestUrl("windows", "x86_64");
+      if (!link) throw new HttpError(404, "not_found", "no release yet");
+      res.writeHead(302, { location: link, "cache-control": "no-store" });
+      res.end();
+      return;
+    }
+
+    // The release script: upload the installer, then add the release to the feed.
+    const upload = /^\/releases\/files\/([A-Za-z0-9_.-]+)$/.exec(url.pathname);
+    if ((upload && req.method === "PUT") || route === "POST /releases") {
+      if (!db) throw new HttpError(503, "not_configured", "the database is not configured");
+      if (!isReleaseToken(req.headers.authorization, releaseToken)) throw new HttpError(401, "invalid_token", "the release token is missing or wrong");
+      const updates = new Updates(db);
+      if (upload) {
+        if (!RELEASE_FILE.test(upload[1])) throw new HttpError(400, "bad_name", "not an installer name");
+        const content = await readBytes(req, MAX_INSTALLER);
+        if (content.length < 1024 || content.subarray(0, 2).toString("latin1") !== "MZ") throw new HttpError(400, "bad_file", "not a Windows installer");
+        return send(res, 200, await updates.addFile(upload[1], content));
+      }
+      const body = await readJson(req, 64 * 1024);
+      const file = typeof body.file === "string" && RELEASE_FILE.test(body.file) ? body.file : null;
+      if (!file || !(await updates.hasFile(file))) throw new HttpError(400, "bad_file", "upload the installer first");
+      const forwarded = String(req.headers["x-forwarded-proto"] ?? "").split(",")[0] || "http";
+      const base = process.env.DEVLOOP_PUBLIC_URL ? process.env.DEVLOOP_PUBLIC_URL.replace(/\/$/, "") : `${forwarded}://${req.headers.host}`;
+      const release = validateRelease({
+        version: typeof body.version === "string" ? body.version : undefined,
+        target: typeof body.target === "string" ? body.target : undefined,
+        arch: typeof body.arch === "string" ? body.arch : undefined,
+        url: `${base}/downloads/${file}`,
+        signature: typeof body.signature === "string" ? body.signature : undefined,
+        notes: typeof body.notes === "string" ? body.notes : "",
+        mandatory: body.mandatory === true,
+      });
+      if (typeof release === "string") throw new HttpError(400, "bad_release", release);
+      await updates.add(release);
+      return send(res, 200, release);
     }
 
     // The public key the app checks license tokens with (the app has it built in; this is for builds and checks).

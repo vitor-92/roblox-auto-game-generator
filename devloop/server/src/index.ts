@@ -145,7 +145,7 @@ function siteOrigins(raw: string | undefined): string[] {
     .filter((o) => /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o));
 }
 
-const server = createServer(app({ version: VERSION, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements, wallet, topUps, licenses, siteOrigins: siteOrigins(process.env.DEVLOOP_SITE_ORIGINS), admin }));
+const server = createServer(app({ releaseToken: process.env.DEVLOOP_RELEASE_TOKEN, version: VERSION, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements, wallet, topUps, licenses, siteOrigins: siteOrigins(process.env.DEVLOOP_SITE_ORIGINS), admin }));
 
 // Apps connect to /bridge with their access token. Without accounts (no
 // database or AUTH_SECRET), the unauthenticated prototype bridge exists only

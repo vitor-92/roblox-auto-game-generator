@@ -1,12 +1,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import clsx from "clsx";
-import { Bell, Check, Code2, Crown, Download, Gamepad2, Hammer, Home, Lightbulb, Menu, Moon, Plus, Settings, Sparkles, Sun, X, type LucideIcon } from "lucide-react";
+import { Bell, Check, Code2, Crown, Gamepad2, Hammer, Home, Lightbulb, Menu, Moon, Plus, Settings, Sparkles, Sun, X, type LucideIcon } from "lucide-react";
 import logo from "../assets/logo.png";
 import logoOnDark from "../assets/logo-on-dark.png";
 import { useEffect, useState, type ReactNode } from "react";
 import { core, type BridgeState, type ProjectRow } from "../core";
-import { useErrorText, useLanguage } from "../language";
+import { useLanguage } from "../language";
 import { ApprovalDialog } from "./ApprovalDialog";
+import { UpdateButton, UpdateDialog, useUpdate } from "../components/Update";
 import { useJourney } from "../journey";
 import { useGamesFromIdeas } from "../handoff";
 import { ideaHref, latestVersions, useIdeas, VERDICT_DOT, versionsOf } from "../ideasStore";
@@ -15,7 +16,7 @@ import { planOf } from "../pages/Plans";
 import type { MessageKey } from "../i18n";
 import { JOURNEY, projectHref, settingsHref, type Route, type Stage } from "../routes";
 import { useTheme } from "../theme";
-import { Button, Dot } from "../ui";
+import { Dot } from "../ui";
 
 
 type CoreInfo = { name: string; version: string };
@@ -144,18 +145,6 @@ function GameSteps({ path, stage, changed, onClick }: { path: string; stage: Sta
   );
 }
 
-/** A newer signed version on the update feed: checked at start and every 12 hours (F5.4). */
-function useUpdate(): { version: string } | null {
-  const [update, setUpdate] = useState<{ version: string } | null>(null);
-  useEffect(() => {
-    const check = () => core.checkUpdate().then(setUpdate, () => undefined);
-    check();
-    const timer = setInterval(check, 12 * 60 * 60 * 1000);
-    return () => clearInterval(timer);
-  }, []);
-  return update;
-}
-
 /** The ideas under "Ideas": the latest version of each, with its score colored by verdict. */
 function IdeaList({ open, onClick, projects }: { open?: string; onClick: () => void; projects: string[] | null }) {
   const { t } = useLanguage();
@@ -194,25 +183,11 @@ function IdeaList({ open, onClick, projects }: { open?: string; onClick: () => v
 
 export function Shell({ route, projects, children }: { route: Route; projects: ProjectRow[] | null; children: ReactNode }) {
   const { t, language } = useLanguage();
-  const errorText = useErrorText();
   const [theme, setTheme] = useTheme();
   const coreVersion = useCoreVersion();
   const bridge = useBridgeState();
   const unread = useUnread(bridge !== null && bridge.state !== "signed_out", route);
-  const update = useUpdate();
-  const [installing, setInstalling] = useState(false);
-  const [updateError, setUpdateError] = useState<string | null>(null);
-  const install = async () => {
-    if (!update || !window.confirm(t("update.confirm", { version: update.version }))) return;
-    setInstalling(true);
-    setUpdateError(null);
-    try {
-      await core.installUpdate();
-    } catch (reason) {
-      setUpdateError(errorText(reason));
-      setInstalling(false);
-    }
-  };
+  const updates = useUpdate();
 
   // The tray menu speaks the interface's language.
   useEffect(() => {
@@ -255,10 +230,13 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
 
   const sidebar = (
     <div className="flex h-full flex-col bg-indigo-950 text-white">
-      <a href="#/" onClick={close} className="focus-ring flex h-16 items-center gap-3 px-4">
-        <img src={logoOnDark} alt="" className="h-9 w-9 shrink-0" draggable={false} />
-        <span className="text-base font-semibold tracking-tight">PilotBlox</span>
-      </a>
+      <div className="flex h-16 items-center gap-2 pr-3">
+        <a href="#/" onClick={close} className="focus-ring flex min-w-0 items-center gap-3 rounded-lg px-4 py-2">
+          <img src={logoOnDark} alt="" className="h-9 w-9 shrink-0" draggable={false} />
+          <span className="text-base font-semibold tracking-tight">PilotBlox</span>
+        </a>
+        {updates.update && <UpdateButton update={updates.update} onClick={updates.show} />}
+      </div>
       <nav className="scrollbar-none flex-1 space-y-6 overflow-y-auto px-3 py-3">
         <div className="space-y-0.5">
           <NavItem href="#/" icon={Home} label={t("nav.home")} active={route.page === "home"} onClick={close} />
@@ -287,15 +265,6 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
         </div>
       </nav>
       <div className="space-y-2 border-t border-white/10 p-3">
-        {update && (
-          <div className="space-y-1.5 rounded-lg bg-brand-yellow/15 p-2.5 text-sm ring-1 ring-brand-yellow/40">
-            <p className="font-medium text-white">{t("update.available", { version: update.version })}</p>
-            {updateError && <p className="text-xs text-red-300">{updateError}</p>}
-            <Button size="sm" variant="primary" icon={Download} disabled={installing} onClick={() => void install()}>
-              {installing ? t("update.installing") : t("update.install")}
-            </Button>
-          </div>
-        )}
         {planCard}
         <div className="space-y-0.5">
           <NavItem
@@ -327,6 +296,7 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
   return (
     <div className="min-h-screen">
       <ApprovalDialog />
+      {updates.open && updates.update && <UpdateDialog update={updates.update} onClose={updates.hide} />}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 lg:block">{sidebar}</aside>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden">

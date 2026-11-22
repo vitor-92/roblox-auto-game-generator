@@ -314,7 +314,9 @@ const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
       : { universeId: null, placeId: null, products: null, productsProblem: "missing", page: null, pageProblem: "missing", questionnaireAnswers: 0, kit: [] },
   launch_image: () => Promise.reject({ code: "not_found", message: "demo" }),
   ads_overview: () => ({ ceilingUsd: 10, campaigns: [{ id: "c1", name: "Launch week", status: "PAUSED", delivery_status: "NOT_SERVING", daily_budget_usd: 5 }], problem: null }),
-  check_update: () => null,
+  // "?demo&update=optional" or "=mandatory" shows the update dialog.
+  check_update: () =>
+    query.get("update") ? { version: "0.2.0", current: "0.1.12", mandatory: query.get("update") === "mandatory", notes: ["Open in Studio from the Test step", "Credit history by journey step", "Ideas keep their game when it is renamed"].join("\n") } : null,
   project_id: (a) => (a.path === GAME ? "p1" : "p2"),
   schedules: () => ({ schedules: [] }),
   autonomy_runs: () => ({ runs: [] }),

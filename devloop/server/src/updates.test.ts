@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { migrate, type Db } from "./db.js";
 import { app } from "./http.js";
 import { testDb } from "./testdb.js";
-import { compareVersions, Updates, validateRelease } from "./updates.js";
+import { compareVersions, isReleaseToken, Updates, validateRelease } from "./updates.js";
 
 let db: Db | undefined;
 let server: Server | undefined;
@@ -45,5 +45,50 @@ describe("update feed (F5.4)", () => {
     expect((await fetch(`${base}/updates/linux/aarch64/0.1.0`)).status).toBe(204);
     expect(((await (await fetch(`${base}/updates/linux/x86_64/0.2.5`)).json()) as { version: string }).version).toBe("0.3.0");
     expect((await fetch(`${base}/updates/windows/x86_64/latest`)).status).not.toBe(200);
+    // No release is mandatory yet.
+    expect(await (await fetch(`${base}/updates/windows/x86_64/0.1.0`)).json()).toMatchObject({ mandatory: false });
+  });
+
+  it("the release script uploads the installer, adds the release, and a mandatory one binds every app below it", async () => {
+    db = await testDb();
+    await migrate(db);
+    const token = "r".repeat(40);
+    server = createServer(app({ version: "t", db, auth: null, releaseToken: token }));
+    await new Promise<void>((done) => server!.listen(0, "127.0.0.1", done));
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const exe = Buffer.concat([Buffer.from("MZ"), Buffer.alloc(4096, 7)]);
+    const put = (name: string, auth: string, body: Buffer = exe) => fetch(`${base}/releases/files/${name}`, { method: "PUT", headers: { authorization: auth }, body });
+    const add = (body: object, auth = `Bearer ${token}`) => fetch(`${base}/releases`, { method: "POST", headers: { authorization: auth, "content-type": "application/json" }, body: JSON.stringify(body) });
+
+    // Only with the token, only installers.
+    expect((await put("PilotBlox_0.2.0_x64-setup.exe", "Bearer wrong")).status).toBe(401);
+    expect((await put("evil.exe", `Bearer ${token}`)).status).toBe(400);
+    expect((await put("PilotBlox_0.2.0_x64-setup.exe", `Bearer ${token}`, Buffer.alloc(4096))).status).toBe(400);
+    expect((await add({ version: "0.2.0", target: "windows", arch: "x86_64", file: "PilotBlox_0.2.0_x64-setup.exe", signature: SIG })).status).toBe(400);
+
+    for (const [version, mandatory] of [["0.2.0", true], ["0.3.0", false]] as const) {
+      const name = `PilotBlox_${version}_x64-setup.exe`;
+      expect((await put(name, `Bearer ${token}`)).status).toBe(200);
+      const added = await add({ version, target: "windows", arch: "x86_64", file: name, signature: SIG, notes: `v${version}`, mandatory });
+      expect(added.status).toBe(200);
+      expect(((await added.json()) as { url: string }).url).toBe(`${base}/downloads/${name}`);
+    }
+    const download = await fetch(`${base}/downloads/PilotBlox_0.3.0_x64-setup.exe`);
+    expect(download.status).toBe(200);
+    expect(Buffer.from(await download.arrayBuffer()).equals(exe)).toBe(true);
+    expect((await fetch(`${base}/downloads/nope.exe`)).status).toBe(404);
+    const latest = await fetch(`${base}/downloads/latest/windows`, { redirect: "manual" });
+    expect(latest.headers.get("location")).toBe(`${base}/downloads/PilotBlox_0.3.0_x64-setup.exe`);
+
+    // 0.1.x must pass 0.2.0 (mandatory): the newest is offered as mandatory; from 0.2.0 on it is optional.
+    expect(await (await fetch(`${base}/updates/windows/x86_64/0.1.9`)).json()).toMatchObject({ version: "0.3.0", mandatory: true });
+    expect(await (await fetch(`${base}/updates/windows/x86_64/0.2.0`)).json()).toMatchObject({ version: "0.3.0", mandatory: false });
+  });
+
+  it("checks the release token in constant time and refuses short ones", () => {
+    expect(isReleaseToken(`Bearer ${"a".repeat(40)}`, "a".repeat(40))).toBe(true);
+    expect(isReleaseToken(`Bearer ${"a".repeat(40)}`, "b".repeat(40))).toBe(false);
+    expect(isReleaseToken("Bearer short", "short")).toBe(false);
+    expect(isReleaseToken(undefined, "a".repeat(40))).toBe(false);
   });
 });

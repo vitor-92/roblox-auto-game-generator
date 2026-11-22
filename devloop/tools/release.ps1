@@ -1,6 +1,6 @@
 # Windows release of the PilotBlox app (F5.1): one command, from devloop/.
 #
-#   ./tools/release.ps1 [-Bump patch|minor|major|x.y.z] [-NoBump]
+#   ./tools/release.ps1 [-Bump patch|minor|major|x.y.z] [-NoBump] [-NoPublish] [-Mandatory]
 #
 # 0. the next version (tools/version.mjs: patch by default) written in every
 # file that holds it; the working tree must be clean so the release commit
@@ -19,7 +19,11 @@
 # into errors under "Stop", so each step checks its exit code instead.
 param(
   [string]$Bump = "patch",
-  [switch]$NoBump
+  [switch]$NoBump,
+  # Do not offer it as an update yet (publish later with tools/publish-release.ps1).
+  [switch]$NoPublish,
+  # Apps below this version must update before they go on.
+  [switch]$Mandatory
 )
 $ErrorActionPreference = "Continue"
 $root = Split-Path -Parent $PSScriptRoot
@@ -96,5 +100,10 @@ if (-not $NoBump) {
 }
 Write-Host ""
 Write-Host "Install on this computer: $bundle/nsis/PilotBlox_${version}_x64-setup.exe"
-Write-Host "To offer it as an update, upload the installer over https, then on the server:"
-Write-Host "  npm run release:add -- --version $version --target windows --arch x86_64 --url <https url> --signature (Get-Content $bundle/nsis/PilotBlox_${version}_x64-setup.exe.sig) --notes (Get-Content $bundle/nsis/release-notes.txt -Raw)"
+# Offered as an update: uploaded to the server and added to the feed (apps see it within the hour).
+if ($NoPublish) {
+  Write-Host "Not offered as an update yet: ./tools/publish-release.ps1 -Version $version$(if ($Mandatory) { ' -Mandatory' })"
+} else {
+  & "$PSScriptRoot/publish-release.ps1" -Version $version -Mandatory:$Mandatory
+  if (-not $?) { Write-Warning "the release is built and committed but not on the update feed: run ./tools/publish-release.ps1 -Version $version" }
+}
