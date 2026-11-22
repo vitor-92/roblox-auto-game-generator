@@ -302,16 +302,10 @@ export function StudioPlay({ path }: { path: string }) {
           </LinkButton>
         </StepRow>
 
-        <StepRow n={4} done={linked === true && found === "open"} title={t("play.open")}>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" variant={found === "open" ? "ghost" : "primary"} icon={opening ? Loader2 : MonitorPlay} disabled={!install?.path || linked !== true || opening} onClick={() => void openStudio()}>
-              {t("play.openStudio")}
-            </Button>
-            <span className="text-xs text-zinc-500">{linked === false ? t("play.openNeedsLink") : opening ? t("play.opening") : t("play.openStudioHint")}</span>
-          </div>
+        {/* One button: Play opens Studio with this game when it is not open (after asking), then starts the test. */}
+        <StepRow n={4} done={playing} title={t("play.press")}>
+          <p className="text-xs text-zinc-500">{linked === false ? t("play.openNeedsLink") : opening ? t("play.opening") : t("play.openStudioHint")}</p>
         </StepRow>
-
-        <StepRow n={5} done={false} title={t("play.press")} />
       </ol>
 
       <div className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
@@ -320,11 +314,6 @@ export function StudioPlay({ path }: { path: string }) {
           <p className={clsx("min-w-0 flex-1 text-sm", found === "open" ? "text-emerald-700 dark:text-emerald-400" : "text-zinc-600 dark:text-zinc-400")}>
             {found === "checking" ? t("play.checking") : t(`play.found.${found}`)}
           </p>
-          {(found === "closed" || found === "other") && install?.path && linked === true && (
-            <Button size="sm" variant="primary" icon={opening ? Loader2 : MonitorPlay} disabled={opening} onClick={() => void openStudio()}>
-              {t("play.openStudio")}
-            </Button>
-          )}
           <Button size="sm" variant="ghost" icon={RefreshCw} onClick={() => void check()}>
             {t("play.recheck")}
           </Button>
