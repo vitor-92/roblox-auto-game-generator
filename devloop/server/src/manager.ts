@@ -4,7 +4,7 @@
 // for it. What the app sees is the progress: tool names (with the file path
 // they touched), iterations, cost and the final text. Never the prompt,
 // never the model's reasoning.
-import { runSession, SYSTEM, type AgentRun, type CreateMessage, type Tokens } from "./agent.js";
+import { runSession, SYSTEM, type AgentRun, type CreateMessage, type StreamMessage, type Tokens } from "./agent.js";
 import type { Principal } from "./auth.js";
 import type { ToolBridge, ToolResult } from "./bridge.js";
 import type { Db } from "./db.js";
@@ -12,7 +12,7 @@ import { PgSessions, type SessionStatus, type SessionStore } from "./sessions.js
 import { commitMessage, loadSkill, MAX_ITERATIONS, sessionKind } from "./skills.js";
 import { randomUUID } from "node:crypto";
 import { serverDetector, SessionGuard, stringsOf, type Leak } from "./guard.js";
-import { IdeaStore, languageOf, MAX_REVISIONS, newIdea, reviseIdea, type ScoredIdea } from "./ideas.js";
+import { IdeaStore, languageOf, MAX_REVISIONS, newIdea, partialFields, reviseIdea, type IdeaLive, type IdeaStage, type ScoredIdea } from "./ideas.js";
 import { MapStore, renderMap, updateMap } from "./projectmap.js";
 import { IMAGE_SIZE, imageCost, imagePrompt, readBrief, type GenerateImage, type ImagePrices } from "./images.js";
 import { gameMetrics } from "./gamemetrics.js";
@@ -23,6 +23,10 @@ import { ModelQueue, type QueueHooks } from "./queue.js";
 import { Usage, validateLimits } from "./usage.js";
 import { brief } from "./retention.js";
 import { costForPrice, MIN_START_MICROS, payableUsd, priceMicros, priceUsd, usd, type Wallet } from "./wallet.js";
+
+/** An idea being written for the app's live view; kept in memory a while after it ends. */
+type IdeaJob = { accountId: string; stage: IdeaStage | "done" | "failed"; text: string; startedAt: number; finishedAt?: number; result?: unknown; error?: { code: string; message: string } };
+const IDEA_JOB_KEEP_MS = 15 * 60 * 1000;
 
 export class SessionError extends Error {
   constructor(
@@ -57,6 +61,8 @@ export type ManagerOptions = {
   bridgeFor: (deviceId: string) => Pick<ToolBridge, "call"> | undefined;
   /** Model calls; null when the server has no Anthropic key. */
   createMessage: CreateMessage | null;
+  /** The same calls streamed, for ideas written live on the creator's screen; without it they are shown when done. */
+  streamMessage?: StreamMessage | null;
   /** Total spend allowed across all sessions (testing guard), in dollars. */
   spendCapUsd: number;
   /** Per-session budget, in dollars (tests); otherwise the creator's session limit. */
@@ -95,6 +101,7 @@ export class SessionManager {
   readonly usage: Usage;
   readonly queue: ModelQueue;
   private readonly ideasRunning = new Set<string>();
+  private readonly ideaJobs = new Map<string, IdeaJob>();
   private readonly imagesRunning = new Set<string>();
 
   constructor(private readonly options: ManagerOptions) {
@@ -107,6 +114,11 @@ export class SessionManager {
   private queued(accountId: string, hooks: QueueHooks = {}): CreateMessage {
     const createMessage = this.options.createMessage!;
     return (params) => this.queue.run(accountId, () => createMessage(params), hooks);
+  }
+
+  private queuedStream(accountId: string): StreamMessage | undefined {
+    const stream = this.options.streamMessage;
+    return stream ? (params, onText) => this.queue.run(accountId, () => stream(params, onText)) : undefined;
   }
 
   /** Refuses to start when one of the creator's caps is used up. */
@@ -312,14 +324,75 @@ export class SessionManager {
   }
 
   /** Writes and blind-scores one game idea for the account. */
-  async newIdea(principal: Principal, rawTheme: unknown, rawLanguage?: unknown) {
+  /**
+   * An idea written in the background, followed live by the app (`ideaJob`):
+   * the stage, the concept's fields as they are written, then the scored
+   * idea. Answers once the work started, so a refusal (free ideas used up,
+   * no credits, busy) still comes back as an error of this request.
+   */
+  async startIdeaJob(principal: Principal, request: { kind: "new"; theme: unknown; language: unknown } | { kind: "review"; id: string; focus: unknown; language: unknown }): Promise<{ jobId: string }> {
+    const now = Date.now();
+    for (const [id, job] of this.ideaJobs) if (job.finishedAt && now - job.finishedAt > IDEA_JOB_KEEP_MS) this.ideaJobs.delete(id);
+    const jobId = randomUUID();
+    const job: IdeaJob = { accountId: principal.accountId, stage: "concept", text: "", startedAt: now };
+    let started!: () => void;
+    const begun = new Promise<void>((done) => (started = done));
+    const stream = this.queuedStream(principal.accountId);
+    const live: IdeaLive | undefined = stream
+      ? {
+          stream,
+          onStage: (stage) => {
+            job.stage = stage;
+            started();
+          },
+          onConcept: (text) => void (job.text = text),
+        }
+      : undefined;
+    const work = (request.kind === "new" ? this.newIdea(principal, request.theme, request.language, live) : this.reviseIdea(principal, request.id, request.focus, request.language, live)).then(
+      (result) => {
+        job.result = result;
+        job.stage = "done";
+        job.finishedAt = Date.now();
+      },
+      (error: unknown) => {
+        const code = (error as { code?: unknown }).code;
+        job.error = { code: typeof code === "string" ? code : "failed", message: error instanceof Error ? error.message : "the idea could not be written" };
+        job.stage = "failed";
+        job.finishedAt = Date.now();
+        if (typeof code !== "string") console.error(`idea job ${jobId}:`, brief(error));
+      },
+    );
+    // Without streaming there is no first stage to wait for: the job answers when done.
+    await Promise.race([begun, work]);
+    if (job.error) throw Object.assign(new SessionError(job.error.code as SessionError["code"], job.error.message), { code: job.error.code });
+    this.ideaJobs.set(jobId, job);
+    return { jobId };
+  }
+
+  /** Where an idea job is, for its own account only. The fields in progress pass the leak check first. */
+  async ideaJob(principal: Principal, jobId: string) {
+    const job = this.ideaJobs.get(jobId);
+    if (!job || job.accountId !== principal.accountId) throw new SessionError("not_found", "no such idea job");
+    let partial = job.stage === "done" || job.stage === "failed" ? {} : partialFields(job.text);
+    // A fresh guard per look: it records nothing; the finished idea is checked (and recorded) as usual.
+    if (Object.keys(partial).length > 0 && (await new SessionGuard(serverDetector([SYSTEM])).check("idea", Object.values(partial).join("\n")))) partial = {};
+    return {
+      stage: job.stage,
+      seconds: Math.round(((job.finishedAt ?? Date.now()) - job.startedAt) / 1000),
+      partial,
+      ...(job.result ? { idea: job.result } : {}),
+      ...(job.error ? { error: job.error } : {}),
+    };
+  }
+
+  async newIdea(principal: Principal, rawTheme: unknown, rawLanguage?: unknown, live?: IdeaLive) {
     if (!this.options.createMessage) throw new SessionError("not_configured", "the agent is not configured on this server");
     // One idea at a time per account: parallel requests cannot all pass the free count (F5.11).
     if (this.ideasRunning.has(principal.accountId)) throw new SessionError("busy", "an idea is already being written for this account");
     this.ideasRunning.add(principal.accountId);
     try {
       const theme = typeof rawTheme === "string" ? rawTheme : undefined;
-      return await this.writeIdea(principal, (create) => newIdea(create, theme, languageOf(rawLanguage)));
+      return await this.writeIdea(principal, (create) => newIdea(create, theme, languageOf(rawLanguage), live));
     } finally {
       this.ideasRunning.delete(principal.accountId);
     }
@@ -329,7 +402,7 @@ export class SessionManager {
    * Improves one of the account's ideas where it scored weakest and scores
    * the result blind. The new idea is saved next to the old one, pointing to it.
    */
-  async reviseIdea(principal: Principal, id: string, rawFocus: unknown, rawLanguage?: unknown) {
+  async reviseIdea(principal: Principal, id: string, rawFocus: unknown, rawLanguage?: unknown, live?: IdeaLive) {
     if (!this.options.createMessage) throw new SessionError("not_configured", "the agent is not configured on this server");
     if (this.ideasRunning.has(principal.accountId)) throw new SessionError("busy", "an idea is already being written for this account");
     this.ideasRunning.add(principal.accountId);
@@ -338,7 +411,7 @@ export class SessionManager {
       if (!previous) throw new SessionError("not_found", "no such idea");
       if (previous.revisions >= MAX_REVISIONS) throw new SessionError("review_limit", `this idea was already revised ${MAX_REVISIONS} times; a new idea is a better use of your credits`);
       const focus = typeof rawFocus === "string" ? rawFocus : undefined;
-      const made = await this.writeIdea(principal, (create) => reviseIdea(create, previous, focus, languageOf(rawLanguage)), id);
+      const made = await this.writeIdea(principal, (create) => reviseIdea(create, previous, focus, languageOf(rawLanguage), live), id);
       return { ...made, revisionOf: id, previousTotal: previous.total };
     } finally {
       this.ideasRunning.delete(principal.accountId);

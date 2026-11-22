@@ -228,7 +228,15 @@ const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
   list_sessions: () => ({ sessions: fresh ? [] : SESSIONS }),
   session_progress: (a) => SESSIONS.find((s) => s.id === a.id) ?? SESSIONS[0],
   list_ideas: () => ({ ideas: fresh ? [] : IDEAS }),
-  review_idea: (a) => ({ ...IDEAS.find((i) => i.id === "i4")!, id: `i4-${Date.now()}`, revisionOf: a.id }),
+  review_idea: () => ({ jobId: "00000000-0000-4000-8000-000000000002" }),
+  new_idea: () => ({ jobId: "00000000-0000-4000-8000-000000000001" }),
+  // "?demo&plan=free" shows the free plan; the live idea stays half written so it can be seen.
+  idea_job: () => ({
+    stage: "concept",
+    seconds: 23,
+    partial: { title: "Lantern Dash", pitch: "Catch falling lanterns before they hit the water.", coreAction: "Slide your boat left and right; each lantern falls at its own speed, and three misses end the run", firstMinute: "You spawn on the boat and the first lan" },
+  }),
+  subscribe: () => "https://pilotblox.com/?_ptxn=txn_demo",
   usage: () => ({ limits: { sessionUsd: 2, dailyUsd: 10, monthlyUsd: 60 }, todayUsd: 0.86, monthUsd: 14.2, ranges: { sessionUsd: [0.5, 20], dailyUsd: [1, 100], monthlyUsd: [5, 1000] } }),
   refund_topup: () => ({ refundUsd: 13.4, status: "requested" }),
   wallet: () => ({
@@ -243,7 +251,7 @@ const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
     ],
     topUps: { configured: true, amountsUsd: [10, 25, 50, 100], cap: { perTopUpUsd: 25, windowUsd: 50, usedUsd: 20, established: false }, auto: { enabled: false, thresholdUsd: 5, amountUsd: 25 }, blocked: false, frozen: false, refundDays: 14, recent: [{ id: "8f0c2a1e-0000-4000-8000-000000000001", kind: "manual", amountUsd: 20, status: "paid", createdAt: iso(90), refundableUsd: 13.4, refundUntil: iso(-24 * 10), refund: null }] },
   }),
-  license_status: () => (fresh ? { mode: "reader", plan: null, features: [], expiresAt: null, reason: "signed_out", offline: false } : { mode: "full", plan: "creator", features: ["agent"], expiresAt: now + 6 * 86400, reason: null, offline: false }),
+  license_status: () => (fresh ? { mode: "reader", plan: null, features: [], expiresAt: null, reason: "signed_out", offline: false } : { mode: query.get("plan") === "free" ? "reader" : "full", plan: query.get("plan") ?? "creator", features: query.get("plan") === "free" ? [] : ["agent"], expiresAt: now + 6 * 86400, reason: query.get("plan") === "free" ? "no_plan" : null, offline: false }),
   launch_overview: (a) =>
     a.path === GAME
       ? {

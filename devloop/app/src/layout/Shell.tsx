@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import clsx from "clsx";
-import { Bell, Check, Code2, Download, Gamepad2, Home, Lightbulb, Menu, Moon, Plus, Settings, Sun, X, type LucideIcon } from "lucide-react";
+import { Bell, Check, Code2, Crown, Download, Gamepad2, Home, Lightbulb, Menu, Moon, Plus, Settings, Sparkles, Sun, X, type LucideIcon } from "lucide-react";
 import logo from "../assets/logo.png";
 import logoOnDark from "../assets/logo-on-dark.png";
 import { useEffect, useState, type ReactNode } from "react";
@@ -8,6 +8,9 @@ import { core, type BridgeState, type ProjectRow } from "../core";
 import { useErrorText, useLanguage } from "../language";
 import { ApprovalDialog } from "./ApprovalDialog";
 import { useJourney } from "../journey";
+import { useLicense } from "../license";
+import { planOf } from "../pages/Plans";
+import type { MessageKey } from "../i18n";
 import { JOURNEY, projectHref, settingsHref, type Route, type Stage } from "../routes";
 import { useTheme } from "../theme";
 import { Button, Dot } from "../ui";
@@ -179,6 +182,31 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
   }, [language, t]);
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
+  const license = useLicense();
+  const plan = planOf(license);
+
+  // The plan, always in view (signed in only); the free plan gets the way up.
+  const planCard = license && license.reason !== "signed_out" && (
+    <a
+      href="#/plans"
+      onClick={close}
+      className={clsx(
+        "focus-ring block space-y-2 rounded-lg px-2.5 py-2 text-sm focus-visible:ring-brand-yellow focus-visible:ring-offset-indigo-950",
+        route.page === "plans" ? "bg-white/10" : plan === "free" ? "bg-white/5 hover:bg-white/10" : "hover:bg-white/5",
+      )}
+    >
+      <span className="flex items-center gap-2.5">
+        <Crown className={clsx("h-4 w-4 shrink-0", plan === "free" ? "text-indigo-100/60" : "text-brand-yellow")} />
+        <span className="min-w-0 flex-1 truncate text-indigo-100/80">{t("plan.label", { plan: t(`plan.${plan}` as MessageKey) })}</span>
+      </span>
+      {plan === "free" && (
+        <span className="flex items-center justify-center gap-1.5 rounded-md bg-brand-yellow px-2 py-1.5 text-xs font-semibold text-zinc-950">
+          <Sparkles className="h-3.5 w-3.5" />
+          {t("plan.upgrade")}
+        </span>
+      )}
+    </a>
+  );
 
   const connection = bridge && (
     <a href={settingsHref("account")} onClick={close} className="focus-ring flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-indigo-100/70 hover:text-white">
@@ -229,6 +257,7 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
             </Button>
           </div>
         )}
+        {planCard}
         <div className="space-y-0.5">
           <NavItem
             href="#/notifications"

@@ -389,6 +389,16 @@ fn review_idea(
 }
 
 #[tauri::command(async)]
+fn idea_job(app: App<'_>, id: String) -> Answer<serde_json::Value> {
+    app.idea_job(&UreqTransport::new(), &id)
+}
+
+#[tauri::command(async)]
+fn subscribe(app: App<'_>, plan: String) -> Answer<String> {
+    app.subscribe(&UreqTransport::new(), &plan)
+}
+
+#[tauri::command(async)]
 fn list_ideas(app: App<'_>) -> Answer<serde_json::Value> {
     app.ideas(&UreqTransport::new())
 }
@@ -779,6 +789,8 @@ pub fn run() {
             set_agent_project,
             new_idea,
             review_idea,
+            idea_job,
+            subscribe,
             list_ideas,
             usage,
             wallet,

@@ -2,6 +2,7 @@ import clsx from "clsx";
 import { Hammer, Lightbulb, Loader2, Sparkles, Wand2 } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { core, type GameIdea, type IdeaVerdict, type ScoredIdea } from "../core";
+import { LiveIdea } from "../components/LiveIdea";
 import { offerIdea } from "../handoff";
 import { isMessageKey } from "../i18n";
 import { useErrorText, useLanguage } from "../language";
@@ -33,7 +34,7 @@ function ScoreBar({ score }: { score: number }) {
 const IMPROVABLE: IdeaVerdict[] = ["review", "revise"];
 
 /** Asks the server to improve the idea where it scored weakest; the new version is scored blind again. */
-function Improve({ idea, onRevised }: { idea: ScoredIdea; onRevised: (made: ScoredIdea) => void }) {
+function Improve({ idea, onStarted, busy: running }: { idea: ScoredIdea; onStarted: (jobId: string) => void; busy: boolean }) {
   const { t, language } = useLanguage();
   const errorText = useErrorText();
   const [focus, setFocus] = useState("");
@@ -44,7 +45,7 @@ function Improve({ idea, onRevised }: { idea: ScoredIdea; onRevised: (made: Scor
     setBusy(true);
     setError(null);
     try {
-      onRevised(await core.reviewIdea(idea.id, focus, language));
+      onStarted((await core.reviewIdea(idea.id, focus, language)).jobId);
       setFocus("");
     } catch (reason) {
       setError(errorText(reason));
@@ -56,8 +57,8 @@ function Improve({ idea, onRevised }: { idea: ScoredIdea; onRevised: (made: Scor
     <form className="space-y-2 rounded-xl border border-zinc-200 px-4 py-3 dark:border-zinc-800" onSubmit={improve}>
       <p className="text-sm text-zinc-600 dark:text-zinc-400">{t("ideas.improveHint")}</p>
       <div className="flex flex-col gap-2 sm:flex-row">
-        <input className="input flex-1" maxLength={500} placeholder={t("ideas.improveFocus")} value={focus} onChange={(e) => setFocus(e.target.value)} disabled={busy} />
-        <Button type="submit" icon={busy ? Loader2 : Wand2} disabled={busy}>
+        <input className="input flex-1" maxLength={500} placeholder={t("ideas.improveFocus")} value={focus} onChange={(e) => setFocus(e.target.value)} disabled={busy || running} />
+        <Button type="submit" icon={busy ? Loader2 : Wand2} disabled={busy || running}>
           {busy ? t("ideas.improving") : t("ideas.improve")}
         </Button>
       </div>
@@ -66,7 +67,7 @@ function Improve({ idea, onRevised }: { idea: ScoredIdea; onRevised: (made: Scor
   );
 }
 
-function IdeaDetail({ idea, before, onRevised }: { idea: ScoredIdea; before: ScoredIdea | null; onRevised: (made: ScoredIdea) => void }) {
+function IdeaDetail({ idea, before, onStarted, busy }: { idea: ScoredIdea; before: ScoredIdea | null; onStarted: (jobId: string) => void; busy: boolean }) {
   const { t } = useLanguage();
   // Step 1 hands over to step 2: the new game opens on Build with this request written.
   const build = () => {
@@ -107,7 +108,7 @@ function IdeaDetail({ idea, before, onRevised }: { idea: ScoredIdea; before: Sco
             {idea.changes && <p className="mt-1 text-zinc-600 dark:text-zinc-400">{idea.changes}</p>}
           </div>
         )}
-        {IMPROVABLE.includes(idea.verdict) && <Improve key={idea.id} idea={idea} onRevised={onRevised} />}
+        {IMPROVABLE.includes(idea.verdict) && <Improve key={idea.id} idea={idea} onStarted={onStarted} busy={busy} />}
         <dl className="grid gap-4 sm:grid-cols-2">
           {SECTIONS.map((section) => (
             <div key={section}>
@@ -144,6 +145,8 @@ export function Ideas() {
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The idea being written right now, followed live.
+  const [job, setJob] = useState<string | null>(null);
 
   useEffect(() => {
     core.listIdeas().then(
@@ -164,15 +167,24 @@ export function Ideas() {
     setBusy(true);
     setError(null);
     try {
-      const made = await core.newIdea(theme, language);
-      setIdeas((list) => [made, ...(list ?? [])]);
-      setSelected(made.id);
+      setJob((await core.newIdea(theme, language)).jobId);
     } catch (reason) {
       setError(errorText(reason));
     } finally {
       setBusy(false);
     }
   };
+
+  const finished = (made: ScoredIdea) => {
+    setJob(null);
+    setIdeas((list) => [made, ...(list ?? [])]);
+    setSelected(made.id);
+  };
+  const failed = (text: string) => {
+    setJob(null);
+    setError(text);
+  };
+  const working = busy || job !== null;
 
   const current = ideas?.find((i) => i.id === selected) ?? null;
 
@@ -182,24 +194,28 @@ export function Ideas() {
       <Card>
         <CardBody>
           <form className="flex flex-col gap-2 sm:flex-row" onSubmit={generate}>
-            <input className="input flex-1" maxLength={500} placeholder={t("ideas.theme")} value={theme} onChange={(e) => setTheme(e.target.value)} disabled={busy} />
-            <Button type="submit" variant="primary" icon={busy ? Loader2 : Sparkles} disabled={busy}>
-              {busy ? t("ideas.working") : t("ideas.generate")}
+            <input className="input flex-1" maxLength={500} placeholder={t("ideas.theme")} value={theme} onChange={(e) => setTheme(e.target.value)} disabled={working} />
+            <Button type="submit" variant="primary" icon={working ? Loader2 : Sparkles} disabled={working}>
+              {working ? t("ideas.working") : t("ideas.generate")}
             </Button>
           </form>
-          {busy && <p className="mt-2 text-sm text-zinc-500">{t("ideas.wait")}</p>}
+          {working && <p className="mt-2 text-sm text-zinc-500">{t("ideas.wait")}</p>}
           {error && <p className="mt-2 text-sm text-red-600 dark:text-red-400">{error}</p>}
         </CardBody>
       </Card>
 
+      {job && <LiveIdea key={job} jobId={job} onDone={finished} onFail={failed} />}
+
       {ideas === null ? (
         <Skeleton className="h-40" />
       ) : ideas.length === 0 ? (
+        job ? null : (
         <Card>
           <EmptyState icon={Lightbulb} title={t("ideas.none")}>
             {t("ideas.noneHint")}
           </EmptyState>
         </Card>
+        )
       ) : (
         <div className="grid gap-6 lg:grid-cols-[19rem_1fr]">
           <Card className="h-fit">
@@ -229,9 +245,10 @@ export function Ideas() {
             <IdeaDetail
               idea={current}
               before={ideas.find((i) => i.id === current.revisionOf) ?? null}
-              onRevised={(made) => {
-                setIdeas((list) => [made, ...(list ?? [])]);
-                setSelected(made.id);
+              busy={working}
+              onStarted={(id) => {
+                setError(null);
+                setJob(id);
               }}
             />
           )}

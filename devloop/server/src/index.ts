@@ -8,7 +8,7 @@ import { attachAuthenticatedBridges, BridgeRegistry } from "./bridges.js";
 import { readConfig } from "./config.js";
 import { migrate, postgres, type Db } from "./db.js";
 import Anthropic from "@anthropic-ai/sdk";
-import type { CreateMessage } from "./agent.js";
+import type { CreateMessage, StreamMessage } from "./agent.js";
 import { app } from "./http.js";
 import { SessionManager } from "./manager.js";
 import { ModelQueue } from "./queue.js";
@@ -57,6 +57,14 @@ const bridges = new BridgeRegistry();
 // server); without it, starting a session answers `not_configured`.
 const anthropic = process.env.ANTHROPIC_API_KEY ? new Anthropic() : null;
 const createMessage: CreateMessage | null = anthropic ? (params) => anthropic.beta.messages.create(params) : null;
+// Ideas are written live on the creator's screen: the same call, streamed.
+const streamMessage: StreamMessage | null = anthropic
+  ? async (params, onText) => {
+      const stream = anthropic.beta.messages.stream(params as Parameters<typeof anthropic.beta.messages.stream>[0]);
+      stream.on("text", onText);
+      return (await stream.finalMessage()) as Awaited<ReturnType<CreateMessage>>;
+    }
+  : null;
 const spendCapUsd = Number(process.env.DEVLOOP_SPEND_CAP_USD ?? "10");
 // Game page images run only with our OpenAI key (U5); without it, asking for one answers `not_configured`.
 const generateImage = process.env.OPENAI_API_KEY ? openAiImages(process.env.OPENAI_API_KEY) : null;
@@ -97,7 +105,7 @@ const licenses = db && licenseKeyPair ? new Licenses(db, licenseKeyPair, entitle
 const liveWatch = db ? new LiveWatch({ db, notifier, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge }) : undefined;
 liveWatch?.startTimer();
 const manager = db
-  ? new SessionManager({ db, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge, createMessage, projectMaps: process.env.DEVLOOP_PROJECT_MAPS === "1", readRanges: process.env.DEVLOOP_READ_RANGES === "1", generateImage, imageModel, imagePrices: imagePrices(process.env), spendCapUsd: Number.isFinite(spendCapUsd) ? spendCapUsd : 10, queue, notifier, liveWatch, entitlements, wallet })
+  ? new SessionManager({ db, bridgeFor: (deviceId) => bridges.device(deviceId)?.bridge, createMessage, streamMessage, projectMaps: process.env.DEVLOOP_PROJECT_MAPS === "1", readRanges: process.env.DEVLOOP_READ_RANGES === "1", generateImage, imageModel, imagePrices: imagePrices(process.env), spendCapUsd: Number.isFinite(spendCapUsd) ? spendCapUsd : 10, queue, notifier, liveWatch, entitlements, wallet })
   : undefined;
 
 // Autonomous mode: cycles in a row within the creator's limits.

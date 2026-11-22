@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Auth } from "./auth.js";
 import { migrate, type Db } from "./db.js";
 import { app } from "./http.js";
-import { CRITERION_LABELS, evaluate, languageOf, loadCriteria, MAX_REVISIONS, medianScores, type Scores } from "./ideas.js";
+import { CRITERION_LABELS, evaluate, languageOf, loadCriteria, MAX_REVISIONS, medianScores, partialFields, type Scores } from "./ideas.js";
 import { SessionManager } from "./manager.js";
 import { testDb } from "./testdb.js";
 
@@ -44,6 +44,16 @@ describe("idea score", () => {
     const failing = { ...scoresOf(3), requirements: { ...allTrue, original: false } };
     expect(medianScores(criteria, [failing, scoresOf(3), scoresOf(3)]).requirements.original).toBe(true);
     expect(medianScores(criteria, [failing, failing, scoresOf(3)]).requirements.original).toBe(false);
+  });
+
+  it("reads the finished and the current field of a concept still being written", () => {
+    expect(partialFields("")).toEqual({});
+    expect(partialFields('{"title":"Kite Cl')).toEqual({ title: "Kite Cl" });
+    expect(partialFields('{"title":"Kite Clash","pitch":"Fly \\"high\\"')).toEqual({ title: "Kite Clash", pitch: 'Fly "high"' });
+    // An escape cut in the middle waits for the rest; a finished empty value counts.
+    expect(partialFields('{"title":"Caf\\u00e')).toEqual({ title: "Caf" });
+    expect(partialFields('{"title":"Caf\\u00e9","pitch":"","coreAction":"Tap\\')).toEqual({ title: "Café", pitch: "", coreAction: "Tap" });
+    expect(partialFields('{"title":"A\\nB"}')).toEqual({ title: "A\nB" });
   });
 
   it("every criterion has a plain label", () => {
@@ -140,5 +150,62 @@ describe("ideas over HTTP", () => {
       last = (await post(`/ideas/${last}/review`, {}, me.accessToken)).id;
     }
     expect((await post(`/ideas/${last}/review`, {}, me.accessToken)).error).toBe("review_limit");
+  });
+
+  it("writes an idea live: the app follows the stage and the fields as they are written", async () => {
+    db = await testDb();
+    await migrate(db);
+    const outbox: string[] = [];
+    const auth = new Auth(db, "ideas-live-secret-0123456789-0123456789", async (_e, code) => void outbox.push(code));
+    const idea = { title: "Kite Clash", pitch: "Fly kites, cut lines.", coreAction: "Steer and dive", firstMinute: "Launch", loop: "Rounds", comeBack: "Daily winds", social: "Teams", monetization: "Kite skins", risks: "Physics" };
+    const message = (body: unknown) =>
+      ({ id: "m", type: "message", role: "assistant", model: "claude-opus-5-5", stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(body) }], usage: { input_tokens: 100, output_tokens: 50, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } }) as unknown as Anthropic.Beta.BetaMessage;
+    let release!: () => void;
+    const halfway = new Promise<void>((done) => (release = done));
+    const manager = new SessionManager({
+      db,
+      bridgeFor: () => undefined,
+      // Scorers are not streamed; 1 everywhere keeps it to one scorer.
+      createMessage: async () => message(scoresOf(1)),
+      streamMessage: async (_params, onText) => {
+        const text = JSON.stringify(idea);
+        onText(text.slice(0, text.indexOf("Fly") + 3));
+        await halfway;
+        onText(text.slice(text.indexOf("Fly") + 3));
+        return message(idea);
+      },
+      spendCapUsd: 10,
+    });
+    server = createServer(app({ version: "t", db, auth, manager }));
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const call = async (method: string, path: string, body?: unknown, token?: string) => {
+      const res = await fetch(base + path, { method, headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+      return { status: res.status, body: (await res.json()) as Record<string, any> };
+    };
+    await call("POST", "/auth/start", { email: "live@devloop.test" });
+    const me = (await call("POST", "/auth/verify", { email: "live@devloop.test", code: outbox[0], deviceName: "PC", acceptTerms: true })).body;
+
+    const started = await call("POST", "/ideas", { theme: "kites", live: true }, me.accessToken);
+    expect(started.status).toBe(202);
+    const job = `/ideas/jobs/${started.body.jobId}`;
+    const writing = (await call("GET", job, undefined, me.accessToken)).body;
+    expect(writing).toMatchObject({ stage: "concept", partial: { title: "Kite Clash", pitch: "Fly" } });
+    // A second idea while one is being written is refused at once.
+    expect((await call("POST", "/ideas", { live: true }, me.accessToken)).body.error).toBe("busy");
+    // Someone else cannot follow it.
+    await call("POST", "/auth/start", { email: "other-live@devloop.test" });
+    const other = (await call("POST", "/auth/verify", { email: "other-live@devloop.test", code: outbox.at(-1), deviceName: "PC", acceptTerms: true })).body;
+    expect((await call("GET", job, undefined, other.accessToken)).status).toBe(404);
+
+    release();
+    let done = writing;
+    for (let i = 0; i < 50 && done.stage !== "done"; i += 1) {
+      await new Promise((r) => setTimeout(r, 20));
+      done = (await call("GET", job, undefined, me.accessToken)).body;
+    }
+    expect(done).toMatchObject({ stage: "done", partial: {}, idea: { idea: { title: "Kite Clash" }, total: 25, verdict: "discard" } });
+    expect(done.idea.costUsd).toBeUndefined();
+    expect((await call("GET", "/ideas", undefined, me.accessToken)).body.ideas).toHaveLength(1);
   });
 });

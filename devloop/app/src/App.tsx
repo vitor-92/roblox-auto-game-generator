@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { core, type ProjectRow } from "./core";
 import { Shell } from "./layout/Shell";
 import { Ideas } from "./pages/Ideas";
+import { Plans } from "./pages/Plans";
 import { Legal } from "./pages/Legal";
 import { Notifications } from "./pages/Notifications";
 import { Project } from "./pages/Project";
@@ -40,6 +41,8 @@ export function App() {
     page = <Settings tab={route.tab} />;
   } else if (route.page === "ideas") {
     page = <Ideas />;
+  } else if (route.page === "plans") {
+    page = <Plans />;
   } else if (route.page === "legal") {
     page = <Legal kind={route.kind} />;
   } else if (route.page === "notifications") {

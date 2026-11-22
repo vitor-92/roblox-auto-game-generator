@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type Anthropic from "@anthropic-ai/sdk";
-import { costUsd, tokensOf, type CreateMessage, DEFAULT_MODEL, type Tokens } from "./agent.js";
+import { costUsd, tokensOf, type CreateMessage, DEFAULT_MODEL, type StreamMessage, type Tokens } from "./agent.js";
 import type { Db } from "./db.js";
 import { confidentialNote } from "./guard.js";
 
@@ -150,16 +150,71 @@ export function medianScores(criteria: CriteriaFile, all: Scores[]): Scores {
   return { requirements, scores, reasons };
 }
 
-type Call = (system: string, user: string, schema: Record<string, unknown>) => Promise<unknown>;
+type Call = (system: string, user: string, schema: Record<string, unknown>, onText?: (text: string) => void) => Promise<unknown>;
 type Spent = { costUsd: number; model: string; tokens: Tokens };
+
+/** Where an idea being written is: the concept, the blind score, the two extra scorers. */
+export type IdeaStage = "concept" | "scoring" | "second_opinion";
+
+/**
+ * Live progress for the creator's screen: the stage, and the concept's JSON
+ * as the model writes it (the caller shows only the finished fields, through
+ * `partialFields`, after the leak check). Needs a streaming model call.
+ */
+export type IdeaLive = { stream: StreamMessage; onStage: (stage: IdeaStage) => void; onConcept: (text: string) => void };
+
+/** The concept fields, in the order the schema asks for them. */
+export const IDEA_FIELDS = ["title", "pitch", "coreAction", "firstMinute", "loop", "comeBack", "social", "monetization", "risks", "changes"] as const;
+
+/**
+ * The string fields readable so far in a JSON object still being written:
+ * finished values, and the one being written (cut at the last whole
+ * character). Pure; anything it cannot read yet is left out.
+ */
+export function partialFields(text: string, keys: readonly string[] = IDEA_FIELDS): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const key of keys) {
+    const start = new RegExp(`"${key}"\\s*:\\s*"`).exec(text);
+    if (!start) continue;
+    let i = start.index + start[0].length;
+    let raw = "";
+    let closed = false;
+    while (i < text.length) {
+      const c = text[i];
+      if (c === "\\") {
+        // An escape cut in the middle is left for the next piece of text.
+        const unicode = text[i + 1] === "u";
+        const size = unicode ? 6 : 2;
+        if (i + size > text.length) break;
+        raw += text.slice(i, i + size);
+        i += size;
+        continue;
+      }
+      if (c === '"') {
+        closed = true;
+        break;
+      }
+      raw += c;
+      i += 1;
+    }
+    try {
+      const value = JSON.parse(`"${raw}"`) as string;
+      if (value || closed) out[key] = value;
+    } catch {
+      // not readable yet
+    }
+  }
+  return out;
+}
 
 const reference = () => `## Criteria (criteria.json)\n${read(KNOWLEDGE, "criteria.json")}\n\n## Criteria explained (CRITERIA.md)\n${read(KNOWLEDGE, "CRITERIA.md")}\n\n## Market (MARKET.md)\n${read(KNOWLEDGE, "MARKET.md")}`;
 
 /** Model calls that answer in JSON, with what they cost added up. */
-function meter(createMessage: CreateMessage): { call: Call; spent: Spent } {
+function meter(createMessage: CreateMessage, stream?: StreamMessage): { call: Call; spent: Spent } {
   const spent: Spent = { costUsd: 0, model: DEFAULT_MODEL, tokens: { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 } };
-  const call: Call = async (system, user, schema) => {
-    const response = await createMessage({
+  const call: Call = async (system, user, schema, onText) => {
+    let written = "";
+    const params = {
       model: DEFAULT_MODEL,
       max_tokens: 8000,
       system,
@@ -170,7 +225,14 @@ function meter(createMessage: CreateMessage): { call: Call; spent: Spent } {
       cache_control: { type: "ephemeral" },
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-    } as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming);
+    } as Anthropic.Beta.Messages.MessageCreateParamsNonStreaming;
+    const response =
+      onText && stream
+        ? await stream(params, (delta) => {
+            written += delta;
+            onText(written);
+          })
+        : await createMessage(params);
     const used = tokensOf(response.usage);
     spent.costUsd += costUsd(response.model, used);
     spent.model = response.model;
@@ -186,11 +248,15 @@ function meter(createMessage: CreateMessage): { call: Call; spent: Spent } {
  * it, an earlier version or any other score. One pass, and two more with the
  * median when the first lands near or above the cut.
  */
-async function blindScore(call: Call, criteria: CriteriaFile, idea: Idea, language: string): Promise<ScoredIdea> {
+async function blindScore(call: Call, criteria: CriteriaFile, idea: Idea, language: string, live?: IdeaLive): Promise<ScoredIdea> {
   const system = `${read(SKILLS, "idea-score.md")}\n\n${reference()}\n\n${confidentialNote()}`;
   const one = async () => (await call(system, `Concept to score:\n${JSON.stringify(idea, null, 2)}\n\nWrite the reasons in ${language}.`, scoreSchema(criteria))) as Scores;
+  live?.onStage("scoring");
   let scores = await one();
-  if (evaluate(criteria, scores).total >= SECOND_PASS_AT) scores = medianScores(criteria, [scores, ...(await Promise.all([one(), one()]))]);
+  if (evaluate(criteria, scores).total >= SECOND_PASS_AT) {
+    live?.onStage("second_opinion");
+    scores = medianScores(criteria, [scores, ...(await Promise.all([one(), one()]))]);
+  }
   return {
     idea,
     ...evaluate(criteria, scores),
@@ -199,15 +265,17 @@ async function blindScore(call: Call, criteria: CriteriaFile, idea: Idea, langua
 }
 
 /** Writes and scores one idea. Returns it with the cost of every call. */
-export async function newIdea(createMessage: CreateMessage, theme: string | undefined, language = "English"): Promise<ScoredIdea & Spent> {
+export async function newIdea(createMessage: CreateMessage, theme: string | undefined, language = "English", live?: IdeaLive): Promise<ScoredIdea & Spent> {
   const criteria = loadCriteria();
-  const { call, spent } = meter(createMessage);
+  const { call, spent } = meter(createMessage, live?.stream);
+  live?.onStage("concept");
   const idea = (await call(
     `${read(SKILLS, "idea-new.md")}\n\n${reference()}\n\n${confidentialNote()}`,
     `${theme?.trim() ? `Theme from the creator: ${theme.trim().slice(0, 500)}` : "No theme: choose one."}\nWrite every field in ${language}.`,
     ideaSchema(),
+    live?.onConcept,
   )) as Idea;
-  const scored = await blindScore(call, criteria, idea, language);
+  const scored = await blindScore(call, criteria, idea, language, live);
   return { ...scored, ...spent };
 }
 
@@ -221,10 +289,12 @@ export async function reviseIdea(
   previous: Pick<ScoredIdea, "idea" | "total" | "criteria" | "failedRequirements">,
   focus: string | undefined,
   language = "English",
+  live?: IdeaLive,
 ): Promise<ScoredIdea & Spent & { changes: string }> {
   const criteria = loadCriteria();
-  const { call, spent } = meter(createMessage);
+  const { call, spent } = meter(createMessage, live?.stream);
   const schema = ideaSchema();
+  live?.onStage("concept");
   const revised = (await call(
     `${read(SKILLS, "idea-review.md")}\n\n${reference()}\n\n${confidentialNote()}`,
     [
@@ -238,9 +308,10 @@ export async function reviseIdea(
       .filter(Boolean)
       .join("\n\n"),
     { ...schema, properties: { ...schema.properties, changes: text("What changed in the game and why, in two or three plain sentences for the creator.") }, required: [...schema.required, "changes"] },
+    live?.onConcept,
   )) as Idea & { changes: string };
   const { changes, ...idea } = revised;
-  const scored = await blindScore(call, criteria, idea, language);
+  const scored = await blindScore(call, criteria, idea, language, live);
   return { ...scored, ...spent, changes: String(changes ?? "") };
 }
 

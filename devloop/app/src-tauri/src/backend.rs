@@ -45,9 +45,11 @@ pub struct AutoTopUp {
 
 /// Where a checkout may open (F5.11: a compromised server must not send the
 /// browser anywhere): Paddle's own pages, and our site once it has a domain
-/// (Paddle opens its checkout on the "default payment link"; add that host
-/// here when the site is published, F4.7b).
+/// (Paddle opens its checkout on the "default payment link": our site's
+/// checkout page, published on pilotblox.com since 2026-11-21).
 pub const CHECKOUT_HOSTS: &[&str] = &[
+    "pilotblox.com",
+    "www.pilotblox.com",
     "checkout.paddle.com",
     "sandbox-checkout.paddle.com",
     "buy.paddle.com",
@@ -2004,20 +2006,65 @@ impl<S: SecretStore> Backend<S> {
         })
     }
 
-    /// Writes and scores a game idea on the server (about a minute).
+    /// Starts writing and scoring a game idea on the server; the answer is a
+    /// job (`jobId`) that `idea_job` follows while the idea is written.
     pub fn new_idea(
         &self,
         transport: &dyn Transport,
         theme: &str,
         language: &str,
     ) -> Result<serde_json::Value> {
+        let mut body = Self::idea_request(theme, language)?;
+        body["live"] = serde_json::Value::Bool(true);
         self.account.authed(
             transport,
             &self.vault,
             pilotblox_roblox::http::Method::Post,
             "/ideas",
-            Some(Self::idea_request(theme, language)?),
+            Some(body),
         )
+    }
+
+    /// An idea being written: its stage, the fields so far, then the idea.
+    pub fn idea_job(&self, transport: &dyn Transport, id: &str) -> Result<serde_json::Value> {
+        if !(id.len() == 36 && id.chars().all(|c| c.is_ascii_hexdigit() || c == '-')) {
+            return Err(CommandError::new("not_found", "no such idea job"));
+        }
+        self.account.authed(
+            transport,
+            &self.vault,
+            pilotblox_roblox::http::Method::Get,
+            &format!("/ideas/jobs/{id}"),
+            None,
+        )
+    }
+
+    /// Opens Paddle's checkout for a plan in the browser (Creator, Pro or
+    /// Studio); the license follows once the payment is confirmed.
+    pub fn subscribe(&self, transport: &dyn Transport, plan: &str) -> Result<String> {
+        if !["creator", "pro", "studio"].contains(&plan) {
+            return Err(CommandError::new("invalid_plan", "no such plan"));
+        }
+        let answer = self.account.authed(
+            transport,
+            &self.vault,
+            pilotblox_roblox::http::Method::Post,
+            "/billing/checkout",
+            Some(serde_json::json!({ "plan": plan })),
+        )?;
+        let url = answer
+            .get("url")
+            .and_then(|u| u.as_str())
+            .filter(|u| checkout_url_ok(u))
+            .ok_or_else(|| {
+                CommandError::new(
+                    "checkout_failed",
+                    "the server did not send a valid checkout",
+                )
+            })?
+            .to_string();
+        open_in_browser(&url)?;
+        Ok(url)
     }
 
     /// Improves one of the account's ideas on the server and scores the new
@@ -2037,6 +2084,7 @@ impl<S: SecretStore> Backend<S> {
         if let Some(focus) = body.as_object_mut().and_then(|map| map.remove("theme")) {
             body["focus"] = focus;
         }
+        body["live"] = serde_json::Value::Bool(true);
         self.account.authed(
             transport,
             &self.vault,
@@ -2226,6 +2274,11 @@ mod tests {
         ));
         assert!(checkout_url_ok(
             "https://checkout.paddle.com/pay?lang=pt&_ptxn=txn_01abc"
+        ));
+        // Our site's checkout page (Paddle's default payment link).
+        assert!(checkout_url_ok("https://pilotblox.com/?_ptxn=txn_01abc"));
+        assert!(!checkout_url_ok(
+            "https://pilotblox.com.evil.test/?_ptxn=txn_01abc"
         ));
         // Any other host, even a lookalike, is refused.
         assert!(!checkout_url_ok("https://devloop.test/pay?_ptxn=txn_01abc"));

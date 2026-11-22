@@ -409,12 +409,21 @@ export function app({ version, db, auth, bridges, manager, autonomy, telemetry, 
       if (principal.kind === "web") throw new HttpError(403, "app_only", "use the PilotBlox app for this");
       if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
       const body = await readJson(req);
+      if (body.live === true) return send(res, 202, await manager.startIdeaJob(principal, { kind: "review", id: ideaReview[1], focus: body.focus, language: body.language }));
       return send(res, 201, await manager.reviseIdea(principal, ideaReview[1], body.focus, body.language));
+    }
+    // An idea being written: its stage and the fields so far (the app asks about once a second).
+    const ideaJob = req.method === "GET" ? /^\/ideas\/jobs\/([0-9a-f-]{36})$/.exec(url.pathname) : null;
+    if (ideaJob) {
+      if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
+      return send(res, 200, await manager.ideaJob(principal, ideaJob[1]));
     }
     if (route === "POST /ideas" || route === "GET /ideas") {
       if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
       if (route === "GET /ideas") return send(res, 200, { ideas: await manager.ideas(principal) });
       const body = await readJson(req);
+      // `live`: answer at once with a job the app follows; otherwise wait for the scored idea (older apps).
+      if (body.live === true) return send(res, 202, await manager.startIdeaJob(principal, { kind: "new", theme: body.theme, language: body.language }));
       return send(res, 201, await manager.newIdea(principal, body.theme, body.language));
     }
     if (url.pathname === "/sessions" || url.pathname.startsWith("/sessions/")) {

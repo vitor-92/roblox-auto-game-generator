@@ -12,6 +12,8 @@ type CreateParams = Anthropic.Beta.Messages.MessageCreateParamsNonStreaming;
 
 /** One model call. Injected so tests run without an API key. */
 export type CreateMessage = (params: CreateParams) => Promise<Message>;
+/** The same call, streamed: `onText` gets each piece of text as the model writes it. */
+export type StreamMessage = (params: CreateParams, onText: (delta: string) => void) => Promise<Message>;
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
 

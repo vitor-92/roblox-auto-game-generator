@@ -205,6 +205,15 @@ export type GameIdea = {
   risks: string;
 };
 export type IdeaCriterion = { id: string; label: string; score: number; reason: string };
+/** An idea being written on the server: its stage, the fields written so far, then the scored idea. */
+export type IdeaJob = {
+  stage: "concept" | "scoring" | "second_opinion" | "done" | "failed";
+  seconds: number;
+  partial: Partial<Record<keyof GameIdea | "changes", string>>;
+  idea?: ScoredIdea;
+  error?: { code: string; message: string };
+};
+
 /** What a run of the agent is for; the server picks its instructions from it. */
 export type SessionKind = "cycle" | "first_build" | "launch_prepare" | "analysis" | "fix";
 
@@ -261,8 +270,10 @@ export const core = {
   listSessions: () => invoke<{ sessions: SessionProgress[] }>("list_sessions"),
   sessionProgress: (id: string) => invoke<SessionProgress>("session_progress", { id }),
   stopSession: (id: string) => invoke<unknown>("stop_session", { id }),
-  newIdea: (theme: string, language: string) => invoke<ScoredIdea>("new_idea", { theme, language }),
-  reviewIdea: (id: string, focus: string, language: string) => invoke<ScoredIdea>("review_idea", { id, focus, language }),
+  newIdea: (theme: string, language: string) => invoke<{ jobId: string }>("new_idea", { theme, language }),
+  reviewIdea: (id: string, focus: string, language: string) => invoke<{ jobId: string }>("review_idea", { id, focus, language }),
+  ideaJob: (id: string) => invoke<IdeaJob>("idea_job", { id }),
+  subscribe: (plan: string) => invoke<string>("subscribe", { plan }),
   listIdeas: () => invoke<{ ideas: ScoredIdea[] }>("list_ideas"),
   usage: () => invoke<UsageSummary>("usage"),
   wallet: () => invoke<WalletSummary>("wallet"),
