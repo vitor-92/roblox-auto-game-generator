@@ -160,7 +160,7 @@ function useUpdate(): { version: string } | null {
 function IdeaList({ open, onClick, projects }: { open?: string; onClick: () => void; projects: string[] | null }) {
   const { t } = useLanguage();
   const { ideas } = useIdeas();
-  const built = useGamesFromIdeas(projects);
+  const built = useGamesFromIdeas(projects, ideas);
   if (!ideas || ideas.length === 0) return null;
   const latest = latestVersions(ideas);
   // The open idea's chain, so any of its versions lights its row; without one, the newest.

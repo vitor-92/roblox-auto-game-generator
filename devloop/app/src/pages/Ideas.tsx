@@ -166,7 +166,7 @@ function IdeaDetail({ idea, versions, onStarted, running, projects }: { idea: Sc
   };
   const VerdictIcon = VERDICT_ICON[idea.verdict];
   // A game was already created from this idea (the newest version that has one wins) and is still in the list.
-  const built = useGamesFromIdeas(projects);
+  const built = useGamesFromIdeas(projects, versions);
   const game = built[idea.id] ?? gameOfIdea(versions.map((v) => v.id), built);
   const passed = idea.criteria.filter((c) => c.score >= PASSED_AT).length;
   const shown = TABS.find((x) => x.id === tab) ?? TABS[0];

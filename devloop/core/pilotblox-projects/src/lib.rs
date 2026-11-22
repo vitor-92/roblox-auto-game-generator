@@ -27,5 +27,5 @@ pub use registry::{Registry, RegistryEntry};
 pub use repo::{
     ChangeKind, CommitDiff, CommitSummary, FileChange, MAX_PATCH_BYTES, Repo, WorkingChange,
 };
-pub use settings::{ProjectSettings, SETTINGS_FILE};
+pub use settings::{ProjectSettings, SETTINGS_FILE, valid_idea_id};
 pub use template::TEMPLATE_FILES;

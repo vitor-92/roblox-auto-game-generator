@@ -31,3 +31,17 @@ describe("games made from ideas", () => {
     expect(gameOfIdea(["v1"], {})).toBeUndefined();
   });
 });
+
+describe("linking games to ideas", () => {
+  const scored = (id: string, title: string, pitch: string): ScoredIdea => ({ ...idea(id), idea: { title, pitch } }) as unknown as ScoredIdea;
+
+  it("an older game finds its idea by folder, then by its concept", async () => {
+    const { matchIdea } = await import("./handoff");
+    const ideas = [scored("v2", "Window Mail", "Throw planes"), scored("v1", "Window Mail", "Throw planes"), scored("x", "Other", "p")];
+    expect(matchIdea("C:/g", null, { v1: "C:/g" }, ideas)).toBe("v1");
+    // No folder remembered: the newest version with the same title and pitch.
+    expect(matchIdea("C:/g", { title: "Window Mail", pitch: "Throw planes", sections: {} }, {}, ideas)).toBe("v2");
+    expect(matchIdea("C:/g", { title: "Window Mail", pitch: "changed", sections: {} }, {}, ideas)).toBeNull();
+    expect(matchIdea("C:/g", null, {}, ideas)).toBeNull();
+  });
+});

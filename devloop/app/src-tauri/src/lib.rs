@@ -276,6 +276,11 @@ fn project_settings(app: App<'_>, path: PathBuf) -> Answer<ProjectSettings> {
 }
 
 #[tauri::command(async)]
+fn link_idea(app: App<'_>, path: PathBuf, idea_id: String) -> Answer<ProjectSettings> {
+    app.link_idea(&path, &idea_id)
+}
+
+#[tauri::command(async)]
 fn save_project_settings(
     app: App<'_>,
     path: PathBuf,
@@ -828,6 +833,7 @@ pub fn run() {
             run_checks,
             project_settings,
             save_project_settings,
+            link_idea,
             publish,
             account_status,
             bridge_status,

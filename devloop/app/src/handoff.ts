@@ -2,9 +2,10 @@
 // first request waiting for the agent on that game's Build step. Session
 // storage, so nothing survives closing the app.
 
-import type { SessionKind } from "./core";
+import { core, type ScoredIdea, type SessionKind } from "./core";
 import { useEffect, useState } from "react";
-import { saveConcept, type Concept } from "./notebook";
+import { conceptOfIdea } from "./ideasStore";
+import { readConcept, saveConcept, type Concept } from "./notebook";
 
 const IDEA_KEY = "pilotblox.idea";
 const TASK_KEY = "pilotblox.task";
@@ -34,8 +35,10 @@ export function offerIdea(title: string, task: string, idea: Concept["idea"], id
   write(IDEA_KEY, { title, task, idea, ideaId });
 }
 
-// Which ideas became games on this computer: idea id -> the game's folder.
-// Local storage (unlike the hand-off above), so it outlives the app.
+// Which ideas became games. The link lives in the game itself (`ideaId` in
+// its pilotblox.json), so renaming or moving the game keeps it. Before that
+// file had it (app 0.1.9), this computer kept idea id -> the game's folder
+// in local storage; it is still read to repair older games.
 const BUILT_KEY = "pilotblox.ideaGames";
 
 export function gamesFromIdeas(): Record<string, string> {
@@ -60,13 +63,48 @@ function rememberGame(ideaId: string, path: string): void {
 }
 
 /**
- * Ideas that became games, kept to games still in the project list (a game
- * removed or deleted no longer marks its idea). Updates when a game is made.
+ * The idea a game without `ideaId` came from: what this computer remembered
+ * for its folder, else the idea whose title and pitch its concept carries
+ * (the newest such version: the list comes newest first).
  */
-export function useGamesFromIdeas(projects: string[] | null): Record<string, string> {
-  const [map, setMap] = useState(gamesFromIdeas);
+export function matchIdea(path: string, concept: Concept["idea"], remembered: Record<string, string>, ideas: ScoredIdea[]): string | null {
+  const byFolder = Object.entries(remembered).find(([, folder]) => folder === path)?.[0];
+  if (byFolder) return byFolder;
+  if (!concept) return null;
+  return ideas.find((i) => i.idea.title === concept.title && i.idea.pitch === concept.pitch)?.id ?? null;
+}
+
+/** Idea id -> game folder for these games; links older games and brings back a lost concept. */
+async function linkGames(projects: string[], ideas: ScoredIdea[]): Promise<Record<string, string>> {
+  const remembered = gamesFromIdeas();
+  const pairs = await Promise.all(
+    projects.map(async (path): Promise<[string, string] | null> => {
+      const settings = await core.projectSettings(path).catch(() => null);
+      if (!settings) return null;
+      const concept = readConcept(path);
+      const id = settings.ideaId ?? matchIdea(path, concept.idea, remembered, ideas);
+      if (!id) return null;
+      // Written into the game once, so it survives renames and moves from now on.
+      if (!settings.ideaId) await core.linkIdea(path, id).catch(() => undefined);
+      // The concept is kept per folder on this computer: a moved game gets it back from its idea.
+      const idea = ideas.find((i) => i.id === id);
+      if (!concept.idea && idea) saveConcept(path, { idea: conceptOfIdea(idea), note: concept.note });
+      return [id, path];
+    }),
+  );
+  return Object.fromEntries(pairs.filter((pair): pair is [string, string] => pair !== null));
+}
+
+/**
+ * Ideas that became games (idea id -> game folder), from the games in the
+ * project list: a game removed no longer marks its idea. Updates when a game
+ * is made from an idea.
+ */
+export function useGamesFromIdeas(projects: string[] | null, ideas: ScoredIdea[] | null = null): Record<string, string> {
+  const [map, setMap] = useState<Record<string, string>>({});
+  const [changed, setChanged] = useState(0);
   useEffect(() => {
-    const update = () => setMap(gamesFromIdeas());
+    const update = () => setChanged((n) => n + 1);
     window.addEventListener(BUILT_EVENT, update);
     window.addEventListener("storage", update);
     return () => {
@@ -74,9 +112,18 @@ export function useGamesFromIdeas(projects: string[] | null): Record<string, str
       window.removeEventListener("storage", update);
     };
   }, []);
-  if (!projects) return {};
-  const known = new Set(projects);
-  return Object.fromEntries(Object.entries(map).filter(([, path]) => known.has(path)));
+  const projectsKey = projects?.join("\n") ?? null;
+  const ideasKey = (ideas ?? []).map((i) => i.id).join(",");
+  useEffect(() => {
+    if (!projects) return;
+    let alive = true;
+    void linkGames(projects, ideas ?? []).then((next) => alive && setMap(next));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectsKey, ideasKey, changed]);
+  return projects ? map : {};
 }
 
 /** The game of the newest version of an idea that has one (versions oldest first). */
@@ -97,7 +144,14 @@ export function pendingIdea(): IdeaBrief | null {
     // The new game keeps the idea as its concept (step 1) and opens Build with the request written.
     handTo: (path) => {
       saveConcept(path, { idea: idea.idea ?? null, note: "" });
-      if (idea.ideaId) rememberGame(idea.ideaId, path);
+      if (idea.ideaId) {
+        const ideaId = idea.ideaId;
+        // In the game's own pilotblox.json; the sidebar and the Ideas page update once it is written.
+        void core
+          .linkIdea(path, ideaId)
+          .catch(() => undefined)
+          .finally(() => rememberGame(ideaId, path));
+      }
       write(TASK_KEY, { path, task: idea.task, kind: "first_build" });
     },
   };

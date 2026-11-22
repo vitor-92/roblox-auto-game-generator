@@ -259,6 +259,7 @@ const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
   studio_install: () => (query.get("studio") === "missing" ? { path: null, custom: false } : { path: "C:\\Users\\ana\\AppData\\Local\\Roblox\\Versions\\version-5e1c\\RobloxStudioBeta.exe", custom: false }),
   set_studio_path: (a) => ({ path: a.path, custom: true }),
   open_in_studio: () => ({ opened: true, placeId: 18764423107 }),
+  link_idea: (a) => ({ universeId: null, placeId: null, ideaId: a.ideaId }),
   studio_status: () => ({ studios: [], chosen: null }),
   session_progress: (a) => ({ ...(SESSIONS.find((s) => s.id === a.id) ?? SESSIONS[0]), ...(query.get("run") === "on" && a.id === SESSIONS[0].id ? { status: "running", finalText: null } : {}) }),
   list_ideas: () => ({ ideas: fresh ? [] : IDEAS }),

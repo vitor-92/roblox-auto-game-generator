@@ -2,6 +2,7 @@
 // Loaded once, then kept up to date as ideas are written here.
 import { useEffect, useState } from "react";
 import { core, type IdeaVerdict, type ScoredIdea } from "./core";
+import type { Concept } from "./notebook";
 
 type State = { ideas: ScoredIdea[] | null; error: unknown };
 let state: State = { ideas: null, error: null };
@@ -83,3 +84,15 @@ export const VERDICT_DOT: Record<IdeaVerdict, string> = {
 };
 
 export const ideaHref = (id?: string) => (id ? `#/ideas/${id}` : "#/ideas");
+
+/** The idea's parts a game keeps as its concept. */
+export const CONCEPT_SECTIONS = ["coreAction", "firstMinute", "loop", "comeBack", "social", "monetization", "risks"] as const;
+
+/** The concept a game made from this idea keeps (step 1 of its journey). */
+export function conceptOfIdea(idea: ScoredIdea): NonNullable<Concept["idea"]> {
+  return {
+    title: idea.idea.title,
+    pitch: idea.idea.pitch,
+    sections: Object.fromEntries(CONCEPT_SECTIONS.map((section) => [section, idea.idea[section]])),
+  };
+}

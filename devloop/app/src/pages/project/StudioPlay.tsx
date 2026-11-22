@@ -1,15 +1,37 @@
 import { open as pickFile } from "@tauri-apps/plugin-dialog";
 import clsx from "clsx";
-import { Bot, ExternalLink, FolderOpen, Loader2, MonitorPlay, Play, RefreshCw, ScrollText, Square } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Bot, Check, ExternalLink, FolderOpen, Loader2, MonitorPlay, Play, RefreshCw, ScrollText, Square } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Term } from "../../components/Term";
-import { asCoreError, core, type StudioInstall } from "../../core";
+import { asCoreError, core, type ProjectSettings, type StudioInstall } from "../../core";
 import { offerTask } from "../../handoff";
 import { useErrorText, useLanguage } from "../../language";
 import { projectHref } from "../../routes";
 import { Button, LinkButton } from "../../ui";
+import { ExperienceLinkForm } from "./ConnectGuide";
 
 const STUDIO_SETUP_URL = "https://create.roblox.com/docs/studio/setup";
+const CREATIONS_URL = "https://create.roblox.com/dashboard/creations";
+
+/** One numbered step, ticked green when it is done. */
+function StepRow({ n, done, title, children }: { n: number; done: boolean; title: ReactNode; children?: ReactNode }) {
+  return (
+    <li className="flex gap-3">
+      <span
+        className={clsx(
+          "mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold",
+          done ? "bg-emerald-500 text-white" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300",
+        )}
+      >
+        {done ? <Check className="h-3 w-3" strokeWidth={3.5} /> : n}
+      </span>
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <p className="text-zinc-800 dark:text-zinc-200">{title}</p>
+        {children}
+      </div>
+    </li>
+  );
+}
 
 type Found = "checking" | "open" | "other" | "closed" | "unavailable";
 
@@ -42,6 +64,13 @@ export function StudioPlay({ path }: { path: string }) {
   const [error, setError] = useState<string | null>(null);
   const [install, setInstall] = useState<StudioInstall | null>(null);
   const [opening, setOpening] = useState(false);
+  // The experience and place this game publishes to: Studio opens that place.
+  const [ids, setIds] = useState<ProjectSettings | null>(null);
+  const linked = ids ? ids.universeId !== null && ids.placeId !== null : null;
+  const loadIds = useCallback(() => {
+    core.projectSettings(path).then(setIds, () => setIds({ universeId: null, placeId: null }));
+  }, [path]);
+  useEffect(loadIds, [loadIds]);
 
   const check = useCallback(async (quiet = false): Promise<Found> => {
     if (!quiet) setFound("checking");
@@ -143,69 +172,73 @@ export function StudioPlay({ path }: { path: string }) {
 
   return (
     <div className="space-y-4">
-      <ol className="space-y-3 text-sm">
-        <li className="flex gap-3">
-          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-[11px] font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">1</span>
-          <div className="space-y-1.5">
-            <p className="text-zinc-800 dark:text-zinc-200">
-              {t("play.install")} <Term id="studio">{t("glossary.studio.term")}</Term>
+      <ol className="space-y-4 text-sm">
+        <StepRow n={1} done={Boolean(install?.path)} title={<>{t("play.install")} <Term id="studio">{t("glossary.studio.term")}</Term></>}>
+          {install?.path ? (
+            <p className="flex flex-wrap items-center gap-x-2 text-xs text-zinc-500">
+              <span className="min-w-0 truncate font-mono" title={install.path}>
+                {t("play.studioAt", { path: install.path })}
+              </span>
+              <button type="button" className="focus-ring rounded font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-300" onClick={() => void chooseStudio()}>
+                {t("play.studioChange")}
+              </button>
+              {install.custom && (
+                <button type="button" className="focus-ring rounded font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-300" onClick={() => void useDefaultStudio()}>
+                  {t("play.studioDefault")}
+                </button>
+              )}
             </p>
-            <Button size="sm" variant="ghost" icon={ExternalLink} onClick={() => void core.openCreatorHub(STUDIO_SETUP_URL)}>
-              {t("play.installOpen")}
-            </Button>
-          </div>
-        </li>
-        <li className="flex gap-3">
-          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-[11px] font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">2</span>
-          <div className="space-y-1.5">
-            <p className="text-zinc-800 dark:text-zinc-200">{t("play.send")}</p>
-            <LinkButton href={projectHref(path, "publish")} size="sm">
-              {t("test.play.send")}
-            </LinkButton>
-          </div>
-        </li>
-        <li className="flex gap-3">
-          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-[11px] font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">3</span>
-          <div className="min-w-0 space-y-1.5">
-            <p className="text-zinc-800 dark:text-zinc-200">{t("play.open")}</p>
-            {install && !install.path ? (
+          ) : (
+            install && (
               <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-500/30 dark:bg-amber-500/10">
                 <p className="text-sm text-amber-800 dark:text-amber-200">{t("play.studioMissing")}</p>
-                <Button size="sm" icon={FolderOpen} onClick={() => void chooseStudio()}>
-                  {t("play.studioPick")}
-                </Button>
-              </div>
-            ) : (
-              <>
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button size="sm" variant={found === "open" ? "ghost" : "primary"} icon={opening ? Loader2 : MonitorPlay} disabled={!install || opening} onClick={() => void openStudio()}>
-                    {t("play.openStudio")}
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" icon={ExternalLink} onClick={() => void core.openCreatorHub(STUDIO_SETUP_URL)}>
+                    {t("play.installOpen")}
                   </Button>
-                  <span className="text-xs text-zinc-500">{opening ? t("play.opening") : t("play.openStudioHint")}</span>
+                  <Button size="sm" icon={FolderOpen} onClick={() => void chooseStudio()}>
+                    {t("play.studioPick")}
+                  </Button>
                 </div>
-                {install?.path && (
-                  <p className="flex flex-wrap items-center gap-x-2 text-xs text-zinc-500">
-                    <span className="min-w-0 truncate font-mono" title={install.path}>
-                      {t("play.studioAt", { path: install.path })}
-                    </span>
-                    <button type="button" className="focus-ring rounded font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-300" onClick={() => void chooseStudio()}>
-                      {t("play.studioChange")}
-                    </button>
-                    {install.custom && (
-                      <button type="button" className="focus-ring rounded font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-300" onClick={() => void useDefaultStudio()}>
-                        {t("play.studioDefault")}
-                      </button>
-                    )}
-                  </p>
-                )}
-              </>
-            )}
+              </div>
+            )
+          )}
+        </StepRow>
+
+        <StepRow n={2} done={linked === true} title={t("play.link")}>
+          {linked === true ? (
+            <p className="text-xs text-zinc-500">{t("play.linked", { universe: ids?.universeId ?? "", place: ids?.placeId ?? "" })}</p>
+          ) : (
+            linked === false && (
+              <div className="space-y-2 rounded-lg border border-indigo-200 bg-indigo-50/60 p-3 dark:border-indigo-500/30 dark:bg-indigo-500/5">
+                <p className="text-zinc-700 dark:text-zinc-300">{t("play.linkWhy")}</p>
+                <p className="text-zinc-600 dark:text-zinc-400">{t("connect.create.how")}</p>
+                <Button size="sm" icon={ExternalLink} onClick={() => void core.openCreatorHub(CREATIONS_URL)}>
+                  {t("connect.create.open")}
+                </Button>
+                <p className="pt-1 text-zinc-600 dark:text-zinc-400">{t("connect.link.how")}</p>
+                <ExperienceLinkForm path={path} onConnected={() => void loadIds()} />
+              </div>
+            )
+          )}
+        </StepRow>
+
+        <StepRow n={3} done={false} title={t("play.send")}>
+          <LinkButton href={projectHref(path, "publish")} size="sm">
+            {t("test.play.send")}
+          </LinkButton>
+        </StepRow>
+
+        <StepRow n={4} done={found === "open"} title={t("play.open")}>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" variant={found === "open" ? "ghost" : "primary"} icon={opening ? Loader2 : MonitorPlay} disabled={!install?.path || linked !== true || opening} onClick={() => void openStudio()}>
+              {t("play.openStudio")}
+            </Button>
+            <span className="text-xs text-zinc-500">{linked === false ? t("play.openNeedsLink") : opening ? t("play.opening") : t("play.openStudioHint")}</span>
           </div>
-        </li>
-        <li className="flex gap-3">
-          <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-[11px] font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">4</span>
-          <p className="text-zinc-800 dark:text-zinc-200">{t("play.press")}</p>
-        </li>
+        </StepRow>
+
+        <StepRow n={5} done={false} title={t("play.press")} />
       </ol>
 
       <div className="rounded-xl border border-zinc-200 p-4 dark:border-zinc-800">
@@ -214,7 +247,7 @@ export function StudioPlay({ path }: { path: string }) {
           <p className={clsx("min-w-0 flex-1 text-sm", found === "open" ? "text-emerald-700 dark:text-emerald-400" : "text-zinc-600 dark:text-zinc-400")}>
             {found === "checking" ? t("play.checking") : t(`play.found.${found}`)}
           </p>
-          {(found === "closed" || found === "other") && install?.path && (
+          {(found === "closed" || found === "other") && install?.path && linked === true && (
             <Button size="sm" variant="primary" icon={opening ? Loader2 : MonitorPlay} disabled={opening} onClick={() => void openStudio()}>
               {t("play.openStudio")}
             </Button>

@@ -879,12 +879,26 @@ impl<S: SecretStore> Backend<S> {
     ) -> Result<ProjectSettings> {
         let root = self.listed(path)?;
         let current = ProjectSettings::load(&root)?;
+        // The ids form sets the experience and place; the rest keeps what the file has.
         let merged = ProjectSettings {
             ads_daily_ceiling_cents: current.ads_daily_ceiling_cents,
+            idea_id: current.idea_id,
             ..settings
         };
         merged.save(&root)?;
         Ok(merged)
+    }
+
+    /// Records in the game's own `pilotblox.json` the idea it was made from.
+    pub fn link_idea(&self, path: &Path, idea_id: &str) -> Result<ProjectSettings> {
+        if !pilotblox_projects::valid_idea_id(idea_id) {
+            return Err(CommandError::new("bad_input", "not an idea id"));
+        }
+        let root = self.listed(path)?;
+        let mut settings = ProjectSettings::load(&root)?;
+        settings.idea_id = Some(idea_id.to_owned());
+        settings.save(&root)?;
+        Ok(settings)
     }
 
     /// Ads (F5.7): the game's daily ceiling, campaigns and whether the key can advertise it.
@@ -2551,6 +2565,7 @@ mod tests {
                 universe_id: Some(111),
                 place_id: Some(222),
                 ads_daily_ceiling_cents: None,
+                idea_id: None,
             },
         )
         .unwrap();
@@ -2868,9 +2883,23 @@ mod tests {
             universe_id: Some(111),
             place_id: Some(222),
             ads_daily_ceiling_cents: None,
+            idea_id: None,
         };
-        assert_eq!(app.save_project_settings(&made.path, ids).unwrap(), ids);
+        assert_eq!(
+            app.save_project_settings(&made.path, ids.clone()).unwrap(),
+            ids
+        );
         assert_eq!(app.project_settings(&made.path).unwrap(), ids);
+        // The idea link goes into the game's file and survives the ids form saving again.
+        let idea = "6f1c2d3e-0000-4000-8000-000000000001";
+        assert_eq!(
+            app.link_idea(&made.path, "../x").unwrap_err().code,
+            "bad_input"
+        );
+        app.link_idea(&made.path, idea).unwrap();
+        let kept = app.save_project_settings(&made.path, ids.clone()).unwrap();
+        assert_eq!(kept.idea_id.as_deref(), Some(idea));
+        assert_eq!(kept.universe_id, Some(111));
         assert_eq!(publish(false, None).unwrap_err().code, "no_key");
         app.save_key("abcdefghij0123456789-WXYZ").unwrap();
 
@@ -2952,6 +2981,7 @@ mod tests {
                 universe_id: Some(111),
                 place_id: Some(222),
                 ads_daily_ceiling_cents: None,
+                idea_id: None,
             },
         )
         .unwrap();
@@ -3117,6 +3147,7 @@ mod tests {
                 universe_id: Some(111),
                 place_id: Some(222),
                 ads_daily_ceiling_cents: None,
+                idea_id: None,
             },
         )
         .unwrap();

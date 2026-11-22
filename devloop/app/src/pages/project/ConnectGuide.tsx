@@ -25,10 +25,10 @@ function Step({ n, done, title, children }: { n: number; done: boolean; title: R
 }
 
 /**
- * Connecting a game to Roblox for someone who never did it: create the
- * experience, paste its link (the ids come from it), create the key.
+ * Paste the experience's link: PilotBlox finds its ids and saves them in the
+ * game's `pilotblox.json`. Used by Publish and by the Studio steps of Test.
  */
-export function ConnectGuide({ path, idsSet, keySaved, onConnected }: { path: string; idsSet: boolean; keySaved: boolean; onConnected: () => void }) {
+export function ExperienceLinkForm({ path, onConnected }: { path: string; onConnected: () => void }) {
   const { t } = useLanguage();
   const errorText = useErrorText();
   const [link, setLink] = useState("");
@@ -63,6 +63,40 @@ export function ConnectGuide({ path, idsSet, keySaved, onConnected }: { path: st
     }
   };
 
+  return (
+    <>
+      <form className="flex flex-col gap-2 sm:flex-row" onSubmit={look}>
+        <input className="input flex-1 font-mono text-xs" placeholder={t("connect.link.placeholder")} value={link} onChange={(e) => setLink(e.target.value)} />
+        <Button type="submit" icon={busy ? Loader2 : Search} disabled={busy || !link.trim()}>
+          {t("connect.link.find")}
+        </Button>
+      </form>
+      {found && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg bg-emerald-50 px-3 py-2 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-100">
+          <span className="min-w-0 flex-1">
+            <span className="font-medium">{found.name ?? t("connect.link.unnamed")}</span>
+            <span className="ml-2 font-mono text-xs opacity-70">{t("connect.link.ids", { universe: found.universeId, place: found.placeId })}</span>
+          </span>
+          {!done && (
+            <Button size="sm" variant="primary" icon={Check} onClick={() => void use()}>
+              {t("connect.link.use")}
+            </Button>
+          )}
+        </div>
+      )}
+      {done && <p className="text-emerald-700 dark:text-emerald-400">{t("connect.link.saved")}</p>}
+      {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
+    </>
+  );
+}
+
+/**
+ * Connecting a game to Roblox for someone who never did it: create the
+ * experience, paste its link (the ids come from it), create the key.
+ */
+export function ConnectGuide({ path, idsSet, keySaved, onConnected }: { path: string; idsSet: boolean; keySaved: boolean; onConnected: () => void }) {
+  const { t } = useLanguage();
+  const [done, setDone] = useState(false);
   const connected = idsSet || done;
   return (
     <Card>
@@ -77,27 +111,13 @@ export function ConnectGuide({ path, idsSet, keySaved, onConnected }: { path: st
           </Step>
           <Step n={2} done={connected} title={t("connect.link.title")}>
             <p>{t("connect.link.how")}</p>
-            <form className="flex flex-col gap-2 sm:flex-row" onSubmit={look}>
-              <input className="input flex-1 font-mono text-xs" placeholder={t("connect.link.placeholder")} value={link} onChange={(e) => setLink(e.target.value)} />
-              <Button type="submit" icon={busy ? Loader2 : Search} disabled={busy || !link.trim()}>
-                {t("connect.link.find")}
-              </Button>
-            </form>
-            {found && (
-              <div className="flex flex-wrap items-center gap-3 rounded-lg bg-emerald-50 px-3 py-2 text-emerald-900 dark:bg-emerald-500/10 dark:text-emerald-100">
-                <span className="min-w-0 flex-1">
-                  <span className="font-medium">{found.name ?? t("connect.link.unnamed")}</span>
-                  <span className="ml-2 font-mono text-xs opacity-70">{t("connect.link.ids", { universe: found.universeId, place: found.placeId })}</span>
-                </span>
-                {!done && (
-                  <Button size="sm" variant="primary" icon={Check} onClick={() => void use()}>
-                    {t("connect.link.use")}
-                  </Button>
-                )}
-              </div>
-            )}
-            {done && <p className="text-emerald-700 dark:text-emerald-400">{t("connect.link.saved")}</p>}
-            {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
+            <ExperienceLinkForm
+              path={path}
+              onConnected={() => {
+                setDone(true);
+                onConnected();
+              }}
+            />
           </Step>
           <Step n={3} done={keySaved} title={<>{t("connect.key.title")} <Term id="openCloud">{t("glossary.openCloud.term")}</Term></>}>
             {keySaved ? (

@@ -45,7 +45,8 @@ export type Diagnostic = { severity: "error" | "warning"; file: string | null; l
 /** `summary` is the English line; `code` and `params` let the app show it in the creator's language. */
 export type StepReport = { kind: StepKind; outcome: Outcome; millis: number; summary: string; code?: string; params?: Record<string, string>; diagnostics: Diagnostic[]; output: string };
 
-export type ProjectSettings = { universeId: number | null; placeId: number | null };
+/** The game's `pilotblox.json`: where it publishes, and the idea it was made from (its server id). */
+export type ProjectSettings = { universeId: number | null; placeId: number | null; ideaId?: string | null };
 export type Published = { version_number: number; live: boolean; attempts: number };
 
 export type Device = { id: string; name: string; createdAt: string; lastSeenAt: string };
@@ -276,6 +277,7 @@ export const core = {
   runChecks: (path: string) => invoke<StepReport[]>("run_checks", { path }),
   projectSettings: (path: string) => invoke<ProjectSettings>("project_settings", { path }),
   saveProjectSettings: (path: string, settings: ProjectSettings) => invoke<ProjectSettings>("save_project_settings", { path, settings }),
+  linkIdea: (path: string, ideaId: string) => invoke<ProjectSettings>("link_idea", { path, ideaId }),
   publish: (path: string, live: boolean, confirmedPlace: number | null) => invoke<Published>("publish", { path, live, confirmedPlace }),
   bridgeStatus: () => invoke<BridgeState>("bridge_status"),
   pendingApproval: () => invoke<ApprovalRequest | null>("pending_approval"),
