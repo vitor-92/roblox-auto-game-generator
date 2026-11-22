@@ -296,7 +296,7 @@ function GameCard({ row, onForget }: { row: ProjectRow; onForget: () => void }) 
             <div className="flex items-center gap-1.5" aria-hidden>
               {JOURNEY.map((step, index) => {
                 const state = journey?.steps[index].state;
-                return <span key={step} className={clsx("h-1.5 flex-1 rounded-full", state === "done" ? "bg-emerald-500" : state === "next" ? "bg-brand-yellow" : "bg-zinc-200 dark:bg-zinc-700")} />;
+                return <span key={step} className={clsx("h-1.5 flex-1 rounded-full", state === "done" ? "bg-emerald-500" : state === "next" || state === "progress" ? "bg-brand-yellow" : "bg-zinc-200 dark:bg-zinc-700")} />;
               })}
             </div>
             <p className="text-sm text-zinc-600 dark:text-zinc-400">

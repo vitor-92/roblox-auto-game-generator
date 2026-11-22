@@ -228,6 +228,21 @@ fn studio_status(app: App<'_>, path: PathBuf) -> Answer<serde_json::Value> {
 }
 
 #[tauri::command(async)]
+fn studio_install(app: App<'_>) -> Answer<serde_json::Value> {
+    Ok(app.studio_install())
+}
+
+#[tauri::command(async)]
+fn set_studio_path(app: App<'_>, path: Option<PathBuf>) -> Answer<serde_json::Value> {
+    app.set_studio_path(path.as_deref())
+}
+
+#[tauri::command(async)]
+fn open_in_studio(app: App<'_>, path: PathBuf) -> Answer<serde_json::Value> {
+    app.open_in_studio(&path)
+}
+
+#[tauri::command(async)]
 fn studio_play(app: App<'_>, path: PathBuf, start: bool) -> Answer<serde_json::Value> {
     app.studio_play(&path, start)
 }
@@ -894,6 +909,9 @@ pub fn run() {
             save_project_image,
             resolve_experience,
             studio_status,
+            studio_install,
+            set_studio_path,
+            open_in_studio,
             studio_play,
             studio_output,
             server_host,

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { core } from "./core";
 import type { MessageKey } from "./i18n";
 import { hasConcept, readPlaytest, testState, type TestState } from "./notebook";
+import { parseRoadmap, ROADMAP_FILE } from "./roadmap";
 import { JOURNEY, type JourneyStep } from "./routes";
 
 export type Facts = {
@@ -14,6 +15,8 @@ export type Facts = {
   tested: TestState;
   /** Saved changes in the game's history. */
   commits: number;
+  /** Steps of the roadmap done, of how many (null without roadmap.json). */
+  roadmap?: { done: number; total: number } | null;
   uncommitted: number;
   /** Experience and place ids are set. */
   ids: boolean;
@@ -28,18 +31,28 @@ export type Facts = {
   keySaved: boolean;
 };
 
-export type StepState = "done" | "next" | "todo";
-export type StepView = { step: JourneyStep; state: StepState; status: MessageKey };
+/** "progress": started but not finished (Build until the whole roadmap is done); it does not hold back the next step. */
+export type StepState = "done" | "next" | "progress" | "todo";
+export type StepView = { step: JourneyStep; state: StepState; status: MessageKey; params?: Record<string, string | number> };
 export type JourneyView = { steps: StepView[]; next: JourneyStep | null; done: number };
 
 const EMPTY: Facts = { concept: false, tested: "none", commits: 0, uncommitted: 0, ids: false, published: false, page: false, icon: false, telemetry: "none", schedules: 0, runs: 0, signedIn: false, keySaved: false };
 
 /** One line on each step, and which one comes next. */
 export function journeyOf(facts: Facts): JourneyView {
-  const status: Record<JourneyStep, { done: boolean; key: MessageKey }> = {
+  const plan = facts.roadmap;
+  const build: { done: boolean; progress?: boolean; key: MessageKey; params?: Record<string, number> } =
+    plan && plan.total > 0 && plan.done >= plan.total
+      ? { done: true, key: "journey.build.status.done" }
+      : plan && plan.total > 0 && (plan.done > 0 || facts.commits >= 2)
+        ? { done: false, progress: true, key: "journey.build.status.progress", params: { done: plan.done, total: plan.total } }
+        : facts.commits >= 2
+          ? { done: false, progress: true, key: "journey.build.status.started" }
+          : { done: false, key: "journey.build.status.todo" };
+  const status: Record<JourneyStep, { done: boolean; progress?: boolean; key: MessageKey; params?: Record<string, number> }> = {
     // A game that exists has its idea behind it, written down or not.
     idea: { done: true, key: facts.concept ? "journey.idea.status.done" : "journey.idea.status.none" },
-    build: facts.commits >= 2 ? { done: true, key: "journey.build.status.done" } : { done: false, key: "journey.build.status.todo" },
+    build,
     test:
       facts.tested === "played"
         ? { done: true, key: "journey.test.status.done" }
@@ -55,8 +68,15 @@ export function journeyOf(facts: Facts): JourneyView {
         : { done: false, key: facts.telemetry === "waiting" ? "journey.metrics.status.waiting" : "journey.metrics.status.todo" },
     grow: facts.schedules > 0 || facts.runs > 0 ? { done: true, key: "journey.grow.status.done" } : { done: false, key: "journey.grow.status.todo" },
   };
-  const next = JOURNEY.find((step) => !status[step].done) ?? null;
-  const steps = JOURNEY.map((step) => ({ step, state: status[step].done ? ("done" as const) : step === next ? ("next" as const) : ("todo" as const), status: status[step].key }));
+  const next = JOURNEY.find((step) => !status[step].done && !status[step].progress) ?? null;
+  const steps = JOURNEY.map(
+    (step): StepView => ({
+      step,
+      state: status[step].done ? "done" : step === next ? "next" : status[step].progress ? "progress" : "todo",
+      status: status[step].key,
+      params: status[step].params,
+    }),
+  );
   return { steps, next, done: steps.filter((s) => s.state === "done").length };
 }
 
@@ -85,7 +105,7 @@ async function gather(path: string): Promise<Facts> {
   // Each fact fails on its own: signed out, the server's answers are missing
   // and those steps stay open.
   const soft = <T>(call: Promise<T>, fallback: T) => call.catch(() => fallback);
-  const [history, changes, settings, launch, account, key, id, games, schedules, runs] = await Promise.all([
+  const [history, changes, settings, launch, account, key, id, games, schedules, runs, roadmapFile] = await Promise.all([
     soft(core.history(path, 50), []),
     soft(core.workingChanges(path), []),
     soft(core.projectSettings(path), { universeId: null, placeId: null }),
@@ -96,12 +116,15 @@ async function gather(path: string): Promise<Facts> {
     soft(core.telemetryList(), { games: [] }),
     soft(core.schedules(), { schedules: [] }),
     soft(core.autonomyRuns(), { runs: [] }),
+    soft(core.readProjectFile(path, ROADMAP_FILE), null),
   ]);
+  const plan = parseRoadmap(roadmapFile?.text ?? null);
   const game = games.games.find((g) => g.projectId === id && !g.revoked);
   return {
     concept: hasConcept(path),
     tested: testState(readPlaytest(path)),
     commits: history.length,
+    roadmap: plan ? { done: plan.items.filter((i) => i.done).length, total: plan.items.length } : null,
     uncommitted: changes.length,
     ids: settings.universeId !== null && settings.placeId !== null,
     published: publishedHere(path),
@@ -113,6 +136,11 @@ async function gather(path: string): Promise<Facts> {
     signedIn: Boolean(account?.signedIn),
     keySaved: Boolean(key?.saved),
   };
+}
+
+/** Tells every journey on screen (the sidebar, the overview) to look again. */
+export function journeyChanged(): void {
+  window.dispatchEvent(new Event(CHANGED));
 }
 
 /** The game's journey, reloaded when `reload` is called. */

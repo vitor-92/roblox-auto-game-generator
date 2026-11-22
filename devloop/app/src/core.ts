@@ -135,7 +135,18 @@ export type Notice = { id: string; kind: string; title: string; body: string; pa
 export type Notices = { unread: number; notifications: Notice[] };
 
 export type SpendLimits = { sessionUsd: number; dailyUsd: number; monthlyUsd: number };
-export type WalletEntry = { kind: "topup" | "bonus" | "charge" | "expire" | "reversal"; amountUsd: number; balanceAfterUsd: number; unpaidUsd: number; sessionId: string | null; usage: "agent_turn" | "idea" | null; createdAt: string };
+export type WalletEntry = {
+  kind: "topup" | "bonus" | "charge" | "expire" | "reversal" | "restored";
+  amountUsd: number;
+  balanceAfterUsd: number;
+  unpaidUsd: number;
+  sessionId: string | null;
+  usage: "agent_turn" | "idea" | "image" | null;
+  /** The agent run a charge paid for: what kind of run, and in which game (the app's project id). */
+  sessionKind?: SessionKind | null;
+  projectId?: string | null;
+  createdAt: string;
+};
 export type WalletSummary = {
   enforced: boolean;
   balanceUsd: number;
@@ -249,6 +260,9 @@ export function errorKey(error: CoreError): MessageKey {
   return isMessageKey(key) ? key : "error.unknown";
 }
 
+/** Where Roblox Studio is on this computer (`path` null when not found; `custom` when the creator picked it). */
+export type StudioInstall = { path: string | null; custom: boolean };
+
 export const core = {
   listProjects: () => invoke<ProjectRow[]>("list_projects"),
   createProject: (parent: string, name: string) => invoke<ProjectInfo>("create_project", { parent, name }),
@@ -342,6 +356,9 @@ export const core = {
   resolveExperience: (link: string) => invoke<Experience>("resolve_experience", { link }),
   studioStatus: (path: string) => invoke<unknown>("studio_status", { path }),
   studioPlay: (path: string, start: boolean) => invoke<unknown>("studio_play", { path, start }),
+  studioInstall: () => invoke<StudioInstall>("studio_install"),
+  setStudioPath: (path: string | null) => invoke<StudioInstall>("set_studio_path", { path }),
+  openInStudio: (path: string) => invoke<{ opened: boolean; placeId: number }>("open_in_studio", { path }),
   studioOutput: (path: string) => invoke<unknown>("studio_output", { path }),
   serverHost: () => invoke<string>("server_host"),
   checkKey: () => invoke<KeyReport>("check_key"),

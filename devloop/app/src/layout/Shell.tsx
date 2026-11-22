@@ -104,7 +104,7 @@ function GameSteps({ path, stage, changed, onClick }: { path: string; stage: Sta
               href={projectHref(path, step)}
               onClick={onClick}
               aria-current={active ? "page" : undefined}
-              title={view ? t(view.status) : undefined}
+              title={view ? t(view.status, view.params) : undefined}
               className={clsx(
                 "focus-ring flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors focus-visible:ring-brand-yellow focus-visible:ring-offset-indigo-950",
                 active ? "bg-white/10 font-medium text-white" : "text-indigo-100/70 hover:bg-white/5 hover:text-white",
@@ -113,7 +113,7 @@ function GameSteps({ path, stage, changed, onClick }: { path: string; stage: Sta
               <span
                 className={clsx(
                   "flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold",
-                  state === "done" ? "bg-emerald-500 text-white" : state === "next" ? "bg-brand-yellow text-zinc-950" : "bg-white/10 text-indigo-100/70",
+                  state === "done" ? "bg-emerald-500 text-white" : state === "next" || state === "progress" ? "bg-brand-yellow text-zinc-950" : "bg-white/10 text-indigo-100/70",
                 )}
               >
                 {state === "done" ? <Check className="h-3 w-3" strokeWidth={3.5} /> : index + 1}

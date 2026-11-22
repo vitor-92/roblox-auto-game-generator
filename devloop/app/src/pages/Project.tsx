@@ -104,8 +104,8 @@ export function Project({ path, name, stage, file }: { path: string; name: strin
               )}
             >
               {view.state === "done" ? <Check className="h-3.5 w-3.5" strokeWidth={3} /> : <CircleDashed className="h-3.5 w-3.5" />}
-              <span className="opacity-70">{t(view.state === "done" ? "journey.state.done" : "journey.state.missing")}</span>
-              {t(view.status)}
+              <span className="opacity-70">{t(view.state === "done" ? "journey.state.done" : view.state === "progress" ? "journey.state.progress" : "journey.state.missing")}</span>
+              {t(view.status, view.params)}
             </p>
           )}
         </div>

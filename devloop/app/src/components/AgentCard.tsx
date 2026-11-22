@@ -1,9 +1,9 @@
 import clsx from "clsx";
-import { Bot, CheckCircle2, Loader2, Square, XCircle } from "lucide-react";
+import { Bot, CheckCircle2, ChevronDown, ChevronUp, Loader2, Square, XCircle } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { core, type SessionProgress, type SessionStatus, type WalletSummary } from "../core";
 import { clearTask, pendingTask } from "../handoff";
-import type { AgentAsk } from "./Roadmap";
+import { writeDraftRoadmap, type AgentAsk } from "./Roadmap";
 import { formatCredits } from "../credits";
 import { useErrorText, useLanguage } from "../language";
 import { Badge, Button, Card, CardBody, CardHeader, type Tone } from "../ui";
@@ -48,6 +48,9 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [wallet, setWallet] = useState<WalletSummary | null>(null);
+  // Long requests (a first build) show a few lines until opened.
+  const [fullTask, setFullTask] = useState(false);
+  useEffect(() => setFullTask(false), [current?.id]);
 
   const loadHistory = useCallback(() => {
     Promise.all([core.projectId(path), core.listSessions()]).then(
@@ -93,6 +96,7 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
     setBusy(true);
     setError(null);
     try {
+      if (kind === "first_build") await writeDraftRoadmap(path, t);
       const { id } = await core.startSession(task, kind);
       setCurrent(await core.sessionProgress(id));
       setTask("");
@@ -113,40 +117,11 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
     <Card>
       <CardHeader title={t("agent.title")} description={t("agent.hint")} icon={Bot} />
       <CardBody className="space-y-4">
-        <form className="space-y-2" onSubmit={run}>
-          <textarea
-            ref={box}
-            className="input min-h-20 w-full"
-            placeholder={t("agent.task")}
-            maxLength={4000}
-            value={task}
-            onChange={(e) => setTask(e.target.value)}
-            disabled={Boolean(open)}
-          />
-          {!task.trim() && !open && (
-            <div className="space-y-1.5">
-              <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{t("agent.suggest.title")}</p>
-              <div className="flex flex-wrap gap-1.5">
-                {SUGGESTIONS.map((key) => (
-                  <button key={key} type="button" onClick={() => setTask(t(`agent.suggest.${key}`))} className="focus-ring rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs text-zinc-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-100">
-                    {t(`agent.suggest.${key}.label`)}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-          <Button type="submit" variant="primary" icon={Bot} disabled={busy || Boolean(open) || !task.trim()}>
-            {t("agent.run")}
-          </Button>
-          {wallet?.enforced && <p className="text-xs text-zinc-500">{t("agent.estimate", { cost: formatCredits(wallet.estimateUsd, language), balance: formatCredits(wallet.balanceUsd, language) })}</p>}
-        </form>
-        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-
         {current && (
-          <div className="rounded-lg border border-zinc-100 p-3 dark:border-zinc-800">
+          <div className={clsx("rounded-lg border p-4", open ? "border-indigo-200 bg-indigo-50/60 dark:border-indigo-500/30 dark:bg-indigo-500/5" : "border-zinc-200 dark:border-zinc-800")}>
             <div className="flex flex-wrap items-center gap-2 text-sm">
               {open ? <Loader2 className="h-4 w-4 animate-spin text-indigo-500" /> : current.status === "done" ? <CheckCircle2 className="h-4 w-4 text-emerald-500" /> : <XCircle className="h-4 w-4 text-zinc-400" />}
-              <span className="font-medium text-zinc-900 dark:text-zinc-100">{current.task}</span>
+              <span className="font-semibold text-zinc-900 dark:text-zinc-100">{open ? t("agent.working") : t("agent.lastRun")}</span>
               <Badge tone={STATUS_TONE[current.status]}>{t(`status.${current.status}`)}</Badge>
               <span className="ml-auto text-xs text-zinc-500">
                 {t("agent.steps", { n: current.steps.length })} · {chargeText(current)}
@@ -157,8 +132,18 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
                 </Button>
               )}
             </div>
-            {current.steps.length > 0 && (
-              <ul className="mt-2 space-y-0.5 font-mono text-xs">
+            <div className="mt-3 rounded-md bg-white/70 p-3 dark:bg-zinc-900/60">
+              <p className="mb-1 text-xs font-medium uppercase tracking-wide text-zinc-500">{t("agent.request")}</p>
+              <p className={clsx("whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300", !fullTask && "line-clamp-3")}>{current.task}</p>
+              {current.task.length > 240 && (
+                <button type="button" className="focus-ring mt-1 inline-flex items-center gap-1 rounded text-xs font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-300" onClick={() => setFullTask((v) => !v)}>
+                  {fullTask ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                  {fullTask ? t("agent.showLess") : t("agent.showAll")}
+                </button>
+              )}
+            </div>
+            {current.steps.length > 0 ? (
+              <ul className="mt-3 max-h-64 space-y-0.5 overflow-auto font-mono text-xs">
                 {current.steps.map((step, i) => (
                   <li key={i} className={clsx(step.ok ? "text-zinc-600 dark:text-zinc-400" : "text-red-600 dark:text-red-400")}>
                     {step.ok ? "✓" : "✗"} {step.tool}
@@ -167,11 +152,45 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
                   </li>
                 ))}
               </ul>
+            ) : (
+              open && <p className="mt-3 text-xs text-zinc-500">{t("agent.starting")}</p>
             )}
             {current.stopCode && <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">{t(`stop.${current.stopCode}`)}</p>}
             {current.finalText && <p className="mt-2 whitespace-pre-wrap text-sm text-zinc-700 dark:text-zinc-300">{current.finalText}</p>}
+            {open && <p className="mt-3 text-xs text-zinc-500">{t("agent.waitHint")}</p>}
           </div>
         )}
+
+        {/* Nothing new while a run is going: only Stop. After it, the box takes adjustments. */}
+        {!open && (
+          <form className="space-y-2" onSubmit={run}>
+            <textarea
+              ref={box}
+              className="input min-h-20 w-full"
+              placeholder={current ? t("agent.followUp") : t("agent.task")}
+              maxLength={4000}
+              value={task}
+              onChange={(e) => setTask(e.target.value)}
+            />
+            {!task.trim() && (
+              <div className="space-y-1.5">
+                <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400">{t("agent.suggest.title")}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {SUGGESTIONS.map((key) => (
+                    <button key={key} type="button" onClick={() => setTask(t(`agent.suggest.${key}`))} className="focus-ring rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs text-zinc-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-300 dark:hover:border-indigo-500/50 dark:hover:bg-indigo-500/10 dark:hover:text-indigo-100">
+                      {t(`agent.suggest.${key}.label`)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <Button type="submit" variant="primary" icon={busy ? Loader2 : Bot} disabled={busy || !task.trim()}>
+              {t("agent.run")}
+            </Button>
+            {wallet?.enforced && <p className="text-xs text-zinc-500">{t("agent.estimate", { cost: formatCredits(wallet.estimateUsd, language), balance: formatCredits(wallet.balanceUsd, language) })}</p>}
+          </form>
+        )}
+        {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
 
         <div>
           <p className="mb-1 text-xs font-medium uppercase tracking-wide text-zinc-500">{t("agent.history")}</p>

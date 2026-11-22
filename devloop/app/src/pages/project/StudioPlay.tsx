@@ -1,8 +1,9 @@
+import { open as pickFile } from "@tauri-apps/plugin-dialog";
 import clsx from "clsx";
-import { Bot, ExternalLink, Loader2, MonitorPlay, Play, RefreshCw, ScrollText, Square } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Bot, ExternalLink, FolderOpen, Loader2, MonitorPlay, Play, RefreshCw, ScrollText, Square } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Term } from "../../components/Term";
-import { asCoreError, core } from "../../core";
+import { asCoreError, core, type StudioInstall } from "../../core";
 import { offerTask } from "../../handoff";
 import { useErrorText, useLanguage } from "../../language";
 import { projectHref } from "../../routes";
@@ -39,20 +40,81 @@ export function StudioPlay({ path }: { path: string }) {
   const [busy, setBusy] = useState(false);
   const [output, setOutput] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [install, setInstall] = useState<StudioInstall | null>(null);
+  const [opening, setOpening] = useState(false);
 
-  const check = useCallback(async () => {
-    setFound("checking");
+  const check = useCallback(async (quiet = false): Promise<Found> => {
+    if (!quiet) setFound("checking");
+    let next: Found;
     try {
       const state = (await core.studioStatus(path)) as { studios?: unknown[]; chosen?: string | null };
-      setFound(state.chosen ? "open" : (state.studios?.length ?? 0) > 0 ? "other" : "closed");
+      next = state.chosen ? "open" : (state.studios?.length ?? 0) > 0 ? "other" : "closed";
     } catch (reason) {
-      setFound(asCoreError(reason).code === "studio_unavailable" ? "unavailable" : "closed");
+      next = asCoreError(reason).code === "studio_unavailable" ? "unavailable" : "closed";
     }
+    setFound(next);
+    return next;
   }, [path]);
 
   useEffect(() => {
     void check();
+    core.studioInstall().then(setInstall, () => setInstall({ path: null, custom: false }));
   }, [check]);
+
+  // After opening Studio, look for the game every 5 s for up to 2 minutes.
+  const watching = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (watching.current) window.clearInterval(watching.current);
+    },
+    [],
+  );
+  const watchForStudio = () => {
+    if (watching.current) window.clearInterval(watching.current);
+    let tries = 0;
+    watching.current = window.setInterval(() => {
+      tries += 1;
+      void check(true).then((next) => {
+        if ((next === "open" || tries >= 24) && watching.current) {
+          window.clearInterval(watching.current);
+          watching.current = null;
+          setOpening(false);
+        }
+      });
+    }, 5000);
+  };
+
+  const openStudio = async () => {
+    setError(null);
+    try {
+      await core.openInStudio(path);
+      setOpening(true);
+      watchForStudio();
+    } catch (reason) {
+      setError(errorText(reason));
+      if (asCoreError(reason).code === "studio_not_found") setInstall({ path: null, custom: false });
+    }
+  };
+
+  const chooseStudio = async () => {
+    setError(null);
+    const chosen = await pickFile({ multiple: false, directory: false, filters: [{ name: "Roblox Studio", extensions: ["exe"] }] });
+    if (typeof chosen !== "string") return;
+    try {
+      setInstall(await core.setStudioPath(chosen));
+    } catch (reason) {
+      setError(errorText(reason));
+    }
+  };
+
+  const useDefaultStudio = async () => {
+    setError(null);
+    try {
+      setInstall(await core.setStudioPath(null));
+    } catch (reason) {
+      setError(errorText(reason));
+    }
+  };
 
   const play = async (start: boolean) => {
     setBusy(true);
@@ -104,7 +166,41 @@ export function StudioPlay({ path }: { path: string }) {
         </li>
         <li className="flex gap-3">
           <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-[11px] font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">3</span>
-          <p className="text-zinc-800 dark:text-zinc-200">{t("play.open")}</p>
+          <div className="min-w-0 space-y-1.5">
+            <p className="text-zinc-800 dark:text-zinc-200">{t("play.open")}</p>
+            {install && !install.path ? (
+              <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3 dark:border-amber-500/30 dark:bg-amber-500/10">
+                <p className="text-sm text-amber-800 dark:text-amber-200">{t("play.studioMissing")}</p>
+                <Button size="sm" icon={FolderOpen} onClick={() => void chooseStudio()}>
+                  {t("play.studioPick")}
+                </Button>
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button size="sm" variant={found === "open" ? "ghost" : "primary"} icon={opening ? Loader2 : MonitorPlay} disabled={!install || opening} onClick={() => void openStudio()}>
+                    {t("play.openStudio")}
+                  </Button>
+                  <span className="text-xs text-zinc-500">{opening ? t("play.opening") : t("play.openStudioHint")}</span>
+                </div>
+                {install?.path && (
+                  <p className="flex flex-wrap items-center gap-x-2 text-xs text-zinc-500">
+                    <span className="min-w-0 truncate font-mono" title={install.path}>
+                      {t("play.studioAt", { path: install.path })}
+                    </span>
+                    <button type="button" className="focus-ring rounded font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-300" onClick={() => void chooseStudio()}>
+                      {t("play.studioChange")}
+                    </button>
+                    {install.custom && (
+                      <button type="button" className="focus-ring rounded font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-300" onClick={() => void useDefaultStudio()}>
+                        {t("play.studioDefault")}
+                      </button>
+                    )}
+                  </p>
+                )}
+              </>
+            )}
+          </div>
         </li>
         <li className="flex gap-3">
           <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-[11px] font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">4</span>
@@ -118,6 +214,11 @@ export function StudioPlay({ path }: { path: string }) {
           <p className={clsx("min-w-0 flex-1 text-sm", found === "open" ? "text-emerald-700 dark:text-emerald-400" : "text-zinc-600 dark:text-zinc-400")}>
             {found === "checking" ? t("play.checking") : t(`play.found.${found}`)}
           </p>
+          {(found === "closed" || found === "other") && install?.path && (
+            <Button size="sm" variant="primary" icon={opening ? Loader2 : MonitorPlay} disabled={opening} onClick={() => void openStudio()}>
+              {t("play.openStudio")}
+            </Button>
+          )}
           <Button size="sm" variant="ghost" icon={RefreshCw} onClick={() => void check()}>
             {t("play.recheck")}
           </Button>

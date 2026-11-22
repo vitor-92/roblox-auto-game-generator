@@ -5,7 +5,7 @@
 //! no editing the place from here.
 
 use std::io::{BufRead, BufReader, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::mpsc;
 use std::time::Duration;
@@ -151,6 +151,78 @@ fn studio_mcp() -> Result<PathBuf, StudioError> {
             "Roblox Studio's MCP server was not found; update Roblox Studio",
         )
     })
+}
+
+/// Studio's own program file name.
+const STUDIO_EXE: &str = "RobloxStudioBeta.exe";
+
+/// Where Roblox installs Studio: for this user first, then for all users.
+fn install_roots() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    if let Some(local) = std::env::var_os("LOCALAPPDATA") {
+        roots.push(PathBuf::from(local).join("Roblox").join("Versions"));
+    }
+    for var in ["ProgramFiles(x86)", "ProgramFiles"] {
+        if let Some(dir) = std::env::var_os(var) {
+            roots.push(PathBuf::from(dir).join("Roblox").join("Versions"));
+        }
+    }
+    roots
+}
+
+/// The newest Studio among the version folders of these roots.
+pub fn newest_studio(roots: &[PathBuf]) -> Option<PathBuf> {
+    roots
+        .iter()
+        .filter_map(|root| std::fs::read_dir(root).ok())
+        .flat_map(|entries| entries.flatten())
+        .map(|entry| entry.path().join(STUDIO_EXE))
+        .filter(|exe| exe.is_file())
+        .max_by_key(|exe| exe.metadata().and_then(|m| m.modified()).ok())
+}
+
+/// A path the creator picked counts only if it is Studio's own program.
+pub fn is_studio_exe(path: &Path) -> bool {
+    path.is_file()
+        && path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n.eq_ignore_ascii_case(STUDIO_EXE))
+}
+
+/// Studio on this computer: the path the creator set, else the default install.
+pub fn find_studio(custom: Option<&Path>) -> Option<PathBuf> {
+    if let Some(path) = custom.filter(|p| is_studio_exe(p)) {
+        return Some(path.to_path_buf());
+    }
+    if !cfg!(windows) {
+        return None;
+    }
+    newest_studio(&install_roots())
+}
+
+/// Studio's command line to open one place of one experience for editing.
+pub fn edit_place_args(universe_id: u64, place_id: u64) -> Vec<String> {
+    vec![
+        "-task".into(),
+        "EditPlace".into(),
+        "-placeId".into(),
+        place_id.to_string(),
+        "-universeId".into(),
+        universe_id.to_string(),
+    ]
+}
+
+/// Opens the game's place in Studio (a new window; Studio signs in on its own).
+pub fn open_place(exe: &Path, universe_id: u64, place_id: u64) -> Result<(), StudioError> {
+    Command::new(exe)
+        .args(edit_place_args(universe_id, place_id))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| StudioError::new("studio_not_found", e))
 }
 
 /// Starts Studio's MCP server, runs one tool and stops it.
@@ -342,6 +414,50 @@ mod tests {
         let one = json!({ "studios": [{ "id": "only", "name": "Baseplate" }] });
         assert_eq!(choose_studio(&one, Some(999)).as_deref(), Some("only"));
         assert_eq!(choose_studio(&json!({ "studios": [] }), None), None);
+    }
+
+    #[test]
+    fn finds_the_newest_studio_and_checks_picked_paths() {
+        let base = std::env::temp_dir().join(format!("pilotblox-studio-{}", std::process::id()));
+        let old = base.join("version-old");
+        let new = base.join("version-new");
+        let empty = base.join("version-empty");
+        for dir in [&old, &new, &empty] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        std::fs::write(old.join(STUDIO_EXE), "old").unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        std::fs::write(new.join(STUDIO_EXE), "new").unwrap();
+        std::fs::write(empty.join("other.exe"), "x").unwrap();
+        assert_eq!(
+            newest_studio(std::slice::from_ref(&base)),
+            Some(new.join(STUDIO_EXE))
+        );
+        assert_eq!(newest_studio(&[base.join("missing")]), None);
+        // A picked path wins only when it is Studio itself.
+        assert!(is_studio_exe(&old.join(STUDIO_EXE)));
+        assert!(!is_studio_exe(&empty.join("other.exe")));
+        assert!(!is_studio_exe(&base.join("missing").join(STUDIO_EXE)));
+        assert_eq!(
+            find_studio(Some(&old.join(STUDIO_EXE))),
+            Some(old.join(STUDIO_EXE))
+        );
+        std::fs::remove_dir_all(&base).ok();
+    }
+
+    #[test]
+    fn opens_the_place_for_editing() {
+        assert_eq!(
+            edit_place_args(111, 222),
+            [
+                "-task",
+                "EditPlace",
+                "-placeId",
+                "222",
+                "-universeId",
+                "111"
+            ]
+        );
     }
 
     /// Against Roblox's real `StudioMCP.exe` (Windows with Studio installed):

@@ -36,7 +36,7 @@ Write `roadmap.json` at the root: the step-by-step list the creator follows on t
 - `id`: short snake_case, stable. `title`: at most six words. `detail`: one sentence saying what this game needs for it, concrete enough to ask an agent for. Write titles and details in the language the creator wrote the request in.
 - Set "done" to true only on what this run built and checked.
 - Fill `features` with what a player can already do in this version (usually one to three entries).
-- If `roadmap.json` already exists, keep its items and their "done" marks, and update them as the base rules say.
+- If `roadmap.json` already exists (the app writes a draft from the concept before the first build), keep every item's `id`, `phase` and "done" mark, in the same order: the creator follows those steps and may have asked for one of them. You may rewrite the `title` and `detail` of items that are not done so they are specific to this game, and add items at the end of "grow". Tick what this run built and checked.
 
 ## 5. Record for the creator
 

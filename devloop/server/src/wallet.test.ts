@@ -127,7 +127,10 @@ describe("wallet", () => {
     await wallet.grant(accountId, "topup", 10 * MICROS, "txn_e");
     const [device] = await d.query<{ id: string }>("INSERT INTO devices (account_id, name, refresh_hash) VALUES ($1, 'pc', 'h') RETURNING id", [accountId]);
     for (const cost of [0.1, 0.3, 0.2, 2]) {
-      const [session] = await d.query<{ id: string }>("INSERT INTO agent_sessions (account_id, device_id, task, status) VALUES ($1, $2, 't', 'done') RETURNING id", [accountId, device.id]);
+      const [session] = await d.query<{ id: string }>("INSERT INTO agent_sessions (account_id, device_id, task, status, kind, project_id) VALUES ($1, $2, 't', 'done', 'fix', 'game1') RETURNING id", [
+        accountId,
+        device.id,
+      ]);
       await wallet.charge(accountId, cost / 2, { sessionId: session.id, kind: "agent_turn" });
       await wallet.charge(accountId, cost / 2, { sessionId: session.id, kind: "agent_turn" });
     }
@@ -138,7 +141,8 @@ describe("wallet", () => {
     // The margin is ours: the app gets prices, not the percentage.
     expect(summary).not.toHaveProperty("marginPercent");
     expect(summary.balanceUsd).toBeCloseTo(10 - 3.38, 6);
-    expect(summary.entries[0]).toMatchObject({ kind: "charge", usage: "agent_turn" });
+    // Each charge says what run it paid for, and in which game.
+    expect(summary.entries[0]).toMatchObject({ kind: "charge", usage: "agent_turn", sessionKind: "fix", projectId: "game1" });
   });
 
   it("charges nothing in the open beta (billing not set up)", async () => {

@@ -765,6 +765,66 @@ impl<S: SecretStore> Backend<S> {
         crate::experience::resolve(transport, link)
     }
 
+    /// File with the Studio program the creator picked (when it is not in the default place).
+    fn studio_path_file(&self) -> PathBuf {
+        self.registry_file.with_file_name("studio-path")
+    }
+
+    fn custom_studio(&self) -> Option<PathBuf> {
+        let text = std::fs::read_to_string(self.studio_path_file()).ok()?;
+        let text = text.trim();
+        (!text.is_empty()).then(|| PathBuf::from(text))
+    }
+
+    /// Where Studio is on this computer (`path` null when it was not found).
+    pub fn studio_install(&self) -> serde_json::Value {
+        let custom = self.custom_studio();
+        let found = crate::studio::find_studio(custom.as_deref());
+        serde_json::json!({
+            "path": found.as_ref().map(|p| p.display().to_string()),
+            "custom": custom.is_some() && found == custom,
+        })
+    }
+
+    /// Sets (or, with `None`, forgets) the Studio program to open games with.
+    pub fn set_studio_path(&self, path: Option<&Path>) -> Result<serde_json::Value> {
+        match path {
+            Some(path) => {
+                if !crate::studio::is_studio_exe(path) {
+                    return Err(CommandError::new(
+                        "studio_not_found",
+                        "pick RobloxStudioBeta.exe, Roblox Studio's program",
+                    ));
+                }
+                std::fs::write(self.studio_path_file(), path.display().to_string())
+                    .map_err(|e| CommandError::new("io", e.to_string()))?;
+            }
+            None => {
+                let _ = std::fs::remove_file(self.studio_path_file());
+            }
+        }
+        Ok(self.studio_install())
+    }
+
+    /// Opens this game's place in Roblox Studio.
+    pub fn open_in_studio(&self, path: &Path) -> Result<serde_json::Value> {
+        let settings = ProjectSettings::load(&self.listed(path)?)?;
+        let (Some(universe_id), Some(place_id)) = (settings.universe_id, settings.place_id) else {
+            return Err(CommandError::new(
+                "no_ids",
+                "set the experience and place ids first",
+            ));
+        };
+        let exe = crate::studio::find_studio(self.custom_studio().as_deref()).ok_or_else(|| {
+            CommandError::new(
+                "studio_not_found",
+                "Roblox Studio was not found on this computer",
+            )
+        })?;
+        crate::studio::open_place(&exe, universe_id, place_id).map_err(studio_error)?;
+        Ok(serde_json::json!({ "opened": true, "placeId": place_id }))
+    }
+
     fn studio_place(&self, path: &Path) -> Result<Option<u64>> {
         Ok(ProjectSettings::load(&self.listed(path)?)?.place_id)
     }

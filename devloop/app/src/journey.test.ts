@@ -30,7 +30,18 @@ describe("journey", () => {
     expect(journeyOf({ ...launched, telemetry: "waiting" }).steps[5].status).toBe("journey.metrics.status.waiting");
     const measured = { ...launched, telemetry: "data" as const };
     expect(journeyOf(measured).next).toBe("grow");
-    expect(journeyOf({ ...measured, schedules: 1 })).toMatchObject({ next: null, done: 7 });
+    // Build stays in progress (yellow) until the whole roadmap is done.
+    expect(journeyOf({ ...measured, schedules: 1 })).toMatchObject({ next: null, done: 6 });
+    expect(journeyOf({ ...measured, schedules: 1 }).steps[1].state).toBe("progress");
+    expect(journeyOf({ ...measured, schedules: 1, roadmap: { done: 12, total: 12 } })).toMatchObject({ next: null, done: 7 });
+  });
+
+  it("Build turns green only when every roadmap step is done", () => {
+    expect(journeyOf({ ...NEW_GAME, roadmap: { done: 0, total: 12 } }).steps[1].state).toBe("next");
+    const started = journeyOf({ ...NEW_GAME, commits: 2, roadmap: { done: 3, total: 12 } });
+    expect(started.steps[1]).toMatchObject({ state: "progress", status: "journey.build.status.progress", params: { done: 3, total: 12 } });
+    expect(started.next).toBe("test");
+    expect(journeyOf({ ...NEW_GAME, commits: 5, roadmap: { done: 12, total: 12 } }).steps[1].state).toBe("done");
   });
 
   it("numbers arriving prove a version went out, even from another computer", () => {

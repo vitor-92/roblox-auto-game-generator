@@ -287,8 +287,21 @@ export class Wallet {
         "SELECT source, amount_micros, remaining_micros, expires_at FROM wallet_lots WHERE account_id = $1 AND remaining_micros > 0 ORDER BY expires_at, id",
         [accountId],
       ),
-      this.db.query<{ kind: EntryKind; amount_micros: string; balance_after_micros: string; unpaid_micros: string; session_id: string | null; usage_kind: string | null; created_at: Date }>(
-        "SELECT kind, amount_micros, balance_after_micros, unpaid_micros, session_id, usage_kind, created_at FROM wallet_entries WHERE account_id = $1 ORDER BY id DESC LIMIT 50",
+      // The run behind a charge: its kind (first build, fix, launch...) and its game, so the app can say where credit went.
+      this.db.query<{
+        kind: EntryKind;
+        amount_micros: string;
+        balance_after_micros: string;
+        unpaid_micros: string;
+        session_id: string | null;
+        usage_kind: string | null;
+        created_at: Date;
+        session_kind: string | null;
+        project_id: string | null;
+      }>(
+        `SELECT e.kind, e.amount_micros, e.balance_after_micros, e.unpaid_micros, e.session_id, e.usage_kind, e.created_at, s.kind AS session_kind, s.project_id
+           FROM wallet_entries e LEFT JOIN agent_sessions s ON s.id = e.session_id AND s.account_id = e.account_id
+          WHERE e.account_id = $1 ORDER BY e.id DESC LIMIT 100`,
         [accountId],
       ),
     ]);
@@ -304,6 +317,8 @@ export class Wallet {
         unpaidUsd: usd(Number(e.unpaid_micros)),
         sessionId: e.session_id,
         usage: e.usage_kind,
+        sessionKind: e.session_kind,
+        projectId: e.project_id,
         createdAt: new Date(e.created_at).toISOString(),
       })),
     };

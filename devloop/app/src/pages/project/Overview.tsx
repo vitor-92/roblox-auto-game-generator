@@ -57,6 +57,8 @@ export function Overview({ path, facts, journey, lastChange }: { path: string; f
                           ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-400"
                           : view.state === "next"
                             ? "bg-brand-yellow/20 text-amber-700 ring-2 ring-brand-yellow dark:text-brand-yellow"
+                            : view.state === "progress"
+                              ? "bg-brand-yellow/20 text-amber-700 dark:text-brand-yellow"
                             : "bg-zinc-100 text-zinc-400 dark:bg-zinc-800",
                       )}
                     >
@@ -68,7 +70,7 @@ export function Overview({ path, facts, journey, lastChange }: { path: string; f
                         {t(`journey.${view.step}.title`)}
                         {view.state === "next" && <Badge tone="amber">{t("journey.state.next")}</Badge>}
                       </span>
-                      <span className="mt-0.5 block truncate text-sm text-zinc-500 dark:text-zinc-400">{t(view.status)}</span>
+                      <span className="mt-0.5 block truncate text-sm text-zinc-500 dark:text-zinc-400">{t(view.status, view.params)}</span>
                     </span>
                     <ChevronRight className="h-4 w-4 shrink-0 text-zinc-300 transition-transform group-hover:translate-x-0.5 group-hover:text-zinc-500 dark:text-zinc-600" />
                   </a>

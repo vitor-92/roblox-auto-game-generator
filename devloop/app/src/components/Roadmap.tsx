@@ -1,8 +1,9 @@
 import clsx from "clsx";
-import { Bot, Check, ListChecks, Lightbulb, Sparkles } from "lucide-react";
+import { Bot, Check, ListChecks, Lightbulb, Loader2, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { core, type SessionKind } from "../core";
 import type { MessageKey } from "../i18n";
+import { journeyChanged } from "../journey";
 import { useErrorText, useLanguage } from "../language";
 import { readConcept } from "../notebook";
 import { defaultRoadmap, nextItem, parseRoadmap, ROADMAP_FILE, serializeRoadmap, toggled, type Phase, type Roadmap, type RoadmapItem } from "../roadmap";
@@ -10,6 +11,49 @@ import { projectHref } from "../routes";
 import { Card, CardBody, CardHeader, LinkButton } from "../ui";
 
 export type AgentAsk = { task: string; kind: SessionKind; n: number };
+
+// The roadmap step last sent to the agent in each game, to show it under way while the agent works.
+const ASKED_KEY = "pilotblox.roadmapAsked";
+
+function askedStep(path: string): string | null {
+  try {
+    return (JSON.parse(localStorage.getItem(ASKED_KEY) ?? "{}") as Record<string, string>)[path] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberAsked(path: string, id: string): void {
+  try {
+    localStorage.setItem(ASKED_KEY, JSON.stringify({ ...(JSON.parse(localStorage.getItem(ASKED_KEY) ?? "{}") as Record<string, string>), [path]: id }));
+  } catch {
+    // storage unavailable: the step just does not show it is under way
+  }
+}
+
+type Translate = (key: MessageKey) => string;
+
+function draftRoadmap(path: string, t: Translate): Roadmap {
+  return defaultRoadmap(
+    readConcept(path),
+    (id) => t(`roadmap.item.${id}` as MessageKey),
+    (id) => t(`roadmap.item.${id}.hint` as MessageKey),
+  );
+}
+
+/**
+ * Before the first build: the plan from the concept goes into roadmap.json,
+ * so the agent keeps its steps (and ticks the one it did) instead of starting
+ * a new list. Does nothing when the file exists; failures are ignored.
+ */
+export async function writeDraftRoadmap(path: string, t: Translate): Promise<void> {
+  const existing = await core.readProjectFile(path, ROADMAP_FILE).then(
+    (file) => file.text,
+    () => null,
+  );
+  if (existing !== null) return;
+  await core.writeProjectFile(path, ROADMAP_FILE, serializeRoadmap(draftRoadmap(path, t)), null).catch(() => undefined);
+}
 
 /** The game's idea in a few lines, so Build never loses sight of it. */
 export function IdeaSummary({ path }: { path: string }) {
@@ -70,15 +114,8 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
   const [stored, setStored] = useState<{ hash: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const planFromConcept = useCallback(
-    () =>
-      defaultRoadmap(
-        readConcept(path),
-        (id) => t(`roadmap.item.${id}` as MessageKey),
-        (id) => t(`roadmap.item.${id}.hint` as MessageKey),
-      ),
-    [path, t],
-  );
+  const planFromConcept = useCallback(() => draftRoadmap(path, t), [path, t]);
+  const [asked, setAsked] = useState<string | null>(() => askedStep(path));
 
   useEffect(() => {
     core.readProjectFile(path, ROADMAP_FILE).then(
@@ -86,6 +123,7 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
         const parsed = parseRoadmap(file.text);
         setStored({ hash: file.hash });
         setRoadmap(parsed ?? planFromConcept());
+        journeyChanged();
       },
       // No roadmap.json yet: the plan from the concept, until the first build writes the real one.
       () => {
@@ -107,6 +145,7 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
     try {
       const written = await core.writeProjectFile(path, ROADMAP_FILE, serializeRoadmap(changed), stored?.hash ?? null);
       setStored({ hash: written.hash });
+      journeyChanged();
     } catch (reason) {
       setRoadmap(roadmap);
       setError(errorText(reason));
@@ -114,6 +153,8 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
   };
 
   const ask = (item: RoadmapItem) => {
+    rememberAsked(path, item.id);
+    setAsked(item.id);
     const idea = readConcept(path).idea;
     // The very first step, before anything is built: the first playable version from the concept.
     if (!started && item.id === "core_action" && idea) {
@@ -137,6 +178,8 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
         <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
           {items.map((item) => {
             const isNext = item.id === next?.id;
+            // The step the agent is working on right now.
+            const working = busy && !item.done && item.id === asked;
             return (
               <li key={item.id} className={clsx("flex items-start gap-3 px-4 py-3 sm:px-5", isNext && "bg-indigo-50/60 dark:bg-indigo-500/5")}>
                 <button
@@ -157,7 +200,13 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
                   </p>
                   {item.detail && <p className="mt-0.5 text-sm leading-snug text-zinc-600 dark:text-zinc-400">{item.detail}</p>}
                 </div>
-                {!item.done && (
+                {working ? (
+                  <span className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-medium text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-200">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    {t("roadmap.working")}
+                  </span>
+                ) : (
+                  !item.done && (
                   <button
                     type="button"
                     disabled={busy}
@@ -170,6 +219,7 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
                     <Bot className="h-3.5 w-3.5" />
                     {t("roadmap.ask")}
                   </button>
+                  )
                 )}
               </li>
             );

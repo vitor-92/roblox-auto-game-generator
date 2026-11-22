@@ -1,8 +1,26 @@
-import { CreditCard } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import clsx from "clsx";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { core, type AutoTopUp, type TopUpRow, type TopUps, type WalletSummary } from "../core";
 import { useErrorText, useLanguage } from "../language";
-import { Badge, Button, Card, CardBody, CardHeader, Skeleton } from "../ui";
+import { Badge, Button, Card, CardBody, CardHeader, Skeleton, type Tone } from "../ui";
+import { groupEntries, type SpendStage } from "../walletEntries";
+
+const STAGE_TONE: Record<SpendStage, Tone> = { idea: "amber", build: "blue", test: "amber", launch: "green", grow: "neutral" };
+
+/** The app's project id of each listed game -> its name, to say which game a run was for. */
+function useGameNames(): Record<string, string> {
+  const [names, setNames] = useState<Record<string, string>>({});
+  useEffect(() => {
+    core.listProjects().then(
+      (projects) =>
+        Promise.all(projects.map((p) => core.projectId(p.path).then((id) => [id, p.name] as const, () => null))).then((pairs) =>
+          setNames(Object.fromEntries(pairs.filter((pair): pair is readonly [string, string] => pair !== null))),
+        ),
+      () => undefined,
+    );
+  }, []);
+  return names;
+}
 import { CREDITS_PER_USD, formatCredits, formatUsd } from "../credits";
 import { CreditIcon, Credits } from "./Credits";
 
@@ -20,6 +38,8 @@ export function WalletCard() {
   }, []);
 
   const date = (iso: string) => new Date(iso).toLocaleDateString(language, { dateStyle: "medium" });
+  const games = useGameNames();
+  const lines = useMemo(() => groupEntries(wallet?.entries ?? []).slice(0, 15), [wallet]);
 
   return (
     <Card>
@@ -58,15 +78,17 @@ export function WalletCard() {
             )}
             <div>
               <p className="mb-2 text-sm font-medium text-zinc-700 dark:text-zinc-300">{t("wallet.history")}</p>
-              {wallet.entries.length === 0 ? (
+              {lines.length === 0 ? (
                 <p className="text-sm text-zinc-500">{t("wallet.empty")}</p>
               ) : (
                 <ul className="divide-y divide-zinc-100 text-sm dark:divide-zinc-800">
-                  {wallet.entries.slice(0, 12).map((entry, i) => (
-                    <li key={i} className="flex flex-wrap items-center gap-2 py-1.5">
-                      <span className="text-zinc-900 dark:text-zinc-100">
-                        {t(`wallet.kind.${entry.kind}`)}
-                        {entry.usage && <span className="text-zinc-500"> · {t(`wallet.usage.${entry.usage}`)}</span>}
+                  {lines.map((entry, i) => (
+                    <li key={i} className="flex flex-wrap items-center gap-2 py-2">
+                      {entry.stage && <Badge tone={STAGE_TONE[entry.stage]}>{t(`journey.${entry.stage}.title`)}</Badge>}
+                      <span className="min-w-0 text-zinc-900 dark:text-zinc-100">
+                        {entry.what ? t(`wallet.what.${entry.what}`) : t(`wallet.kind.${entry.kind}`)}
+                        {entry.projectId && games[entry.projectId] && <span className="text-zinc-500"> · {games[entry.projectId]}</span>}
+                        {entry.calls > 1 && <span className="text-zinc-500"> · {t("wallet.calls", { n: entry.calls })}</span>}
                       </span>
                       <span className="text-xs text-zinc-500">{new Date(entry.createdAt).toLocaleString(language, { dateStyle: "short", timeStyle: "short" })}</span>
                       <Credits usd={entry.amountUsd} sign className={`ml-auto ${entry.amountUsd >= 0 ? "text-emerald-700 dark:text-emerald-300" : "text-zinc-700 dark:text-zinc-300"}`} />
@@ -140,12 +162,30 @@ function TopUpSection({ topUps, onChanged }: { topUps: TopUps; onChanged: () => 
               <input type="checkbox" className="mt-0.5" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
               <span>{t("wallet.consent", { days: topUps.refundDays })}</span>
             </label>
-            <div className="flex flex-wrap gap-2">
-              {topUps.amountsUsd.map((amount) => (
-                <Button key={amount} icon={CreditCard} disabled={busy || !consent || topUps.frozen || amount > topUps.cap.perTopUpUsd || amount > left} onClick={() => void buy(amount)}>
-                  {t("wallet.topup.button", { credits: credits(amount), amount })}
-                </Button>
-              ))}
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {topUps.amountsUsd.map((amount) => {
+                const disabled = busy || !consent || topUps.frozen || amount > topUps.cap.perTopUpUsd || amount > left;
+                return (
+                  <button
+                    key={amount}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => void buy(amount)}
+                    className={clsx(
+                      "focus-ring flex h-20 flex-col items-center justify-center gap-1 rounded-xl border px-3 text-center transition-colors",
+                      disabled
+                        ? "cursor-not-allowed border-zinc-200 opacity-50 dark:border-zinc-800"
+                        : "border-zinc-200 bg-white hover:border-indigo-400 hover:bg-indigo-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:border-indigo-500/60 dark:hover:bg-indigo-500/10",
+                    )}
+                  >
+                    <span className="inline-flex items-center gap-1.5 text-base font-semibold tabular-nums text-zinc-900 dark:text-zinc-100">
+                      <CreditIcon className="h-4 w-4" />
+                      {credits(amount)}
+                    </span>
+                    <span className="text-sm tabular-nums text-zinc-500 dark:text-zinc-400">{t("wallet.topup.price", { amount })}</span>
+                  </button>
+                );
+              })}
             </div>
             <p className="text-xs text-zinc-500">{t("wallet.topup.cap", { per: topUps.cap.perTopUpUsd, window: topUps.cap.windowUsd, used: formatUsd(topUps.cap.usedUsd, language) })}</p>
           </div>
