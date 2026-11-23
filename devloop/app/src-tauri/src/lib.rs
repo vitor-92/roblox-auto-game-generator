@@ -1170,7 +1170,8 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_main(app)
         }))
-        // Folder picker only: the capability allows "dialog:allow-open" and nothing else.
+        // Folder picker and message boxes only: the capability allows "dialog:allow-open" and
+        // "dialog:allow-message" (window.confirm before an external effect), nothing else.
         .plugin(tauri_plugin_dialog::init())
         // Updates (F5.4): signed packages from our feed, checked with the key in tauri.conf.json.
         .plugin(tauri_plugin_updater::Builder::new().build())

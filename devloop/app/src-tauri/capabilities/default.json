@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Capability for the main window: core commands and the folder picker; no shell, file or opener plugins",
+  "description": "Capability for the main window: core commands, the folder picker and message boxes (window.confirm before publishing live, ads, deleting...); no shell, file or opener plugins",
   "windows": ["main"],
-  "permissions": ["core:default", "dialog:allow-open"]
+  "permissions": ["core:default", "dialog:allow-open", "dialog:allow-message"]
 }
