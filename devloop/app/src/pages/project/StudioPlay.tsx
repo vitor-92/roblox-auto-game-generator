@@ -48,6 +48,20 @@ export function errorLines(output: string): string[] {
   return [...new Set(lines)].slice(-30);
 }
 
+/** Problems with a known cause and what the creator does about it, by the text Studio prints. */
+export const KNOWN_PROBLEMS: { pattern: RegExp; hint: "apiAccess" | "assetDenied" | "template" }[] = [
+  { pattern: /Studio access to APIs is not allowed/i, hint: "apiAccess" },
+  { pattern: /rbxassetid:\/\/203785492\b/, hint: "template" },
+  { pattern: /not approved for the requester/i, hint: "assetDenied" },
+];
+
+/** The hints that apply to these output lines, each once. */
+export function problemHints(lines: string[]): ("apiAccess" | "assetDenied" | "template")[] {
+  const found = new Set<"apiAccess" | "assetDenied" | "template">();
+  for (const line of lines) for (const known of KNOWN_PROBLEMS) if (known.pattern.test(line)) found.add(known.hint);
+  return [...found];
+}
+
 /** Hands the errors to the agent: the Build step opens with the request written. */
 export function askAgentToFix(path: string, request: string): void {
   offerTask(path, request, "fix");
@@ -365,6 +379,11 @@ export function StudioPlay({ path, onConnected }: { path: string; onConnected?: 
               <>
                 <p className="text-sm font-medium text-red-700 dark:text-red-400">{t("play.errors", { n: errors.length })}</p>
                 <pre className="max-h-48 overflow-auto rounded-lg bg-zinc-50 p-3 font-mono text-xs text-red-700 dark:bg-zinc-950 dark:text-red-300">{errors.join("\n")}</pre>
+                {problemHints(errors).map((hint) => (
+                  <p key={hint} className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+                    {t(`play.hint.${hint}`)}
+                  </p>
+                ))}
                 <Button size="sm" variant="primary" icon={Bot} onClick={() => askAgentToFix(path, t("play.fixTask", { errors: errors.join("\n") }))}>
                   {t("test.askFix")}
                 </Button>
