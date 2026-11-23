@@ -154,9 +154,10 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
     return label.kind === "first" ? t("agent.run.first") : label.text;
   };
 
-  const runStep = async (item: RoadmapItem): Promise<string | null> => {
+  /** `started`: the game already had a roadmap.json (otherwise its first step is the first version). */
+  const runStep = async (item: RoadmapItem, started = true): Promise<string | null> => {
     rememberAsked(path, item.id);
-    const ask = askForStep(path, item, true, t);
+    const ask = askForStep(path, item, started, t);
     return start(ask.task, ask.kind);
   };
 
@@ -167,10 +168,10 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
   const readPlan = async () => parseRoadmap((await core.readProjectFile(path, ROADMAP_FILE).catch(() => null))?.text ?? null);
 
   /** Starts the queue's next run on `item`, or ends the queue when it cannot start. */
-  const queueRun = async (q: Queue, roadmap: NonNullable<Awaited<ReturnType<typeof readPlan>>>, item: RoadmapItem) => {
+  const queueRun = async (q: Queue, roadmap: NonNullable<Awaited<ReturnType<typeof readPlan>>>, item: RoadmapItem, started = true) => {
     const next = began(q, roadmap);
     writeQueue(path, next);
-    const id = await runStep(item);
+    const id = await runStep(item, started);
     if (id) writeQueue(path, { ...next, lastRun: id });
     else {
       writeQueue(path, null);
@@ -205,12 +206,18 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
       // A new queue from the roadmap's Run all / Run phase: its first step starts here.
       if (q && q.runs === 0 && !moving.current) {
         moving.current = true;
-        void readPlan()
-          .then(async (roadmap) => {
-            const first = roadmap ? openSteps(roadmap, q.scope)[0] : undefined;
-            if (roadmap && first) await queueRun(q, roadmap, first);
-            else writeQueue(path, null);
-          })
+        void (async () => {
+          // A new game has only the plan from its idea: it goes into roadmap.json first, and its first step is the first version.
+          const started = (await core.readProjectFile(path, ROADMAP_FILE).catch(() => null)) !== null;
+          if (!started) await writeDraftRoadmap(path, t);
+          const roadmap = await readPlan();
+          const first = roadmap ? openSteps(roadmap, q.scope)[0] : undefined;
+          if (roadmap && first) await queueRun(q, roadmap, first, started);
+          else {
+            writeQueue(path, null);
+            setQueueEnd("failed");
+          }
+        })()
           .finally(() => {
             moving.current = false;
           });
