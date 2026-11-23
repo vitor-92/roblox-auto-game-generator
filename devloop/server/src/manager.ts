@@ -114,6 +114,9 @@ export type ManagerOptions = {
 };
 
 const MAX_TASK = 4000;
+/** The first version carries the whole concept (core action, first minute, loop, shop), which can run long. */
+const MAX_FIRST_BUILD_TASK = 16_000;
+const maxTask = (rawKind: unknown) => (rawKind === "first_build" ? MAX_FIRST_BUILD_TASK : MAX_TASK);
 /** Extraction attempts in 30 days that put an account under review (no new sessions or ideas). */
 export const REVIEW_AFTER = 5;
 
@@ -176,7 +179,7 @@ export class SessionManager {
     // The app's id for the game (a hash of its local path), for per-game history.
     const projectId = typeof rawProjectId === "string" && /^[0-9a-f]{16,64}$/.test(rawProjectId) ? rawProjectId : null;
     const task = typeof rawTask === "string" ? rawTask.trim() : "";
-    if (!task || task.length > MAX_TASK) throw new SessionError("invalid_task", `describe the task in 1 to ${MAX_TASK} characters`);
+    if (!task || task.length > maxTask(rawKind)) throw new SessionError("invalid_task", `describe the task in 1 to ${maxTask(rawKind)} characters`);
     if (!this.options.createMessage) throw new SessionError("not_configured", "the agent is not configured on this server");
     await this.checkStanding(principal.accountId);
     await this.options.entitlements?.require(principal.accountId, "agent");
@@ -209,7 +212,7 @@ export class SessionManager {
     const provider = ownProvider(rawProvider);
     const projectId = typeof rawProjectId === "string" && /^[0-9a-f]{16,64}$/.test(rawProjectId) ? rawProjectId : null;
     const task = typeof rawTask === "string" ? rawTask.trim() : "";
-    if (!task || task.length > MAX_TASK) throw new SessionError("invalid_task", `describe the task in 1 to ${MAX_TASK} characters`);
+    if (!task || task.length > maxTask(rawKind)) throw new SessionError("invalid_task", `describe the task in 1 to ${maxTask(rawKind)} characters`);
     await this.checkStanding(principal.accountId);
     await this.options.entitlements?.require(principal.accountId, "agent");
     const bridge = this.options.bridgeFor(principal.deviceId);

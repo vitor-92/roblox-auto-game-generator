@@ -169,6 +169,9 @@ describe("agent sessions over HTTP", () => {
     connected.add(me.deviceId);
     expect((await http("POST", "/sessions", me.accessToken, { task: "x" })).body.error).toBe("spend_cap");
     expect((await http("POST", "/sessions", me.accessToken, { task: "   " })).body.error).toBe("invalid_task");
+    // A typed request stays short; the first version carries the whole concept and may be longer.
+    expect((await http("POST", "/sessions", me.accessToken, { task: "x".repeat(5000) })).body.error).toBe("invalid_task");
+    expect((await http("POST", "/sessions", me.accessToken, { task: "x".repeat(5000), kind: "first_build" })).body.error).toBe("spend_cap");
     expect((await http("GET", "/sessions/not-a-uuid", me.accessToken)).status).toBe(404);
   });
 });
