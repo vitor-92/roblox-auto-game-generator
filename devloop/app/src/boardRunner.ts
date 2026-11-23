@@ -5,7 +5,7 @@
 // added cards to it during the run.
 import {
   autonomousTask,
-  ROUTINE_TASKS,
+  routineTask,
   withAutonomy,
   type LocalAutonomy,
   type LocalCycle,
@@ -234,7 +234,7 @@ class BoardRunner {
    * or when asked. Each cycle is one commit, recorded in the board's
    * `autonomy` list so the screen can undo it.
    */
-  async runAutonomy(path: string, maxCycles: number): Promise<void> {
+  async runAutonomy(path: string, maxCycles: number, language = "en"): Promise<void> {
     if (this.busy) return;
     if (!(await this.agentFree())) {
       this.set({ stopped: { code: "agent_busy", message: "" } });
@@ -256,7 +256,7 @@ class BoardRunner {
         const head = (await core.history(path, 1).catch(() => []))[0]?.id ?? null;
         let progress: SessionProgress;
         try {
-          const { id } = await core.startSession(autonomousTask(seq, maxCycles), "cycle");
+          const { id } = await core.startSession(autonomousTask(seq, maxCycles, language), "cycle");
           this.set({ sessionId: id });
           progress = await this.follow(id);
         } catch (error) {
@@ -293,13 +293,13 @@ class BoardRunner {
   }
 
   /** The nightly cycle or the weekly analysis, on this computer. */
-  async runRoutine(path: string, kind: Routine["kind"]): Promise<void> {
+  async runRoutine(path: string, kind: Routine["kind"], language = "en"): Promise<void> {
     if (this.busy || !(await this.agentFree())) return;
     this.stopRequested = false;
     this.set({ path, kind: "routine", queue: [], current: null, sessionId: null, stopped: null });
     try {
       await core.setAgentProject(path).catch(() => undefined);
-      const { id } = await core.startSession(ROUTINE_TASKS[kind], kind);
+      const { id } = await core.startSession(routineTask(kind, language), kind);
       this.set({ sessionId: id });
       await this.follow(id);
     } catch (error) {

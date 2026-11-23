@@ -195,8 +195,14 @@ export function withAutonomy(board: Board, run: LocalAutonomy): Board {
 }
 
 /** The tasks of a local autonomous cycle and of the local routines (what the server sends for its own). */
-export function autonomousTask(seq: number, max: number): string {
-  return `Autonomous cycle ${seq} of ${max}: choose the most important task yourself and do it. Keep the change small enough to finish and check in this cycle.`;
+export function autonomousTask(seq: number, max: number, language = "en"): string {
+  return `Autonomous cycle ${seq} of ${max}: choose the most important task yourself and do it. Keep the change small enough to finish and check in this cycle.
+Write the final reply in ${LANGUAGE[language] ?? "English"}.`;
+}
+/** A local routine's request, with the language of the reply. */
+export function routineTask(kind: Routine["kind"], language = "en"): string {
+  return `${ROUTINE_TASKS[kind]}
+Write the final reply in ${LANGUAGE[language] ?? "English"}.`;
 }
 export const ROUTINE_TASKS: Record<Routine["kind"], string> = {
   cycle: "Scheduled nightly cycle: choose the most important task yourself and do it.",

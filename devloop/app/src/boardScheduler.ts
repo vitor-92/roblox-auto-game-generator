@@ -30,7 +30,7 @@ export async function runDueBoards(now = new Date()): Promise<string | null> {
     const routine = (board.routines ?? []).find((r) => scheduleDue(routineSchedule(r), now));
     if (routine) {
       await changeBoard(project.path, (b) => withRoutine(b, { ...routine, lastRun: now.toISOString() }));
-      void boardRunner.runRoutine(project.path, routine.kind);
+      void boardRunner.runRoutine(project.path, routine.kind, appLanguage());
       return project.path;
     }
     if (!scheduleDue(board.schedule, now)) continue;

@@ -116,7 +116,7 @@ export function AutonomyCard({ path, onChanged }: { path: string; onChanged: () 
     setError(null);
     try {
       if (local) {
-        void boardRunner.runAutonomy(path, cycles).then(() => load().then(onChanged));
+        void boardRunner.runAutonomy(path, cycles, language).then(() => load().then(onChanged));
         await new Promise((r) => setTimeout(r, 500));
         await load();
         return;
