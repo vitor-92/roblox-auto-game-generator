@@ -101,8 +101,11 @@ function CreateExperience({ path, onConnected }: { path: string; onConnected: ()
   const [made, setMade] = useState(false);
 
   useEffect(() => {
-    // The game's name from its page text, or its folder.
-    core.launchOverview(path).then((view) => setName((current) => current || view.page?.name || path.split(/[\\/]/).pop() || ""), () => undefined);
+    // The game's name from its page text, or the name it was created with ("Critter Trail", not the folder's "critter-trail").
+    void Promise.all([core.launchOverview(path).catch(() => null), core.listProjects().catch(() => [])]).then(([view, projects]) => {
+      const listed = projects.find((p) => p.path === path)?.name;
+      setName((current) => current || view?.page?.name || listed || path.split(/[\\/]/).pop() || "");
+    });
   }, [path]);
 
   const create = async (event: FormEvent) => {
