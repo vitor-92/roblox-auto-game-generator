@@ -115,8 +115,11 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
       const { id } = await core.startSession(request, runKind);
       clearTask();
       setCurrent(await core.sessionProgress(id));
-      setTask("");
-      setKind("cycle");
+      // Only the box's own request leaves it; a roadmap step run from the button keeps what was typed.
+      if (request === task) {
+        setTask("");
+        setKind("cycle");
+      }
       return id;
     } catch (reason) {
       setError(errorText(reason));
