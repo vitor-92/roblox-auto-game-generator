@@ -38,11 +38,14 @@ type Found = "checking" | "open" | "other" | "closed" | "unavailable";
 
 /** Lines of Studio's output that look like errors, for the agent and the screen. */
 export function errorLines(output: string): string[] {
-  return output
+  const lines = output
     .split(/\r?\n/)
     .map((line) => line.trim())
-    .filter((line) => /\berror\b|exception|stack begin|attempt to (index|call|perform)|infinite yield|is not a valid member/i.test(line))
-    .slice(-30);
+    .filter((line) =>
+      /\berror\b|exception|stack begin|attempt to (index|call|perform)|infinite yield|is not a valid member|failed to load|failed due to|not approved/i.test(line),
+    );
+  // The same failure repeats every time it happens (a sound on each throw): show it once.
+  return [...new Set(lines)].slice(-30);
 }
 
 /** Hands the errors to the agent: the Build step opens with the request written. */
@@ -166,10 +169,11 @@ export function StudioPlay({ path, onConnected }: { path: string; onConnected?: 
     setBusy(true);
     setError(null);
     try {
+      // Stopping clears the play test's output in Studio: read it first.
+      if (!start) await readOutput();
       await core.studioPlay(path, start);
       setPlaying(start);
       setAsked(null);
-      if (!start) await readOutput();
     } catch (reason) {
       if (asCoreError(reason).code === "studio_not_open") notOpen("play");
       else setError(errorText(reason));
