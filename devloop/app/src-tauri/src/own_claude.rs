@@ -159,17 +159,38 @@ pub fn parse_auth_status(text: &str) -> (bool, Option<String>, Option<String>) {
 }
 
 /// Runs a short command and returns whether it succeeded and its output, or `None` after `limit`.
-pub(crate) fn output_within(mut cmd: Command, limit: Duration) -> Option<(bool, String)> {
+pub(crate) fn output_within(cmd: Command, limit: Duration) -> Option<(bool, String)> {
+    output_streams_within(cmd, limit, false)
+}
+
+/// Like [`output_within`], with the error stream after the output when
+/// `with_stderr` is set (`codex login status` answers on the error stream).
+pub(crate) fn output_streams_within(
+    mut cmd: Command,
+    limit: Duration,
+    with_stderr: bool,
+) -> Option<(bool, String)> {
     let mut child = cmd
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
-        .stderr(Stdio::null())
+        .stderr(if with_stderr {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
         .spawn()
         .ok()?;
     let mut stdout = child.stdout.take()?;
+    let stderr = child.stderr.take();
     let reader = std::thread::spawn(move || {
         let mut text = String::new();
         let _ = stdout.read_to_string(&mut text);
+        if let Some(mut stderr) = stderr {
+            let mut more = String::new();
+            let _ = stderr.read_to_string(&mut more);
+            text.push('\n');
+            text.push_str(&more);
+        }
         text
     });
     let start = Instant::now();

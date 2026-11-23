@@ -145,9 +145,11 @@ pub fn status() -> ClaudeStatus {
     };
     let mut cmd = crate::own_claude::command(&program);
     cmd.args(["login", "status"]);
-    let (signed_in, method) = crate::own_claude::output_within(cmd, Duration::from_secs(20))
-        .map(|(ok, t)| parse_login_status(ok, &t))
-        .unwrap_or((false, None));
+    // Codex prints its sign-in status on the error stream.
+    let (signed_in, method) =
+        crate::own_claude::output_streams_within(cmd, Duration::from_secs(20), true)
+            .map(|(ok, t)| parse_login_status(ok, &t))
+            .unwrap_or((false, None));
     ClaudeStatus {
         found: true,
         signed_in,
@@ -621,6 +623,13 @@ mod tests {
         std::fs::write(dir.join("c.txt"), b"3").unwrap();
         assert_eq!(newest_png(&dir).unwrap().file_name().unwrap(), "b.png");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    #[ignore = "needs Codex installed and signed in on this computer"]
+    fn real_codex_status_reads_the_sign_in() {
+        let status = status();
+        assert!(status.found && status.signed_in, "{status:?}");
     }
 
     #[test]
