@@ -16,6 +16,7 @@ export function isCreatorStep(item: Pick<RoadmapItem, "id">): boolean {
 export type Feature = { title: string; detail: string };
 export type Roadmap = { items: RoadmapItem[]; features: Feature[] };
 
+const MAX_DETAIL = 3000;
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 
 /** The file as the agent or the creator wrote it; null when it is missing or not a roadmap. Lenient with extra fields. */
@@ -40,7 +41,8 @@ export function parseRoadmap(raw: string | null): Roadmap | null {
     let id = text(e.id, 60) || title.toLowerCase().replace(/[^a-z0-9]+/g, "_");
     while (seen.has(id)) id += "_";
     seen.add(id);
-    list.push({ id, phase: e.phase === "grow" ? "grow" : "first_test", title, detail: text(e.detail, 600), done: e.done === true });
+    // A step's detail can carry a whole section of the idea; 3000 still fits the 4000-character request with its title.
+    list.push({ id, phase: e.phase === "grow" ? "grow" : "first_test", title, detail: text(e.detail, MAX_DETAIL), done: e.done === true });
   }
   const have: Feature[] = Array.isArray(features)
     ? features.flatMap((f) => {
