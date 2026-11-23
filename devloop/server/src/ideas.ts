@@ -118,6 +118,16 @@ function firstJson(message: Anthropic.Beta.BetaMessage): unknown {
 /** Languages the app speaks; the concept and the reasons are written in the creator's. */
 export const IDEA_LANGUAGES: Record<string, string> = { en: "English", es: "Spanish", pt: "Brazilian Portuguese", zh: "Simplified Chinese" };
 
+/**
+ * The players the creator wants (ages and a free note), as one line for the
+ * prompts; empty when not given. At most 200 characters, from the app.
+ */
+export function audienceOf(raw: unknown): string {
+  return typeof raw === "string" ? raw.replace(/\s+/g, " ").trim().slice(0, 200) : "";
+}
+
+export const audienceLine = (audience: string) => (audience ? `Players the creator wants: ${audience}. Design for them.` : "");
+
 export function languageOf(raw: unknown): string {
   return typeof raw === "string" && raw in IDEA_LANGUAGES ? IDEA_LANGUAGES[raw] : IDEA_LANGUAGES.en;
 }
@@ -152,8 +162,8 @@ export function medianScores(criteria: CriteriaFile, all: Scores[]): Scores {
   return { requirements, scores, reasons };
 }
 
-type Call = (system: string, user: string, schema: Record<string, unknown>, onText?: (text: string) => void) => Promise<unknown>;
-type Spent = { costUsd: number; model: string; tokens: Tokens };
+export type Call = (system: string, user: string, schema: Record<string, unknown>, onText?: (text: string) => void) => Promise<unknown>;
+export type Spent = { costUsd: number; model: string; tokens: Tokens };
 
 /** Where an idea being written is: the concept, the blind score, the two extra scorers. */
 export type IdeaStage = "concept" | "scoring" | "second_opinion";
@@ -291,7 +301,7 @@ function ownMeter(ask: OwnAsk): { call: Call; spent: Spent } {
   return { call, spent };
 }
 
-const metered = (source: IdeaSource, stream?: StreamMessage) => (typeof source === "function" ? meter(source, stream) : ownMeter(source.own));
+export const metered = (source: IdeaSource, stream?: StreamMessage) => (typeof source === "function" ? meter(source, stream) : ownMeter(source.own));
 
 /**
  * Scores a concept blind: each scorer sees the concept only, never who wrote
@@ -315,13 +325,13 @@ async function blindScore(call: Call, criteria: CriteriaFile, idea: Idea, langua
 }
 
 /** Writes and scores one idea. Returns it with the cost of every call. */
-export async function newIdea(source: IdeaSource, theme: string | undefined, language = "English", live?: IdeaLive): Promise<ScoredIdea & Spent> {
+export async function newIdea(source: IdeaSource, theme: string | undefined, language = "English", live?: IdeaLive, audience = ""): Promise<ScoredIdea & Spent> {
   const criteria = loadCriteria();
   const { call, spent } = metered(source, live?.stream);
   live?.onStage("concept");
   const idea = (await call(
     `${read(SKILLS, "idea-new.md")}\n\n${reference()}\n\n${confidentialNote()}`,
-    `${theme?.trim() ? `Theme from the creator: ${theme.trim().slice(0, 500)}` : "No theme: choose one."}\nWrite every field in ${language}.`,
+    [theme?.trim() ? `Theme from the creator: ${theme.trim().slice(0, 500)}` : "No theme: choose one.", audienceLine(audience), `Write every field in ${language}.`].filter(Boolean).join("\n"),
     ideaSchema(),
     live?.onConcept,
   )) as Idea;
@@ -341,6 +351,7 @@ export async function reviseIdea(
   language = "English",
   live?: IdeaLive,
   change?: string,
+  audience = "",
 ): Promise<ScoredIdea & Spent & { changes: string }> {
   const criteria = loadCriteria();
   const { call, spent } = metered(source, live?.stream);
@@ -355,6 +366,7 @@ export async function reviseIdea(
       previous.failedRequirements.length ? `Failed requirements: ${previous.failedRequirements.join(", ")}.` : "",
       change?.trim() ? `Change the creator asks for: ${change.trim().slice(0, 1000)}` : "",
       focus?.trim() ? `Focus from the creator: ${focus.trim().slice(0, 500)}` : "",
+      audienceLine(audience),
       `Write every field in ${language}.`,
     ]
       .filter(Boolean)

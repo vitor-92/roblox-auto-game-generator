@@ -521,7 +521,7 @@ export function app({ releaseToken, version, db, auth, bridges, manager, autonom
       if (principal.kind === "web") throw new HttpError(403, "app_only", "use the PilotBlox app for this");
       if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
       const body = await readJson(req);
-      if (body.live === true) return send(res, 202, await manager.startIdeaJob(principal, { kind: "review", id: ideaReview[1], focus: body.focus, language: body.language, change: body.change, own: body.own }));
+      if (body.live === true) return send(res, 202, await manager.startIdeaJob(principal, { kind: "review", id: ideaReview[1], focus: body.focus, language: body.language, change: body.change, own: body.own, audience: body.audience }));
       return send(res, 201, await manager.reviseIdea(principal, ideaReview[1], body.focus, body.language, undefined, body.change));
     }
     // An idea being written: its stage and the fields so far (the app asks about once a second).
@@ -537,12 +537,19 @@ export function app({ releaseToken, version, db, auth, bridges, manager, autonom
       if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
       return send(res, 200, await manager.answerIdeaStep(principal, ideaStep[1], ideaStep[2], await readJson(req, 256 * 1024)));
     }
+    // A card for the improvement board, rewritten by the model; followed like an idea (GET /ideas/jobs/:id).
+    if (route === "POST /cards/polish") {
+      if (principal.kind === "web") throw new HttpError(403, "app_only", "use the PilotBlox app for this");
+      if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
+      if (!ideaLimiter.allow(principal.accountId)) throw new HttpError(429, "rate_limited", "too many requests at once; try again in a minute");
+      return send(res, 202, await manager.startPolishJob(principal, await readJson(req)));
+    }
     if (route === "POST /ideas" || route === "GET /ideas") {
       if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
       if (route === "GET /ideas") return send(res, 200, { ideas: await manager.ideas(principal) });
       const body = await readJson(req);
       // `live`: answer at once with a job the app follows; otherwise wait for the scored idea (older apps).
-      if (body.live === true) return send(res, 202, await manager.startIdeaJob(principal, { kind: "new", theme: body.theme, language: body.language, own: body.own }));
+      if (body.live === true) return send(res, 202, await manager.startIdeaJob(principal, { kind: "new", theme: body.theme, language: body.language, own: body.own, audience: body.audience }));
       return send(res, 201, await manager.newIdea(principal, body.theme, body.language));
     }
     if (url.pathname === "/sessions" || url.pathname.startsWith("/sessions/")) {
