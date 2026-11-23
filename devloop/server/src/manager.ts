@@ -36,8 +36,10 @@ type IdeaJob = {
   result?: unknown;
   error?: { code: string; message: string };
   failure?: unknown;
-  /** Model calls waiting for the creator's own Claude account (the app runs them and answers). */
+  /** Model calls waiting for the creator's own AI account (the app runs them and answers). */
   steps?: Map<string, OwnStep>;
+  /** Which of the creator's AI programs answers them. */
+  ownPlan?: OwnPlan;
 };
 /** One model call of an idea written on the creator's own account. */
 type OwnStep = { system: string; user: string; schema: Record<string, unknown>; done: (answer: unknown) => void; fail: (error: Error) => void; timer: ReturnType<typeof setTimeout> };
@@ -45,11 +47,14 @@ const IDEA_JOB_KEEP_MS = 15 * 60 * 1000;
 /** How long one call on the creator's own account may take before the idea gives up. */
 export const OWN_STEP_MS = 10 * 60 * 1000;
 /** Why a call on the creator's own account failed, as the app tells it. */
-const OWN_STEP_ERRORS = new Set(["claude_limit", "claude_missing", "claude_signed_out"]);
+const OWN_STEP_ERRORS = new Set(["claude_limit", "claude_missing", "claude_signed_out", "codex_limit", "codex_missing", "codex_signed_out"]);
+/** The creator's own AI program answering a job's model calls, as the app names it. */
+type OwnPlan = "claude" | "codex";
+const ownPlanOf = (raw: unknown): OwnPlan | null => (raw === "claude" || raw === "codex" ? raw : null);
 
 export class SessionError extends Error {
   constructor(
-    readonly code: "app_not_connected" | "busy" | "spend_cap" | "not_found" | "invalid_task" | "not_configured" | "account_review" | "blocked" | "daily_limit" | "monthly_limit" | "no_credits" | "billing_blocked" | "too_many_sessions" | "invalid_limits" | "too_many_schedules" | "invalid_schedule" | "not_roblox_project" | "invalid_image" | "image_refused" | "review_limit" | "claude_limit" | "claude_missing" | "claude_signed_out" | "own_timeout" | "own_failed",
+    readonly code: "app_not_connected" | "busy" | "spend_cap" | "not_found" | "invalid_task" | "not_configured" | "account_review" | "blocked" | "daily_limit" | "monthly_limit" | "no_credits" | "billing_blocked" | "too_many_sessions" | "invalid_limits" | "too_many_schedules" | "invalid_schedule" | "not_roblox_project" | "invalid_image" | "image_refused" | "review_limit" | "claude_limit" | "claude_missing" | "claude_signed_out" | "codex_limit" | "codex_missing" | "codex_signed_out" | "own_timeout" | "own_failed",
     message: string,
   ) {
     super(message);
@@ -452,8 +457,8 @@ export class SessionManager {
   async startIdeaJob(
     principal: Principal,
     request: ({ kind: "new"; theme: unknown; language: unknown; audience?: unknown } | { kind: "review"; id: string; focus: unknown; language: unknown; change?: unknown; audience?: unknown }) & { own?: unknown },
-  ): Promise<{ jobId: string; own?: "claude" }> {
-    return this.startJob(principal, request.own === "claude", "the idea could not be written", (live, own) =>
+  ): Promise<{ jobId: string; own?: OwnPlan }> {
+    return this.startJob(principal, ownPlanOf(request.own), "the idea could not be written", (live, own) =>
       request.kind === "new"
         ? this.newIdea(principal, request.theme, request.language, live, own, request.audience)
         : this.reviseIdea(principal, request.id, request.focus, request.language, live, request.change, own, request.audience),
@@ -465,10 +470,10 @@ export class SessionManager {
    * cycle (title, detail, why, size), followed like an idea (`ideaJob`).
    * On the creator's own Claude plan nothing is charged.
    */
-  async startPolishJob(principal: Principal, raw: Record<string, unknown>): Promise<{ jobId: string; own?: "claude" }> {
+  async startPolishJob(principal: Principal, raw: Record<string, unknown>): Promise<{ jobId: string; own?: OwnPlan }> {
     const input = readPolishInput(raw);
     if (!input) throw new SessionError("invalid_task", "describe the card in 1 to 2000 characters");
-    return this.startJob(principal, raw.own === "claude", "the card could not be improved", async (live, own) => {
+    return this.startJob(principal, ownPlanOf(raw.own), "the card could not be improved", async (live, own) => {
       if (!own && !this.options.createMessage) throw new SessionError("not_configured", "the agent is not configured on this server");
       await this.checkStanding(principal.accountId);
       if (!own) {
@@ -489,14 +494,14 @@ export class SessionManager {
    * Answers once the work started, so a refusal (no credits, busy, a plan
    * limit) still comes back as an error of the request that started it.
    */
-  private async startJob(principal: Principal, ownPlan: boolean, failed: string, run: (live: IdeaLive | undefined, own: OwnAsk | undefined) => Promise<unknown>): Promise<{ jobId: string; own?: "claude" }> {
+  private async startJob(principal: Principal, ownPlan: OwnPlan | null, failed: string, run: (live: IdeaLive | undefined, own: OwnAsk | undefined) => Promise<unknown>): Promise<{ jobId: string; own?: OwnPlan }> {
     const now = Date.now();
     for (const [id, job] of this.ideaJobs) if (job.finishedAt && now - job.finishedAt > IDEA_JOB_KEEP_MS) this.ideaJobs.delete(id);
     const jobId = randomUUID();
-    const job: IdeaJob = { accountId: principal.accountId, stage: "concept", text: "", startedAt: now };
+    const job: IdeaJob = { accountId: principal.accountId, stage: "concept", text: "", startedAt: now, ...(ownPlan ? { ownPlan } : {}) };
     let started!: () => void;
     const begun = new Promise<void>((done) => (started = done));
-    // On the creator's own Claude plan the app answers each model call; nothing is charged.
+    // On the creator's own AI plan (Claude Code or Codex) the app answers each model call; nothing is charged.
     const own = ownPlan ? this.ownAsk(job) : undefined;
     const stream = own ? undefined : this.queuedStream(principal.accountId);
     const live: IdeaLive | undefined =
@@ -533,7 +538,7 @@ export class SessionManager {
     // The refusal as it was (a plan limit, no credits, busy...), so the request answers with its own status.
     if (job.failure) throw job.failure;
     this.ideaJobs.set(jobId, job);
-    return own ? { jobId, own: "claude" } : { jobId };
+    return ownPlan ? { jobId, own: ownPlan } : { jobId };
   }
 
   /** Model calls of one idea, answered by the app on the creator's own Claude plan (`answerIdeaStep`). */
@@ -565,7 +570,7 @@ export class SessionManager {
     clearTimeout(step.timer);
     if (body.answer && typeof body.answer === "object") step.done(body.answer);
     else {
-      const code = typeof body.error === "string" && OWN_STEP_ERRORS.has(body.error) ? (body.error as "claude_limit") : "own_failed";
+      const code = typeof body.error === "string" && OWN_STEP_ERRORS.has(body.error) ? (body.error as "claude_limit" | "codex_limit") : "own_failed";
       const message = typeof body.message === "string" && body.message.trim() ? body.message.slice(0, 300) : "Claude Code could not write this part of the idea";
       step.fail(new SessionError(code, message));
     }
@@ -586,7 +591,7 @@ export class SessionManager {
       ...(job.result ? { idea: job.result } : {}),
       ...(job.error ? { error: job.error } : {}),
       // What the app must run on the creator's own Claude plan: only on an own-account job, only for its owner.
-      ...(job.steps ? { own: "claude", steps: [...job.steps].map(([id, step]) => ({ id, system: step.system, user: step.user, schema: step.schema })) } : {}),
+      ...(job.steps ? { own: job.ownPlan ?? "claude", steps: [...job.steps].map(([id, step]) => ({ id, system: step.system, user: step.user, schema: step.schema })) } : {}),
     };
   }
 

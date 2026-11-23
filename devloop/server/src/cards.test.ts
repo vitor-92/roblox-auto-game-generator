@@ -83,5 +83,21 @@ describe("board cards", () => {
       await new Promise((r) => setTimeout(r, 20));
     }
     expect(card).toEqual({ title: "Speed up the trail", detail: "d", why: "w", size: "S", human: false });
+
+    // On the creator's ChatGPT plan the same job is answered by Codex.
+    const codex = await call("POST", "/cards/polish", token, { text: "loja maior", own: "codex" });
+    expect(codex).toMatchObject({ status: 202, body: { own: "codex" } });
+    for (let i = 0; i < 50; i++) {
+      const job = (await call("GET", `/ideas/jobs/${codex.body.jobId}`, token)).body;
+      if (job.steps?.length) {
+        expect(job.own).toBe("codex");
+        await call("POST", `/ideas/jobs/${codex.body.jobId}/steps/${job.steps[0].id}`, token, { error: "codex_limit", message: "usage limit" });
+      }
+      if (job.stage === "failed") {
+        expect(job.error).toMatchObject({ code: "codex_limit" });
+        break;
+      }
+      await new Promise((r) => setTimeout(r, 20));
+    }
   });
 });

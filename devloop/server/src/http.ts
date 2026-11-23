@@ -152,6 +152,9 @@ const SESSION_STATUS: Record<SessionError["code"], number> = {
   claude_limit: 429,
   claude_missing: 409,
   claude_signed_out: 409,
+  codex_limit: 429,
+  codex_missing: 409,
+  codex_signed_out: 409,
   own_timeout: 504,
   own_failed: 502,
 };

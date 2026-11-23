@@ -672,7 +672,7 @@ fn new_idea(
         &UreqTransport::new(),
         &theme,
         &language,
-        program.is_some(),
+        program.as_ref().map(|(p, _)| p.as_str()),
         audience.as_deref().unwrap_or(""),
     )?;
     follow_own_idea(handle, &app, program, &reply);
@@ -681,33 +681,52 @@ fn new_idea(
 
 /// Claude Code, when the creator picked their Claude plan for the AI work:
 /// ideas then run on it too. It must be installed and signed in.
-fn own_idea_program(app: &Backend<SystemStore>) -> Answer<Option<std::path::PathBuf>> {
-    if app.own_ai() != Some(own_claude::Provider::Claude) {
-        return Ok(None);
+fn own_idea_program(
+    app: &Backend<SystemStore>,
+) -> Answer<Option<(own_claude::Provider, std::path::PathBuf)>> {
+    match app.own_ai() {
+        None => Ok(None),
+        Some(own_claude::Provider::Claude) => {
+            let Some(program) = own_claude::find_claude() else {
+                return Err(CommandError::new(
+                    "claude_not_found",
+                    "install Claude Code and sign in to it, or switch back to PilotBlox credits",
+                ));
+            };
+            if !own_claude::status().signed_in {
+                return Err(CommandError::new(
+                    "claude_signed_out",
+                    "sign in to Claude Code (run `claude` once and log in), then try again",
+                ));
+            }
+            Ok(Some((own_claude::Provider::Claude, program)))
+        }
+        Some(own_claude::Provider::Codex) => {
+            let Some(program) = own_codex::find_codex() else {
+                return Err(CommandError::new(
+                    "codex_not_found",
+                    "install Codex and sign in to it, or switch back to PilotBlox credits",
+                ));
+            };
+            if !own_codex::status().signed_in {
+                return Err(CommandError::new(
+                    "codex_signed_out",
+                    "sign in to Codex (run `codex login`), then try again",
+                ));
+            }
+            Ok(Some((own_claude::Provider::Codex, program)))
+        }
     }
-    let Some(program) = own_claude::find_claude() else {
-        return Err(CommandError::new(
-            "claude_not_found",
-            "install Claude Code and sign in to it, or switch back to PilotBlox credits",
-        ));
-    };
-    if !own_claude::status().signed_in {
-        return Err(CommandError::new(
-            "claude_signed_out",
-            "sign in to Claude Code (run `claude` once and log in), then try again",
-        ));
-    }
-    Ok(Some(program))
 }
 
 /// Answers an idea's model calls in the background while the screen follows the job.
 fn follow_own_idea(
     handle: AppHandle,
     app: &Backend<SystemStore>,
-    program: Option<std::path::PathBuf>,
+    program: Option<(own_claude::Provider, std::path::PathBuf)>,
     reply: &serde_json::Value,
 ) {
-    let (Some(program), Some(job)) = (
+    let (Some((provider, program)), Some(job)) = (
         program,
         reply
             .get("jobId")
@@ -716,14 +735,14 @@ fn follow_own_idea(
     ) else {
         return;
     };
-    if reply.get("own").and_then(|o| o.as_str()) != Some("claude") {
+    if reply.get("own").and_then(|o| o.as_str()) != Some(provider.as_str()) {
         return;
     }
     let work_dir = app.own_run_dir(&format!("idea-{job}"));
     let job = job.to_owned();
     std::thread::spawn(move || {
         let host: Arc<dyn own_ideas::IdeaHost> = Arc::new(OwnHost { handle });
-        own_ideas::follow(host, program, work_dir, job);
+        own_ideas::follow(host, provider, program, work_dir, job);
     });
 }
 
@@ -761,7 +780,7 @@ fn review_idea(
         &focus,
         &language,
         change.as_deref().unwrap_or(""),
-        program.is_some(),
+        program.as_ref().map(|(p, _)| p.as_str()),
         audience.as_deref().unwrap_or(""),
     )?;
     follow_own_idea(handle, &app, program, &reply);
@@ -785,7 +804,7 @@ fn polish_card(
         &game,
         &audience,
         &language,
-        program.is_some(),
+        program.as_ref().map(|(p, _)| p.as_str()),
     )?;
     follow_own_idea(handle, &app, program, &reply);
     Ok(reply)

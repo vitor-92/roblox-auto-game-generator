@@ -4,7 +4,7 @@
 //! JSON schema and none of its tools) and sends the JSON back. Nothing is
 //! charged in credits; the work counts in the creator's Claude plan.
 
-use crate::own_claude::command;
+use crate::own_claude::{Provider, command};
 use serde_json::{Value, json};
 use std::collections::HashSet;
 use std::ffi::OsString;
@@ -124,8 +124,120 @@ fn failure(text: &str) -> Value {
 /// The longest one call may take before the app gives up on it.
 const STEP_LIMIT: Duration = Duration::from_secs(9 * 60);
 
-/// Runs one call in Claude Code and returns what goes back to the server.
-pub fn run_step(program: &Path, work_dir: &Path, step: &Step) -> Value {
+/// Runs one call in Claude Code or Codex and returns what goes back to the server.
+pub fn run_step(provider: Provider, program: &Path, work_dir: &Path, step: &Step) -> Value {
+    match provider {
+        Provider::Claude => run_claude_step(program, work_dir, step),
+        Provider::Codex => run_codex_step(program, work_dir, step),
+    }
+}
+
+/// The answer Codex wrote to its last-message file, or why there is none.
+pub fn read_codex_answer(written: Option<&str>, output: &str) -> Value {
+    if let Some(answer) = written
+        .and_then(|text| serde_json::from_str::<Value>(text.trim()).ok())
+        .filter(Value::is_object)
+    {
+        return json!({ "answer": answer });
+    }
+    let lower = output.to_lowercase();
+    let code = if crate::own_codex::is_limit_text(output) {
+        "codex_limit"
+    } else if lower.contains("not logged in")
+        || lower.contains("codex login")
+        || lower.contains("401")
+    {
+        "codex_signed_out"
+    } else {
+        "failed"
+    };
+    let message: String = output
+        .trim()
+        .chars()
+        .rev()
+        .take(300)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect();
+    json!({ "error": code, "message": message })
+}
+
+fn run_codex_step(program: &Path, work_dir: &Path, step: &Step) -> Value {
+    let scratch = work_dir.join(format!("codex-{}", step.id));
+    let system_file = work_dir.join(format!("{}.md", step.id));
+    let schema_file = work_dir.join(format!("{}.schema.json", step.id));
+    let out_file = work_dir.join(format!("{}.out.json", step.id));
+    let ready = std::fs::create_dir_all(&scratch)
+        .and_then(|()| std::fs::write(&system_file, &step.system))
+        .and_then(|()| std::fs::write(&schema_file, step.schema.to_string()));
+    if let Err(e) = ready {
+        return failure(&e.to_string());
+    }
+    let mut cmd = command(program);
+    cmd.args(crate::own_codex::json_args(
+        &system_file,
+        &scratch,
+        &schema_file,
+        &out_file,
+    ))
+    .current_dir(&scratch)
+    .stdin(Stdio::piped())
+    .stdout(Stdio::piped())
+    .stderr(Stdio::piped());
+    let answer = match spawn_and_wait(cmd, &step.user) {
+        Err(e) => json!({ "error": "codex_missing", "message": e }),
+        Ok((out, err)) => {
+            let written = std::fs::read_to_string(&out_file).ok();
+            read_codex_answer(written.as_deref(), &format!("{out}\n{err}"))
+        }
+    };
+    for file in [&system_file, &schema_file, &out_file] {
+        let _ = std::fs::remove_file(file);
+    }
+    let _ = std::fs::remove_dir_all(&scratch);
+    answer
+}
+
+/// Starts the program with `input` on stdin and waits (at most [`STEP_LIMIT`]) for its output and errors.
+fn spawn_and_wait(mut cmd: std::process::Command, input: &str) -> Result<(String, String), String> {
+    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(input.as_bytes());
+    }
+    let mut stdout = child.stdout.take();
+    let mut stderr = child.stderr.take();
+    let reader = std::thread::spawn(move || {
+        let mut text = String::new();
+        if let Some(out) = stdout.as_mut() {
+            let _ = out.read_to_string(&mut text);
+        }
+        let mut err = String::new();
+        if let Some(e) = stderr.as_mut() {
+            let _ = e.read_to_string(&mut err);
+        }
+        (text, err)
+    });
+    let start = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) if start.elapsed() < STEP_LIMIT => {
+                std::thread::sleep(Duration::from_millis(200))
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                break;
+            }
+        }
+    }
+    reader
+        .join()
+        .map_err(|_| "the program gave no answer".to_owned())
+}
+
+fn run_claude_step(program: &Path, work_dir: &Path, step: &Step) -> Value {
     let system_file = work_dir.join(format!("{}.md", step.id));
     if let Err(e) =
         std::fs::create_dir_all(work_dir).and_then(|()| std::fs::write(&system_file, &step.system))
@@ -191,7 +303,13 @@ const FOLLOW_LIMIT: Duration = Duration::from_secs(40 * 60);
 
 /// Follows one idea until it is done or failed, answering each call once.
 /// Runs on its own thread; never panics.
-pub fn follow(host: Arc<dyn IdeaHost>, program: PathBuf, work_dir: PathBuf, job_id: String) {
+pub fn follow(
+    host: Arc<dyn IdeaHost>,
+    provider: Provider,
+    program: PathBuf,
+    work_dir: PathBuf,
+    job_id: String,
+) {
     let start = Instant::now();
     let mut seen: HashSet<String> = HashSet::new();
     let mut misses = 0;
@@ -215,7 +333,7 @@ pub fn follow(host: Arc<dyn IdeaHost>, program: PathBuf, work_dir: PathBuf, job_
                     let work_dir = work_dir.clone();
                     let job_id = job_id.clone();
                     std::thread::spawn(move || {
-                        let body = run_step(&program, &work_dir, &step);
+                        let body = run_step(provider, &program, &work_dir, &step);
                         let _ = host.answer(&job_id, &step.id, body);
                     });
                 }
@@ -263,6 +381,22 @@ mod tests {
         assert_eq!(after("--setting-sources"), "");
         assert_eq!(after("--system-prompt-file"), "s.md");
         assert!(args.contains(&"--no-session-persistence".to_owned()));
+    }
+
+    #[test]
+    fn reads_codexs_answer_file_or_the_reason_it_failed() {
+        assert_eq!(
+            read_codex_answer(Some(r#"{"title":"T"}"#), ""),
+            json!({ "answer": { "title": "T" } })
+        );
+        assert_eq!(
+            read_codex_answer(None, "You've hit your usage limit. Try again in 2 hours.")["error"],
+            "codex_limit"
+        );
+        assert_eq!(
+            read_codex_answer(Some("not json"), "boom")["error"],
+            "failed"
+        );
     }
 
     #[test]

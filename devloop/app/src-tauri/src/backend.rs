@@ -2404,13 +2404,13 @@ impl<S: SecretStore> Backend<S> {
         transport: &dyn Transport,
         theme: &str,
         language: &str,
-        own: bool,
+        own: Option<&str>,
         audience: &str,
     ) -> Result<serde_json::Value> {
         let mut body = Self::idea_request(theme, language)?;
         body["live"] = serde_json::Value::Bool(true);
-        if own {
-            body["own"] = serde_json::Value::from("claude");
+        if let Some(own) = own {
+            body["own"] = serde_json::Value::from(own);
         }
         Self::add_audience(&mut body, audience);
         self.account.authed(
@@ -2439,7 +2439,7 @@ impl<S: SecretStore> Backend<S> {
         game: &str,
         audience: &str,
         language: &str,
-        own: bool,
+        own: Option<&str>,
     ) -> Result<serde_json::Value> {
         let text = text.trim();
         if text.is_empty() || text.chars().count() > 2000 {
@@ -2456,8 +2456,8 @@ impl<S: SecretStore> Backend<S> {
         let game: String = game.trim().chars().take(600).collect();
         let mut body =
             serde_json::json!({ "text": text, "game": game, "language": language, "live": true });
-        if own {
-            body["own"] = serde_json::Value::from("claude");
+        if let Some(own) = own {
+            body["own"] = serde_json::Value::from(own);
         }
         Self::add_audience(&mut body, audience);
         self.account.authed(
@@ -2556,7 +2556,7 @@ impl<S: SecretStore> Backend<S> {
         focus: &str,
         language: &str,
         change: &str,
-        own: bool,
+        own: Option<&str>,
         audience: &str,
     ) -> Result<serde_json::Value> {
         if !(id.len() == 36 && id.chars().all(|c| c.is_ascii_hexdigit() || c == '-')) {
@@ -2579,8 +2579,8 @@ impl<S: SecretStore> Backend<S> {
         if !change.is_empty() {
             body["change"] = serde_json::Value::String(change.to_owned());
         }
-        if own {
-            body["own"] = serde_json::Value::from("claude");
+        if let Some(own) = own {
+            body["own"] = serde_json::Value::from(own);
         }
         Self::add_audience(&mut body, audience);
         self.account.authed(

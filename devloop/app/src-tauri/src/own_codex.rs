@@ -224,6 +224,54 @@ pub fn run_args(
     args
 }
 
+/// The arguments when Codex answers one question in JSON (an idea, a score,
+/// a card): every built-in tool off, no MCP server, the instructions from a
+/// file, the answer shaped by a schema and written to `out_file`.
+pub fn json_args(
+    instructions_file: &Path,
+    scratch: &Path,
+    schema_file: &Path,
+    out_file: &Path,
+) -> Vec<OsString> {
+    let mut args: Vec<OsString> = [
+        "exec",
+        "--ephemeral",
+        "--ignore-user-config",
+        "--ignore-rules",
+        "--skip-git-repo-check",
+        "--sandbox",
+        "read-only",
+    ]
+    .iter()
+    .map(OsString::from)
+    .collect();
+    args.push("--cd".into());
+    args.push(scratch.into());
+    for feature in DISABLED_FEATURES {
+        args.push("--disable".into());
+        args.push(feature.into());
+    }
+    for value in [
+        "agents.enabled=false".to_owned(),
+        "skills.bundled.enabled=false".to_owned(),
+        "skills.include_instructions=false".to_owned(),
+        "memories.use_memories=false".to_owned(),
+        "memories.generate_memories=false".to_owned(),
+        "web_search=\"disabled\"".to_owned(),
+        "approval_policy=\"never\"".to_owned(),
+        format!("model_instructions_file={}", toml_path(instructions_file)),
+    ] {
+        args.push("-c".into());
+        args.push(value.into());
+    }
+    args.push("--output-schema".into());
+    args.push(schema_file.into());
+    args.push("--output-last-message".into());
+    args.push(out_file.into());
+    args.push("-".into());
+    args
+}
+
 /// Whether an error text from Codex says the plan's usage limit was reached.
 pub fn is_limit_text(text: &str) -> bool {
     let lower = text.to_lowercase();
@@ -584,6 +632,30 @@ mod tests {
             "exceeded retry limit, last status: 429 Too Many Requests"
         ));
         assert!(!is_limit_text("stream disconnected before completion"));
+    }
+
+    #[test]
+    fn json_answers_have_no_tools_and_a_schema() {
+        let args: Vec<String> = json_args(
+            Path::new("i.md"),
+            Path::new("scratch"),
+            Path::new("s.json"),
+            Path::new("o.json"),
+        )
+        .into_iter()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+        let after = |flag: &str| args[args.iter().position(|a| a == flag).unwrap() + 1].clone();
+        assert_eq!(after("--output-schema"), "s.json");
+        assert_eq!(after("--output-last-message"), "o.json");
+        assert_eq!(after("--sandbox"), "read-only");
+        assert!(args.contains(&"model_instructions_file=\"i.md\"".to_owned()));
+        assert!(!args.iter().any(|a| a.contains("mcp_servers")));
+        assert!(
+            DISABLED_FEATURES
+                .iter()
+                .all(|f| args.windows(2).any(|w| w[0] == "--disable" && w[1] == *f))
+        );
     }
 
     #[test]
