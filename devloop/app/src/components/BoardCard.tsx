@@ -186,10 +186,10 @@ function CardForm({
           <div className="flex flex-wrap gap-2 pt-1">
             <Badge>{t(`board.size.${proposal.size}`)}</Badge>
             {proposal.human && <Badge tone="amber">{t("board.human")}</Badge>}
-            <Button size="sm" variant="primary" icon={Check} onClick={() => accept(proposal)}>
+            <Button type="button" size="sm" variant="primary" icon={Check} onClick={() => accept(proposal)}>
               {t("board.polish.accept")}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setProposal(null)}>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setProposal(null)}>
               {t("board.polish.keep")}
             </Button>
           </div>
