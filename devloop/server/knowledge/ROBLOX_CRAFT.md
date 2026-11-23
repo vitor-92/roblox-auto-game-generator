@@ -40,6 +40,7 @@ The client is the player's computer, and some players change it. Anything worth 
 - Never sell a random result for Robux (loot boxes, paid spins): it is restricted in several countries. Sell the thing itself.
 - Do not sell power over other players. Sell time, comfort, looks and more of what the player already enjoys.
 - A purchase prompt appears because the player touched something that clearly sells; never as a surprise, and never in the first minute.
+- Developer products are created by the creator on the Launch screen from `products.json` at the project root (a list of `{ "key", "name", "price", "description" }`, price in Robux); their ids come back in `products.ids.json` (`{ "<key>": <id> }`). The game cannot read either file at runtime: keep each product in the configuration table under its key with its id, `0` until `products.ids.json` has it, and whenever that file exists copy its ids into the configuration. A Robux button whose product id is still `0` says it opens soon instead of prompting. Robux items sit in the same in-game shop as the coin items.
 
 ## The first minute
 
