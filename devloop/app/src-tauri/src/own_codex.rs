@@ -6,7 +6,8 @@
 //! whether someone is signed in. Codex runs `codex exec --json` in an empty
 //! scratch folder with a read-only sandbox, its shell, web, image, agent and
 //! plugin tools turned off and the creator's own config ignored; the project is
-//! reached only through PilotBlox's local MCP server.
+//! reached only through PilotBlox's local MCP server. For game page images,
+//! Codex runs with only its image tool on and PilotBlox reads the PNG it saved.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -262,6 +263,207 @@ pub fn command(
     cmd
 }
 
+// ---- images on the creator's own ChatGPT plan
+
+/// How long one image may take before PilotBlox gives up on it.
+pub const IMAGE_LIMIT: Duration = Duration::from_secs(420);
+
+/// Why an image on the creator's ChatGPT plan did not come back.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ImageFailure {
+    NotFound,
+    Limit,
+    TimedOut,
+    NoImage(String),
+}
+
+/// The arguments when Codex only makes one image: no MCP server, every
+/// built-in tool off except the image tool.
+pub fn image_args(scratch: &Path) -> Vec<OsString> {
+    let mut args: Vec<OsString> = [
+        "exec",
+        "--json",
+        "--ephemeral",
+        "--ignore-user-config",
+        "--ignore-rules",
+        "--skip-git-repo-check",
+        "--sandbox",
+        "read-only",
+    ]
+    .iter()
+    .map(OsString::from)
+    .collect();
+    args.push("--cd".into());
+    args.push(scratch.into());
+    for feature in DISABLED_FEATURES
+        .iter()
+        .filter(|f| **f != "image_generation")
+    {
+        args.push("--disable".into());
+        args.push((*feature).into());
+    }
+    for value in [
+        "agents.enabled=false",
+        "skills.bundled.enabled=false",
+        "skills.include_instructions=false",
+        "memories.use_memories=false",
+        "memories.generate_memories=false",
+        "web_search=\"disabled\"",
+        "approval_policy=\"never\"",
+    ] {
+        args.push("-c".into());
+        args.push(value.into());
+    }
+    args.push("-".into());
+    args
+}
+
+/// Codex's own folder: `CODEX_HOME`, or `.codex` in the user's home.
+pub fn codex_home() -> Option<PathBuf> {
+    if let Some(home) = std::env::var_os("CODEX_HOME").filter(|v| !v.is_empty()) {
+        return Some(PathBuf::from(home));
+    }
+    std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" })
+        .map(|h| PathBuf::from(h).join(".codex"))
+}
+
+/// The newest PNG in a folder.
+pub fn newest_png(dir: &Path) -> Option<PathBuf> {
+    std::fs::read_dir(dir)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .filter(|e| {
+            e.path()
+                .extension()
+                .is_some_and(|x| x.eq_ignore_ascii_case("png"))
+        })
+        .max_by_key(|e| e.metadata().and_then(|m| m.modified()).ok())
+        .map(|e| e.path())
+}
+
+/// What `codex exec --json` says about an image run: the thread id (Codex
+/// saves the image under `generated_images/<thread>`) and any error.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct ImageRun {
+    pub thread: Option<String>,
+    pub limit: bool,
+    pub error: Option<String>,
+}
+
+impl ImageRun {
+    pub fn feed(&mut self, line: &str) {
+        let Ok(event) = serde_json::from_str::<Value>(line) else {
+            return;
+        };
+        match event.get("type").and_then(Value::as_str).unwrap_or("") {
+            "thread.started" => {
+                self.thread = event
+                    .get("thread_id")
+                    .and_then(Value::as_str)
+                    .filter(|t| {
+                        !t.is_empty()
+                            && t.chars()
+                                .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+                    })
+                    .map(str::to_owned);
+            }
+            "turn.failed" | "error" => {
+                let text = event
+                    .get("error")
+                    .map(|e| e.get("message").unwrap_or(e))
+                    .or_else(|| event.get("message"))
+                    .map(|v| v.as_str().map_or_else(|| v.to_string(), str::to_owned))
+                    .unwrap_or_default();
+                self.limit |= is_limit_text(&text);
+                self.error = Some(text.chars().take(300).collect());
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Makes one picture with Codex's image tool on the creator's ChatGPT plan and
+/// returns the PNG's bytes. The file Codex saved is removed after reading.
+pub fn make_image(prompt: &str, limit: Duration) -> Result<Vec<u8>, ImageFailure> {
+    let program = find_codex().ok_or(ImageFailure::NotFound)?;
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    let scratch = std::env::temp_dir().join(format!(
+        "pilotblox-codex-image-{}-{stamp}",
+        std::process::id()
+    ));
+    std::fs::create_dir_all(&scratch).map_err(|e| ImageFailure::NoImage(e.to_string()))?;
+    let result = run_image(&program, &scratch, prompt, limit);
+    let _ = std::fs::remove_dir_all(&scratch);
+    result
+}
+
+fn run_image(
+    program: &Path,
+    scratch: &Path,
+    prompt: &str,
+    limit: Duration,
+) -> Result<Vec<u8>, ImageFailure> {
+    use std::io::{BufRead, BufReader, Write};
+    use std::process::Stdio;
+
+    let mut cmd = crate::own_claude::command(program);
+    cmd.args(image_args(scratch))
+        .current_dir(scratch)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| ImageFailure::NoImage(e.to_string()))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(prompt.as_bytes());
+    }
+    let stdout = child
+        .stdout
+        .take()
+        .ok_or_else(|| ImageFailure::NoImage("no output".into()))?;
+    let reader = std::thread::spawn(move || {
+        let mut run = ImageRun::default();
+        for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+            run.feed(&line);
+        }
+        run
+    });
+    let start = std::time::Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) if start.elapsed() < limit => std::thread::sleep(Duration::from_millis(200)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(ImageFailure::TimedOut);
+            }
+        }
+    }
+    let run = reader.join().unwrap_or_default();
+    if run.limit {
+        return Err(ImageFailure::Limit);
+    }
+    let folder = run
+        .thread
+        .as_deref()
+        .zip(codex_home())
+        .map(|(thread, home)| home.join("generated_images").join(thread));
+    let file = folder.as_deref().and_then(newest_png).ok_or_else(|| {
+        ImageFailure::NoImage(run.error.unwrap_or_else(|| "Codex made no image".into()))
+    })?;
+    let bytes = std::fs::read(&file).map_err(|e| ImageFailure::NoImage(e.to_string()))?;
+    let _ = std::fs::remove_file(&file);
+    if let Some(folder) = folder {
+        // Removed only when empty.
+        let _ = std::fs::remove_dir(folder);
+    }
+    Ok(bytes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -380,5 +582,55 @@ mod tests {
             "exceeded retry limit, last status: 429 Too Many Requests"
         ));
         assert!(!is_limit_text("stream disconnected before completion"));
+    }
+
+    #[test]
+    fn image_runs_keep_only_the_image_tool() {
+        let args: Vec<String> = image_args(Path::new(r"C:\data\scratch"))
+            .into_iter()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(args[0], "exec");
+        assert!(args.iter().any(|a| a == "shell_tool"));
+        assert!(!args.iter().any(|a| a == "image_generation"));
+        assert!(!args.iter().any(|a| a.contains("mcp_servers")));
+        assert_eq!(args.last().map(String::as_str), Some("-"));
+    }
+
+    #[test]
+    fn image_run_reads_the_thread_and_the_plan_limit() {
+        let mut run = ImageRun::default();
+        run.feed(r#"{"type":"thread.started","thread_id":"01a2-dda3"}"#);
+        run.feed(r#"{"type":"item.completed","item":{"type":"agent_message","text":"DONE"}}"#);
+        assert_eq!(run.thread.as_deref(), Some("01a2-dda3"));
+        assert!(!run.limit);
+        run.feed(r#"{"type":"turn.failed","error":{"message":"You've hit your usage limit."}}"#);
+        assert!(run.limit);
+        let mut odd = ImageRun::default();
+        odd.feed(r#"{"type":"thread.started","thread_id":"../../etc"}"#);
+        assert_eq!(odd.thread, None);
+    }
+
+    #[test]
+    fn newest_png_picks_the_last_image() {
+        let dir = std::env::temp_dir().join(format!("pilotblox-png-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("a.png"), b"1").unwrap();
+        std::thread::sleep(Duration::from_millis(30));
+        std::fs::write(dir.join("b.png"), b"2").unwrap();
+        std::fs::write(dir.join("c.txt"), b"3").unwrap();
+        assert_eq!(newest_png(&dir).unwrap().file_name().unwrap(), "b.png");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    #[ignore = "makes a real image on the signed-in ChatGPT plan"]
+    fn real_codex_makes_an_image() {
+        let png = make_image(
+            "Call the image_gen tool exactly once to make the picture below, then reply with one word: DONE.\nSquare (1:1).\nA cute green frog game icon, bright background, no text.",
+            IMAGE_LIMIT,
+        )
+        .unwrap();
+        assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
     }
 }

@@ -14,7 +14,7 @@ import { randomUUID } from "node:crypto";
 import { serverDetector, SessionGuard, stringsOf, type Leak } from "./guard.js";
 import { IdeaStore, languageOf, MAX_EDITS, MAX_REVISIONS, newIdea, partialFields, reviseIdea, type IdeaLive, type IdeaStage, type ScoredIdea } from "./ideas.js";
 import { MapStore, renderMap, updateMap } from "./projectmap.js";
-import { IMAGE_SIZE, imageCost, imagePrompt, readBrief, type GenerateImage, type ImagePrices } from "./images.js";
+import { codexImagePrompt, IMAGE_SIZE, imageCost, imagePrompt, readBrief, type GenerateImage, type ImagePrices } from "./images.js";
 import { gameMetrics } from "./gamemetrics.js";
 import { OWN_SILENT_MS, ownEnding, ownMaxTurns, ownProvider, ownSystem, ownTools, parseOwnOutcome, parseOwnReport, type OwnTool } from "./ownclaude.js";
 import type { Notifier } from "./alerts.js";
@@ -546,14 +546,20 @@ export class SessionManager {
 
   /**
    * One icon or thumbnail for the creator's game, charged from the credits
-   * (cost plus margin). The image comes back as base64; the app saves it in
+   * (cost plus margin), or, with `own: "codex"`, only the request for Codex to
+   * make it on the creator's own ChatGPT plan. The image comes back as base64; the app saves it in
    * the project. One at a time per account.
    */
   async newImage(principal: Principal, raw: Record<string, unknown>) {
-    const generate = this.options.generateImage;
-    if (!generate) throw new SessionError("not_configured", "image generation is not configured on this server");
     const brief = readBrief(raw);
     if (!brief) throw new SessionError("invalid_image", "say which image (icon or thumbnail) and what the game is");
+    // On the creator's own ChatGPT plan the app runs Codex with this request; nothing is charged.
+    if (raw.own === "codex") {
+      await this.checkStanding(principal.accountId);
+      return { kind: brief.kind, size: IMAGE_SIZE[brief.kind], prompt: codexImagePrompt(brief) };
+    }
+    const generate = this.options.generateImage;
+    if (!generate) throw new SessionError("not_configured", "image generation is not configured on this server");
     if (this.imagesRunning.has(principal.accountId)) throw new SessionError("busy", "an image is already being made for this account");
     this.imagesRunning.add(principal.accountId);
     try {

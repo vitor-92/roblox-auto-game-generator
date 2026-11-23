@@ -52,6 +52,19 @@ export function imagePrompt(brief: ImageBrief): string {
   ].join("\n");
 }
 
+/**
+ * What Codex is told when the image is made on the creator's own ChatGPT plan:
+ * the same picture, through Codex's built-in image tool, one call, nothing else.
+ */
+export function codexImagePrompt(brief: ImageBrief): string {
+  const shape = brief.kind === "icon" ? "Square (1:1)." : "Landscape (3:2).";
+  return [
+    "Call the image_gen tool exactly once to make the picture below, then reply with one word: DONE. Do not write code, do not save or move files, do not use any other tool.",
+    shape,
+    imagePrompt(brief),
+  ].join("\n");
+}
+
 export function imageCost(usage: ImageUsage | null, prices: ImagePrices): number {
   if (!usage) return prices.fallbackUsd;
   return (usage.inputTokens * prices.inputPerM + usage.outputTokens * prices.outputPerM) / 1_000_000;

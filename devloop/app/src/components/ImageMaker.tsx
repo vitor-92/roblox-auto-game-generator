@@ -1,8 +1,8 @@
 import { formatCredits } from "../credits";
 import clsx from "clsx";
 import { Check, Loader2, Sparkles, Wand2 } from "lucide-react";
-import { useState } from "react";
-import { core, type LaunchOverview, type MadeImage } from "../core";
+import { useEffect, useState } from "react";
+import { core, type ImageAccount, type LaunchOverview, type MadeImage } from "../core";
 import { useErrorText, useLanguage } from "../language";
 import { readConcept } from "../notebook";
 import { Button } from "../ui";
@@ -49,6 +49,10 @@ export function ImageMaker({ path, view, onSaved }: { path: string; view: Launch
   const [made, setMade] = useState<MadeImage | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [account, setAccount] = useState<ImageAccount>("credits");
+  useEffect(() => {
+    core.imageAccount().then(setAccount, () => undefined);
+  }, []);
 
   // What the game is: the page text if written, otherwise the concept from step 1.
   const concept = readConcept(path);
@@ -118,7 +122,7 @@ export function ImageMaker({ path, view, onSaved }: { path: string; view: Launch
         <Button variant="primary" icon={busy && !made ? Loader2 : Sparkles} disabled={busy || !ready} onClick={() => void generate()}>
           {busy && !made ? t("images.making") : t("images.make")}
         </Button>
-        <span className="text-xs text-zinc-500 dark:text-zinc-400">{t("images.cost")}</span>
+        <span className="text-xs text-zinc-500 dark:text-zinc-400">{t(account === "codex" ? "images.costCodex" : "images.cost")}</span>
       </div>
       {!ready && <p className="text-xs text-amber-700 dark:text-amber-400">{t("images.needBrief")}</p>}
       {made && (
@@ -131,7 +135,7 @@ export function ImageMaker({ path, view, onSaved }: { path: string; view: Launch
             <Button variant="ghost" disabled={busy} onClick={() => void generate()}>
               {t("images.again")}
             </Button>
-            <span className="text-xs text-zinc-500">{t("images.charged", { price: formatCredits(made.priceUsd, language) })}</span>
+            <span className="text-xs text-zinc-500">{made.own === "codex" ? t("images.ownMade") : t("images.charged", { price: formatCredits(made.priceUsd, language) })}</span>
           </div>
         </div>
       )}

@@ -1844,6 +1844,52 @@ impl<S: SecretStore> Backend<S> {
         Ok(provider)
     }
 
+    fn image_account_file(&self) -> PathBuf {
+        self.registry_file.with_file_name("image-account")
+    }
+
+    /// Whether game page images are made with the creator's ChatGPT plan
+    /// (Codex) instead of PilotBlox's credits. Claude makes no images.
+    pub fn images_on_codex(&self) -> bool {
+        std::fs::read_to_string(self.image_account_file()).is_ok_and(|t| t.trim() == "codex")
+    }
+
+    pub fn set_images_on_codex(&self, on: bool) -> Result<bool> {
+        let file = self.image_account_file();
+        if on {
+            std::fs::write(&file, "codex\n").map_err(|e| CommandError::new("io", e))?;
+        } else if file.exists() {
+            std::fs::remove_file(&file).map_err(|e| CommandError::new("io", e))?;
+        }
+        Ok(on)
+    }
+
+    /// The request for Codex to make an icon or thumbnail on the creator's plan (no credit charged).
+    pub fn own_image_prompt(
+        &self,
+        transport: &dyn Transport,
+        kind: &str,
+        title: &str,
+        about: &str,
+        scene: &str,
+    ) -> Result<String> {
+        if kind != "icon" && kind != "thumbnail" {
+            return Err(CommandError::new("invalid_image", "icon or thumbnail"));
+        }
+        let answer = self.account.authed(
+            transport,
+            &self.vault,
+            pilotblox_roblox::http::Method::Post,
+            "/images",
+            Some(serde_json::json!({ "kind": kind, "title": title, "about": about, "scene": scene, "own": "codex" })),
+        )?;
+        answer
+            .get("prompt")
+            .and_then(serde_json::Value::as_str)
+            .map(str::to_owned)
+            .ok_or_else(|| CommandError::new("server", "the server sent no image request"))
+    }
+
     pub fn set_own_claude(&self, on: bool) -> Result<bool> {
         self.set_own_ai(on.then_some(crate::own_claude::Provider::Claude))
             .map(|p| p.is_some())

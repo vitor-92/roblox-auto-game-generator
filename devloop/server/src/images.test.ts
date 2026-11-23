@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Auth } from "./auth.js";
 import { migrate, type Db } from "./db.js";
 import { app } from "./http.js";
-import { imageCost, imagePrices, imagePrompt, openAiImages, readBrief, type ImageRequest } from "./images.js";
+import { codexImagePrompt, imageCost, imagePrices, imagePrompt, openAiImages, readBrief, type ImageRequest } from "./images.js";
 import { SessionManager } from "./manager.js";
 import { testDb } from "./testdb.js";
 
@@ -24,6 +24,9 @@ describe("image brief and prompt", () => {
     expect(icon).toContain("No text");
     expect(imagePrompt({ kind: "thumbnail", title: "T", about: "", scene: "" })).toContain("wide promotional thumbnail");
     for (const prompt of [icon]) expect(prompt).toContain("Never show real people");
+    const codex = codexImagePrompt({ kind: "thumbnail", title: "T", about: "", scene: "" });
+    expect(codex).toContain("Landscape");
+    expect(codex).toContain("wide promotional thumbnail");
   });
 
   it("prices from the tokens used, with a fallback and prices from the environment", () => {
@@ -97,6 +100,15 @@ describe("images over HTTP", () => {
     expect(JSON.stringify(made.body)).not.toContain("Never show");
     expect(requests[0]).toMatchObject({ model: "gpt-image-test", size: "1536x1024", quality: "medium" });
     expect(requests[0].prompt).toContain("Pets bake cakes");
+
+    // On the creator's own ChatGPT plan: only the request for Codex, no image made here and nothing charged.
+    const own = await post("/images", { kind: "icon", title: "Pet Bakery Rush", own: "codex" }, me.accessToken);
+    expect(own.status).toBe(201);
+    expect(own.body).toMatchObject({ kind: "icon", size: "1024x1024" });
+    expect(own.body.prompt).toContain("image_gen tool exactly once");
+    expect(own.body.prompt).toContain("Square");
+    expect(own.body.png).toBeUndefined();
+    expect(requests).toHaveLength(1);
 
     const [usage] = await db.query<{ kind: string; cost_usd: number; output_tokens: number }>("SELECT kind, cost_usd, output_tokens FROM usage_events");
     expect(usage).toMatchObject({ kind: "image", output_tokens: 1600 });

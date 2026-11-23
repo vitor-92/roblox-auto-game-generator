@@ -84,6 +84,8 @@ export type SessionProgress = {
 /** The creator's Claude Code on this computer (never the account's e-mail or credentials). */
 /** Who pays for the agent on this computer: PilotBlox credits, or the creator's own Claude or ChatGPT plan. */
 export type AiAccount = "credits" | "claude" | "codex";
+/** Who makes game page images: PilotBlox credits or the creator's ChatGPT plan (Claude makes no images). */
+export type ImageAccount = "credits" | "codex";
 export type ClaudeStatus = { found: boolean; signedIn: boolean; method: string | null; plan: string | null; version: string | null };
 
 export type ScheduleKind = "cycle" | "analysis";
@@ -246,7 +248,7 @@ export type FileList = { files: { path: string; size: number }[]; truncated: boo
 export type FileText = { path: string; text: string | null; size: number; binary: boolean; tooLarge: boolean; hash: string };
 export type RemoteStatus = { url: string | null; branch: string | null; autoSync: boolean; ahead: number; behind: number };
 export type Experience = { universeId: number; placeId: number; name: string | null };
-export type MadeImage = { kind: "icon" | "thumbnail"; size: string; png: string; priceUsd: number };
+export type MadeImage = { kind: "icon" | "thumbnail"; size: string; png: string; priceUsd: number; own?: "codex" };
 export type SyncReport = { outcome: "up_to_date" | "pushed" | "pulled"; commits: number };
 export type KeyAction = "publish_place" | "developer_products" | "game_page_images";
 export type KeyProblem =
@@ -306,6 +308,8 @@ export const core = {
   openCodexSetupPage: () => invoke<void>("open_codex_setup_page"),
   aiAccount: () => invoke<AiAccount>("ai_account"),
   setAiAccount: (account: AiAccount) => invoke<AiAccount>("set_ai_account", { account }),
+  imageAccount: () => invoke<ImageAccount>("image_account"),
+  setImageAccount: (account: ImageAccount) => invoke<ImageAccount>("set_image_account", { account }),
   setOwnClaude: (on: boolean) => invoke<boolean>("set_own_claude", { on }),
   newIdea: (theme: string, language: string) => invoke<{ jobId: string }>("new_idea", { theme, language }),
   reviewIdea: (id: string, focus: string, language: string, change = "") => invoke<{ jobId: string }>("review_idea", { id, focus, language, change }),

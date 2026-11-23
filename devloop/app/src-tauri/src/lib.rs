@@ -252,7 +252,75 @@ fn new_image(
     about: String,
     scene: String,
 ) -> Answer<serde_json::Value> {
-    app.new_image(&UreqTransport::new(), &kind, &title, &about, &scene)
+    if !app.images_on_codex() {
+        return app.new_image(&UreqTransport::new(), &kind, &title, &about, &scene);
+    }
+    // On the creator's own ChatGPT plan: the server writes the request, Codex makes the picture here.
+    let status = own_codex::status();
+    if !status.found {
+        return Err(CommandError::new(
+            "codex_not_found",
+            "Codex is not installed",
+        ));
+    }
+    if !status.signed_in {
+        return Err(CommandError::new(
+            "codex_signed_out",
+            "Codex is not signed in",
+        ));
+    }
+    let prompt = app.own_image_prompt(&UreqTransport::new(), &kind, &title, &about, &scene)?;
+    let png =
+        own_codex::make_image(&prompt, own_codex::IMAGE_LIMIT).map_err(
+            |failure| match failure {
+                own_codex::ImageFailure::NotFound => {
+                    CommandError::new("codex_not_found", "Codex is not installed")
+                }
+                own_codex::ImageFailure::Limit => {
+                    CommandError::new("codex_limit", "the ChatGPT plan's usage limit was reached")
+                }
+                own_codex::ImageFailure::TimedOut => CommandError::new(
+                    "codex_image_failed",
+                    "Codex took too long to make the image",
+                ),
+                own_codex::ImageFailure::NoImage(why) => {
+                    CommandError::new("codex_image_failed", why)
+                }
+            },
+        )?;
+    use base64::Engine as _;
+    let size = if kind == "icon" {
+        "1024x1024"
+    } else {
+        "1536x1024"
+    };
+    Ok(serde_json::json!({
+        "kind": kind,
+        "size": size,
+        "png": base64::engine::general_purpose::STANDARD.encode(png),
+        "priceUsd": 0,
+        "own": "codex",
+    }))
+}
+
+#[tauri::command]
+fn image_account(app: App<'_>) -> &'static str {
+    if app.images_on_codex() {
+        "codex"
+    } else {
+        "credits"
+    }
+}
+
+#[tauri::command]
+fn set_image_account(app: App<'_>, account: String) -> Answer<&'static str> {
+    let on = match account.as_str() {
+        "codex" => true,
+        "credits" => false,
+        _ => return Err(CommandError::new("invalid", "unknown image account")),
+    };
+    app.set_images_on_codex(on)?;
+    Ok(if on { "codex" } else { "credits" })
 }
 
 #[tauri::command(async)]
@@ -1030,6 +1098,8 @@ pub fn run() {
             open_codex_setup_page,
             ai_account,
             set_ai_account,
+            image_account,
+            set_image_account,
             open_claude_setup_page,
             own_claude_on,
             set_own_claude,

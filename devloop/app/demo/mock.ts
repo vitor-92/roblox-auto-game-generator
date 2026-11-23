@@ -262,6 +262,8 @@ const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
   default_games_folder: () => "C:/Users/you/Documents/PilotBlox",
   ai_account: () => localStorage.getItem("pilotblox.demo.aiAccount") ?? "credits",
   set_ai_account: (args) => (localStorage.setItem("pilotblox.demo.aiAccount", String(args.account)), args.account),
+  image_account: () => localStorage.getItem("pilotblox.demo.imageAccount") ?? "credits",
+  set_image_account: (args) => (localStorage.setItem("pilotblox.demo.imageAccount", String(args.account)), args.account),
   set_own_claude: (args) => (localStorage.setItem("pilotblox.demo.ownClaude", args.on ? "1" : "0"), args.on === true),
   list_sessions: () => ({ sessions: fresh ? [] : query.get("run") === "on" || query.get("run") === "done" ? [{ ...SESSIONS[0], status: "running", finalText: null }, ...SESSIONS.slice(1)] : SESSIONS }),
   // "?demo&studio=missing" shows Studio not found in its default folder.
