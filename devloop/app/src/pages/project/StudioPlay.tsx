@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Term } from "../../components/Term";
 import { asCoreError, core, type ProjectSettings, type StudioInstall } from "../../core";
 import { offerTask } from "../../handoff";
+import { publishedHere } from "../../journey";
 import { useErrorText, useLanguage } from "../../language";
 import { projectHref } from "../../routes";
 import { Button, LinkButton } from "../../ui";
@@ -298,7 +299,7 @@ export function StudioPlay({ path, onConnected }: { path: string; onConnected?: 
           )}
         </StepRow>
 
-        <StepRow n={3} done={false} title={t("play.send")}>
+        <StepRow n={3} done={publishedHere(path)} title={t("play.send")}>
           <LinkButton href={projectHref(path, "publish")} size="sm">
             {t("test.play.send")}
           </LinkButton>

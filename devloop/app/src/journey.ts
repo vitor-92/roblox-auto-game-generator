@@ -83,7 +83,8 @@ export function journeyOf(facts: Facts): JourneyView {
 const PUBLISHED_KEY = "pilotblox.published";
 const CHANGED = "pilotblox:journey";
 
-function publishedHere(path: string): boolean {
+/** Whether a version of this game was sent to Roblox from this computer. */
+export function publishedHere(path: string): boolean {
   try {
     return Boolean((JSON.parse(localStorage.getItem(PUBLISHED_KEY) ?? "{}") as Record<string, number>)[path]);
   } catch {
