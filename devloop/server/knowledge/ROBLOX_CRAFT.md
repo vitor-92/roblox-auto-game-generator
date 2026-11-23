@@ -51,6 +51,12 @@ The client is the player's computer, and some players change it. Anything worth 
 
 Most players are on phones. Touch input always works; buttons are large and near the thumbs, with text readable on a small screen. Use `UserInputService` or `ContextActionService` so the same action works by touch, mouse and gamepad. Respect the safe area (notches). Keep part counts, particle counts and per-frame work low: a cheap phone runs this.
 
+## Assets (sounds, images, meshes)
+
+- Never write an asset id you have not seen work in this project. A guessed `rbxassetid://` (or a built-in `rbxasset://sounds/...` file) usually fails with "not approved for the requester" or plays something else: audio must be owned by the creator or public in the Creator Store.
+- Put every asset in the configuration table with id `0` and a name ("cast_swoosh", "catch_thud"), play or show it only when the id is not `0`, and list the missing ones in `STATE.md` so the creator can pick them in the Creator Store (Toolbox) and paste the ids.
+- Until then, feedback comes from what code can make: color, size, motion, particles, camera shake, text.
+
 ## Performance
 
 - No `while true do` loops polling for something an event can announce. Per-frame work (`RunService.Heartbeat`) is for what really changes every frame.
