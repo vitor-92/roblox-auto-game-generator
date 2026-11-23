@@ -9,6 +9,7 @@ import { Term } from "../../components/Term";
 import { Button, Callout, Card, CardBody, CardHeader, LinkButton } from "../../ui";
 import { ConnectGuide } from "./ConnectGuide";
 import { confirmed } from "../../confirm";
+import { noteLivePublish } from "../../boardRunner";
 
 function idText(value: number | null): string {
   return value === null ? "" : String(value);
@@ -61,6 +62,7 @@ function RobloxCard({ path, onPublished, refresh }: { path: string; onPublished:
     try {
       const done = await core.publish(path, live, live ? placeId : null);
       rememberPublished(path, done.version_number);
+      if (done.live) await noteLivePublish(path).catch(() => undefined);
       onPublished();
       setNotice({ ok: true, text: t(done.live ? "roblox.publishedLive" : "roblox.published", { version: done.version_number }) });
     } catch (reason) {

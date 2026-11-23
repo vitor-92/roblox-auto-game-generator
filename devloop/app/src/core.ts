@@ -46,7 +46,7 @@ export type Diagnostic = { severity: "error" | "warning"; file: string | null; l
 export type StepReport = { kind: StepKind; outcome: Outcome; millis: number; summary: string; code?: string; params?: Record<string, string>; diagnostics: Diagnostic[]; output: string };
 
 /** The game's `pilotblox.json`: where it publishes, and the idea it was made from (its server id). */
-export type ProjectSettings = { universeId: number | null; placeId: number | null; ideaId?: string | null };
+export type ProjectSettings = { universeId: number | null; placeId: number | null; ideaId?: string | null; audience?: string | null };
 export type Published = { version_number: number; live: boolean; attempts: number };
 
 export type Device = { id: string; name: string; createdAt: string; lastSeenAt: string };
@@ -238,7 +238,12 @@ export type IdeaJob = {
 };
 
 /** What a run of the agent is for; the server picks its instructions from it. */
-export type SessionKind = "cycle" | "first_build" | "launch_prepare" | "analysis" | "fix";
+/** `board_check` fills the improvement board's backlog; `card` does one card of it. */
+export type SessionKind = "cycle" | "first_build" | "launch_prepare" | "analysis" | "fix" | "board_check" | "card";
+/** A card of the improvement board, as the server rewrote it (`polishCard`). */
+export type CardDraft = { title: string; detail: string; why: string; size: "S" | "M" | "L"; human: boolean };
+/** The polish job: like an idea job, its result is the card. */
+export type PolishJob = Omit<IdeaJob, "idea"> & { idea?: CardDraft };
 
 /** `revisionOf` is the idea this one improved, and `changes` what changed in the game. */
 export type ScoredIdea = { id: string; idea: GameIdea; total: number; verdict: IdeaVerdict; criteria: IdeaCriterion[]; failedRequirements: string[]; createdAt?: string; revisionOf?: string | null; changes?: string | null };
@@ -316,9 +321,12 @@ export const core = {
   imageAccount: () => invoke<ImageAccount>("image_account"),
   setImageAccount: (account: ImageAccount) => invoke<ImageAccount>("set_image_account", { account }),
   setOwnClaude: (on: boolean) => invoke<boolean>("set_own_claude", { on }),
-  newIdea: (theme: string, language: string) => invoke<{ jobId: string }>("new_idea", { theme, language }),
-  reviewIdea: (id: string, focus: string, language: string, change = "") => invoke<{ jobId: string }>("review_idea", { id, focus, language, change }),
+  newIdea: (theme: string, language: string, audience = "") => invoke<{ jobId: string }>("new_idea", { theme, language, audience }),
+  reviewIdea: (id: string, focus: string, language: string, change = "", audience = "") => invoke<{ jobId: string }>("review_idea", { id, focus, language, change, audience }),
   ideaJob: (id: string) => invoke<IdeaJob>("idea_job", { id }),
+  polishCard: (text: string, game: string, audience: string, language: string) => invoke<{ jobId: string }>("polish_card", { text, game, audience, language }),
+  polishJob: (id: string) => invoke<PolishJob>("idea_job", { id }),
+  setProjectAudience: (path: string, audience: string) => invoke<ProjectSettings>("set_project_audience", { path, audience }),
   subscribe: (plan: string) => invoke<string>("subscribe", { plan }),
   upgradePlan: (plan: string) => invoke<{ ok: boolean }>("upgrade_plan", { plan }),
   billingStatus: () => invoke<{ plan: string; status: string; graceUntil: string | null; periodEnd: string | null; cancelScheduled?: boolean }>("billing_status"),

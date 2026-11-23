@@ -12,6 +12,8 @@ const STAGE_OF: Record<SessionKind, SpendStage> = {
   fix: "test",
   launch_prepare: "launch",
   analysis: "grow",
+  board_check: "grow",
+  card: "grow",
 };
 
 function where(entry: WalletEntry): Pick<EntryLine, "stage" | "what"> {

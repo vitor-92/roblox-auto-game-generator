@@ -1,6 +1,7 @@
 import { ArrowRight, Hammer, Repeat } from "lucide-react";
 import { Fragment, useState, type FormEvent } from "react";
 import { AutonomyCard } from "../../components/AutonomyCard";
+import { BoardCard } from "../../components/BoardCard";
 import { SchedulesCard } from "../../components/SchedulesCard";
 import { STEP_ICON } from "../../components/stepIcons";
 import { offerTask } from "../../handoff";
@@ -54,10 +55,11 @@ export function ChangeCard({ path }: { path: string }) {
   );
 }
 
-/** Step 7: keep the game improving, by your own request or in cycles the agent runs. */
+/** Step 7: keep the game improving: the improvement board first, then your own request or cycles the agent runs. */
 export function GrowStage({ path, onChanged }: { path: string; onChanged: () => void }) {
   return (
     <div className="space-y-6">
+      <BoardCard path={path} />
       <ChangeCard path={path} />
       <AutonomyCard path={path} onChanged={onChanged} />
       <SchedulesCard path={path} />

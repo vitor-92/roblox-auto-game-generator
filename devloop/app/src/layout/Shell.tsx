@@ -17,6 +17,7 @@ import type { MessageKey } from "../i18n";
 import { JOURNEY, projectHref, settingsHref, type Route, type Stage } from "../routes";
 import { useTheme } from "../theme";
 import { Dot } from "../ui";
+import { useBoardScheduler } from "../boardScheduler";
 
 
 type CoreInfo = { name: string; version: string };
@@ -214,6 +215,8 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
   const bridge = useBridgeState();
   const unread = useUnread(bridge !== null && bridge.state !== "signed_out", route);
   const updates = useUpdate();
+  // The improvement boards' schedules run while the app is open (in the tray too).
+  useBoardScheduler();
 
   // The tray menu speaks the interface's language.
   useEffect(() => {

@@ -3,6 +3,8 @@ import { AlertTriangle, Ban, BarChart3, Check, CircleAlert, Coins, Gamepad2, Ham
 import { type FormEvent, useEffect, useState } from "react";
 import { core, type GameIdea, type IdeaVerdict, type ScoredIdea } from "../core";
 import { LiveIdea } from "../components/LiveIdea";
+import { AudiencePicker } from "../components/AudiencePicker";
+import { formatAudience, lastIdeaAudience, parseAudience, rememberIdeaAudience, type Audience } from "../audience";
 import { gameOfIdea, offerIdea, useGamesFromIdeas } from "../handoff";
 import { projectHref } from "../routes";
 import { isMessageKey } from "../i18n";
@@ -74,7 +76,7 @@ function ChangeIdea({ idea, onStarted, running }: { idea: ScoredIdea; onStarted:
     setBusy(true);
     setError(null);
     try {
-      onStarted((await core.reviewIdea(idea.id, "", language, asked)).jobId);
+      onStarted((await core.reviewIdea(idea.id, "", language, asked, lastIdeaAudience())).jobId);
       setChange("");
     } catch (reason) {
       setError({ text: errorText(reason), plan: needsPlan(reason) });
@@ -335,12 +337,17 @@ export function Ideas({ id }: { id?: string }) {
     core.listProjects().then((list) => setProjects(list.map((p) => p.path)), () => setProjects([]));
   }, []);
 
+  // Who the next idea is for, as last chosen here.
+  const [audience, setAudience] = useState<Audience>(() => parseAudience(lastIdeaAudience()));
+
   const generate = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      setJob((await core.newIdea(theme, language)).jobId);
+      const line = formatAudience(audience);
+      rememberIdeaAudience(line);
+      setJob((await core.newIdea(theme, language, line)).jobId);
     } catch (reason) {
       setError({ text: errorText(reason), plan: needsPlan(reason) });
     } finally {
@@ -382,6 +389,9 @@ export function Ideas({ id }: { id?: string }) {
               {working ? t("ideas.working") : t("ideas.generate")}
             </Button>
           </form>
+          <div className="mt-3">
+            <AudiencePicker value={audience} onChange={setAudience} disabled={working} />
+          </div>
           {working && <p className="mt-2 text-sm text-zinc-500">{t("ideas.wait")}</p>}
           {shownError && <ErrorLine text={shownError.text} plan={shownError.plan} />}
         </CardBody>

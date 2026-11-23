@@ -5,6 +5,7 @@
 import { core, type ScoredIdea, type SessionKind } from "./core";
 import { useEffect, useState } from "react";
 import { conceptOfIdea } from "./ideasStore";
+import { lastIdeaAudience } from "./audience";
 import { readConcept, saveConcept, type Concept } from "./notebook";
 
 const IDEA_KEY = "pilotblox.idea";
@@ -152,7 +153,9 @@ export function pendingIdea(): IdeaBrief | null {
           .catch(() => undefined)
           .finally(() => rememberGame(ideaId, path));
       }
-      write(TASK_KEY, { path, task: idea.task, kind: "first_build" });
+      const audience = lastIdeaAudience();
+      if (audience) void core.setProjectAudience(path, audience).catch(() => undefined);
+      write(TASK_KEY, { path, task: audience ? `${idea.task}\nPlayers: ${audience}` : idea.task, kind: "first_build" });
     },
   };
 }
