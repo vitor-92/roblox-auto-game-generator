@@ -144,7 +144,7 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
   const [allRuns, setAllRuns] = useState(false);
   // Short names for past runs: the step's title, "first version", or the request's first line.
   const roadmapPrefix = prefixOf(t("roadmap.task", { title: "\u0001", detail: "" }), "\u0001");
-  const firstBuildLine = t("ideas.buildTask", { title: "\u0001", pitch: "", coreAction: "", firstMinute: "", loop: "" }).split("\n")[0];
+  const firstBuildLine = t("ideas.buildTask", { title: "\u0001", pitch: "", coreAction: "", firstMinute: "", loop: "", shop: "" }).split("\n")[0];
   const nameOf = (s: SessionProgress) => {
     const label = runLabel(s.task, roadmapPrefix, firstBuildLine);
     return label.kind === "first" ? t("agent.run.first") : label.text;

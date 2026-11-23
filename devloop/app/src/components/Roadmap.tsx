@@ -49,7 +49,7 @@ export function askForStep(path: string, item: RoadmapItem, started: boolean, t:
   if (!started && item.id === "core_action" && idea) {
     return {
       kind: "first_build",
-      task: t("ideas.buildTask", { title: idea.title, pitch: idea.pitch, coreAction: idea.sections.coreAction ?? "", firstMinute: idea.sections.firstMinute ?? "", loop: idea.sections.loop ?? "" }),
+      task: t("ideas.buildTask", { title: idea.title, pitch: idea.pitch, coreAction: idea.sections.coreAction ?? "", firstMinute: idea.sections.firstMinute ?? "", loop: idea.sections.loop ?? "", shop: idea.sections.monetization ?? "" }),
     };
   }
   return { kind: "cycle", task: t("roadmap.task", { title: item.title, detail: item.detail }) };

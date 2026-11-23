@@ -150,7 +150,7 @@ function IdeaDetail({ idea, versions, onStarted, running, projects }: { idea: Sc
   const build = () => {
     offerIdea(
       idea.idea.title,
-      t("ideas.buildTask", { title: idea.idea.title, pitch: idea.idea.pitch, coreAction: idea.idea.coreAction, firstMinute: idea.idea.firstMinute, loop: idea.idea.loop }),
+      t("ideas.buildTask", { title: idea.idea.title, pitch: idea.idea.pitch, coreAction: idea.idea.coreAction, firstMinute: idea.idea.firstMinute, loop: idea.idea.loop, shop: idea.idea.monetization }),
       {
         title: idea.idea.title,
         pitch: idea.idea.pitch,

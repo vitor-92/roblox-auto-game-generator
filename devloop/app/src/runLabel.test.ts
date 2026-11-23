@@ -4,7 +4,7 @@ import { prefixOf, runLabel } from "./runLabel";
 
 describe("past run names", () => {
   const roadmap = prefixOf(translate("en", "roadmap.task", { title: "\u0001", detail: "" }), "\u0001");
-  const first = translate("en", "ideas.buildTask", { title: "\u0001", pitch: "", coreAction: "", firstMinute: "", loop: "" }).split("\n")[0];
+  const first = translate("en", "ideas.buildTask", { title: "\u0001", pitch: "", coreAction: "", firstMinute: "", loop: "", shop: "" }).split("\n")[0];
 
   it("names a roadmap step by its title and a first build as such", () => {
     expect(runLabel("Next step of the game's roadmap: Throw, bank and score. Drag to throw a paper plane.", roadmap, first)).toEqual({ kind: "step", text: "Throw, bank and score" });
