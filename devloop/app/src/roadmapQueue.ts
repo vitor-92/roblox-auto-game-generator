@@ -65,7 +65,8 @@ export function afterRun(
   run: { status: string; stopCode?: string | null },
 ): { next: RoadmapItem; queue: Queue } | { stop: StopReason } {
   if (run.stopCode && LIMIT_STOPS.has(run.stopCode)) return { stop: "limit" };
-  if (run.status !== "done") return { stop: "failed" };
+  // The turn limit cut a big step short: the next run picks it up from the unsaved changes.
+  if (run.status !== "done" && run.stopCode !== "max_iterations") return { stop: "failed" };
   const next = openSteps(roadmap, queue.scope)[0];
   if (!next) return { stop: "finished" };
   // A tick, or a step split into parts, is progress.

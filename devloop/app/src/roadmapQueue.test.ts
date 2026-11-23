@@ -35,6 +35,8 @@ describe("roadmap queue", () => {
     expect(afterRun(q, doneAll, { status: "done" })).toEqual({ stop: "finished" });
     expect(afterRun(q, roadmap, { status: "failed" })).toEqual({ stop: "failed" });
     expect(afterRun(q, roadmap, { status: "stopped" })).toEqual({ stop: "failed" });
+    // A run cut by the turn limit is not a failure: the same step goes on in the next run.
+    expect(afterRun(q, roadmap, { status: "stopped", stopCode: "max_iterations" })).toMatchObject({ next: { id: "b" } });
     expect(afterRun(q, roadmap, { status: "done", stopCode: "no_credits" })).toEqual({ stop: "limit" });
     // The creator's own Claude plan ran out: the queue waits for them, like with credits.
     expect(afterRun(q, roadmap, { status: "stopped", stopCode: "claude_limit" })).toEqual({ stop: "limit" });
