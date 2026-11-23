@@ -154,6 +154,16 @@ pub fn check_build(project: &Path, output: &Path) -> StepReport {
     }
 }
 
+/// The telemetry kit PilotBlox installs (server `kit.ts`, TELEMETRY_FOLDER):
+/// our code in our style, so the creator's formatting rules do not judge it.
+const KIT_FOLDER: &str = "src/server/PilotBlox";
+
+/// Whether `file` is part of the kit PilotBlox installs in the game.
+fn in_kit(project: &Path, file: &Path) -> bool {
+    file.strip_prefix(project)
+        .is_ok_and(|rest| rest.starts_with(KIT_FOLDER))
+}
+
 /// Folders never scanned for source files.
 const SKIPPED_DIRS: [&str; 5] = [".git", "build", "node_modules", "Packages", "DevPackages"];
 
@@ -222,7 +232,10 @@ pub fn check_format(project: &Path, write: bool) -> StepReport {
             return step;
         }
     };
-    let files = luau_files(project);
+    let files: Vec<PathBuf> = luau_files(project)
+        .into_iter()
+        .filter(|file| !in_kit(project, file))
+        .collect();
     if files.is_empty() {
         return report(
             StepKind::Format,
@@ -408,6 +421,20 @@ mod tests {
         );
         assert_eq!(test_counts("all good"), None);
         assert_eq!(test_counts("passed, failed"), None);
+    }
+
+    #[test]
+    fn the_telemetry_kit_is_not_judged_by_the_creators_formatting() {
+        let dir = std::env::temp_dir().join(format!("pilotblox-kit-format-{}", std::process::id()));
+        let kit = dir.join("src/server/PilotBlox");
+        fs::create_dir_all(&kit).unwrap();
+        fs::write(kit.join("Core.luau"), "local x    =   1\nreturn x\n").unwrap();
+        fs::write(dir.join("src/server/Game.luau"), "local y = 2\nreturn y\n").unwrap();
+        let step = check_format(&dir, false);
+        assert_eq!(step.outcome, Outcome::Passed, "{:?}", step.diagnostics);
+        assert!(in_kit(&dir, &kit.join("Core.luau")));
+        assert!(!in_kit(&dir, &dir.join("src/server/Game.luau")));
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
