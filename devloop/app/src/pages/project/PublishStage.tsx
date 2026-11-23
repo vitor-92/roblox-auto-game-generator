@@ -8,6 +8,7 @@ import { settingsHref } from "../../routes";
 import { Term } from "../../components/Term";
 import { Button, Callout, Card, CardBody, CardHeader, LinkButton } from "../../ui";
 import { ConnectGuide } from "./ConnectGuide";
+import { confirmed } from "../../confirm";
 
 function idText(value: number | null): string {
   return value === null ? "" : String(value);
@@ -54,7 +55,7 @@ function RobloxCard({ path, onPublished, refresh }: { path: string; onPublished:
 
   const publish = async (live: boolean) => {
     const placeId = saved?.placeId ?? null;
-    if (live && (placeId === null || !window.confirm(t("roblox.liveConfirm", { place: placeId })))) return;
+    if (live && (placeId === null || !(await confirmed(t("roblox.liveConfirm", { place: placeId }))))) return;
     setBusy(true);
     setNotice(null);
     try {

@@ -27,6 +27,7 @@ import { buildTree, CHANGE_LETTER, changedFolders, type TreeNode } from "../../c
 import { asCoreError, core, type ChangeKind, type FileChange, type FileList, type FileText as OpenText, type KeyStatus, type RemoteStatus } from "../../core";
 import { useErrorText, useLanguage } from "../../language";
 import { Button, EmptyState, Skeleton } from "../../ui";
+import { confirmed } from "../../confirm";
 
 const KIND_COLOR: Record<ChangeKind, string> = {
   added: "text-emerald-600 dark:text-emerald-400",
@@ -138,7 +139,7 @@ function RepositoryBar({ path, remote, token, onChanged, onNotice }: { path: str
   };
 
   const disconnect = async () => {
-    if (!remote?.url || !window.confirm(t("code.repo.removeConfirm", { url: shortUrl(remote.url) }))) return;
+    if (!remote?.url || !(await confirmed(t("code.repo.removeConfirm", { url: shortUrl(remote.url) })))) return;
     await core.setRepoRemote(path, null, false).catch((reason) => setError(errorText(reason)));
     setEditing(false);
     onChanged();
@@ -345,7 +346,7 @@ export function CodeStage({ path, file, onChanged }: { path: string; file?: stri
     });
 
   const open = async (file: string, mode: "code" | "diff" = "code") => {
-    if (dirty && opened && !window.confirm(t("code.leaveDraft", { file: baseName(opened.path) }))) return;
+    if (dirty && opened && !(await confirmed(t("code.leaveDraft", { file: baseName(opened.path) })))) return;
     setNotice(null);
     const change = diff.find((c) => c.path === file);
     try {
@@ -385,7 +386,7 @@ export function CodeStage({ path, file, onChanged }: { path: string; file?: stri
   };
 
   const discard = async (file: string) => {
-    if (!window.confirm(t("code.discardConfirm", { file: baseName(file) }))) return;
+    if (!(await confirmed(t("code.discardConfirm", { file: baseName(file) })))) return;
     try {
       await core.discardChange(path, file);
       if (opened?.path === file) {

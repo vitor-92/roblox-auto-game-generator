@@ -7,6 +7,7 @@ import { core, type CommitDiff, type CommitSummary, type WorkingChange } from ".
 import { useErrorText, useLanguage } from "../../language";
 import { projectHref } from "../../routes";
 import { Badge, Button, Callout, Card, CardBody, CardHeader, EmptyState, LinkButton, Skeleton } from "../../ui";
+import { confirmed } from "../../confirm";
 
 function when(seconds: number, language: string): string {
   return new Date(seconds * 1000).toLocaleString(language, { dateStyle: "medium", timeStyle: "short" });
@@ -130,7 +131,7 @@ export function BuildStage({ path, reader, history, changes, onChanged, onError 
   }, [path, selected]);
 
   const undo = async (entry: CommitSummary) => {
-    if (!window.confirm(t("project.undoConfirm", { summary: entry.summary }))) return;
+    if (!(await confirmed(t("project.undoConfirm", { summary: entry.summary })))) return;
     try {
       const revert = await core.revertCommit(path, entry.id);
       onChanged();

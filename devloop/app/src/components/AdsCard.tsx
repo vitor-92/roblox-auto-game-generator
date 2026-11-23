@@ -4,6 +4,7 @@ import { core, type AdsOverview } from "../core";
 import type { MessageKey } from "../i18n";
 import { useErrorText, useLanguage } from "../language";
 import { Badge, Button, Card, CardBody, CardHeader } from "../ui";
+import { confirmed } from "../confirm";
 
 /** Tomorrow at 00:00 UTC, so a new campaign can be reviewed before it serves. */
 export function tomorrowUtc(now = new Date()): string {
@@ -45,12 +46,12 @@ export function AdsCard({ path }: { path: string }) {
     }
   };
 
-  const create = (event: FormEvent) => {
+  const create = async (event: FormEvent) => {
     event.preventDefault();
     const budget = Number(draft.budget);
     const days = Number(draft.days);
     const assets = draft.assets.split(/[\s,]+/).filter(Boolean).map(Number);
-    if (!window.confirm(t("ads.confirm", { name: draft.name, budget: budget.toFixed(2), days, total: (budget * days).toFixed(2) }))) return;
+    if (!(await confirmed(t("ads.confirm", { name: draft.name, budget: budget.toFixed(2), days, total: (budget * days).toFixed(2) })))) return;
     void run(async () => {
       await core.adsCreate(path, { name: draft.name, dailyBudgetUsd: budget, days, creativeAssetIds: assets, startTime: tomorrowUtc(), paymentType: draft.payment });
       setMessage({ ok: true, text: t("ads.created") });
@@ -99,7 +100,7 @@ export function AdsCard({ path }: { path: string }) {
                     size="sm"
                     icon={Play}
                     disabled={busy}
-                    onClick={() => window.confirm(t("ads.resumeConfirm", { name: c.name, budget: c.daily_budget_usd.toFixed(2) })) && void run(async () => { await core.adsSetStatus(path, c.id, true); load(); })}
+                    onClick={() => void confirmed(t("ads.resumeConfirm", { name: c.name, budget: c.daily_budget_usd.toFixed(2) })).then((yes) => { if (yes) void run(async () => { await core.adsSetStatus(path, c.id, true); load(); }); })}
                   >
                     {t("ads.resume")}
                   </Button>
@@ -108,7 +109,7 @@ export function AdsCard({ path }: { path: string }) {
             ))}
           </ul>
         )}
-        <form className="grid gap-2 sm:grid-cols-2" onSubmit={create}>
+        <form className="grid gap-2 sm:grid-cols-2" onSubmit={(event) => void create(event)}>
           <label className="block sm:col-span-2">
             <span className="text-sm text-zinc-600 dark:text-zinc-400">{t("ads.name")}</span>
             <input className="input mt-1 w-full" required maxLength={100} value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />

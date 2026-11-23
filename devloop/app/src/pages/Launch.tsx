@@ -12,6 +12,7 @@ import { ImageMaker } from "../components/ImageMaker";
 import { ImageGallery } from "../components/ImageGallery";
 import { Term } from "../components/Term";
 import { LAUNCH_STEPS, launchStepsOf, useLaunchMarks, type LaunchMarks, type LaunchStep, type LaunchStepView } from "../launchSteps";
+import { confirmed } from "../confirm";
 
 /** Roblox's limits for the page text (what the kit warns about). */
 export const NAME_LIMIT = 50;
@@ -188,7 +189,7 @@ function ImagesCard({ path, view, onChanged, onSent }: { path: string; view: Lau
   };
 
   const send = async () => {
-    if (!view.placeId || !window.confirm(t("launch.images.confirm", { place: view.placeId, n: picked }))) return;
+    if (!view.placeId || !(await confirmed(t("launch.images.confirm", { place: view.placeId, n: picked })))) return;
     setBusy(true);
     setMessage(null);
     try {
@@ -241,7 +242,7 @@ function ProductsCard({ path, view, onDone, onAllThere }: { path: string; view: 
 
   const create = () =>
     run(async () => {
-      if (!plan || !window.confirm(t("launch.products.confirm", { n: plan.create.length }))) return;
+      if (!plan || !(await confirmed(t("launch.products.confirm", { n: plan.create.length })))) return;
       const done = await core.launchProductsApply(path, plan.token);
       setMessage({ ok: true, text: t("launch.products.done", { created: done.created, reused: done.reused }) });
       setPlan(null);
@@ -311,7 +312,7 @@ function AccountActions({ path, view, marks, mark }: { path: string; view: Launc
   const universe = view.universeId;
   const textIds = view.kit.map((item) => item.id).filter((id) => id === "name" || id === "description" || id.startsWith("translation:"));
   const run = async (confirmText: string, action: (universe: number) => Promise<string>, done: string[]) => {
-    if (!universe || !window.confirm(confirmText)) return;
+    if (!universe || !(await confirmed(confirmText))) return;
     setBusy(true);
     setMessage(null);
     try {

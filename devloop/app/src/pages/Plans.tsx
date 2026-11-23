@@ -7,6 +7,7 @@ import { refreshLicense, useLicense } from "../license";
 import { useErrorText, useLanguage } from "../language";
 import { settingsHref } from "../routes";
 import { Badge, Button, Callout, Card, PageHeader } from "../ui";
+import { confirmed } from "../confirm";
 
 // Prices and features as on the site's pricing page (platform/DESKTOP.md section 12).
 export const PLANS: { id: "free" | "creator" | "pro" | "studio"; price: number; features: number; highlight?: boolean }[] = [
@@ -70,7 +71,7 @@ export function Plans() {
     try {
       if (paid) {
         // Same subscription, bigger plan: charged now for the rest of the month.
-        if (!window.confirm(t("plans.upgradeConfirm", { plan: t(`plan.${plan}` as MessageKey) }))) return;
+        if (!(await confirmed(t("plans.upgradeConfirm", { plan: t(`plan.${plan}` as MessageKey) })))) return;
         await core.upgradePlan(plan);
         started.current = { from: current, at: Date.now() };
         setMessage({ ok: true, text: t("plans.upgrading") });

@@ -5,6 +5,7 @@ import { core, type GalleryImage, type LaunchOverview } from "../core";
 import { useErrorText, useLanguage } from "../language";
 import { changePage, MAX_THUMBNAILS, toggleThumbnail, withIcon, withoutImage } from "../pageImages";
 import { Badge, Button, Skeleton } from "../ui";
+import { confirmed } from "../confirm";
 
 /**
  * Every picture of the game (the images in its `assets/` folder): the creator
@@ -43,8 +44,8 @@ export function ImageGallery({ path, view, images, onChanged }: { path: string; 
     }
   };
 
-  const remove = (file: string) => {
-    if (!window.confirm(t("gallery.deleteConfirm", { file }))) return;
+  const remove = async (file: string) => {
+    if (!(await confirmed(t("gallery.deleteConfirm", { file })))) return;
     void act(async () => {
       await changePage(path, (json) => withoutImage(json, file));
       await core.deleteProjectImage(path, file);
@@ -98,7 +99,7 @@ export function ImageGallery({ path, view, images, onChanged }: { path: string; 
                       {t(thumbAt >= 0 ? "gallery.unsetThumb" : "gallery.setThumb")}
                     </Button>
                   )}
-                  <Button size="sm" variant="ghost" icon={Trash2} aria-label={t("gallery.delete")} title={t("gallery.delete")} disabled={busy} onClick={() => remove(image.file)} />
+                  <Button size="sm" variant="ghost" icon={Trash2} aria-label={t("gallery.delete")} title={t("gallery.delete")} disabled={busy} onClick={() => void remove(image.file)} />
                 </div>
               </li>
             );
