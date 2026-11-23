@@ -49,6 +49,9 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
   }, [ask]);
   const [current, setCurrent] = useState<SessionProgress | null>(null);
   const [history, setHistory] = useState<SessionProgress[]>([]);
+  // Whether a run in this game ever finished: before that, the roadmap's first step is the first version.
+  const ranBefore = useRef(false);
+  ranBefore.current = history.some((s) => s.status === "done");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [wallet, setWallet] = useState<WalletSummary | null>(null);
@@ -208,9 +211,11 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
         moving.current = true;
         void (async () => {
           // A new game has only the plan from its idea: it goes into roadmap.json first, and its first step is the first version.
-          const started = (await core.readProjectFile(path, ROADMAP_FILE).catch(() => null)) !== null;
-          if (!started) await writeDraftRoadmap(path, t);
+          // A roadmap.json left by a first version that never ran (or failed) does not count as started.
+          const file = await core.readProjectFile(path, ROADMAP_FILE).catch(() => null);
+          if (!file) await writeDraftRoadmap(path, t);
           const roadmap = await readPlan();
+          const started = file !== null && (Boolean(roadmap?.items.some((i) => i.done)) || ranBefore.current);
           const first = roadmap ? openSteps(roadmap, q.scope)[0] : undefined;
           if (roadmap && first) await queueRun(q, roadmap, first, started);
           else {
