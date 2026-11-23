@@ -8,7 +8,7 @@ import { openSteps, QUEUE_EVENT, readQueue, startQueue, writeQueue, type Queue, 
 import { formatCredits } from "../credits";
 import { useErrorText, useLanguage } from "../language";
 import { readConcept } from "../notebook";
-import { defaultRoadmap, nextItem, parseRoadmap, ROADMAP_FILE, roadmapSections, serializeRoadmap, toggled, type Roadmap, type RoadmapItem, type RoadmapSections } from "../roadmap";
+import { defaultRoadmap, isCreatorStep, nextItem, parseRoadmap, ROADMAP_FILE, roadmapSections, serializeRoadmap, toggled, type Roadmap, type RoadmapItem, type RoadmapSections } from "../roadmap";
 import { projectHref } from "../routes";
 import { Button, Card, CardBody, CardHeader, LinkButton } from "../ui";
 
@@ -241,6 +241,14 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     {t("roadmap.working")}
                   </span>
+                ) : !item.done && isCreatorStep(item) ? (
+                  <a
+                    href={projectHref(path, "test")}
+                    className="focus-ring flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-indigo-700 ring-1 ring-indigo-200 transition-colors hover:bg-indigo-50 dark:text-indigo-200 dark:ring-indigo-500/40 dark:hover:bg-indigo-500/10"
+                  >
+                    <Play className="h-3.5 w-3.5" />
+                    {t("roadmap.playIt")}
+                  </a>
                 ) : (
                   !item.done && (
                   <button

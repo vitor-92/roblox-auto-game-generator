@@ -103,6 +103,11 @@ function NewProjectForm({ idea, onDone }: { idea: IdeaBrief | null; onDone: () =
   const [secret, setSecret] = useState("");
   // The game was created but its repository was not: the way on.
   const [made, setMade] = useState<{ path: string; stage: "build" | "overview" } | null>(null);
+  // New games go to Documents/PilotBlox unless the creator picks another folder.
+  useEffect(() => {
+    if (mode !== "create") return;
+    core.defaultGamesFolder().then((dir) => dir && setFolder((current) => current || dir), () => undefined);
+  }, [mode]);
 
   const toggleGithub = (on: boolean) => {
     setGithub(on);

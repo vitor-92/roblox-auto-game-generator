@@ -8,6 +8,11 @@ export const ROADMAP_FILE = "roadmap.json";
 
 export type Phase = "first_test" | "grow";
 export type RoadmapItem = { id: string; phase: Phase; title: string; detail: string; done: boolean };
+
+/** Steps only the creator can do (playing the game in Studio): the agent is never asked to do them. */
+export function isCreatorStep(item: Pick<RoadmapItem, "id">): boolean {
+  return item.id === "play_test";
+}
 export type Feature = { title: string; detail: string };
 export type Roadmap = { items: RoadmapItem[]; features: Feature[] };
 

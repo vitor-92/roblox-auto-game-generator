@@ -4,7 +4,7 @@
 // was stopped, a credit or spending limit, two runs in a row that ticked
 // nothing, or the most runs the creator agreed to. The queue lives on this
 // computer (local storage, per game) and goes on while the Build step is open.
-import type { Phase, Roadmap, RoadmapItem } from "./roadmap";
+import { isCreatorStep, type Phase, type Roadmap, type RoadmapItem } from "./roadmap";
 
 export type Scope = Phase | "all";
 
@@ -38,7 +38,8 @@ export function inScope(item: RoadmapItem, scope: Scope): boolean {
 
 /** The open steps of the scope, in the roadmap's order (the first test's before growing the game). */
 export function openSteps(roadmap: Roadmap, scope: Scope): RoadmapItem[] {
-  const open = roadmap.items.filter((i) => !i.done && inScope(i, scope));
+  // The play test is the creator's: the queue never sends the agent to it.
+  const open = roadmap.items.filter((i) => !i.done && !isCreatorStep(i) && inScope(i, scope));
   return [...open.filter((i) => i.phase === "first_test"), ...open.filter((i) => i.phase !== "first_test")];
 }
 

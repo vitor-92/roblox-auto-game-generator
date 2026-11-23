@@ -130,6 +130,19 @@ fn create_project(app: App<'_>, parent: PathBuf, name: String) -> Answer<Project
     app.create_project(&parent, &name)
 }
 
+/// Where new games go unless the creator picks another folder: `Documents/PilotBlox`.
+/// Made on first use, so creating a game never fails for a missing folder.
+#[tauri::command]
+fn default_games_folder() -> Option<String> {
+    let home =
+        std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from)?;
+    let documents = home.join("Documents");
+    let base = if documents.is_dir() { documents } else { home };
+    let folder = base.join("PilotBlox");
+    std::fs::create_dir_all(&folder).ok()?;
+    Some(folder.to_string_lossy().into_owned())
+}
+
 #[tauri::command(async)]
 fn add_project(app: App<'_>, path: PathBuf) -> Answer<ProjectInfo> {
     app.add_project(&path)
@@ -1011,6 +1024,7 @@ pub fn run() {
             account_status,
             bridge_status,
             start_session,
+            default_games_folder,
             claude_status,
             codex_status,
             open_codex_setup_page,

@@ -278,6 +278,7 @@ export type StudioInstall = { path: string | null; custom: boolean };
 
 export const core = {
   listProjects: () => invoke<ProjectRow[]>("list_projects"),
+  defaultGamesFolder: () => invoke<string | null>("default_games_folder"),
   createProject: (parent: string, name: string) => invoke<ProjectInfo>("create_project", { parent, name }),
   addProject: (path: string) => invoke<ProjectInfo>("add_project", { path }),
   forgetProject: (path: string) => invoke<boolean>("forget_project", { path }),

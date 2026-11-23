@@ -15,6 +15,12 @@ describe("roadmap queue", () => {
     expect(startQueue(plan(item("a", "first_test", true)), "all")).toBeNull();
   });
 
+  it("never sends the agent to the creator's own play test", () => {
+    const withTest = plan(item("b", "first_test"), item("play_test", "first_test"), item("c", "grow"));
+    expect(openSteps(withTest, "all").map((i) => i.id)).toEqual(["b", "c"]);
+    expect(startQueue(plan(item("play_test", "first_test")), "all")).toBeNull();
+  });
+
   it("goes on after a tick, and after a step split into parts", () => {
     const q = began(startQueue(roadmap, "all")!, roadmap);
     const ticked = plan(item("a", "first_test", true), item("b", "first_test", true), item("c", "grow"), item("d", "grow"));
