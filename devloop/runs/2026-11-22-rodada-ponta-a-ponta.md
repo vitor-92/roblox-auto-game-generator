@@ -23,3 +23,8 @@ Classificação dos achados: **bug**, **informação faltando**, **atrito de UI*
 | 4 | Construir > Roteiro | "Primeiro teste jogando" oferece "Pedir ao agente", mas só a pessoa pode jogar; a fila "Executar tudo" mandaria o agente para ele e travaria | atrito de UI / bug | corrigido: o passo vira "Jogar em Testar" (link) e a fila pula esse passo |
 | 5 | Início | Lista de jogos mostra o caminho da pasta (`C:\Games\...`) e "2 alterações não salvas" | atrito de UI (leve) | anotado |
 | 6 | Visão geral | "Última mudança: New game" em inglês (mensagem do primeiro commit vem do núcleo) | atrito de UI (leve) | anotado |
+| 7 | Testar > Verificações | "Build, formatação, lint e testes": jargão, e não diz o que fazer se falhar | atrito de UI / informação faltando | corrigido: "Leva alguns segundos. Se algo falhar, peça ao agente para corrigir." |
+| 8 | Publicar > Conecte | Passo 1 manda criar a experiência no Studio, mas o botão abre o Creator Hub; em Testar o mesmo passo abre o Studio | atrito de UI | corrigido: passo 1 abre o Roblox Studio; "Abrir minhas criações" foi para o passo 2, onde se copia o link |
+| 9 | Lançar | "page.json", "products.json", "ids da experiência e do lugar inicial no cartão Roblox" | atrito de UI | corrigido nas 4 línguas: "texto da página", "lista de produtos", "Ligue o jogo ao Roblox antes, no passo Publicar" |
+| 10 | Publicar | Cartão "Roblox" com "Id da experiência" e "Id da place inicial" aparece antes de ligar o jogo, repetindo o guia | atrito de UI | anotado |
+

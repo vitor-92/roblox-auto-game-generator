@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { Check, ExternalLink, Link2, Loader2, Search } from "lucide-react";
+import { Check, ExternalLink, Link2, Loader2, MonitorPlay, Search } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { KeyGuide } from "../../components/KeyGuide";
 import { Term } from "../../components/Term";
@@ -96,7 +96,9 @@ export function ExperienceLinkForm({ path, onConnected }: { path: string; onConn
  */
 export function ConnectGuide({ path, idsSet, keySaved, onConnected }: { path: string; idsSet: boolean; keySaved: boolean; onConnected: () => void }) {
   const { t } = useLanguage();
+  const errorText = useErrorText();
   const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const connected = idsSet || done;
   return (
     <Card>
@@ -105,12 +107,17 @@ export function ConnectGuide({ path, idsSet, keySaved, onConnected }: { path: st
         <ol>
           <Step n={1} done={connected} title={<>{t("connect.create.title")} <Term id="experience">{t("glossary.experience.term")}</Term></>}>
             <p>{t("connect.create.how")}</p>
-            <Button size="sm" icon={ExternalLink} onClick={() => void core.openCreatorHub(CREATIONS_URL)}>
-              {t("connect.create.open")}
+            {/* The experience is made in Studio (File > Publish to Roblox), so the button opens Studio. */}
+            <Button size="sm" icon={MonitorPlay} onClick={() => void core.launchStudio().catch((reason) => setError(errorText(reason)))}>
+              {t("play.launchStudio")}
             </Button>
+            {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
           </Step>
           <Step n={2} done={connected} title={t("connect.link.title")}>
             <p>{t("connect.link.how")}</p>
+            <Button size="sm" icon={ExternalLink} onClick={() => void core.openCreatorHub(CREATIONS_URL)}>
+              {t("connect.create.open")}
+            </Button>
             <ExperienceLinkForm
               path={path}
               onConnected={() => {
