@@ -23,7 +23,7 @@ Everything you write must be true of the game as it is in the code today. A page
 
 - `name`: at most 50 characters. What the game is, in words a player would search for. No other game's name, no keyword lists, no "[NEW]" or "[UPDATE]" that is not true.
 - `description`: at most 1000 characters. The first sentence says what you do in the game; then two or three things that make it fun; then, if the game sells something, one honest line about it. No promises of features that are not in the code, no links, no asking for likes or favorites.
-- `translations`: `pt`, `es` and `zh-cn`, each with `name` and `description` under the same limits. Translate the way a player in that language would say it, not word by word; game terms that players use in English stay in English.
+- `translations`: `pt`, `es` and `zh-hans` (Roblox's code for Simplified Chinese; `zh-cn` is refused), each with `name` and `description` under the same limits. Translate the way a player in that language would say it, not word by word; game terms that players use in English stay in English.
 - `icon` and `thumbnails`: only files that already exist under `assets/`; `altText` describes the picture in one sentence. Leave them out when there are no images: the creator makes them on the Launch screen.
 - `serverSize`: only when the design or the code says how many players a server holds.
 - If `page.json` already exists, keep what is still true and fix what is not.

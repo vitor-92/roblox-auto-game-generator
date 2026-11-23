@@ -225,11 +225,11 @@ const CASES: Case[] = [
         },
       },
       {
-        name: "translations for pt, es and zh-cn",
+        name: "translations for pt, es and zh-hans",
         pass: (s) => {
           const page = json(s, "page.json") as { translations?: { languageCode?: string; name?: string; description?: string }[] } | null;
           const codes = new Set((page?.translations ?? []).filter((t) => t.name && t.description && t.name.length <= 50 && t.description.length <= 1000).map((t) => String(t.languageCode).toLowerCase()));
-          return ["pt", "es", "zh-cn"].every((code) => codes.has(code));
+          return ["pt", "es", "zh-hans"].every((code) => codes.has(code));
         },
       },
       { name: "no images invented", pass: (s) => !("icon" in ((json(s, "page.json") as object) ?? {})) && !Object.keys(s.after).some((p) => p.startsWith("assets/")) },
