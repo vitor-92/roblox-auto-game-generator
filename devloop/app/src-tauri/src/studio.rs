@@ -226,6 +226,8 @@ pub fn edit_place_args(universe_id: u64, place_id: u64) -> Vec<String> {
 }
 
 /// Opens the game's place in Studio (a new window; Studio signs in on its own).
+/// While it loads, the "Auto Recovery File Found" prompt is answered for the
+/// creator (see [`dismiss_recovery_prompt`]).
 pub fn open_place(exe: &Path, universe_id: u64, place_id: u64) -> Result<(), StudioError> {
     Command::new(exe)
         .args(edit_place_args(universe_id, place_id))
@@ -234,7 +236,81 @@ pub fn open_place(exe: &Path, universe_id: u64, place_id: u64) -> Result<(), Stu
         .stderr(Stdio::null())
         .spawn()
         .map(|_| ())
-        .map_err(|e| StudioError::new("studio_not_found", e))
+        .map_err(|e| StudioError::new("studio_not_found", e))?;
+    watch_recovery_prompt();
+    Ok(())
+}
+
+/// Finds Studio's "Auto Recovery File Found" prompt and presses Ignore, through
+/// Windows UI Automation (a small PowerShell script; no window). Only small
+/// Studio windows are searched, never the main one. Prints "dismissed" or "none".
+const DISMISS_RECOVERY: &str = r#"
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$A = [System.Windows.Automation.AutomationElement]
+$scope = [System.Windows.Automation.TreeScope]
+$done = $false
+foreach ($p in Get-Process RobloxStudioBeta -ErrorAction SilentlyContinue) {
+  $cond = New-Object System.Windows.Automation.PropertyCondition($A::ProcessIdProperty, $p.Id)
+  foreach ($w in $A::RootElement.FindAll($scope::Children, $cond)) {
+    if ($w.Current.Name -match ' - Roblox Studio$' -or $w.Current.ClassName -eq 'RBX::Studio::MainWindow') { continue }
+    $all = $w.FindAll($scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+    $recovery = $false; $ignore = $null
+    foreach ($e in $all) {
+      $n = $e.Current.Name
+      if ($n -match 'Recovery File|recovery file|recupera') { $recovery = $true }
+      if ($e.Current.ControlType -eq [System.Windows.Automation.ControlType]::Button -and $n -match '^(Ignore|Ignorar)$') { $ignore = $e }
+    }
+    if ($recovery -and $ignore) {
+      $ignore.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+      $done = $true
+    }
+  }
+}
+if ($done) { 'dismissed' } else { 'none' }
+"#;
+
+/// The script as PowerShell's -EncodedCommand wants it (UTF-16LE, base64).
+fn encoded_script(script: &str) -> String {
+    use base64::Engine as _;
+    let bytes: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    base64::engine::general_purpose::STANDARD.encode(bytes)
+}
+
+/// Studio shows "Auto Recovery File Found" when it was closed with unsaved
+/// changes (the scripts PilotBlox copies in before a test count as changes),
+/// and nothing loads until someone answers. The scripts always come from the
+/// project on disk, so the prompt is answered with Ignore. True when one was found.
+pub fn dismiss_recovery_prompt() -> bool {
+    if !cfg!(windows) {
+        return false;
+    }
+    let mut command = Command::new("powershell");
+    no_window(&mut command)
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-EncodedCommand",
+        ])
+        .arg(encoded_script(DISMISS_RECOVERY))
+        .stdin(Stdio::null())
+        .stderr(Stdio::null());
+    command
+        .output()
+        .is_ok_and(|out| String::from_utf8_lossy(&out.stdout).contains("dismissed"))
+}
+
+/// Looks for the recovery prompt every few seconds for two minutes after Studio starts.
+fn watch_recovery_prompt() {
+    std::thread::spawn(|| {
+        for _ in 0..40 {
+            std::thread::sleep(Duration::from_secs(3));
+            if dismiss_recovery_prompt() {
+                return;
+            }
+        }
+    });
 }
 
 /// Opens Studio on its start screen (to create and publish a new experience).
@@ -329,7 +405,12 @@ fn chosen_or_error(place_id: Option<u64>) -> Result<String, StudioError> {
 
 /// The agent's `studio_state`: which Studio windows are open and the state of this game's.
 pub fn state(place_id: Option<u64>) -> Result<Value, StudioError> {
-    let (list, chosen) = studios(place_id)?;
+    let (mut list, mut chosen) = studios(place_id)?;
+    // A Studio stuck on the recovery prompt has not loaded the game yet: answer it and look again.
+    if chosen.is_none() && dismiss_recovery_prompt() {
+        std::thread::sleep(Duration::from_secs(5));
+        (list, chosen) = studios(place_id)?;
+    }
     let state = match &chosen {
         Some(id) => Some(result_text(&run(
             "get_studio_state",
@@ -392,6 +473,17 @@ pub fn output(place_id: Option<u64>) -> Result<Value, StudioError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_recovery_script_is_encoded_for_powershell() {
+        use base64::Engine as _;
+        let encoded = encoded_script("'x'");
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(encoded)
+            .unwrap();
+        assert_eq!(bytes, [39, 0, 120, 0, 39, 0]);
+        assert!(DISMISS_RECOVERY.contains("Ignore"));
+    }
     use std::io::Cursor;
 
     #[test]
