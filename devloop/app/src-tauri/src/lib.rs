@@ -9,6 +9,7 @@ mod own_claude;
 mod own_codex;
 mod own_mcp;
 mod studio;
+mod studio_sync;
 mod supervisor;
 mod tools;
 

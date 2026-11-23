@@ -857,7 +857,9 @@ impl<S: SecretStore> Backend<S> {
     }
 
     pub fn studio_play(&self, path: &Path, start: bool) -> Result<serde_json::Value> {
-        crate::studio::play(self.studio_place(path)?, start).map_err(studio_error)
+        let root = self.listed(path)?;
+        let place = ProjectSettings::load(&root)?.place_id;
+        crate::studio::play(place, start, Some(&root)).map_err(studio_error)
     }
 
     pub fn studio_output(&self, path: &Path) -> Result<serde_json::Value> {

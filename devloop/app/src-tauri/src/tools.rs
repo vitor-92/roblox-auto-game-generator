@@ -69,8 +69,8 @@ fn studio_tool(id: &Value, root: &ProjectRoot, tool: &str, input: &Value) -> Str
     let result = match tool {
         "studio_state" => crate::studio::state(place_id),
         "studio_play" => match input.get("action").and_then(Value::as_str) {
-            Some("start") => crate::studio::play(place_id, true),
-            Some("stop") => crate::studio::play(place_id, false),
+            Some("start") => crate::studio::play(place_id, true, Some(root.path())),
+            Some("stop") => crate::studio::play(place_id, false, None),
             _ => {
                 return error(id, "bad_request", "action must be start or stop");
             }

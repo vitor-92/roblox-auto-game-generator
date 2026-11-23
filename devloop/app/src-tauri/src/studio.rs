@@ -342,14 +342,39 @@ pub fn state(place_id: Option<u64>) -> Result<Value, StudioError> {
     )
 }
 
-/// The agent's `studio_play`: start or stop a play test in this game's Studio.
-pub fn play(place_id: Option<u64>, start: bool) -> Result<Value, StudioError> {
+/// Copies the project's scripts into this game's open Studio (see [`crate::studio_sync`]).
+pub fn sync(place_id: Option<u64>, root: &std::path::Path) -> Result<String, StudioError> {
     let id = chosen_or_error(place_id)?;
+    let mounts =
+        crate::studio_sync::collect(root).map_err(|e| StudioError::new("sync_failed", e))?;
+    if mounts.is_empty() {
+        return Ok("nothing to copy".to_owned());
+    }
+    let result = run(
+        "execute_luau",
+        json!({ "studio_id": id, "datamodel_type": "Edit", "code": crate::studio_sync::apply_code(&mounts) }),
+    )?;
+    Ok(result_text(&result))
+}
+
+/// The agent's `studio_play`: start or stop a play test in this game's Studio.
+/// Starting first copies the project's scripts into the place when `root` is
+/// given, so the test runs the code on disk.
+pub fn play(
+    place_id: Option<u64>,
+    start: bool,
+    root: Option<&std::path::Path>,
+) -> Result<Value, StudioError> {
+    let id = chosen_or_error(place_id)?;
+    let synced = match (start, root) {
+        (true, Some(root)) => Some(sync(place_id, root)?),
+        _ => None,
+    };
     let result = run(
         "start_stop_play",
         json!({ "studio_id": id, "is_start": start }),
     )?;
-    Ok(json!({ "playing": start, "message": result_text(&result) }))
+    Ok(json!({ "playing": start, "message": result_text(&result), "synced": synced }))
 }
 
 /// The agent's `studio_output`: the end of Studio's output log.
