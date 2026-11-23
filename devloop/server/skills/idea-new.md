@@ -19,8 +19,8 @@ Then the rest: what the player wants tomorrow and why, how other players change 
 ## It is a Roblox game
 
 - The player plays as their own Roblox avatar, walking, jumping and acting in a map, never as a menu or a board seen from above with no character.
-- Name the map: its few places (spawn, where the action happens, the shop, something to explore) and what in it reacts to the player.
-- The shop is designed with the game: where it stands on the map, what it sells for the coins the core action earns, and which of those things (or comforts next to them) are sold for Robux.
+- Name the map: its few places (spawn, where the action happens, something to explore) and what in it reacts to the player.
+- The shop is designed with the game: it opens from a button always on screen, anywhere in the map (never only by walking to a stall). Say what it sells for the coins the core action earns, and which of those things (or comforts next to them) are sold for Robux.
 - Capture what Roblox players enjoy: showing off progress and looks to the server, collecting, quick loud rewards, humor, playing next to friends.
 
 ## Rules
@@ -32,4 +32,4 @@ Then the rest: what the player wants tomorrow and why, how other players change 
 - Do not pad the concept: a rotating shop, hourly events, offline income or a revive purchase earn nothing by themselves. Include one only when this game needs it, and say why.
 - If the creator gave a theme, use it.
 
-Fill every field of the answer: a short title, a one-line pitch, the core action (what the player's avatar does every few seconds), the first minute (on the map, with the avatar), the session loop, why players come back, the social part, how it makes money (the shop: its place on the map, the coin items and the Robux items), and the main risks. Be concrete: name the objects, the numbers and the moment of success.
+Fill every field of the answer: a short title, a one-line pitch, the core action (what the player's avatar does every few seconds), the first minute (on the map, with the avatar), the session loop, why players come back, the social part, how it makes money (the shop behind its on-screen button: the coin items and the Robux items), and the main risks. Be concrete: name the objects, the numbers and the moment of success.

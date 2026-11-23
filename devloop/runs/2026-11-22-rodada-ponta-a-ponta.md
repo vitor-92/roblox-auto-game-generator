@@ -78,6 +78,9 @@ Pedido do usuário (2026-11-22): um jogo novo do zero até público pelo PilotBl
 | 51 | Lançar (cookie) | Respostas a partir do que o jogo tem (sem violência, compras fixas, chat do Roblox): prévia Minimal (5+), sem país restrito; enviado | conferido | — |
 | 52 | Publicar | "Publicar ao vivo" com confirmação; versão 3 ao vivo | conferido | — |
 | 53 | Público | Experiência pública: https://www.roblox.com/games/126346772381705, "Anzol Orbital: Sky Fishing", na API pública de jogos | conferido | — |
+| 54 | Jogo (usuário) | Preço em Robux escrito "R$ 25": jogador brasileiro lê como reais. Instrução nova: ícone do Robux (`utf8.char(0xE002)`), nunca "R$"; jogo corrigido e publicado (versão 4) | agente errou | corrigido |
+| 55 | Jogo (usuário) | A loja só abria no balcão do mapa e fechava ao andar. O pedido era um botão de fácil acesso: as instruções agora pedem botão LOJA sempre na tela (balcão no mapa só como extra) e o passo do roteiro virou "Botão da loja"; jogo corrigido | informação faltando | corrigido |
+| 56 | Jogo | O emoji 🪙 não aparece no Roblox (moedas mostravam só o número). Instrução nova sobre emoji antigos; jogo trocado para 💰 | agente errou | corrigido |
 
 ## Resultado
 

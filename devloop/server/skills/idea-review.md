@@ -21,7 +21,7 @@ Sometimes the message carries a change the creator wants ("make it co-op", "set 
 - Weak play with friends is fixed by putting the group inside the main loop. An optional feature on the side stays weak.
 - Whatever is left "for after launch" does not count.
 - Cut what the change made unnecessary. A revision that only adds grows the game and makes it harder to build; the revised concept should be no bigger than the old one.
-- Keep it a Roblox game: the player's own avatar in a map, and a shop on the map designed with the game (coin items, then Robux items). A concept without them gets them in this revision.
+- Keep it a Roblox game: the player's own avatar in a map, and a shop designed with the game that opens from a button always on screen (coin items, then Robux items). A concept without them gets them in this revision.
 - Keep what already scored well, and keep the rules: original, all ages, no free text chat, nothing random sold for Robux, no power sold over other players, phone first, buildable by a solo creator with an AI agent.
 
 Write the whole concept again as the game is now, with every field filled, with no "changed" or "new" marks in it. In `changes`, tell the creator in two or three plain sentences what you changed in the game and why. If the concept cannot be fixed without becoming a different game, say that in `changes` and make the smallest honest improvement.
