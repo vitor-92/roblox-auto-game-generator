@@ -1637,6 +1637,20 @@ impl<S: SecretStore> Backend<S> {
             .ok_or_else(|| CommandError::new("no_key", "save an Open Cloud key first"))?;
         let plan = pilotblox_roblox::plan_products(transport, &key, universe, &catalog)
             .map_err(|e| CommandError::new("products_failed", e))?;
+        // Everything already exists (made earlier, or by a creation that failed half way):
+        // the ids file is written here, or the game would never learn them.
+        if plan.create.is_empty() && !plan.reuse.is_empty() {
+            let ids: std::collections::BTreeMap<&str, u64> =
+                plan.reuse.iter().map(|(k, id)| (k.as_str(), *id)).collect();
+            let text = format!(
+                "{}\n",
+                serde_json::to_string_pretty(&ids).unwrap_or_default()
+            );
+            let file = root.join("products.ids.json");
+            if std::fs::read_to_string(&file).ok().as_deref() != Some(text.as_str()) {
+                std::fs::write(&file, text).map_err(|e| CommandError::new("io", e))?;
+            }
+        }
         Ok(serde_json::json!({
             "create": plan.create,
             "reuse": plan.reuse.iter().map(|(key, id)| serde_json::json!({ "key": key, "id": id })).collect::<Vec<_>>(),
