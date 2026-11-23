@@ -149,6 +149,42 @@ impl Repo {
         Ok(Some(summarize(&self.inner.find_commit(id)?)))
     }
 
+    /// Commits only these files (relative to the root), leaving every other
+    /// change as it was. `None` when they did not change.
+    pub fn commit_paths(&self, paths: &[&str], message: &str) -> Result<Option<CommitSummary>> {
+        let mut index = self.inner.index()?;
+        for path in paths {
+            let workdir = self
+                .inner
+                .workdir()
+                .map(Path::to_path_buf)
+                .unwrap_or_default();
+            if workdir.join(path).exists() {
+                index.add_path(Path::new(path))?;
+            } else {
+                let _ = index.remove_path(Path::new(path));
+            }
+        }
+        index.write()?;
+        let tree_id = index.write_tree()?;
+        let parent = self.head_commit()?;
+        if parent.as_ref().is_some_and(|p| p.tree_id() == tree_id) {
+            return Ok(None);
+        }
+        let tree = self.inner.find_tree(tree_id)?;
+        let signature = self.signature()?;
+        let parents: Vec<&Commit<'_>> = parent.iter().collect();
+        let id = self.inner.commit(
+            Some("HEAD"),
+            &signature,
+            &signature,
+            message,
+            &tree,
+            &parents,
+        )?;
+        Ok(Some(summarize(&self.inner.find_commit(id)?)))
+    }
+
     /// Newest first, at most `limit` commits.
     pub fn history(&self, limit: usize) -> Result<Vec<CommitSummary>> {
         if self.head_commit()?.is_none() {
@@ -442,6 +478,49 @@ mod tests {
         assert_eq!(cut("abc", 5), ("abc".to_owned(), false));
         assert_eq!(cut("ééé", 3), ("é".to_owned(), true));
         assert_eq!(cut("ab", 2), ("ab".to_owned(), false));
+    }
+
+    #[test]
+    fn commit_paths_leaves_other_changes() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let root = dir.path();
+        let repo = Repo::init(root).unwrap();
+        std::fs::write(
+            root.join("a.luau"),
+            "local a = 1
+",
+        )
+        .unwrap();
+        repo.commit_all("first").unwrap();
+        std::fs::write(
+            root.join("pilotblox.json"),
+            "{}
+",
+        )
+        .unwrap();
+        std::fs::write(
+            root.join("a.luau"),
+            "local a = 2
+",
+        )
+        .unwrap();
+        assert!(
+            repo.commit_paths(&["pilotblox.json"], "settings")
+                .unwrap()
+                .is_some()
+        );
+        let left: Vec<_> = repo
+            .working_changes()
+            .unwrap()
+            .into_iter()
+            .map(|c| c.path)
+            .collect();
+        assert_eq!(left, ["a.luau"]);
+        assert!(
+            repo.commit_paths(&["pilotblox.json"], "again")
+                .unwrap()
+                .is_none()
+        );
     }
 
     #[test]

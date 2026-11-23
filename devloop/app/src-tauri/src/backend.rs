@@ -908,7 +908,17 @@ impl<S: SecretStore> Backend<S> {
             ..settings
         };
         merged.save(&root)?;
+        Self::commit_settings(&root, "Connect the game to its Roblox experience");
         Ok(merged)
+    }
+
+    /// Commits `pilotblox.json` alone after the app changed it, so the
+    /// creator does not see the app's own setting as an unsaved change. A
+    /// failure only leaves the file uncommitted.
+    fn commit_settings(root: &Path, message: &str) {
+        if let Ok(Some(repo)) = pilotblox_projects::Repo::open(root) {
+            let _ = repo.commit_paths(&[pilotblox_projects::SETTINGS_FILE], message);
+        }
     }
 
     /// Records in the game's own `pilotblox.json` the idea it was made from.
@@ -920,6 +930,7 @@ impl<S: SecretStore> Backend<S> {
         let mut settings = ProjectSettings::load(&root)?;
         settings.idea_id = Some(idea_id.to_owned());
         settings.save(&root)?;
+        Self::commit_settings(&root, "Link the game to its idea");
         Ok(settings)
     }
 
@@ -966,6 +977,7 @@ impl<S: SecretStore> Backend<S> {
         let mut settings = ProjectSettings::load(&root)?;
         settings.ads_daily_ceiling_cents = Some((ceiling_usd * 100.0).round() as u32);
         settings.save(&root)?;
+        Self::commit_settings(&root, "Set the daily ad ceiling");
         Ok(f64::from(settings.ads_daily_ceiling_cents.unwrap_or(0)) / 100.0)
     }
 
