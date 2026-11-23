@@ -163,7 +163,7 @@ export type IdeaStage = "concept" | "scoring" | "second_opinion";
  * as the model writes it (the caller shows only the finished fields, through
  * `partialFields`, after the leak check). Needs a streaming model call.
  */
-export type IdeaLive = { stream: StreamMessage; onStage: (stage: IdeaStage) => void; onConcept: (text: string) => void };
+export type IdeaLive = { stream?: StreamMessage; onStage: (stage: IdeaStage) => void; onConcept: (text: string) => void };
 
 /** The concept fields, in the order the schema asks for them. */
 export const IDEA_FIELDS = ["title", "pitch", "coreAction", "firstMinute", "loop", "comeBack", "social", "monetization", "risks", "changes"] as const;
@@ -246,6 +246,54 @@ function meter(createMessage: CreateMessage, stream?: StreamMessage): { call: Ca
 }
 
 /**
+ * One model call answered by the creator's own AI account: the app runs it
+ * (Claude Code on the creator's plan) and sends back the JSON. Nothing is
+ * charged.
+ */
+export type OwnAsk = (system: string, user: string, schema: Record<string, unknown>) => Promise<unknown>;
+/** Where the model calls of one idea go: PilotBlox's account (charged) or the creator's own. */
+export type IdeaSource = CreateMessage | { own: OwnAsk };
+
+export const OWN_IDEA_MODEL = "own-claude";
+/** The longest text kept from one field the creator's computer sends back. */
+export const MAX_OWN_FIELD = 6_000;
+
+/**
+ * An answer from the creator's computer, kept to what the schema asks for:
+ * known properties only, strings capped, numbers and booleans checked. It
+ * comes from outside, so nothing else gets through. Pure.
+ */
+export function fitSchema(value: unknown, schema: Record<string, unknown>): unknown {
+  switch (schema.type) {
+    case "object": {
+      const props = (schema.properties ?? {}) as Record<string, Record<string, unknown>>;
+      const v = value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+      return Object.fromEntries(Object.entries(props).map(([key, sub]) => [key, fitSchema(v[key], sub)]));
+    }
+    case "string":
+      return typeof value === "string" ? value.slice(0, MAX_OWN_FIELD) : "";
+    case "integer":
+    case "number": {
+      const n = typeof value === "number" ? value : Number(value);
+      return Number.isFinite(n) ? (schema.type === "integer" ? Math.round(n) : n) : 0;
+    }
+    case "boolean":
+      return value === true;
+    default:
+      return null;
+  }
+}
+
+/** Calls answered by the creator's own account: nothing spent on ours. */
+function ownMeter(ask: OwnAsk): { call: Call; spent: Spent } {
+  const spent: Spent = { costUsd: 0, model: OWN_IDEA_MODEL, tokens: { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 } };
+  const call: Call = async (system, user, schema) => fitSchema(await ask(system, user, schema), schema);
+  return { call, spent };
+}
+
+const metered = (source: IdeaSource, stream?: StreamMessage) => (typeof source === "function" ? meter(source, stream) : ownMeter(source.own));
+
+/**
  * Scores a concept blind: each scorer sees the concept only, never who wrote
  * it, an earlier version or any other score. One pass, and two more with the
  * median when the first lands near or above the cut.
@@ -267,9 +315,9 @@ async function blindScore(call: Call, criteria: CriteriaFile, idea: Idea, langua
 }
 
 /** Writes and scores one idea. Returns it with the cost of every call. */
-export async function newIdea(createMessage: CreateMessage, theme: string | undefined, language = "English", live?: IdeaLive): Promise<ScoredIdea & Spent> {
+export async function newIdea(source: IdeaSource, theme: string | undefined, language = "English", live?: IdeaLive): Promise<ScoredIdea & Spent> {
   const criteria = loadCriteria();
-  const { call, spent } = meter(createMessage, live?.stream);
+  const { call, spent } = metered(source, live?.stream);
   live?.onStage("concept");
   const idea = (await call(
     `${read(SKILLS, "idea-new.md")}\n\n${reference()}\n\n${confidentialNote()}`,
@@ -287,7 +335,7 @@ export async function newIdea(createMessage: CreateMessage, theme: string | unde
  * new scorers see only the new concept.
  */
 export async function reviseIdea(
-  createMessage: CreateMessage,
+  source: IdeaSource,
   previous: Pick<ScoredIdea, "idea" | "total" | "criteria" | "failedRequirements">,
   focus: string | undefined,
   language = "English",
@@ -295,7 +343,7 @@ export async function reviseIdea(
   change?: string,
 ): Promise<ScoredIdea & Spent & { changes: string }> {
   const criteria = loadCriteria();
-  const { call, spent } = meter(createMessage, live?.stream);
+  const { call, spent } = metered(source, live?.stream);
   const schema = ideaSchema();
   live?.onStage("concept");
   const revised = (await call(

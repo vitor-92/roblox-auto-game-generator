@@ -2378,20 +2378,46 @@ impl<S: SecretStore> Backend<S> {
     }
 
     /// Starts writing and scoring a game idea on the server; the answer is a
-    /// job (`jobId`) that `idea_job` follows while the idea is written.
+    /// job (`jobId`) that `idea_job` follows while the idea is written. With
+    /// `own`, the model calls wait for the app to run them on the creator's
+    /// Claude plan (`own_ideas`), and no credit is charged.
     pub fn new_idea(
         &self,
         transport: &dyn Transport,
         theme: &str,
         language: &str,
+        own: bool,
     ) -> Result<serde_json::Value> {
         let mut body = Self::idea_request(theme, language)?;
         body["live"] = serde_json::Value::Bool(true);
+        if own {
+            body["own"] = serde_json::Value::from("claude");
+        }
         self.account.authed(
             transport,
             &self.vault,
             pilotblox_roblox::http::Method::Post,
             "/ideas",
+            Some(body),
+        )
+    }
+
+    /// Sends back one model call of an idea run on the creator's Claude plan.
+    pub fn answer_idea_step(
+        &self,
+        transport: &dyn Transport,
+        job: &str,
+        step: &str,
+        body: serde_json::Value,
+    ) -> Result<serde_json::Value> {
+        if !(crate::own_ideas::valid_id(job) && crate::own_ideas::valid_id(step)) {
+            return Err(CommandError::new("not_found", "no such idea job"));
+        }
+        self.account.authed(
+            transport,
+            &self.vault,
+            pilotblox_roblox::http::Method::Post,
+            &format!("/ideas/jobs/{job}/steps/{step}"),
             Some(body),
         )
     }
@@ -2462,6 +2488,7 @@ impl<S: SecretStore> Backend<S> {
         focus: &str,
         language: &str,
         change: &str,
+        own: bool,
     ) -> Result<serde_json::Value> {
         if !(id.len() == 36 && id.chars().all(|c| c.is_ascii_hexdigit() || c == '-')) {
             return Err(CommandError::new("not_found", "no such idea"));
@@ -2482,6 +2509,9 @@ impl<S: SecretStore> Backend<S> {
         }
         if !change.is_empty() {
             body["change"] = serde_json::Value::String(change.to_owned());
+        }
+        if own {
+            body["own"] = serde_json::Value::from("claude");
         }
         self.account.authed(
             transport,

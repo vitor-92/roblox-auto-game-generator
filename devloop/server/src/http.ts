@@ -149,6 +149,11 @@ const SESSION_STATUS: Record<SessionError["code"], number> = {
   not_roblox_project: 422,
   invalid_image: 400,
   image_refused: 422,
+  claude_limit: 429,
+  claude_missing: 409,
+  claude_signed_out: 409,
+  own_timeout: 504,
+  own_failed: 502,
 };
 
 export function app({ releaseToken, version, db, auth, bridges, manager, autonomy, telemetry, notifier, billing, entitlements, wallet, topUps, licenses, siteOrigins = [], admin }: AppDeps): RequestListener {
@@ -516,7 +521,7 @@ export function app({ releaseToken, version, db, auth, bridges, manager, autonom
       if (principal.kind === "web") throw new HttpError(403, "app_only", "use the PilotBlox app for this");
       if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
       const body = await readJson(req);
-      if (body.live === true) return send(res, 202, await manager.startIdeaJob(principal, { kind: "review", id: ideaReview[1], focus: body.focus, language: body.language, change: body.change }));
+      if (body.live === true) return send(res, 202, await manager.startIdeaJob(principal, { kind: "review", id: ideaReview[1], focus: body.focus, language: body.language, change: body.change, own: body.own }));
       return send(res, 201, await manager.reviseIdea(principal, ideaReview[1], body.focus, body.language, undefined, body.change));
     }
     // An idea being written: its stage and the fields so far (the app asks about once a second).
@@ -525,12 +530,19 @@ export function app({ releaseToken, version, db, auth, bridges, manager, autonom
       if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
       return send(res, 200, await manager.ideaJob(principal, ideaJob[1]));
     }
+    // One model call of an idea on the creator's own Claude plan, answered by the app (the JSON Claude Code wrote).
+    const ideaStep = req.method === "POST" ? /^\/ideas\/jobs\/([0-9a-f-]{36})\/steps\/([0-9a-f-]{36})$/.exec(url.pathname) : null;
+    if (ideaStep) {
+      if (principal.kind === "web") throw new HttpError(403, "app_only", "use the PilotBlox app for this");
+      if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
+      return send(res, 200, await manager.answerIdeaStep(principal, ideaStep[1], ideaStep[2], await readJson(req, 256 * 1024)));
+    }
     if (route === "POST /ideas" || route === "GET /ideas") {
       if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
       if (route === "GET /ideas") return send(res, 200, { ideas: await manager.ideas(principal) });
       const body = await readJson(req);
       // `live`: answer at once with a job the app follows; otherwise wait for the scored idea (older apps).
-      if (body.live === true) return send(res, 202, await manager.startIdeaJob(principal, { kind: "new", theme: body.theme, language: body.language }));
+      if (body.live === true) return send(res, 202, await manager.startIdeaJob(principal, { kind: "new", theme: body.theme, language: body.language, own: body.own }));
       return send(res, 201, await manager.newIdea(principal, body.theme, body.language));
     }
     if (url.pathname === "/sessions" || url.pathname.startsWith("/sessions/")) {

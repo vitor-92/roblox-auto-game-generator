@@ -213,7 +213,7 @@ const en = {
   "status.stopped": "Stopped",
   "error.app_not_connected": "This computer is not connected to PilotBlox. Sign in on the Account page.",
   "error.busy": "The agent is already working on this computer.",
-  "error.spend_cap": "The spending limit was reached.",
+  "error.spend_cap": "PilotBlox credits are paused for now. Try again later, or use your own Claude plan in Settings > AI account.",
   "error.not_configured": "The agent is not available on the server right now.",
   "error.invalid_task": "Describe the task in up to 4000 characters.",
   "error.no_project": "Open a project first.",
@@ -1189,6 +1189,10 @@ const en = {
   "gallery.deleteConfirm": "Delete {file} from the game? This cannot be undone.",
   "gallery.sendHint": "{n} picked pictures will be sent and replace what the page has now.",
   "images.inGallery": "Saved in the gallery below as {file}.",
+  "error.claude_limit": "Your Claude plan's usage limit was reached. Try again after it resets.",
+  "error.claude_missing": "Claude Code could not be started on this computer. Check that it is installed and signed in.",
+  "error.own_timeout": "Claude Code on this computer took too long to answer. Try again.",
+  "error.own_failed": "Claude Code could not write this part of the idea: {message}",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -1401,7 +1405,7 @@ const es: Dictionary = {
   "status.stopped": "Detenido",
   "error.app_not_connected": "Esta computadora no está conectada a PilotBlox. Inicia sesión en la página Cuenta.",
   "error.busy": "El agente ya está trabajando en esta computadora.",
-  "error.spend_cap": "Se alcanzó el límite de gasto.",
+  "error.spend_cap": "Los créditos de PilotBlox están en pausa por ahora. Vuelve a intentarlo más tarde o usa tu propio plan de Claude en Configuración > Cuenta de IA.",
   "error.not_configured": "El agente no está disponible en el servidor ahora.",
   "error.invalid_task": "Describe la tarea en hasta 4000 caracteres.",
   "error.no_project": "Abre un proyecto primero.",
@@ -2377,6 +2381,10 @@ const es: Dictionary = {
   "gallery.deleteConfirm": "¿Borrar {file} del juego? No se puede deshacer.",
   "gallery.sendHint": "Se enviarán {n} imágenes elegidas y reemplazarán las que tiene la página ahora.",
   "images.inGallery": "Guardada en la galería de abajo como {file}.",
+  "error.claude_limit": "Se alcanzó el límite de uso de tu plan de Claude. Vuelve a intentarlo cuando se renueve.",
+  "error.claude_missing": "No se pudo iniciar Claude Code en esta computadora. Revisa que esté instalado y con la sesión iniciada.",
+  "error.own_timeout": "Claude Code en esta computadora tardó demasiado en responder. Vuelve a intentarlo.",
+  "error.own_failed": "Claude Code no pudo escribir esta parte de la idea: {message}",
 };
 
 const pt: Dictionary = {
@@ -2586,7 +2594,7 @@ const pt: Dictionary = {
   "status.stopped": "Parado",
   "error.app_not_connected": "Este computador não está conectado ao PilotBlox. Entre na página Conta.",
   "error.busy": "O agente já está trabalhando neste computador.",
-  "error.spend_cap": "O limite de gasto foi atingido.",
+  "error.spend_cap": "Os créditos do PilotBlox estão pausados por enquanto. Tente mais tarde ou use o seu plano do Claude em Configurações > Conta de IA.",
   "error.not_configured": "O agente não está disponível no servidor agora.",
   "error.invalid_task": "Descreva a tarefa em até 4000 caracteres.",
   "error.no_project": "Abra um projeto primeiro.",
@@ -3562,6 +3570,10 @@ const pt: Dictionary = {
   "gallery.deleteConfirm": "Apagar {file} do jogo? Não dá para desfazer.",
   "gallery.sendHint": "{n} imagens escolhidas serão enviadas e substituem as que a página tem agora.",
   "images.inGallery": "Salva na galeria abaixo como {file}.",
+  "error.claude_limit": "O limite de uso do seu plano do Claude acabou. Tente de novo quando ele renovar.",
+  "error.claude_missing": "Não deu para abrir o Claude Code neste computador. Confira se ele está instalado e com login feito.",
+  "error.own_timeout": "O Claude Code deste computador demorou demais para responder. Tente de novo.",
+  "error.own_failed": "O Claude Code não conseguiu escrever esta parte da ideia: {message}",
 };
 
 const zh: Dictionary = {
@@ -3771,7 +3783,7 @@ const zh: Dictionary = {
   "status.stopped": "已停止",
   "error.app_not_connected": "这台电脑未连接 PilotBlox。请在账户页面登录。",
   "error.busy": "智能体已在这台电脑上工作。",
-  "error.spend_cap": "已达到花费上限。",
+  "error.spend_cap": "PilotBlox 点数暂时暂停使用。请稍后再试，或在 设置 > AI 账户 中使用你自己的 Claude 套餐。",
   "error.not_configured": "服务器上的智能体当前不可用。",
   "error.invalid_task": "请用不超过 4000 个字符描述任务。",
   "error.no_project": "请先打开一个项目。",
@@ -4747,6 +4759,10 @@ const zh: Dictionary = {
   "gallery.deleteConfirm": "要从游戏中删除 {file} 吗？此操作无法撤销。",
   "gallery.sendHint": "将发送 {n} 张选中的图片，替换页面现有的图片。",
   "images.inGallery": "已保存到下方图库：{file}。",
+  "error.claude_limit": "你的 Claude 套餐用量已达上限。请在额度重置后再试。",
+  "error.claude_missing": "无法在这台电脑上启动 Claude Code。请确认已安装并已登录。",
+  "error.own_timeout": "这台电脑上的 Claude Code 响应超时。请重试。",
+  "error.own_failed": "Claude Code 无法写出这部分想法：{message}",
 };
 
 export const MESSAGES: Record<Language, Dictionary> = { en, es, pt, zh };

@@ -12,7 +12,7 @@ import { PgSessions, type SessionStatus, type SessionStore } from "./sessions.js
 import { commitMessage, loadSkill, MAX_ITERATIONS, sessionKind } from "./skills.js";
 import { randomUUID } from "node:crypto";
 import { serverDetector, SessionGuard, stringsOf, type Leak } from "./guard.js";
-import { IdeaStore, languageOf, MAX_EDITS, MAX_REVISIONS, newIdea, partialFields, reviseIdea, type IdeaLive, type IdeaStage, type ScoredIdea } from "./ideas.js";
+import { IdeaStore, languageOf, MAX_EDITS, MAX_REVISIONS, newIdea, partialFields, reviseIdea, type IdeaLive, type IdeaSource, type IdeaStage, type OwnAsk, type ScoredIdea } from "./ideas.js";
 import { MapStore, renderMap, updateMap } from "./projectmap.js";
 import { codexImagePrompt, IMAGE_SIZE, imageCost, imagePrompt, readBrief, type GenerateImage, type ImagePrices } from "./images.js";
 import { gameMetrics } from "./gamemetrics.js";
@@ -26,12 +26,29 @@ import { brief } from "./retention.js";
 import { costForPrice, MIN_START_MICROS, payableUsd, priceMicros, priceUsd, usd, type Wallet } from "./wallet.js";
 
 /** An idea being written for the app's live view; kept in memory a while after it ends. */
-type IdeaJob = { accountId: string; stage: IdeaStage | "done" | "failed"; text: string; startedAt: number; finishedAt?: number; result?: unknown; error?: { code: string; message: string }; failure?: unknown };
+type IdeaJob = {
+  accountId: string;
+  stage: IdeaStage | "done" | "failed";
+  text: string;
+  startedAt: number;
+  finishedAt?: number;
+  result?: unknown;
+  error?: { code: string; message: string };
+  failure?: unknown;
+  /** Model calls waiting for the creator's own Claude account (the app runs them and answers). */
+  steps?: Map<string, OwnStep>;
+};
+/** One model call of an idea written on the creator's own account. */
+type OwnStep = { system: string; user: string; schema: Record<string, unknown>; done: (answer: unknown) => void; fail: (error: Error) => void; timer: ReturnType<typeof setTimeout> };
 const IDEA_JOB_KEEP_MS = 15 * 60 * 1000;
+/** How long one call on the creator's own account may take before the idea gives up. */
+export const OWN_STEP_MS = 10 * 60 * 1000;
+/** Why a call on the creator's own account failed, as the app tells it. */
+const OWN_STEP_ERRORS = new Set(["claude_limit", "claude_missing", "claude_signed_out"]);
 
 export class SessionError extends Error {
   constructor(
-    readonly code: "app_not_connected" | "busy" | "spend_cap" | "not_found" | "invalid_task" | "not_configured" | "account_review" | "blocked" | "daily_limit" | "monthly_limit" | "no_credits" | "billing_blocked" | "too_many_sessions" | "invalid_limits" | "too_many_schedules" | "invalid_schedule" | "not_roblox_project" | "invalid_image" | "image_refused" | "review_limit",
+    readonly code: "app_not_connected" | "busy" | "spend_cap" | "not_found" | "invalid_task" | "not_configured" | "account_review" | "blocked" | "daily_limit" | "monthly_limit" | "no_credits" | "billing_blocked" | "too_many_sessions" | "invalid_limits" | "too_many_schedules" | "invalid_schedule" | "not_roblox_project" | "invalid_image" | "image_refused" | "review_limit" | "claude_limit" | "claude_missing" | "claude_signed_out" | "own_timeout" | "own_failed",
     message: string,
   ) {
     super(message);
@@ -428,15 +445,21 @@ export class SessionManager {
    * idea. Answers once the work started, so a refusal (free ideas used up,
    * no credits, busy) still comes back as an error of this request.
    */
-  async startIdeaJob(principal: Principal, request: { kind: "new"; theme: unknown; language: unknown } | { kind: "review"; id: string; focus: unknown; language: unknown; change?: unknown }): Promise<{ jobId: string }> {
+  async startIdeaJob(
+    principal: Principal,
+    request: ({ kind: "new"; theme: unknown; language: unknown } | { kind: "review"; id: string; focus: unknown; language: unknown; change?: unknown }) & { own?: unknown },
+  ): Promise<{ jobId: string; own?: "claude" }> {
     const now = Date.now();
     for (const [id, job] of this.ideaJobs) if (job.finishedAt && now - job.finishedAt > IDEA_JOB_KEEP_MS) this.ideaJobs.delete(id);
     const jobId = randomUUID();
     const job: IdeaJob = { accountId: principal.accountId, stage: "concept", text: "", startedAt: now };
     let started!: () => void;
     const begun = new Promise<void>((done) => (started = done));
-    const stream = this.queuedStream(principal.accountId);
-    const live: IdeaLive | undefined = stream
+    // On the creator's own Claude plan the app answers each model call; nothing is charged.
+    const own = request.own === "claude" ? this.ownAsk(job) : undefined;
+    const stream = own ? undefined : this.queuedStream(principal.accountId);
+    const live: IdeaLive | undefined =
+      stream || own
       ? {
           stream,
           onStage: (stage) => {
@@ -446,7 +469,7 @@ export class SessionManager {
           onConcept: (text) => void (job.text = text),
         }
       : undefined;
-    const work = (request.kind === "new" ? this.newIdea(principal, request.theme, request.language, live) : this.reviseIdea(principal, request.id, request.focus, request.language, live, request.change)).then(
+    const work = (request.kind === "new" ? this.newIdea(principal, request.theme, request.language, live, own) : this.reviseIdea(principal, request.id, request.focus, request.language, live, request.change, own)).then(
       (result) => {
         job.result = result;
         job.stage = "done";
@@ -459,6 +482,9 @@ export class SessionManager {
         job.stage = "failed";
         job.finishedAt = Date.now();
         if (typeof code !== "string") console.error(`idea job ${jobId}:`, brief(error));
+        // Calls nobody will wait for any more.
+        for (const step of job.steps?.values() ?? []) clearTimeout(step.timer);
+        job.steps?.clear();
       },
     );
     // Without streaming there is no first stage to wait for: the job answers when done.
@@ -466,7 +492,43 @@ export class SessionManager {
     // The refusal as it was (a plan limit, no credits, busy...), so the request answers with its own status.
     if (job.failure) throw job.failure;
     this.ideaJobs.set(jobId, job);
-    return { jobId };
+    return own ? { jobId, own: "claude" } : { jobId };
+  }
+
+  /** Model calls of one idea, answered by the app on the creator's own Claude plan (`answerIdeaStep`). */
+  private ownAsk(job: IdeaJob): OwnAsk {
+    const steps = new Map<string, OwnStep>();
+    job.steps = steps;
+    return (system, user, schema) =>
+      new Promise((done, fail) => {
+        const id = randomUUID();
+        const timer = setTimeout(() => {
+          steps.delete(id);
+          fail(new SessionError("own_timeout", "Claude Code on this computer did not answer in time"));
+        }, OWN_STEP_MS);
+        steps.set(id, { system, user, schema, done, fail, timer });
+      });
+  }
+
+  /**
+   * The app's answer to one model call of an idea on the creator's own
+   * account: the JSON Claude Code wrote, or why it could not (the plan's
+   * limit, Claude Code missing or signed out).
+   */
+  async answerIdeaStep(principal: Principal, jobId: string, stepId: string, body: Record<string, unknown>) {
+    const job = this.ideaJobs.get(jobId);
+    if (!job || job.accountId !== principal.accountId) throw new SessionError("not_found", "no such idea job");
+    const step = job.steps?.get(stepId);
+    if (!step) throw new SessionError("not_found", "no such step");
+    job.steps?.delete(stepId);
+    clearTimeout(step.timer);
+    if (body.answer && typeof body.answer === "object") step.done(body.answer);
+    else {
+      const code = typeof body.error === "string" && OWN_STEP_ERRORS.has(body.error) ? (body.error as "claude_limit") : "own_failed";
+      const message = typeof body.message === "string" && body.message.trim() ? body.message.slice(0, 300) : "Claude Code could not write this part of the idea";
+      step.fail(new SessionError(code, message));
+    }
+    return { ok: true };
   }
 
   /** Where an idea job is, for its own account only. The fields in progress pass the leak check first. */
@@ -482,17 +544,19 @@ export class SessionManager {
       partial,
       ...(job.result ? { idea: job.result } : {}),
       ...(job.error ? { error: job.error } : {}),
+      // What the app must run on the creator's own Claude plan: only on an own-account job, only for its owner.
+      ...(job.steps ? { own: "claude", steps: [...job.steps].map(([id, step]) => ({ id, system: step.system, user: step.user, schema: step.schema })) } : {}),
     };
   }
 
-  async newIdea(principal: Principal, rawTheme: unknown, rawLanguage?: unknown, live?: IdeaLive) {
-    if (!this.options.createMessage) throw new SessionError("not_configured", "the agent is not configured on this server");
+  async newIdea(principal: Principal, rawTheme: unknown, rawLanguage?: unknown, live?: IdeaLive, own?: OwnAsk) {
+    if (!own && !this.options.createMessage) throw new SessionError("not_configured", "the agent is not configured on this server");
     // One idea at a time per account: parallel requests cannot all pass the free count (F5.11).
     if (this.ideasRunning.has(principal.accountId)) throw new SessionError("busy", "an idea is already being written for this account");
     this.ideasRunning.add(principal.accountId);
     try {
       const theme = typeof rawTheme === "string" ? rawTheme : undefined;
-      return await this.writeIdea(principal, (create) => newIdea(create, theme, languageOf(rawLanguage), live));
+      return await this.writeIdea(principal, (source) => newIdea(source, theme, languageOf(rawLanguage), live), null, own);
     } finally {
       this.ideasRunning.delete(principal.accountId);
     }
@@ -502,8 +566,8 @@ export class SessionManager {
    * Improves one of the account's ideas where it scored weakest and scores
    * the result blind. The new idea is saved next to the old one, pointing to it.
    */
-  async reviseIdea(principal: Principal, id: string, rawFocus: unknown, rawLanguage?: unknown, live?: IdeaLive, rawChange?: unknown) {
-    if (!this.options.createMessage) throw new SessionError("not_configured", "the agent is not configured on this server");
+  async reviseIdea(principal: Principal, id: string, rawFocus: unknown, rawLanguage?: unknown, live?: IdeaLive, rawChange?: unknown, own?: OwnAsk) {
+    if (!own && !this.options.createMessage) throw new SessionError("not_configured", "the agent is not configured on this server");
     if (this.ideasRunning.has(principal.accountId)) throw new SessionError("busy", "an idea is already being written for this account");
     this.ideasRunning.add(principal.accountId);
     try {
@@ -514,23 +578,32 @@ export class SessionManager {
       const limit = change ? MAX_EDITS : MAX_REVISIONS;
       if (previous.revisions >= limit) throw new SessionError("review_limit", `this idea already has ${limit} versions; a new idea is a better use of your credits`);
       const focus = typeof rawFocus === "string" ? rawFocus : undefined;
-      const made = await this.writeIdea(principal, (create) => reviseIdea(create, previous, focus, languageOf(rawLanguage), live, change), id);
+      const made = await this.writeIdea(principal, (source) => reviseIdea(source, previous, focus, languageOf(rawLanguage), live, change), id, own);
       return { ...made, revisionOf: id, previousTotal: previous.total };
     } finally {
       this.ideasRunning.delete(principal.accountId);
     }
   }
 
-  private async writeIdea(principal: Principal, make: (create: CreateMessage) => Promise<ScoredIdea & { costUsd: number; model: string; tokens: Tokens; changes?: string }>, revisionOf: string | null = null) {
-    if ((await this.spentUsd()) >= this.options.spendCapUsd) throw new SessionError("spend_cap", "the testing spend cap was reached");
+  private async writeIdea(
+    principal: Principal,
+    make: (source: IdeaSource) => Promise<ScoredIdea & { costUsd: number; model: string; tokens: Tokens; changes?: string }>,
+    revisionOf: string | null = null,
+    own?: OwnAsk,
+  ) {
     await this.checkStanding(principal.accountId);
-    await this.checkLimits(principal.accountId);
-    const allowance = this.options.entitlements ? await this.options.entitlements.ideaAllowance(principal.accountId, principal.deviceId) : { free: false, machine: null };
-    // A free-plan idea is on us; any other is paid from the credits.
-    if (!allowance.free) await this.checkCredit(principal.accountId);
-    const scored = await make(this.queued(principal.accountId));
+    // On the creator's own Claude plan nothing is spent on ours: no cap, no credit, no free idea used.
+    let allowance: { free: boolean; machine: string | null } = { free: false, machine: null };
+    if (!own) {
+      if ((await this.spentUsd()) >= this.options.spendCapUsd) throw new SessionError("spend_cap", "the testing spend cap was reached");
+      await this.checkLimits(principal.accountId);
+      if (this.options.entitlements) allowance = await this.options.entitlements.ideaAllowance(principal.accountId, principal.deviceId);
+      // A free-plan idea is on us; any other is paid from the credits.
+      if (!allowance.free) await this.checkCredit(principal.accountId);
+    }
+    const scored = await make(own ? { own } : this.queued(principal.accountId));
     await this.usage.record(principal.accountId, { kind: "idea", model: scored.model, tokens: scored.tokens, costUsd: scored.costUsd });
-    if (!allowance.free) await this.options.wallet?.charge(principal.accountId, scored.costUsd, { kind: "idea" });
+    if (!own && !allowance.free) await this.options.wallet?.charge(principal.accountId, scored.costUsd, { kind: "idea" });
     const store = new IdeaStore(this.options.db);
     const guard = new SessionGuard(serverDetector([SYSTEM]), (leak) => this.recordLeak(leak, { accountId: principal.accountId }));
     if (await guard.check("idea", stringsOf({ idea: scored.idea, reasons: scored.criteria.map((c) => c.reason), changes: scored.changes ?? "" }))) {

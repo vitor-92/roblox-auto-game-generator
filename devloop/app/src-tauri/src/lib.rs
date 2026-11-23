@@ -7,6 +7,7 @@ mod launch;
 mod license;
 mod own_claude;
 mod own_codex;
+mod own_ideas;
 mod own_mcp;
 mod roblox_login;
 mod studio;
@@ -659,25 +660,103 @@ fn set_own_claude(app: App<'_>, on: bool) -> Answer<bool> {
 }
 
 #[tauri::command(async)]
-fn new_idea(app: App<'_>, theme: String, language: String) -> Answer<serde_json::Value> {
-    app.new_idea(&UreqTransport::new(), &theme, &language)
+fn new_idea(
+    handle: AppHandle,
+    app: App<'_>,
+    theme: String,
+    language: String,
+) -> Answer<serde_json::Value> {
+    let program = own_idea_program(&app)?;
+    let reply = app.new_idea(&UreqTransport::new(), &theme, &language, program.is_some())?;
+    follow_own_idea(handle, &app, program, &reply);
+    Ok(reply)
+}
+
+/// Claude Code, when the creator picked their Claude plan for the AI work:
+/// ideas then run on it too. It must be installed and signed in.
+fn own_idea_program(app: &Backend<SystemStore>) -> Answer<Option<std::path::PathBuf>> {
+    if app.own_ai() != Some(own_claude::Provider::Claude) {
+        return Ok(None);
+    }
+    let Some(program) = own_claude::find_claude() else {
+        return Err(CommandError::new(
+            "claude_not_found",
+            "install Claude Code and sign in to it, or switch back to PilotBlox credits",
+        ));
+    };
+    if !own_claude::status().signed_in {
+        return Err(CommandError::new(
+            "claude_signed_out",
+            "sign in to Claude Code (run `claude` once and log in), then try again",
+        ));
+    }
+    Ok(Some(program))
+}
+
+/// Answers an idea's model calls in the background while the screen follows the job.
+fn follow_own_idea(
+    handle: AppHandle,
+    app: &Backend<SystemStore>,
+    program: Option<std::path::PathBuf>,
+    reply: &serde_json::Value,
+) {
+    let (Some(program), Some(job)) = (
+        program,
+        reply
+            .get("jobId")
+            .and_then(|j| j.as_str())
+            .filter(|j| own_ideas::valid_id(j)),
+    ) else {
+        return;
+    };
+    if reply.get("own").and_then(|o| o.as_str()) != Some("claude") {
+        return;
+    }
+    let work_dir = app.own_run_dir(&format!("idea-{job}"));
+    let job = job.to_owned();
+    std::thread::spawn(move || {
+        let host: Arc<dyn own_ideas::IdeaHost> = Arc::new(OwnHost { handle });
+        own_ideas::follow(host, program, work_dir, job);
+    });
+}
+
+impl own_ideas::IdeaHost for OwnHost {
+    fn job(&self, id: &str) -> Result<serde_json::Value, String> {
+        self.handle
+            .state::<Backend<SystemStore>>()
+            .idea_job(&UreqTransport::new(), id)
+            .map_err(|e| format!("{}: {}", e.code, e.message))
+    }
+
+    fn answer(&self, job: &str, step: &str, body: serde_json::Value) -> Result<(), String> {
+        self.handle
+            .state::<Backend<SystemStore>>()
+            .answer_idea_step(&UreqTransport::new(), job, step, body)
+            .map(|_| ())
+            .map_err(|e| format!("{}: {}", e.code, e.message))
+    }
 }
 
 #[tauri::command(async)]
 fn review_idea(
+    handle: AppHandle,
     app: App<'_>,
     id: String,
     focus: String,
     language: String,
     change: Option<String>,
 ) -> Answer<serde_json::Value> {
-    app.review_idea(
+    let program = own_idea_program(&app)?;
+    let reply = app.review_idea(
         &UreqTransport::new(),
         &id,
         &focus,
         &language,
         change.as_deref().unwrap_or(""),
-    )
+        program.is_some(),
+    )?;
+    follow_own_idea(handle, &app, program, &reply);
+    Ok(reply)
 }
 
 /// Creates the game's private repository on GitHub, makes it the remote and sends the first commit.
@@ -694,7 +773,12 @@ fn open_github_token_page() -> Answer<()> {
 
 #[tauri::command(async)]
 fn idea_job(app: App<'_>, id: String) -> Answer<serde_json::Value> {
-    app.idea_job(&UreqTransport::new(), &id)
+    let mut job = app.idea_job(&UreqTransport::new(), &id)?;
+    // The calls' instructions are for Claude Code only, not for the screen.
+    if let Some(map) = job.as_object_mut() {
+        map.remove("steps");
+    }
+    Ok(job)
 }
 
 #[tauri::command(async)]
