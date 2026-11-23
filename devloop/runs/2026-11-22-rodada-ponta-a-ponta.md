@@ -28,3 +28,36 @@ Classificação dos achados: **bug**, **informação faltando**, **atrito de UI*
 | 9 | Lançar | "page.json", "products.json", "ids da experiência e do lugar inicial no cartão Roblox" | atrito de UI | corrigido nas 4 línguas: "texto da página", "lista de produtos", "Ligue o jogo ao Roblox antes, no passo Publicar" |
 | 10 | Publicar | Cartão "Roblox" com "Id da experiência" e "Id da place inicial" aparece antes de ligar o jogo, repetindo o guia | atrito de UI | anotado |
 
+
+## Rodada 2: jogo novo até público, no app real
+
+Pedido do usuário (2026-11-22): um jogo novo do zero até público pelo PilotBlox, conferindo cada passo para quem não tem experiência. No caso dele, o que só o cookie faz (criar a experiência, página, questionário, público) pode ser feito pelos scripts; para os usuários, o passo a passo dessas partes tem que estar claro no app. App: `cargo tauri dev` com depuração remota (o instalado foi fechado), em português, Código no Claude (Max), Imagens no Codex (ChatGPT).
+
+| # | Etapa | Achado | Tipo | Situação |
+|---|---|---|---|---|
+| 11 | Configurações > Conta de IA | Codex aparece "sem login" com login feito: `codex login status` responde no stderr e o app lia só o stdout. Travaria também as execuções e as imagens no Codex | bug | corrigido em `c286e70` (teste real `real_codex_status_reads_the_sign_in`) |
+| 12 | Ideias | O veredito de nota boa ainda mandava "construir com blocos cinza", contra o pedido de avatar, mapa e loja | informação errada | corrigido em `9b7d4eb` |
+| 13 | Ideias | Ideia nova "Anzol Orbital" (67) saiu em português, com avatar, mapa (Praça, torres) e a loja no mapa (Oficina do Seu Zé, itens por moedas e por Robux): os prompts novos (`dc7e039`) funcionaram | conferido | — |
+| 14 | Novo jogo | Depois de "Criar jogo" o app voltava para Início em vez de abrir o Construir (o fechamento do formulário sobrescrevia o endereço) | bug | corrigido em `4daf7ca` |
+| 15 | Construir | O primeiro pedido prometido ("já fica escrito no passo Construir") sumia: o cartão do agente apagava o pedido ao montar e era montado de novo enquanto a página carregava | bug | corrigido em `4daf7ca` (só apaga quando a execução começa) |
+| 16 | Construir | Jogo recém-criado já mostrava "1 alterações não salvas": o app grava `pilotblox.json` (ideia de origem) depois do primeiro commit; o mesmo ao ligar os ids e no teto de anúncios. Plural errado e jargão | bug / atrito de UI | corrigido em `42a9c21` (commit só desse arquivo) e `9b7d4eb` (texto "Mudanças não salvas: N"; some do cartão da Início) |
+| 17 | Construir > Roteiro | "A primeira versão escreve um feito para o seu jogo": frase quebrada | atrito de UI | corrigido em `9b7d4eb` |
+| 18 | Construir | O pedido da primeira versão não levava a loja do conceito, que o primeiro build agora precisa posicionar no mapa | agente sem informação | corrigido em `8718167` |
+| 19 | Construir | Primeira versão pelo Claude (Max): 41 passos, ~25 min. Mapa de peças (Praça, Torre 1 com elevador, deck), Seu Zé entrega a vara, céu com 5 tipos de objeto, lançar arrastando, faixa verde, moedas em `leaderstats`, 28 testes das regras. Oficina, Ferro-Velho e Observatório no mapa com "em breve". Roteiro atualizado (passo 1 marcado, "Oficina do Seu Zé" na primeira fase) e "o que o jogo tem hoje" com 3 itens que batem com o código. Resposta final em português simples e honesta (Studio fechado, só verificações automáticas) | conferido | — |
+| 20 | Testar | Verificações: build, formatação, lint e 28 testes passaram | conferido | — |
+| 21 | Testar > Jogar | Para jogar, o app pede antes criar a experiência e enviar uma versão privada: a experiência foi criada pelo script com cookie (`create-universe.ps1`, caso do usuário); para os usuários, o app manda fazer File › Publish to Roblox no Studio | conferido (caminho do cookie) | — |
+| 22 | Testar | Depois de ligar a experiência no Testar, o Publicar ainda mostrava o guia e "Ligue o jogo ao Roblox" (a página do jogo não era avisada) | bug | corrigido em `87a1586` |
+| 23 | Testar | O passo 3 "Enviar versão privada" nunca ficava marcado, mesmo depois do envio | bug | corrigido em `a07fdd8` |
+| 24 | Testar | "Enviar versão privada" leva ao Publicar, onde o botão se chama "Publicar versão salva": dois nomes para a mesma coisa, ida e volta entre telas | atrito de UI | anotado |
+| 25 | Testar > Jogar | Studio abriu com o jogo e o teste começou (o app abre o Studio com a experiência). No Studio: avatar na Praça, elevador sobe, Seu Zé entrega a vara, arrastar e soltar lança, erro mostra "Errou! Mire onde ele VAI estar". Não conferido: fisgar e a puxada (a mira com mouse é difícil de acertar pelo MCP) | conferido em parte | — |
+| 26 | Testar > Ler erros | "Parar e ler erros" dizia "Nenhum erro" com sons quebrados no Output: o app parava antes de ler, e parar limpa o log; falhas de asset não contavam como problema | bug | corrigido em `02e08d0` (lê antes de parar, conta "failed to load"/"not approved", uma vez cada) e `2ec78b2` (plural) |
+| 27 | Jogo | O agente usou ids de som inventados (`rbxassetid://911864050`, `rbxasset://sounds/swoosh.wav`, `203785492`): "not approved for the requester" | agente errou | regra nova em `0b66b43` (nunca chutar id; id 0 na configuração e lista para o criador) |
+| 28 | Jogo | Texto do botão de lançar ("ARRASTE E SOLTE") ilegível sobre o laranja; a dica do topo não muda ao chegar no telhado; textos do jogo só em português (a base de jogos do Roblox é inglês, com traduções) | agente (qualidade) | vai para o pedido de correção |
+| 29 | Construir | Clique em "Rodar o próximo passo" (logo acima da caixa) apagou o pedido de correção que eu tinha escrito na caixa | bug / atrito de UI | corrigido em `a5a3478` (a caixa só esvazia quando é ela que roda) |
+| 30 | Construir | O cartão do agente oferecia "Rodar o próximo passo" para "Primeiro teste jogando", que só a pessoa faz | bug | corrigido em `49d9758` (vira "Jogar em Testar") |
+| 31 | Testar | **O Studio rodava o código da última versão enviada, não o do computador**: o Jogar do criador e o `studio_play` do agente testavam código velho, e as execuções relatavam "sem erros" sobre ele. Nada sincronizava os scripts (pendência da F5.8) | bug grave | corrigido em `b942d5a`: antes de cada Play o app copia os scripts das pastas do `default.project.json` para o lugar aberto, pelo MCP do Studio (`execute_luau` no modelo de edição, regras de arquivo do Rojo; só scripts e pastas). Conferido: Oficina, Ferro-Velho, Álbum, Chefe e Sacola apareceram no Studio |
+| 32 | Testar | Loja conferida no Studio: janela "Oficina do Seu Zé" clara, compra de linha 900→750 com "LINHA MELHOR!"; o Meteoro Chefe caiu com os vizinhos | conferido | — |
+| 33 | Jogo | Árvores na frente das placas da Oficina e do Observatório; o caminhar automático não acha rota até o balcão; avisos grandes se sobrepõem à janela da loja | agente (qualidade) | anotado para polimento |
+| 34 | Testar | O aviso `rbxassetid://203785492` vem do lugar-modelo do Roblox, não do jogo, mas o app oferece "Pedir ao agente para corrigir" | atrito de UI | anotado |
+| 35 | Agente | "1 passos" no andamento (plural) | atrito de UI (leve) | anotado |
+| 36 | Dev | O Studio aberto pelo app de desenvolvimento fecha quando o `cargo tauri dev` reinicia (processo filho); não acontece no app instalado | só desenvolvimento | — |
