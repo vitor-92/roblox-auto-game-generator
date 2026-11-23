@@ -4,6 +4,12 @@
 // screen open. Every board change re-reads the file first: the agent may have
 // added cards to it during the run.
 import {
+  autonomousTask,
+  ROUTINE_TASKS,
+  withAutonomy,
+  type LocalAutonomy,
+  type LocalCycle,
+  type Routine,
   BOARD_FILE,
   checkTask,
   cardTask,
@@ -66,7 +72,8 @@ export async function noteLivePublish(path: string, now = new Date()): Promise<v
 export type RunnerState = {
   /** The game being worked on, when a run is on. */
   path: string | null;
-  kind: "cards" | "check" | null;
+  /** Cards of the board, its check, local autonomous cycles, or a local scheduled routine. */
+  kind: "cards" | "check" | "autonomy" | "routine" | null;
   /** Card ids left to do after the current one. */
   queue: string[];
   current: string | null;
@@ -197,6 +204,104 @@ class BoardRunner {
       this.set({ sessionId });
       const run = await this.follow(sessionId);
       if (run.status !== "done" && !this.stopRequested) this.set({ stopped: { code: run.stopCode ?? "failed", message: run.finalText.slice(0, 300) } });
+    } catch (error) {
+      this.set({ stopped: { code: (error as { code?: string }).code ?? "failed", message: (error as { message?: string }).message ?? "" } });
+    } finally {
+      this.set({ path: null, kind: null, sessionId: null });
+    }
+  }
+
+  /** Failed check steps now, or null when the checks could not run. */
+  private async failedChecks(path: string): Promise<number | null> {
+    const checks = await core.runChecks(path).catch(() => null);
+    return checks ? checks.filter((s) => s.outcome === "failed").length : null;
+  }
+
+  /** The commit a run made after `head`, once it lands (it comes right after the run ends). */
+  private async commitAfter(path: string, head: string | null) {
+    for (let i = 0; i < 5; i++) {
+      const top = (await core.history(path, 1).catch(() => []))[0];
+      if (top && top.id !== head) return top;
+      await new Promise((r) => setTimeout(r, 2000));
+    }
+    return null;
+  }
+
+  /**
+   * Autonomous cycles on this computer (the creator's own AI plan): the agent
+   * chooses each task. Stops at the number of cycles, when a cycle does not
+   * finish, when the checks get worse than before the run, at a plan limit,
+   * or when asked. Each cycle is one commit, recorded in the board's
+   * `autonomy` list so the screen can undo it.
+   */
+  async runAutonomy(path: string, maxCycles: number): Promise<void> {
+    if (this.busy) return;
+    if (!(await this.agentFree())) {
+      this.set({ stopped: { code: "agent_busy", message: "" } });
+      return;
+    }
+    this.stopRequested = false;
+    this.set({ path, kind: "autonomy", queue: [], current: null, sessionId: null, stopped: null });
+    const run: LocalAutonomy = { id: `local-${Date.now().toString(36)}`, maxCycles, status: "running", stopReason: null, createdAt: new Date().toISOString(), cycles: [] };
+    const save = () => changeBoard(path, (b) => withAutonomy(b, run)).catch(() => undefined);
+    try {
+      await core.setAgentProject(path).catch(() => undefined);
+      await save();
+      const before = await this.failedChecks(path);
+      for (let seq = 1; seq <= maxCycles; seq++) {
+        if (this.stopRequested) {
+          run.stopReason = "stopped_by_creator";
+          break;
+        }
+        const head = (await core.history(path, 1).catch(() => []))[0]?.id ?? null;
+        let progress: SessionProgress;
+        try {
+          const { id } = await core.startSession(autonomousTask(seq, maxCycles), "cycle");
+          this.set({ sessionId: id });
+          progress = await this.follow(id);
+        } catch (error) {
+          run.stopReason = (error as { code?: string }).code ?? "error";
+          break;
+        }
+        const commit = progress.status === "done" ? await this.commitAfter(path, head) : null;
+        const cycle: LocalCycle = {
+          seq,
+          sessionId: progress.id,
+          outcome: progress.status === "done" ? "done" : "stopped",
+          summary: progress.finalText.slice(0, 1200),
+          commit: commit ? { id: commit.id, shortId: commit.short_id, summary: commit.summary } : null,
+        };
+        run.cycles.push(cycle);
+        await save();
+        if (progress.status !== "done") {
+          run.stopReason = this.stopRequested ? "stopped_by_creator" : progress.stopCode && LIMIT_CODES.has(progress.stopCode) ? progress.stopCode : "cycle_not_done";
+          break;
+        }
+        const after = await this.failedChecks(path);
+        if (before !== null && after !== null && after > before) {
+          run.stopReason = "checks_worse";
+          break;
+        }
+        if (seq === maxCycles) run.stopReason = "max_cycles";
+      }
+    } finally {
+      run.status = run.stopReason === "max_cycles" ? "done" : "stopped";
+      run.stopReason ??= "stopped_by_creator";
+      await save();
+      this.set({ path: null, kind: null, sessionId: null });
+    }
+  }
+
+  /** The nightly cycle or the weekly analysis, on this computer. */
+  async runRoutine(path: string, kind: Routine["kind"]): Promise<void> {
+    if (this.busy || !(await this.agentFree())) return;
+    this.stopRequested = false;
+    this.set({ path, kind: "routine", queue: [], current: null, sessionId: null, stopped: null });
+    try {
+      await core.setAgentProject(path).catch(() => undefined);
+      const { id } = await core.startSession(ROUTINE_TASKS[kind], kind);
+      this.set({ sessionId: id });
+      await this.follow(id);
     } catch (error) {
       this.set({ stopped: { code: (error as { code?: string }).code ?? "failed", message: (error as { message?: string }).message ?? "" } });
     } finally {

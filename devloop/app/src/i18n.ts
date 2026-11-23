@@ -1291,6 +1291,9 @@ const en = {
   "wallet.what.board_check": "Improvement check",
   "wallet.what.card": "Board card",
   "error.agent_busy": "The agent is busy with another run. Wait for it to end and try again.",
+  "autonomy.local": "Runs on this computer, on your own AI plan (no credits). The app must stay open; each cycle is one change you can undo.",
+  "schedule.local": "On your own AI plan these run on this computer while PilotBlox is open (the tray is enough), not on the server.",
+  "error.codex_missing": "Codex could not be started on this computer. Check that it is installed and signed in.",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -2581,6 +2584,9 @@ const es: Dictionary = {
   "wallet.what.board_check": "Revisión de mejoras",
   "wallet.what.card": "Tarjeta del tablero",
   "error.agent_busy": "El agente está ocupado con otra ejecución. Espera a que termine y vuelve a intentarlo.",
+  "autonomy.local": "Corre en esta computadora, con tu propio plan de IA (sin créditos). La app debe quedar abierta; cada ciclo es un cambio que puedes deshacer.",
+  "schedule.local": "Con tu propio plan de IA, esto corre en esta computadora mientras PilotBlox está abierto (basta la bandeja), no en el servidor.",
+  "error.codex_missing": "No se pudo iniciar Codex en esta computadora. Revisa que esté instalado y con la sesión iniciada.",
 };
 
 const pt: Dictionary = {
@@ -3868,6 +3874,9 @@ const pt: Dictionary = {
   "wallet.what.board_check": "Checagem de melhorias",
   "wallet.what.card": "Card do quadro",
   "error.agent_busy": "O agente está ocupado com outra execução. Espere terminar e tente de novo.",
+  "autonomy.local": "Roda neste computador, no seu plano de IA (sem créditos). O app precisa ficar aberto; cada ciclo é uma alteração que dá para desfazer.",
+  "schedule.local": "No seu plano de IA, isto roda neste computador enquanto o PilotBlox está aberto (a bandeja basta), não no servidor.",
+  "error.codex_missing": "Não deu para abrir o Codex neste computador. Confira se ele está instalado e com login feito.",
 };
 
 const zh: Dictionary = {
@@ -5155,6 +5164,9 @@ const zh: Dictionary = {
   "wallet.what.board_check": "改进检查",
   "wallet.what.card": "看板卡片",
   "error.agent_busy": "智能体正在执行另一个任务。请等待结束后重试。",
+  "autonomy.local": "在这台电脑上用你自己的 AI 套餐运行（不消耗点数）。应用需保持打开；每个周期都是一次可撤销的改动。",
+  "schedule.local": "使用你自己的 AI 套餐时，这些在 PilotBlox 打开时（托盘即可）在这台电脑上运行，而不是在服务器上。",
+  "error.codex_missing": "无法在这台电脑上启动 Codex。请确认已安装并已登录。",
 };
 
 export const MESSAGES: Record<Language, Dictionary> = { en, es, pt, zh };

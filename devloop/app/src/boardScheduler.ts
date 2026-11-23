@@ -1,9 +1,10 @@
-// The improvement board's schedule: once a minute, while the app is open
+// The improvement board's schedule and the local routines (nightly cycle,
+// weekly analysis on the creator's own AI plan): once a minute, while the app is open
 // (in the tray too), each game whose board is due runs its scheduled cards.
 // It lives on this computer because the work runs here, on the creator's
 // own AI plan or the credits, like a run started by hand.
 import { useEffect } from "react";
-import { scheduleDue, scheduledCards } from "./board";
+import { routineSchedule, scheduleDue, scheduledCards, withRoutine } from "./board";
 import { boardRunner, changeBoard, loadBoard } from "./boardRunner";
 import { core } from "./core";
 
@@ -25,6 +26,13 @@ export async function runDueBoards(now = new Date()): Promise<string | null> {
   for (const project of projects) {
     if (!project.exists) continue;
     const { board } = await loadBoard(project.path);
+    // The nightly cycle and the weekly analysis, on the creator's own AI plan.
+    const routine = (board.routines ?? []).find((r) => scheduleDue(routineSchedule(r), now));
+    if (routine) {
+      await changeBoard(project.path, (b) => withRoutine(b, { ...routine, lastRun: now.toISOString() }));
+      void boardRunner.runRoutine(project.path, routine.kind);
+      return project.path;
+    }
     if (!scheduleDue(board.schedule, now)) continue;
     const cards = scheduledCards(board);
     // Recorded first, so a run that fails is not started again every minute.

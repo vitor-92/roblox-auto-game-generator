@@ -1,7 +1,8 @@
 import { formatCredits } from "../credits";
 import { Loader2, Play, Repeat, Square, Undo2 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { core, type AutonomyCycle, type AutonomyRun } from "../core";
+import { core, type AiAccount, type AutonomyCycle, type AutonomyRun } from "../core";
+import { boardRunner, loadBoard, type RunnerState } from "../boardRunner";
 import { isMessageKey } from "../i18n";
 import { useErrorText, useLanguage } from "../language";
 import { Badge, Button, Card, CardBody, CardHeader, type Tone } from "../ui";
@@ -33,7 +34,7 @@ function CycleRow({ path, cycle, onUndone }: { path: string; cycle: AutonomyCycl
         <span className="font-medium text-zinc-800 dark:text-zinc-200">{t("autonomy.cycle", { n: cycle.seq })}</span>
         <Badge tone={cycle.outcome === "done" ? "green" : "amber"}>{cycle.outcome === "done" ? t("status.done") : t("status.stopped")}</Badge>
         {cycle.commit && <span className="font-mono text-xs text-zinc-500">{cycle.commit.shortId}</span>}
-        <span className="ml-auto text-xs text-zinc-500">{t("agent.cost", { cost: formatCredits(cycle.priceUsd, language) })}</span>
+        <span className="ml-auto text-xs text-zinc-500">{cycle.priceUsd > 0 ? t("agent.cost", { cost: formatCredits(cycle.priceUsd, language) }) : ""}</span>
         {cycle.commit &&
           !state?.ok &&
           (confirming ? (
@@ -65,23 +66,43 @@ export function AutonomyCard({ path, onChanged }: { path: string; onChanged: () 
   const [runs, setRuns] = useState<AutonomyRun[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // On the creator's own AI plan the cycles run on this computer (the board's runner); with credits, on the server.
+  const [account, setAccount] = useState<AiAccount | null>(null);
+  const [runner, setRunner] = useState<RunnerState>(boardRunner.state);
+  useEffect(() => boardRunner.subscribe(setRunner), []);
+  useEffect(() => {
+    core.aiAccount().then(setAccount, () => setAccount("credits"));
+  }, []);
+  const local = account === "claude" || account === "codex";
+  const localRunning = runner.kind === "autonomy" && runner.path === path;
 
   const load = useCallback(async () => {
     try {
-      const [id, list] = await Promise.all([core.projectId(path), core.autonomyRuns()]);
       const today = new Date().toDateString();
+      if (local) {
+        const { board } = await loadBoard(path);
+        const id = await core.projectId(path);
+        setRuns(
+          (board.autonomy ?? [])
+            .filter((r) => new Date(r.createdAt).toDateString() === today)
+            .reverse()
+            .map((r) => ({ ...r, projectId: id, projectName: "", cycles: r.cycles.map((c) => ({ ...c, priceUsd: 0 })) })),
+        );
+        return;
+      }
+      const [id, list] = await Promise.all([core.projectId(path), core.autonomyRuns()]);
       setRuns(list.runs.filter((r) => r.projectId === id && new Date(r.createdAt).toDateString() === today));
     } catch (reason) {
       setError(errorText(reason));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path]);
+  }, [path, local]);
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  const running = runs.find((r) => r.status === "running");
+  const running = local ? (localRunning ? runs.find((r) => r.status === "running") ?? null : null) : runs.find((r) => r.status === "running");
   // Follow a running run every 3 s; refresh the project when it ends.
   useEffect(() => {
     if (!running) return;
@@ -94,6 +115,12 @@ export function AutonomyCard({ path, onChanged }: { path: string; onChanged: () 
     setBusy(true);
     setError(null);
     try {
+      if (local) {
+        void boardRunner.runAutonomy(path, cycles).then(() => load().then(onChanged));
+        await new Promise((r) => setTimeout(r, 500));
+        await load();
+        return;
+      }
       await core.autonomyStart(path, cycles);
       await load();
     } catch (reason) {
@@ -118,15 +145,17 @@ export function AutonomyCard({ path, onChanged }: { path: string; onChanged: () 
             <input className="input w-20 py-1" type="number" min={1} max={10} value={cycles} onChange={(e) => setCycles(Math.max(1, Math.min(10, Number(e.target.value) || 1)))} disabled={Boolean(running)} />
           </label>
           {running ? (
-            <Button icon={Square} onClick={() => void core.autonomyStop(running.id).then(load, (r) => setError(errorText(r)))}>
+            <Button icon={Square} onClick={() => (local ? boardRunner.stop() : void core.autonomyStop(running.id).then(load, (r) => setError(errorText(r))))}>
               {t("autonomy.stopRun")}
             </Button>
           ) : (
-            <Button variant="primary" icon={busy ? Loader2 : Play} disabled={busy} onClick={() => void start()}>
+            <Button variant="primary" icon={busy ? Loader2 : Play} disabled={busy || account === null || (local && runner.kind !== null)} onClick={() => void start()}>
               {t("autonomy.start")}
             </Button>
           )}
         </div>
+        {local && <p className="text-xs text-zinc-500">{t("autonomy.local")}</p>}
+        {local && runner.stopped && runner.kind === null && <p className="text-sm text-amber-700 dark:text-amber-300">{errorText({ code: runner.stopped.code, message: runner.stopped.message })}</p>}
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
         <div>
           <p className="mb-1 text-xs font-medium uppercase tracking-wide text-zinc-500">{t("autonomy.today")}</p>

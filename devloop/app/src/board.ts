@@ -50,6 +50,13 @@ export type BoardSchedule = {
   lastRun?: string;
 };
 
+/** One cycle of a local autonomous run (the same shape the server's runs have). */
+export type LocalCycle = { seq: number; sessionId: string | null; outcome: string | null; summary: string; commit: { id: string; shortId: string; summary: string } | null };
+/** Cycles in a row run on this computer, on the creator's own AI plan. */
+export type LocalAutonomy = { id: string; maxCycles: number; status: "running" | "done" | "stopped"; stopReason: string | null; createdAt: string; cycles: LocalCycle[] };
+/** The nightly cycle or the weekly analysis, run on this computer on the creator's own AI plan. */
+export type Routine = { kind: "cycle" | "analysis"; enabled: boolean; hour: number; minute: number; days: number[]; lastRun?: string };
+
 export type Board = {
   version: 1;
   cards: Card[];
@@ -58,7 +65,13 @@ export type Board = {
   schedule: BoardSchedule;
   /** When the game was last published live, to tell finished cards players do not have yet. */
   lastLivePublish?: string;
+  /** Local autonomous runs, newest last (at most 20 kept). */
+  autonomy?: LocalAutonomy[];
+  /** Local nightly cycle and weekly analysis. */
+  routines?: Routine[];
 };
+
+export const MAX_LOCAL_RUNS = 20;
 
 export const MAX_CARDS = 300;
 export const MAX_DISMISSED = 300;
@@ -132,6 +145,64 @@ function readCard(raw: unknown, now: string): Card | null {
   return card;
 }
 
+function readAutonomy(raw: unknown): LocalAutonomy | null {
+  if (!raw || typeof raw !== "object") return null;
+  const v = raw as Record<string, unknown>;
+  const id = str(v.id, 64);
+  const createdAt = iso(v.createdAt);
+  if (!id || !createdAt) return null;
+  const cycles = (Array.isArray(v.cycles) ? v.cycles : []).flatMap((c): LocalCycle[] => {
+    if (!c || typeof c !== "object") return [];
+    const x = c as Record<string, unknown>;
+    const commit = x.commit && typeof x.commit === "object" ? (x.commit as Record<string, unknown>) : null;
+    return [
+      {
+        seq: typeof x.seq === "number" ? x.seq : 0,
+        sessionId: str(x.sessionId, 64) || null,
+        outcome: str(x.outcome, 40) || null,
+        summary: str(x.summary, 1200),
+        commit: commit && str(commit.id, 64) ? { id: str(commit.id, 64), shortId: str(commit.shortId, 16), summary: str(commit.summary, 200) } : null,
+      },
+    ];
+  });
+  const status = v.status === "running" || v.status === "done" ? v.status : "stopped";
+  return { id, maxCycles: typeof v.maxCycles === "number" ? Math.max(1, Math.min(10, Math.round(v.maxCycles))) : 1, status, stopReason: str(v.stopReason, 40) || null, createdAt, cycles };
+}
+
+function readRoutine(raw: unknown): Routine | null {
+  if (!raw || typeof raw !== "object") return null;
+  const v = raw as Record<string, unknown>;
+  if (v.kind !== "cycle" && v.kind !== "analysis") return null;
+  const timing = readSchedule(v);
+  return { kind: v.kind, enabled: timing.enabled, hour: timing.hour, minute: timing.minute, days: timing.days, ...(timing.lastRun ? { lastRun: timing.lastRun } : {}) };
+}
+
+/** A local routine as a schedule, to share `scheduleDue`. */
+export function routineSchedule(routine: Routine): BoardSchedule {
+  return { enabled: routine.enabled, hour: routine.hour, minute: routine.minute, days: routine.days, max: 1, scope: "all", ...(routine.lastRun ? { lastRun: routine.lastRun } : {}) };
+}
+
+/** Replaces (or adds) the local routine of that kind. */
+export function withRoutine(board: Board, routine: Routine): Board {
+  const others = (board.routines ?? []).filter((r) => r.kind !== routine.kind);
+  return { ...board, routines: [...others, routine] };
+}
+
+/** Adds or updates a local autonomous run, keeping the newest 20. */
+export function withAutonomy(board: Board, run: LocalAutonomy): Board {
+  const others = (board.autonomy ?? []).filter((r) => r.id !== run.id);
+  return { ...board, autonomy: [...others, run].slice(-MAX_LOCAL_RUNS) };
+}
+
+/** The tasks of a local autonomous cycle and of the local routines (what the server sends for its own). */
+export function autonomousTask(seq: number, max: number): string {
+  return `Autonomous cycle ${seq} of ${max}: choose the most important task yourself and do it. Keep the change small enough to finish and check in this cycle.`;
+}
+export const ROUTINE_TASKS: Record<Routine["kind"], string> = {
+  cycle: "Scheduled nightly cycle: choose the most important task yourself and do it.",
+  analysis: "Scheduled weekly analysis.",
+};
+
 /** The file as the app, the agent or the creator left it; lenient with anything odd. Never null: a broken file is an empty board. */
 export function parseBoard(raw: string | null, now = new Date().toISOString()): Board {
   if (!raw) return emptyBoard();
@@ -157,6 +228,10 @@ export function parseBoard(raw: string | null, now = new Date().toISOString()): 
   const board: Board = { version: 1, cards, dismissed, schedule: readSchedule(v.schedule) };
   const published = iso(v.lastLivePublish);
   if (published) board.lastLivePublish = published;
+  const autonomy = Array.isArray(v.autonomy) ? v.autonomy.map(readAutonomy).filter((a): a is LocalAutonomy => a !== null).slice(-MAX_LOCAL_RUNS) : [];
+  if (autonomy.length) board.autonomy = autonomy;
+  const routines = Array.isArray(v.routines) ? v.routines.map(readRoutine).filter((r): r is Routine => r !== null) : [];
+  if (routines.length) board.routines = routines;
   return board;
 }
 
