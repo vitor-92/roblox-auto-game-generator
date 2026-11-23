@@ -1,10 +1,11 @@
 import { formatCredits } from "../credits";
 import clsx from "clsx";
-import { Check, Loader2, Sparkles, Wand2 } from "lucide-react";
+import { Loader2, Sparkles, Wand2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { core, type ImageAccount, type LaunchOverview, type MadeImage } from "../core";
+import { core, type GalleryImage, type ImageAccount, type LaunchOverview } from "../core";
 import { useErrorText, useLanguage } from "../language";
 import { readConcept } from "../notebook";
+import { changePage, galleryName, toggleThumbnail, withIcon } from "../pageImages";
 import { Button } from "../ui";
 import { Term } from "./Term";
 
@@ -31,22 +32,16 @@ export async function fitForRoblox(png: string, kind: Kind): Promise<string> {
   return canvas.toDataURL("image/png").split(",")[1] ?? png;
 }
 
-/** A file name in assets/ not used by the page yet. */
-export function freeName(kind: Kind, used: string[]): string {
-  if (kind === "icon") return "assets/icon.png";
-  for (let n = 1; ; n++) {
-    const name = `assets/thumbnail-${n}.png`;
-    if (!used.includes(name)) return name;
-  }
-}
-
-/** Makes an icon or a thumbnail with AI and adds it to the game page (page.json). */
-export function ImageMaker({ path, view, onSaved }: { path: string; view: LaunchOverview; onSaved: () => void }) {
+/**
+ * Makes an icon or a thumbnail with AI. Every image made is saved at once in
+ * the game's gallery (assets/), so nothing paid for is lost; the first icon
+ * and the first thumbnail also go on the page.
+ */
+export function ImageMaker({ path, view, images, onSaved }: { path: string; view: LaunchOverview; images: GalleryImage[] | null; onSaved: () => void }) {
   const { t, language } = useLanguage();
   const errorText = useErrorText();
   const [kind, setKind] = useState<Kind>(view.page?.icon ? "thumbnail" : "icon");
   const [scene, setScene] = useState("");
-  const [made, setMade] = useState<MadeImage | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [account, setAccount] = useState<ImageAccount>("credits");
@@ -63,36 +58,16 @@ export function ImageMaker({ path, view, onSaved }: { path: string; view: Launch
   const generate = async () => {
     setBusy(true);
     setMessage(null);
-    setMade(null);
     try {
-      setMade(await core.newImage(kind, title, about, scene));
-    } catch (reason) {
-      setMessage({ ok: false, text: errorText(reason) });
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const use = async () => {
-    if (!made) return;
-    setBusy(true);
-    try {
-      const used = [...(view.page?.icon ? [view.page.icon] : []), ...(view.page?.thumbnails.map((th) => th.file) ?? [])];
-      if (kind === "icon" && view.page?.icon && !window.confirm(t("images.replaceIcon"))) return;
-      const file = freeName(kind, used);
+      const made = await core.newImage(kind, title, about, scene);
+      const file = galleryName(kind, new Date(), images?.map((image) => image.file) ?? []);
       await core.saveProjectImage(path, file, await fitForRoblox(made.png, kind));
-      // The page lists it, so "Send to Roblox" picks it up.
-      const page = await core.readProjectFile(path, "page.json").catch(() => null);
-      if (page?.text) {
-        const json = JSON.parse(page.text) as { icon?: string; thumbnails?: { file: string; altText: string }[] };
-        if (kind === "icon") json.icon = file;
-        else json.thumbnails = [...(json.thumbnails ?? []).filter((th) => th.file !== file), { file, altText: scene.trim() || title }].slice(0, 10);
-        await core.writeProjectFile(path, "page.json", `${JSON.stringify(json, null, 2)}\n`, page.hash);
-        setMessage({ ok: true, text: t("images.saved", { file }) });
-      } else {
-        setMessage({ ok: true, text: t("images.savedNoPage", { file }) });
-      }
-      setMade(null);
+      // The first icon and the first thumbnail go on the page; later ones wait in the gallery.
+      const page = view.page;
+      if (kind === "icon" && !page?.icon) await changePage(path, (json) => withIcon(json, file));
+      if (kind === "thumbnail" && page && page.thumbnails.length === 0) await changePage(path, (json) => toggleThumbnail(json, file, scene.trim() || title));
+      const cost = made.own === "codex" ? t("images.ownMade") : t("images.charged", { price: formatCredits(made.priceUsd, language) });
+      setMessage({ ok: true, text: `${t("images.inGallery", { file: file.replace(/^assets\//, "") })} ${cost}.` });
       onSaved();
     } catch (reason) {
       setMessage({ ok: false, text: errorText(reason) });
@@ -119,26 +94,12 @@ export function ImageMaker({ path, view, onSaved }: { path: string; view: Launch
       </p>
       <textarea className="input min-h-16 w-full text-sm" maxLength={500} placeholder={t(`images.scene.${kind}`)} value={scene} onChange={(e) => setScene(e.target.value)} />
       <div className="flex flex-wrap items-center gap-3">
-        <Button variant="primary" icon={busy && !made ? Loader2 : Sparkles} disabled={busy || !ready} onClick={() => void generate()}>
-          {busy && !made ? t("images.making") : t("images.make")}
+        <Button variant="primary" icon={busy ? Loader2 : Sparkles} disabled={busy || !ready} onClick={() => void generate()}>
+          {busy ? t("images.making") : t("images.make")}
         </Button>
         <span className="text-xs text-zinc-500 dark:text-zinc-400">{t(account === "codex" ? "images.costCodex" : "images.cost")}</span>
       </div>
       {!ready && <p className="text-xs text-amber-700 dark:text-amber-400">{t("images.needBrief")}</p>}
-      {made && (
-        <div className="space-y-2">
-          <img src={`data:image/png;base64,${made.png}`} alt={t(`images.kind.${made.kind}`)} className={clsx("rounded-lg ring-1 ring-zinc-200 dark:ring-zinc-700", made.kind === "icon" ? "w-48" : "aspect-video w-full max-w-xl object-cover")} />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="primary" icon={Check} disabled={busy} onClick={() => void use()}>
-              {t("images.use")}
-            </Button>
-            <Button variant="ghost" disabled={busy} onClick={() => void generate()}>
-              {t("images.again")}
-            </Button>
-            <span className="text-xs text-zinc-500">{made.own === "codex" ? t("images.ownMade") : t("images.charged", { price: formatCredits(made.priceUsd, language) })}</span>
-          </div>
-        </div>
-      )}
       {message && <p className={message.ok ? "text-sm text-emerald-700 dark:text-emerald-300" : "text-sm text-red-600 dark:text-red-400"}>{message.text}</p>}
     </div>
   );

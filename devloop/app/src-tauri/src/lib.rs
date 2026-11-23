@@ -331,6 +331,16 @@ fn save_project_image(app: App<'_>, path: PathBuf, file: String, png: String) ->
 }
 
 #[tauri::command(async)]
+fn project_images(app: App<'_>, path: PathBuf) -> Answer<Vec<launch::GalleryImage>> {
+    app.project_images(&path)
+}
+
+#[tauri::command(async)]
+fn delete_project_image(app: App<'_>, path: PathBuf, file: String) -> Answer<()> {
+    app.delete_project_image(&path, &file)
+}
+
+#[tauri::command(async)]
 fn resolve_experience(app: App<'_>, link: String) -> Answer<experience::Experience> {
     app.resolve_experience(&UreqTransport::new(), &link)
 }
@@ -1246,6 +1256,8 @@ pub fn run() {
             forget_git_token,
             new_image,
             save_project_image,
+            project_images,
+            delete_project_image,
             resolve_experience,
             studio_status,
             studio_install,

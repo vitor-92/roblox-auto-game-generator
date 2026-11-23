@@ -244,6 +244,8 @@ export type SessionKind = "cycle" | "first_build" | "launch_prepare" | "analysis
 export type ScoredIdea = { id: string; idea: GameIdea; total: number; verdict: IdeaVerdict; criteria: IdeaCriterion[]; failedRequirements: string[]; createdAt?: string; revisionOf?: string | null; changes?: string | null };
 
 export type KeyStatus = { saved: boolean; hint: string | null };
+/** One picture of the game's gallery (an image straight in assets/). */
+export type GalleryImage = { file: string; width: number | null; height: number | null; kind: "icon" | "thumbnail"; modified: number };
 /** The creator's own Roblox sign-in (decision 14), without the session itself. */
 export type RobloxAccount = { id: number; name: string; displayName: string };
 export type RobloxStatus = { signedIn: boolean; account: RobloxAccount | null; ended: boolean };
@@ -389,6 +391,8 @@ export const core = {
   forgetGitToken: () => invoke<KeyStatus>("forget_git_token"),
   newImage: (kind: "icon" | "thumbnail", title: string, about: string, scene: string) => invoke<MadeImage>("new_image", { kind, title, about, scene }),
   saveProjectImage: (path: string, file: string, png: string) => invoke<string>("save_project_image", { path, file, png }),
+  projectImages: (path: string) => invoke<GalleryImage[]>("project_images", { path }),
+  deleteProjectImage: (path: string, file: string) => invoke<null>("delete_project_image", { path, file }),
   resolveExperience: (link: string) => invoke<Experience>("resolve_experience", { link }),
   studioStatus: (path: string) => invoke<unknown>("studio_status", { path }),
   studioPlay: (path: string, start: boolean) => invoke<unknown>("studio_play", { path, start }),

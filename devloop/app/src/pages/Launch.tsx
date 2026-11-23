@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { ArrowLeft, ArrowRight, Bot, Check, ClipboardCopy, ExternalLink, Globe, Image as ImageIcon, Package, Rocket, Send, UserRound } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { core, type KitItem, type LaunchOverview, type ProductsPlan } from "../core";
+import { core, type GalleryImage, type KitItem, type LaunchOverview, type ProductsPlan } from "../core";
 import type { MessageKey } from "../i18n";
 import { useErrorText, useLanguage } from "../language";
 import { AdsCard } from "../components/AdsCard";
@@ -9,6 +9,7 @@ import { projectHref, settingsHref } from "../routes";
 import { useRobloxStatus } from "../components/RobloxSignIn";
 import { Badge, Button, Callout, Card, CardBody, CardHeader, LinkButton, Skeleton } from "../ui";
 import { ImageMaker } from "../components/ImageMaker";
+import { ImageGallery } from "../components/ImageGallery";
 import { Term } from "../components/Term";
 import { LAUNCH_STEPS, launchStepsOf, useLaunchMarks, type LaunchMarks, type LaunchStep, type LaunchStepView } from "../launchSteps";
 
@@ -171,18 +172,23 @@ function LaunchStepper({ steps, current, onPick }: { steps: LaunchStepView[]; cu
 function ImagesCard({ path, view, onChanged, onSent }: { path: string; view: LaunchOverview; onChanged: () => void; onSent: () => void }) {
   const { t } = useLanguage();
   const errorText = useErrorText();
-  const [previews, setPreviews] = useState<Record<string, string>>({});
+  const [images, setImages] = useState<GalleryImage[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const files = [...(view.page?.icon ? [view.page.icon] : []), ...(view.page?.thumbnails.map((th) => th.file) ?? [])];
+  const picked = (view.page?.icon ? 1 : 0) + (view.page?.thumbnails.length ?? 0);
 
-  useEffect(() => {
-    for (const file of files) core.launchImage(path, file).then((url) => setPreviews((p) => ({ ...p, [file]: url })), () => undefined);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path, files.join("|")]);
+  const loadImages = useCallback(() => {
+    core.projectImages(path).then(setImages, () => setImages([]));
+  }, [path]);
+  useEffect(loadImages, [loadImages]);
+  // A new, picked or deleted image: the gallery and the page text are read again.
+  const changed = () => {
+    loadImages();
+    onChanged();
+  };
 
   const send = async () => {
-    if (!view.placeId || !window.confirm(t("launch.images.confirm", { place: view.placeId, n: files.length }))) return;
+    if (!view.placeId || !window.confirm(t("launch.images.confirm", { place: view.placeId, n: picked }))) return;
     setBusy(true);
     setMessage(null);
     try {
@@ -199,23 +205,15 @@ function ImagesCard({ path, view, onChanged, onSent }: { path: string; view: Lau
   return (
     <Card>
       <CardHeader title={t("launch.images.title")} description={t("launch.images.hint")} icon={ImageIcon} />
-      <CardBody className="space-y-3">
-        {files.length === 0 ? (
-          <p className="text-sm text-zinc-500">{t("launch.images.none")}</p>
-        ) : (
-          <div className="flex flex-wrap gap-3">
-            {files.map((file, i) => (
-              <figure key={file} className="w-40 space-y-1">
-                {previews[file] ? <img src={previews[file]} alt={file} className="aspect-video w-full rounded-lg object-cover ring-1 ring-zinc-200 dark:ring-zinc-800" /> : <Skeleton className="aspect-video w-full" />}
-                <figcaption className="truncate text-xs text-zinc-500">{i === 0 && view.page?.icon ? t("launch.images.icon") : file}</figcaption>
-              </figure>
-            ))}
-          </div>
-        )}
-        <ImageMaker path={path} view={view} onSaved={onChanged} />
-        <Button variant="primary" icon={Rocket} disabled={busy || files.length === 0 || !view.placeId} onClick={() => void send()}>
-          {t("launch.images.send")}
-        </Button>
+      <CardBody className="space-y-4">
+        <ImageMaker path={path} view={view} images={images} onSaved={changed} />
+        <ImageGallery path={path} view={view} images={images} onChanged={changed} />
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="primary" icon={Rocket} disabled={busy || picked === 0 || !view.placeId} onClick={() => void send()}>
+            {t("launch.images.send")}
+          </Button>
+          <span className="text-xs text-zinc-500 dark:text-zinc-400">{picked === 0 ? t("launch.images.none") : t("gallery.sendHint", { n: picked })}</span>
+        </div>
         {message && <p className={message.ok ? "text-sm text-emerald-700 dark:text-emerald-300" : "text-sm text-red-600 dark:text-red-400"}>{message.text}</p>}
       </CardBody>
     </Card>

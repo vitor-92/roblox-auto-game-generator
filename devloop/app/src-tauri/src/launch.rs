@@ -250,6 +250,89 @@ pub fn creator_hub_url_ok(url: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'/' || b == b'-' || b == b'_')
 }
 
+/// One picture of the game's gallery: an image straight in `assets/`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GalleryImage {
+    pub file: String,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    /// `icon` for a square picture, `thumbnail` for a wide one.
+    pub kind: &'static str,
+    /// Seconds since 1970, to show the newest first.
+    pub modified: u64,
+}
+
+fn image_file(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    lower.ends_with(".png") || lower.ends_with(".jpg") || lower.ends_with(".jpeg")
+}
+
+/// Width and height from a PNG's header.
+fn png_size(head: &[u8]) -> Option<(u32, u32)> {
+    if head.len() < 24 || !head.starts_with(b"\x89PNG\r\n\x1a\n") {
+        return None;
+    }
+    let width = u32::from_be_bytes(head[16..20].try_into().ok()?);
+    let height = u32::from_be_bytes(head[20..24].try_into().ok()?);
+    Some((width, height))
+}
+
+/// The images in `assets/` (not in subfolders), newest first.
+pub fn gallery(root: &ProjectRoot) -> Vec<GalleryImage> {
+    use std::io::Read as _;
+    let Ok(entries) = std::fs::read_dir(root.path().join("assets")) else {
+        return Vec::new();
+    };
+    let mut images: Vec<GalleryImage> = entries
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let meta = entry.metadata().ok()?;
+            if !meta.is_file() || !image_file(&name) {
+                return None;
+            }
+            let mut head = [0u8; 24];
+            let read = std::fs::File::open(entry.path())
+                .and_then(|mut f| f.read(&mut head))
+                .unwrap_or(0);
+            let size = png_size(&head[..read]);
+            let square = match size {
+                Some((w, h)) => w.abs_diff(h) <= w.max(h) / 20,
+                None => name.to_ascii_lowercase().starts_with("icon"),
+            };
+            let modified = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            Some(GalleryImage {
+                file: format!("assets/{name}"),
+                width: size.map(|s| s.0),
+                height: size.map(|s| s.1),
+                kind: if square { "icon" } else { "thumbnail" },
+                modified,
+            })
+        })
+        .collect();
+    images.sort_by(|a, b| b.modified.cmp(&a.modified).then(a.file.cmp(&b.file)));
+    images
+}
+
+/// Deletes one gallery image (straight in `assets/`, an image file). The
+/// interface takes it out of `page.json` first.
+pub fn delete_image(root: &ProjectRoot, file: &str) -> Result<(), &'static str> {
+    let Some(name) = file.strip_prefix("assets/") else {
+        return Err("invalid_path");
+    };
+    if name.is_empty() || name.contains(['/', '\\']) || !image_file(name) {
+        return Err("invalid_path");
+    }
+    let path = root.resolve_existing(file).map_err(|_| "not_found")?;
+    std::fs::remove_file(path).map_err(|_| "delete_failed")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -266,6 +349,50 @@ mod tests {
     }
 
     const PAGE: &str = r#"{ "name": "Fish Quest", "description": "Catch fish.", "translations": [{ "languageCode": "pt", "name": "Pesca", "description": "Pesque." }], "icon": "assets/icon.png", "thumbnails": [{ "file": "assets/t1.png", "altText": "A fish" }] }"#;
+
+    fn png(width: u32, height: u32) -> Vec<u8> {
+        let mut bytes = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR".to_vec();
+        bytes.extend_from_slice(&width.to_be_bytes());
+        bytes.extend_from_slice(&height.to_be_bytes());
+        bytes.extend_from_slice(&[8, 6, 0, 0, 0]);
+        bytes
+    }
+
+    #[test]
+    fn gallery_lists_assets_images_by_shape_and_deletes_only_them() {
+        let (dir, root) = project(&[
+            ("assets/notes.txt", "x"),
+            ("assets/sub/deep.png", "x"),
+            ("page.json", PAGE),
+        ]);
+        std::fs::write(dir.path().join("assets/icon-2.png"), png(512, 512)).unwrap();
+        std::fs::write(dir.path().join("assets/thumbnail-1.png"), png(1536, 864)).unwrap();
+        let mut files: Vec<(String, &str)> = gallery(&root)
+            .into_iter()
+            .map(|g| (g.file, g.kind))
+            .collect();
+        files.sort();
+        assert_eq!(
+            files,
+            vec![
+                ("assets/icon-2.png".to_owned(), "icon"),
+                ("assets/thumbnail-1.png".to_owned(), "thumbnail")
+            ]
+        );
+
+        for bad in [
+            "page.json",
+            "assets/notes.txt",
+            "assets/sub/deep.png",
+            "assets/../page.json",
+            "src/x.png",
+        ] {
+            assert!(delete_image(&root, bad).is_err(), "{bad}");
+        }
+        delete_image(&root, "assets/icon-2.png").unwrap();
+        assert!(!dir.path().join("assets/icon-2.png").exists());
+        assert_eq!(delete_image(&root, "assets/icon-2.png"), Err("not_found"));
+    }
 
     #[test]
     fn overview_reads_the_project_files_and_builds_the_kit() {

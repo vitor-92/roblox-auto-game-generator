@@ -324,7 +324,18 @@ const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
           ],
         }
       : { universeId: null, placeId: null, products: null, productsProblem: "missing", page: null, pageProblem: "missing", questionnaireAnswers: 0, kit: [] },
-  launch_image: () => Promise.reject({ code: "not_found", message: "demo" }),
+  launch_image: (a) => {
+    // A flat colored square or banner stands in for the picture.
+    const wide = String(a?.file).includes("thumbnail");
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${wide ? 160 : 90}" height="90"><rect width="100%" height="100%" fill="${wide ? "#7c3aed" : "#f59e0b"}"/></svg>`;
+    return `data:image/svg+xml;base64,${btoa(svg)}`;
+  },
+  project_images: () => [
+    { file: "assets/thumbnail-20261123-091500.png", width: 1536, height: 864, kind: "thumbnail", modified: 3 },
+    { file: "assets/icon-20261123-091200.png", width: 512, height: 512, kind: "icon", modified: 2 },
+    { file: "assets/icon.png", width: 512, height: 512, kind: "icon", modified: 1 },
+    { file: "assets/thumbnail-1.png", width: 1536, height: 864, kind: "thumbnail", modified: 0 },
+  ],
   ads_overview: () => ({ ceilingUsd: 10, campaigns: [{ id: "c1", name: "Launch week", status: "PAUSED", delivery_status: "NOT_SERVING", daily_budget_usd: 5 }], problem: null }),
   // "?demo&update=optional" or "=mandatory" shows the update dialog.
   check_update: () =>

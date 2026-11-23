@@ -792,6 +792,17 @@ impl<S: SecretStore> Backend<S> {
         Ok(relative)
     }
 
+    /// The game's picture gallery: the images in `assets/`, newest first.
+    pub fn project_images(&self, path: &Path) -> Result<Vec<crate::launch::GalleryImage>> {
+        Ok(crate::launch::gallery(&self.root(path)?))
+    }
+
+    /// Deletes one gallery image (an image straight in `assets/`).
+    pub fn delete_project_image(&self, path: &Path, file: &str) -> Result<()> {
+        let root = self.root(path)?;
+        crate::launch::delete_image(&root, file).map_err(|code| CommandError::new(code, file))
+    }
+
     /// The experience's ids from a link the creator copied (public Roblox lookups).
     pub fn resolve_experience(
         &self,
