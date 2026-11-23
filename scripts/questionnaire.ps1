@@ -64,24 +64,31 @@ $questionnaireId = (Invoke-Hub 'GET' "$base/questionnaires/$universe/latest" $nu
 $questionnaire = (Invoke-Hub 'GET' "$base/questionnaires/$questionnaireId`?localeCode=en_us" $null).questionnaire
 
 if ($Mode -eq 'fetch') {
-    # A flat, readable list: every question (follow-ups under their option).
-    function Flatten($question, [string]$parent) {
-        $options = @($question.options | ForEach-Object {
-            # Follow-ups come as child questions or as child sections of questions.
-            $children = @($_.childQuestions) + @($_.childSections | ForEach-Object { $_.questions })
-            [ordered]@{ id = $_.id; text = $_.text; followUps = @($children | Where-Object { $_ } | ForEach-Object { Flatten $_ $question.id }) }
-        })
-        return [ordered]@{ id = $question.id; text = $question.text; type = $question.type; parent = $parent; options = $options }
+    # Each question once, in the order Roblox asks them; an option lists the
+    # ids of the questions that follow when it is picked. Roblox repeats
+    # follow-ups under many branches, so a nested copy would be huge.
+    $script:byId = [ordered]@{}
+    function Collect($question) {
+        if ($script:byId.Contains($question.id)) { return }
+        $script:byId[$question.id] = $null
+        $options = @()
+        foreach ($option in @($question.options)) {
+            $children = @(@($option.childQuestions) + @($option.childSections | ForEach-Object { $_.questions }) | Where-Object { $_ })
+            foreach ($child in $children) { Collect $child }
+            $options += [ordered]@{ id = $option.id; text = "$($option.text)".Trim(); followUps = @($children | ForEach-Object { $_.id }) }
+        }
+        $script:byId[$question.id] = [ordered]@{ id = $question.id; text = "$($question.text)".Trim(); type = $question.type; options = $options }
     }
-    $sections = @($questionnaire.sections | ForEach-Object {
-        [ordered]@{ section = $_.name; questions = @($_.questions | ForEach-Object { Flatten $_ '' }) }
-    })
-    $out = [ordered]@{ questionnaireId = $questionnaireId; sections = $sections }
+    $first = @()
+    foreach ($section in @($questionnaire.sections)) {
+        foreach ($question in @($section.questions)) { $first += $question.id; Collect $question }
+    }
+    $out = [ordered]@{ questionnaireId = $questionnaireId; first = $first; questions = @($script:byId.Values) }
     $path = "$gameDir/questionnaire.questions.json"
     ConvertTo-Json -InputObject $out -Depth 30 | Set-Content $path -Encoding UTF8
     # Everything Roblox sent, for questions this flat list does not show.
     ConvertTo-Json -InputObject $questionnaire -Depth 40 | Set-Content "$gameDir/questionnaire.raw.json" -Encoding UTF8
-    Write-Host "questions written to $gameDir/questionnaire.questions.json ($($sections.Count) sections)"
+    Write-Host "questions written to $gameDir/questionnaire.questions.json ($($script:byId.Count) questions)"
     return
 }
 
