@@ -54,6 +54,10 @@ The client is the player's computer, and some players change it. Anything worth 
 
 Most players are on phones. Touch input always works; buttons are large and near the thumbs, with text readable on a small screen. Use `UserInputService` or `ContextActionService` so the same action works by touch, mouse and gamepad. Respect the safe area (notches). Keep part counts, particle counts and per-frame work low: a cheap phone runs this.
 
+## Players' language
+
+Players come from everywhere, whatever language the creator writes to you in. Every text players see (buttons, signs, notifications, names of items) is written in English in one strings module (`Strings.luau`, a table of keys), never inline in the UI code. The same module carries Brazilian Portuguese and Spanish for each key, picked by the player's `LocaleId` (`pt`, `es`, anything else English). Your messages to the creator stay in the creator's language.
+
 ## Assets (sounds, images, meshes)
 
 - Never write an asset id you have not seen work in this project. A guessed `rbxassetid://` (or a built-in `rbxasset://sounds/...` file) usually fails with "not approved for the requester" or plays something else: audio must be owned by the creator or public in the Creator Store.
