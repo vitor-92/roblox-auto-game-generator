@@ -665,9 +665,16 @@ fn new_idea(
     app: App<'_>,
     theme: String,
     language: String,
+    audience: Option<String>,
 ) -> Answer<serde_json::Value> {
     let program = own_idea_program(&app)?;
-    let reply = app.new_idea(&UreqTransport::new(), &theme, &language, program.is_some())?;
+    let reply = app.new_idea(
+        &UreqTransport::new(),
+        &theme,
+        &language,
+        program.is_some(),
+        audience.as_deref().unwrap_or(""),
+    )?;
     follow_own_idea(handle, &app, program, &reply);
     Ok(reply)
 }
@@ -745,6 +752,7 @@ fn review_idea(
     focus: String,
     language: String,
     change: Option<String>,
+    audience: Option<String>,
 ) -> Answer<serde_json::Value> {
     let program = own_idea_program(&app)?;
     let reply = app.review_idea(
@@ -754,9 +762,38 @@ fn review_idea(
         &language,
         change.as_deref().unwrap_or(""),
         program.is_some(),
+        audience.as_deref().unwrap_or(""),
     )?;
     follow_own_idea(handle, &app, program, &reply);
     Ok(reply)
+}
+
+/// Rewrites a card of the improvement board (Grow); followed with `idea_job`.
+#[tauri::command(async)]
+fn polish_card(
+    handle: AppHandle,
+    app: App<'_>,
+    text: String,
+    game: String,
+    audience: String,
+    language: String,
+) -> Answer<serde_json::Value> {
+    let program = own_idea_program(&app)?;
+    let reply = app.polish_card(
+        &UreqTransport::new(),
+        &text,
+        &game,
+        &audience,
+        &language,
+        program.is_some(),
+    )?;
+    follow_own_idea(handle, &app, program, &reply);
+    Ok(reply)
+}
+
+#[tauri::command(async)]
+fn set_project_audience(app: App<'_>, path: PathBuf, audience: String) -> Answer<ProjectSettings> {
+    app.set_project_audience(&path, &audience)
 }
 
 /// Creates the game's private repository on GitHub, makes it the remote and sends the first commit.
@@ -1268,6 +1305,8 @@ pub fn run() {
             set_agent_project,
             new_idea,
             review_idea,
+            polish_card,
+            set_project_audience,
             idea_job,
             create_github_repo,
             open_github_token_page,

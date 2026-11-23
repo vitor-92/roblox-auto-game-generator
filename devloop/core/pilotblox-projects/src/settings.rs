@@ -24,6 +24,10 @@ pub struct ProjectSettings {
     /// The PilotBlox idea this game was made from (its id on the server).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub idea_id: Option<String>,
+    /// The players the creator wants (ages and a short note), for ideas,
+    /// the first version and the improvement board. At most 200 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audience: Option<String>,
 }
 
 /// An idea id as the server gives them (a UUID): hex digits and dashes.
@@ -75,6 +79,7 @@ mod tests {
             place_id: Some(20),
             ads_daily_ceiling_cents: None,
             idea_id: None,
+            audience: None,
         };
         set.save(dir.path()).unwrap();
         assert_eq!(ProjectSettings::load(dir.path()).unwrap(), set);

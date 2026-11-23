@@ -943,6 +943,7 @@ impl<S: SecretStore> Backend<S> {
         let merged = ProjectSettings {
             ads_daily_ceiling_cents: current.ads_daily_ceiling_cents,
             idea_id: current.idea_id,
+            audience: current.audience,
             ..settings
         };
         merged.save(&root)?;
@@ -969,6 +970,23 @@ impl<S: SecretStore> Backend<S> {
         settings.idea_id = Some(idea_id.to_owned());
         settings.save(&root)?;
         Self::commit_settings(&root, "Link the game to its idea");
+        Ok(settings)
+    }
+
+    /// The players the creator wants for this game (ages and a note), or none when empty.
+    pub fn set_project_audience(&self, path: &Path, audience: &str) -> Result<ProjectSettings> {
+        let audience: String = audience.split_whitespace().collect::<Vec<_>>().join(" ");
+        if audience.chars().count() > 200 {
+            return Err(CommandError::new(
+                "bad_input",
+                "the players' description has more than 200 characters",
+            ));
+        }
+        let root = self.listed(path)?;
+        let mut settings = ProjectSettings::load(&root)?;
+        settings.audience = (!audience.is_empty()).then_some(audience);
+        settings.save(&root)?;
+        Self::commit_settings(&root, "Set the players the game is for");
         Ok(settings)
     }
 
@@ -2387,17 +2405,66 @@ impl<S: SecretStore> Backend<S> {
         theme: &str,
         language: &str,
         own: bool,
+        audience: &str,
     ) -> Result<serde_json::Value> {
         let mut body = Self::idea_request(theme, language)?;
         body["live"] = serde_json::Value::Bool(true);
         if own {
             body["own"] = serde_json::Value::from("claude");
         }
+        Self::add_audience(&mut body, audience);
         self.account.authed(
             transport,
             &self.vault,
             pilotblox_roblox::http::Method::Post,
             "/ideas",
+            Some(body),
+        )
+    }
+
+    /// The players the creator wants, trimmed to 200 characters, when given.
+    fn add_audience(body: &mut serde_json::Value, audience: &str) {
+        let audience: String = audience.trim().chars().take(200).collect();
+        if !audience.is_empty() {
+            body["audience"] = serde_json::Value::String(audience);
+        }
+    }
+
+    /// Asks the server to rewrite a card of the improvement board as a task
+    /// for one work cycle; the answer is a job followed like an idea.
+    pub fn polish_card(
+        &self,
+        transport: &dyn Transport,
+        text: &str,
+        game: &str,
+        audience: &str,
+        language: &str,
+        own: bool,
+    ) -> Result<serde_json::Value> {
+        let text = text.trim();
+        if text.is_empty() || text.chars().count() > 2000 {
+            return Err(CommandError::new(
+                "invalid_task",
+                "describe the card in 1 to 2000 characters",
+            ));
+        }
+        let language = if ["en", "es", "pt", "zh"].contains(&language) {
+            language
+        } else {
+            "en"
+        };
+        let game: String = game.trim().chars().take(600).collect();
+        let mut body =
+            serde_json::json!({ "text": text, "game": game, "language": language, "live": true });
+        if own {
+            body["own"] = serde_json::Value::from("claude");
+        }
+        Self::add_audience(&mut body, audience);
+        self.account.authed(
+            transport,
+            &self.vault,
+            pilotblox_roblox::http::Method::Post,
+            "/cards/polish",
             Some(body),
         )
     }
@@ -2481,6 +2548,7 @@ impl<S: SecretStore> Backend<S> {
 
     /// Improves one of the account's ideas on the server and scores the new
     /// version (about a minute). `focus` is optional, at most 500 characters.
+    #[allow(clippy::too_many_arguments)]
     pub fn review_idea(
         &self,
         transport: &dyn Transport,
@@ -2489,6 +2557,7 @@ impl<S: SecretStore> Backend<S> {
         language: &str,
         change: &str,
         own: bool,
+        audience: &str,
     ) -> Result<serde_json::Value> {
         if !(id.len() == 36 && id.chars().all(|c| c.is_ascii_hexdigit() || c == '-')) {
             return Err(CommandError::new("not_found", "no such idea"));
@@ -2513,6 +2582,7 @@ impl<S: SecretStore> Backend<S> {
         if own {
             body["own"] = serde_json::Value::from("claude");
         }
+        Self::add_audience(&mut body, audience);
         self.account.authed(
             transport,
             &self.vault,
@@ -2977,6 +3047,7 @@ mod tests {
                 place_id: Some(222),
                 ads_daily_ceiling_cents: None,
                 idea_id: None,
+                audience: None,
             },
         )
         .unwrap();
@@ -3295,6 +3366,7 @@ mod tests {
             place_id: Some(222),
             ads_daily_ceiling_cents: None,
             idea_id: None,
+            audience: None,
         };
         assert_eq!(
             app.save_project_settings(&made.path, ids.clone()).unwrap(),
@@ -3311,6 +3383,30 @@ mod tests {
         let kept = app.save_project_settings(&made.path, ids.clone()).unwrap();
         assert_eq!(kept.idea_id.as_deref(), Some(idea));
         assert_eq!(kept.universe_id, Some(111));
+        // The players the game is for: spaces folded, kept by the ids form, cleared when empty.
+        let set = app
+            .set_project_audience(
+                &made.path,
+                "  9 a 12 anos,
+ gostam de pets ",
+            )
+            .unwrap();
+        assert_eq!(set.audience.as_deref(), Some("9 a 12 anos, gostam de pets"));
+        assert_eq!(
+            app.set_project_audience(&made.path, &"x".repeat(201))
+                .unwrap_err()
+                .code,
+            "bad_input"
+        );
+        let kept = app.save_project_settings(&made.path, ids.clone()).unwrap();
+        assert_eq!(
+            kept.audience.as_deref(),
+            Some("9 a 12 anos, gostam de pets")
+        );
+        assert_eq!(
+            app.set_project_audience(&made.path, " ").unwrap().audience,
+            None
+        );
         assert_eq!(publish(false, None).unwrap_err().code, "no_key");
         app.save_key("abcdefghij0123456789-WXYZ").unwrap();
 
@@ -3393,6 +3489,7 @@ mod tests {
                 place_id: Some(222),
                 ads_daily_ceiling_cents: None,
                 idea_id: None,
+                audience: None,
             },
         )
         .unwrap();
@@ -3559,6 +3656,7 @@ mod tests {
                 place_id: Some(222),
                 ads_daily_ceiling_cents: None,
                 idea_id: None,
+                audience: None,
             },
         )
         .unwrap();
