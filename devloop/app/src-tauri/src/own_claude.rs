@@ -1,5 +1,5 @@
-//! Runs the agent on the creator's own Claude account (decision 13, reopened
-//! 2026-11-22).
+//! Runs the agent on the creator's own AI account (decision 13, reopened
+//! 2026-11-22): Claude Code here, Codex through [`crate::own_codex`].
 //!
 //! The app runs the official, unmodified `claude` program the creator
 //! installed and signed in to, in the game's folder. PilotBlox never touches
@@ -117,7 +117,7 @@ pub fn find_claude() -> Option<PathBuf> {
     .find(|p| p.is_file())
 }
 
-fn command(program: &Path) -> Command {
+pub(crate) fn command(program: &Path) -> Command {
     let mut cmd = Command::new(program);
     #[cfg(windows)]
     {
@@ -158,8 +158,8 @@ pub fn parse_auth_status(text: &str) -> (bool, Option<String>, Option<String>) {
     )
 }
 
-/// Runs a short command and returns its output, or `None` after `limit`.
-fn output_within(mut cmd: Command, limit: Duration) -> Option<String> {
+/// Runs a short command and returns whether it succeeded and its output, or `None` after `limit`.
+pub(crate) fn output_within(mut cmd: Command, limit: Duration) -> Option<(bool, String)> {
     let mut child = cmd
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -173,9 +173,9 @@ fn output_within(mut cmd: Command, limit: Duration) -> Option<String> {
         text
     });
     let start = Instant::now();
-    loop {
+    let success = loop {
         match child.try_wait() {
-            Ok(Some(_)) => break,
+            Ok(Some(status)) => break status.success(),
             Ok(None) if start.elapsed() < limit => std::thread::sleep(Duration::from_millis(50)),
             _ => {
                 let _ = child.kill();
@@ -183,8 +183,8 @@ fn output_within(mut cmd: Command, limit: Duration) -> Option<String> {
                 return None;
             }
         }
-    }
-    reader.join().ok()
+    };
+    reader.join().ok().map(|text| (success, text))
 }
 
 /// Looks for Claude Code and asks it whether someone is signed in.
@@ -196,12 +196,12 @@ pub fn status() -> ClaudeStatus {
         let mut cmd = command(&program);
         cmd.arg("--version");
         output_within(cmd, Duration::from_secs(20))
-            .and_then(|t| t.split_whitespace().next().map(str::to_owned))
+            .and_then(|(_, t)| t.split_whitespace().next().map(str::to_owned))
     };
     let mut cmd = command(&program);
     cmd.args(["auth", "status", "--json"]);
     let (signed_in, method, plan) = output_within(cmd, Duration::from_secs(20))
-        .map(|t| parse_auth_status(&t))
+        .map(|(_, t)| parse_auth_status(&t))
         .unwrap_or((false, None, None));
     ClaudeStatus {
         found: true,
@@ -213,6 +213,39 @@ pub fn status() -> ClaudeStatus {
 }
 
 // ---- one run
+
+/// Which of the creator's AI programs runs the agent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Provider {
+    #[default]
+    Claude,
+    Codex,
+}
+
+impl Provider {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Provider::Claude => "claude",
+            Provider::Codex => "codex",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Provider> {
+        match text.trim() {
+            // "own" is what 0.1.19 to 0.1.22 wrote for Claude.
+            "claude" | "own" => Some(Provider::Claude),
+            "codex" => Some(Provider::Codex),
+            _ => None,
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Provider::Claude => "Claude Code",
+            Provider::Codex => "Codex",
+        }
+    }
+}
 
 /// The arguments for one run. The task goes in on stdin, so its length never matters.
 pub fn run_args(
@@ -299,6 +332,7 @@ pub enum Outcome {
     Failed,
     Stopped,
     ClaudeLimit,
+    CodexLimit,
     MaxTurns,
 }
 
@@ -309,6 +343,7 @@ impl Outcome {
             Outcome::Failed => "failed",
             Outcome::Stopped => "stopped",
             Outcome::ClaudeLimit => "claude_limit",
+            Outcome::CodexLimit => "codex_limit",
             Outcome::MaxTurns => "max_turns",
         }
     }
@@ -327,6 +362,7 @@ pub struct Call {
 /// Follows Claude Code's stream-json output and keeps what the server records.
 #[derive(Debug, Default)]
 pub struct Tracker {
+    provider: Provider,
     messages: HashSet<String>,
     pub calls: Vec<Call>,
     pending: HashMap<String, usize>,
@@ -338,11 +374,22 @@ pub struct Tracker {
 }
 
 impl Tracker {
+    pub fn new(provider: Provider) -> Tracker {
+        Tracker {
+            provider,
+            ..Tracker::default()
+        }
+    }
+
     /// Takes one line of output; anything that is not a known event is ignored.
     pub fn feed(&mut self, line: &str) {
         let Ok(event) = serde_json::from_str::<Value>(line.trim()) else {
             return;
         };
+        if self.provider == Provider::Codex {
+            self.feed_codex(&event);
+            return;
+        }
         let blocks = |e: &Value| {
             e.get("message")
                 .and_then(|m| m.get("content"))
@@ -403,13 +450,8 @@ impl Tracker {
                                 .join(" "),
                             _ => String::new(),
                         };
-                        let code = text.split_once(':').map(|(c, _)| c.trim()).filter(|c| {
-                            !c.is_empty()
-                                && c.len() <= 40
-                                && c.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
-                        });
                         self.calls[index].ok = false;
-                        self.calls[index].code = code.map(str::to_owned);
+                        self.calls[index].code = error_code(&text);
                     }
                 }
                 self.changed = true;
@@ -452,11 +494,107 @@ impl Tracker {
         }
     }
 
-    /// How the run ended once Claude Code exited.
+    /// Follows `codex exec --json`: MCP tool calls, messages and how the turn ended.
+    fn feed_codex(&mut self, event: &Value) {
+        let item = event.get("item").unwrap_or(&Value::Null);
+        let item_id = item
+            .get("id")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_owned();
+        let item_type = item.get("type").and_then(Value::as_str);
+        match (event.get("type").and_then(Value::as_str), item_type) {
+            (Some("item.started"), Some("mcp_tool_call")) => {
+                let path = item
+                    .get("arguments")
+                    .and_then(|a| a.get("path"))
+                    .and_then(Value::as_str)
+                    .map(|p| p.chars().take(200).collect());
+                self.messages.insert(item_id.clone());
+                self.calls.push(Call {
+                    name: item
+                        .get("tool")
+                        .and_then(Value::as_str)
+                        .unwrap_or("")
+                        .to_owned(),
+                    ok: true,
+                    code: None,
+                    path,
+                });
+                self.pending.insert(item_id, self.calls.len() - 1);
+                self.changed = true;
+            }
+            (Some("item.completed"), Some("mcp_tool_call")) => {
+                let Some(index) = self.pending.remove(&item_id) else {
+                    return;
+                };
+                let error = item
+                    .get("error")
+                    .and_then(|e| e.get("message"))
+                    .and_then(Value::as_str);
+                let result = item.get("result").unwrap_or(&Value::Null);
+                let failed = error.is_some()
+                    || item.get("status").and_then(Value::as_str) == Some("failed")
+                    || result.get("is_error").and_then(Value::as_bool) == Some(true)
+                    || result.get("isError").and_then(Value::as_bool) == Some(true);
+                if failed {
+                    let text = error
+                        .map(str::to_owned)
+                        .unwrap_or_else(|| crate::own_codex::content_text(result));
+                    self.calls[index].ok = false;
+                    self.calls[index].code = error_code(&text);
+                }
+                self.changed = true;
+            }
+            (Some("item.completed"), Some("agent_message")) => {
+                let text = item.get("text").and_then(Value::as_str).unwrap_or("");
+                self.messages.insert(item_id);
+                self.final_text = text.chars().take(8_000).collect();
+                self.changed = true;
+            }
+            (Some("turn.completed"), _) => {
+                self.result = Some(if self.limited {
+                    Outcome::CodexLimit
+                } else {
+                    Outcome::Done
+                });
+                self.changed = true;
+            }
+            (Some(kind @ ("turn.failed" | "error")), _) => {
+                let text = event
+                    .get("error")
+                    .and_then(|e| e.get("message"))
+                    .or_else(|| event.get("message"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                if crate::own_codex::is_limit_text(text) {
+                    self.limited = true;
+                }
+                if kind == "turn.failed" {
+                    self.result = Some(if self.limited {
+                        Outcome::CodexLimit
+                    } else {
+                        Outcome::Failed
+                    });
+                }
+                if !text.is_empty() {
+                    self.final_text = text.chars().take(8_000).collect();
+                }
+                self.changed = true;
+            }
+            _ => {}
+        }
+    }
+
+    /// How the run ended once the program exited.
     pub fn outcome(&self) -> Outcome {
+        let limit = match self.provider {
+            Provider::Claude => Outcome::ClaudeLimit,
+            Provider::Codex => Outcome::CodexLimit,
+        };
         match self.result {
             Some(outcome) => outcome,
-            None if self.limited => Outcome::ClaudeLimit,
+            None if self.limited => limit,
             None => Outcome::Failed,
         }
     }
@@ -469,6 +607,16 @@ impl Tracker {
             "finalText": self.final_text,
         })
     }
+}
+
+/// The `code` of a tool error written as `code: message`.
+fn error_code(text: &str) -> Option<String> {
+    text.split_once(':')
+        .map(|(c, _)| c.trim())
+        .filter(|c| {
+            !c.is_empty() && c.len() <= 40 && c.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
+        })
+        .map(str::to_owned)
 }
 
 /// Runs a run asked to stop by the creator (Stop on the agent card).
@@ -562,6 +710,7 @@ fn random_token() -> String {
 /// this run's instruction and MCP files, removed when it ends.
 pub fn run(
     host: Arc<dyn Host>,
+    provider: Provider,
     program: &Path,
     project: &Path,
     work_dir: &Path,
@@ -569,9 +718,10 @@ pub fn run(
     task: &str,
 ) {
     let id = started.id.clone();
-    let mut tracker = Tracker::default();
+    let mut tracker = Tracker::new(provider);
     let outcome = match drive(
         host.clone(),
+        provider,
         program,
         project,
         work_dir,
@@ -597,6 +747,7 @@ pub fn run(
 #[allow(clippy::too_many_arguments)]
 fn drive(
     host: Arc<dyn Host>,
+    provider: Provider,
     program: &Path,
     project: &Path,
     work_dir: &Path,
@@ -634,24 +785,35 @@ fn drive(
     let handler: Arc<crate::own_mcp::Handler> =
         Arc::new(move |message: &Value| crate::own_mcp::rpc(message, &tools, &call));
     let server = crate::own_mcp::serve(token.clone(), handler).map_err(|e| e.to_string())?;
-    let mcp_file = work_dir.join("mcp.json");
-    std::fs::write(&mcp_file, mcp_config(server.port, &token).to_string())
-        .map_err(|e| e.to_string())?;
-
-    let mut child: Child = command(program)
-        .args(run_args(
-            &system_file,
-            &mcp_file,
-            started.max_turns,
-            started.model.as_deref(),
-        ))
-        .current_dir(project)
-        .env("MCP_TOOL_TIMEOUT", MCP_TOOL_TIMEOUT_MS)
+    let mut cmd = match provider {
+        Provider::Claude => {
+            let mcp_file = work_dir.join("mcp.json");
+            std::fs::write(&mcp_file, mcp_config(server.port, &token).to_string())
+                .map_err(|e| e.to_string())?;
+            let mut cmd = command(program);
+            cmd.args(run_args(
+                &system_file,
+                &mcp_file,
+                started.max_turns,
+                started.model.as_deref(),
+            ))
+            .current_dir(project)
+            .env("MCP_TOOL_TIMEOUT", MCP_TOOL_TIMEOUT_MS);
+            cmd
+        }
+        Provider::Codex => {
+            // Codex's own file access stays in this empty folder; the project is reached only by MCP.
+            let scratch = work_dir.join("scratch");
+            std::fs::create_dir_all(&scratch).map_err(|e| e.to_string())?;
+            crate::own_codex::command(program, &system_file, &scratch, server.port, &token, None)
+        }
+    };
+    let mut child: Child = cmd
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("Claude Code did not start: {e}"))?;
+        .map_err(|e| format!("{} did not start: {e}", provider.label()))?;
     if let Some(mut stdin) = child.stdin.take() {
         let _ = stdin.write_all(task.as_bytes());
     }
@@ -686,6 +848,7 @@ fn drive(
 
     let mut last_report = Instant::now();
     let mut stopped = false;
+    let mut turns_cut = false;
     let mut ended = false;
     while !ended {
         match events.recv_timeout(Duration::from_millis(500)) {
@@ -696,6 +859,14 @@ fn drive(
         let due = (tracker.changed && last_report.elapsed() >= Duration::from_secs(2))
             || last_report.elapsed() >= Duration::from_secs(30);
         let mut stop = stop_requested(&id);
+        // Codex has no turn limit of its own: PilotBlox counts the tool calls.
+        if provider == Provider::Codex
+            && !turns_cut
+            && tracker.calls.len() > started.max_turns as usize
+        {
+            turns_cut = true;
+            stop = true;
+        }
         if due && !ended {
             tracker.changed = false;
             last_report = Instant::now();
@@ -713,6 +884,9 @@ fn drive(
     }
     let status = child.wait().map_err(|e| e.to_string())?;
     drop(server);
+    if turns_cut {
+        return Ok(Outcome::MaxTurns);
+    }
     if stopped {
         return Ok(Outcome::Stopped);
     }
@@ -720,7 +894,7 @@ fn drive(
     if outcome == Outcome::Failed && tracker.final_text.is_empty() {
         let tail = stderr_tail.lock().map(|t| t.clone()).unwrap_or_default();
         tracker.final_text = if tail.is_empty() {
-            format!("Claude Code stopped ({status}).")
+            format!("{} stopped ({status}).", provider.label())
         } else {
             tail
         };
@@ -889,6 +1063,54 @@ mod tests {
     }
 
     #[test]
+    fn follows_a_codex_run_and_its_plan_limit() {
+        let mut t = Tracker::new(Provider::Codex);
+        t.feed(&line(json!({ "type": "thread.started", "thread_id": "x" })));
+        t.feed(&line(json!({ "type": "item.completed", "item": { "id": "item_0", "type": "error", "message": "Codex is ignoring 1 unrecognized configuration setting" } })));
+        t.feed(&line(json!({ "type": "item.started", "item": { "id": "item_1", "type": "mcp_tool_call", "server": "pilotblox", "tool": "read_file", "arguments": { "path": "src/a.luau" }, "status": "in_progress" } })));
+        t.feed(&line(json!({ "type": "item.completed", "item": { "id": "item_1", "type": "mcp_tool_call", "server": "pilotblox", "tool": "read_file", "arguments": { "path": "src/a.luau" }, "result": { "content": [{ "type": "text", "text": "{}" }] }, "error": null, "status": "completed" } })));
+        t.feed(&line(json!({ "type": "item.started", "item": { "id": "item_2", "type": "mcp_tool_call", "tool": "run_checks", "arguments": {} } })));
+        t.feed(&line(json!({ "type": "item.completed", "item": { "id": "item_2", "type": "mcp_tool_call", "tool": "run_checks", "result": { "content": [{ "type": "text", "text": "checks_failed: lint" }], "is_error": true }, "status": "completed" } })));
+        t.feed(&line(json!({ "type": "item.completed", "item": { "id": "item_3", "type": "agent_message", "text": "Added a bonus." } })));
+        t.feed(&line(
+            json!({ "type": "turn.completed", "usage": { "input_tokens": 10 } }),
+        ));
+        assert_eq!(t.outcome(), Outcome::Done);
+        let report = t.report();
+        assert_eq!(report["finalText"], "Added a bonus.");
+        assert_eq!(report["iterations"], 3);
+        assert_eq!(
+            report["toolCalls"],
+            json!([
+                { "name": "read_file", "ok": true, "path": "src/a.luau" },
+                { "name": "run_checks", "ok": false, "code": "checks_failed" },
+            ])
+        );
+
+        let mut limited = Tracker::new(Provider::Codex);
+        limited.feed(&line(json!({ "type": "error", "message": "You've hit your usage limit. Try again in 2 hours." })));
+        limited.feed(&line(json!({ "type": "turn.failed", "error": { "message": "You've hit your usage limit." } })));
+        assert_eq!(limited.outcome(), Outcome::CodexLimit);
+        assert_eq!(limited.outcome().as_str(), "codex_limit");
+
+        let mut failed = Tracker::new(Provider::Codex);
+        failed.feed(&line(
+            json!({ "type": "turn.failed", "error": { "message": "stream disconnected" } }),
+        ));
+        assert_eq!(failed.outcome(), Outcome::Failed);
+        assert_eq!(failed.report()["finalText"], "stream disconnected");
+        assert_eq!(Tracker::new(Provider::Codex).outcome(), Outcome::Failed);
+    }
+
+    #[test]
+    fn the_saved_choice_reads_old_and_new_values() {
+        assert_eq!(Provider::parse("own\n"), Some(Provider::Claude));
+        assert_eq!(Provider::parse("claude"), Some(Provider::Claude));
+        assert_eq!(Provider::parse("codex\n"), Some(Provider::Codex));
+        assert_eq!(Provider::parse("credits"), None);
+    }
+
+    #[test]
     fn reads_the_servers_answer_to_start() {
         let reply = json!({ "id": "1b4e28ba-2fa1-11d2-883f-0016d3cca427", "system": "rules", "maxTurns": 9999,
             "tools": [{ "name": "read_file", "description": "Read", "inputSchema": { "type": "object" } }, { "bad": 1 }] });
@@ -944,6 +1166,55 @@ mod tests {
         });
         run(
             host.clone(),
+            Provider::Claude,
+            &program,
+            &dir,
+            &dir.join("run"),
+            &started,
+            "Go.",
+        );
+        let posts = host.posts.lock().unwrap();
+        let (path, finish) = posts.last().unwrap();
+        assert!(path.ends_with("/own/finish"), "{path}");
+        assert_eq!(finish["outcome"], "done", "{finish}");
+        assert_eq!(
+            finish["toolCalls"][0],
+            json!({ "name": "read_file", "ok": true, "path": "notes.txt" })
+        );
+        assert!(
+            finish["finalText"]
+                .as_str()
+                .unwrap()
+                .to_lowercase()
+                .contains("lighthouse"),
+            "{finish}"
+        );
+        assert!(!dir.join("run").exists(), "the run's files are removed");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Runs the real Codex on this computer (signed in) against PilotBlox's
+    /// MCP server. Spends a little of the signed-in ChatGPT plan:
+    /// `cargo test -p pilotblox-app real_codex -- --ignored`.
+    #[test]
+    #[ignore]
+    fn real_codex_uses_pilotblox_tools() {
+        let program = crate::own_codex::find_codex().expect("Codex installed");
+        let dir = std::env::temp_dir().join(format!("pilotblox-codex-{}", random_token()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let started = Started {
+            id: "00000000-0000-0000-0000-000000000002".into(),
+            system: "You test a tool of the pilotblox MCP server. Call its read_file tool with path \"notes.txt\" once, then reply with only the secret word it contains. Use no other tool.".into(),
+            tools: vec![json!({ "name": "read_file", "description": "Read a file of the project", "inputSchema": { "type": "object", "properties": { "path": { "type": "string" } }, "required": ["path"] } })],
+            max_turns: 5,
+            model: None,
+        };
+        let host = Arc::new(FakeHost {
+            posts: Mutex::new(Vec::new()),
+        });
+        run(
+            host.clone(),
+            Provider::Codex,
             &program,
             &dir,
             &dir.join("run"),

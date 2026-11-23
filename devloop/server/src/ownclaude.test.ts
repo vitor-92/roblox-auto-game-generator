@@ -6,7 +6,7 @@ import type { ToolName, ToolResult } from "./bridge.js";
 import { migrate, type Db } from "./db.js";
 import { app } from "./http.js";
 import { SessionManager } from "./manager.js";
-import { ownEnding, ownSystem, ownTools, parseOwnOutcome, parseOwnReport, OWN_SILENT_MS } from "./ownclaude.js";
+import { ownEnding, ownProvider, ownSystem, ownTools, parseOwnOutcome, parseOwnReport, OWN_SILENT_MS } from "./ownclaude.js";
 import { testDb } from "./testdb.js";
 
 let db: Db;
@@ -116,6 +116,12 @@ describe("runs on the creator's own Claude account", () => {
     await http("POST", `/sessions/${second}/own/finish`, me.accessToken, { outcome: "claude_limit", finalText: "" });
     expect((await http("GET", `/sessions/${second}`, me.accessToken)).body).toMatchObject({ status: "stopped", stopCode: "claude_limit" });
     expect(toolLog.some((line) => line.startsWith("git_commit"))).toBe(false);
+
+    const codex = (await http("POST", "/sessions/own", me.accessToken, { task: "add a pet", provider: "codex" })).body;
+    expect(codex.system).toContain("own ChatGPT account");
+    expect(codex.system).not.toContain("own Claude account");
+    await http("POST", `/sessions/${codex.id}/own/finish`, me.accessToken, { outcome: "codex_limit", finalText: "" });
+    expect((await http("GET", `/sessions/${codex.id}`, me.accessToken)).body).toMatchObject({ status: "stopped", stopCode: "codex_limit", own: true, provider: "codex" });
   });
 
   it("a run whose app went silent ends as failed instead of blocking the computer, and is never resumed by the server", async () => {
@@ -145,6 +151,9 @@ describe("own-account rules", () => {
     expect(ownEnding("done").status).toBe("done");
     expect(ownEnding("claude_limit")).toEqual({ status: "stopped", run: { outcome: "limit", limit: "claude_limit" } });
     expect(ownEnding("max_turns").run.outcome).toBe("max_iterations");
+    expect(ownEnding("codex_limit")).toEqual({ status: "stopped", run: { outcome: "limit", limit: "codex_limit" } });
+    expect(ownProvider("codex")).toBe("codex");
+    expect(ownProvider("gpt")).toBe("claude");
   });
 
   it("every kind gets the rules, the mode note and its skill; tools carry a schema", () => {

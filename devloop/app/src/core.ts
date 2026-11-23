@@ -70,9 +70,11 @@ export type SessionProgress = {
   priceUsd: number;
   steps: { tool: string; path?: string; ok: boolean; code?: string }[];
   finalText: string;
-  stopCode?: "session_limit" | "daily_limit" | "monthly_limit" | "no_credits" | "max_iterations" | "claude_limit";
+  stopCode?: "session_limit" | "daily_limit" | "monthly_limit" | "no_credits" | "max_iterations" | "claude_limit" | "codex_limit";
   /** Ran on the creator's own Claude account (Claude Code on this computer): no credits charged. */
   own?: boolean;
+  /** Which of the creator's AI programs ran an own-account run. */
+  provider?: "claude" | "codex";
   /** What the AI credits were charged (cost plus margin); null while credits are not charged (beta). */
   chargedUsd?: number | null;
   projectId?: string | null;
@@ -80,6 +82,8 @@ export type SessionProgress = {
 };
 
 /** The creator's Claude Code on this computer (never the account's e-mail or credentials). */
+/** Who pays for the agent on this computer: PilotBlox credits, or the creator's own Claude or ChatGPT plan. */
+export type AiAccount = "credits" | "claude" | "codex";
 export type ClaudeStatus = { found: boolean; signedIn: boolean; method: string | null; plan: string | null; version: string | null };
 
 export type ScheduleKind = "cycle" | "analysis";
@@ -297,6 +301,10 @@ export const core = {
   claudeStatus: () => invoke<ClaudeStatus>("claude_status"),
   openClaudeSetupPage: () => invoke<void>("open_claude_setup_page"),
   ownClaudeOn: () => invoke<boolean>("own_claude_on"),
+  codexStatus: () => invoke<ClaudeStatus>("codex_status"),
+  openCodexSetupPage: () => invoke<void>("open_codex_setup_page"),
+  aiAccount: () => invoke<AiAccount>("ai_account"),
+  setAiAccount: (account: AiAccount) => invoke<AiAccount>("set_ai_account", { account }),
   setOwnClaude: (on: boolean) => invoke<boolean>("set_own_claude", { on }),
   newIdea: (theme: string, language: string) => invoke<{ jobId: string }>("new_idea", { theme, language }),
   reviewIdea: (id: string, focus: string, language: string, change = "") => invoke<{ jobId: string }>("review_idea", { id, focus, language, change }),

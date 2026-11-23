@@ -30,7 +30,7 @@ const RUNS_PER_STEP = 3;
 /** Runs in a row without a new tick before the queue stops. */
 const MAX_STALLS = 2;
 /** Stops that mean no more runs can go now. */
-const LIMIT_STOPS = new Set(["no_credits", "daily_limit", "monthly_limit", "claude_limit"]);
+const LIMIT_STOPS = new Set(["no_credits", "daily_limit", "monthly_limit", "claude_limit", "codex_limit"]);
 
 export function inScope(item: RoadmapItem, scope: Scope): boolean {
   return scope === "all" || item.phase === scope;

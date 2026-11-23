@@ -16,7 +16,7 @@ import { IdeaStore, languageOf, MAX_EDITS, MAX_REVISIONS, newIdea, partialFields
 import { MapStore, renderMap, updateMap } from "./projectmap.js";
 import { IMAGE_SIZE, imageCost, imagePrompt, readBrief, type GenerateImage, type ImagePrices } from "./images.js";
 import { gameMetrics } from "./gamemetrics.js";
-import { OWN_SILENT_MS, ownEnding, ownMaxTurns, ownSystem, ownTools, parseOwnOutcome, parseOwnReport, type OwnTool } from "./ownclaude.js";
+import { OWN_SILENT_MS, ownEnding, ownMaxTurns, ownProvider, ownSystem, ownTools, parseOwnOutcome, parseOwnReport, type OwnTool } from "./ownclaude.js";
 import type { Notifier } from "./alerts.js";
 import type { LiveWatch } from "./watch.js";
 import type { Entitlements } from "./plans.js";
@@ -50,9 +50,11 @@ export type Progress = {
   /** The game it ran in (the app's project id), when known. */
   projectId: string | null;
   /** Why a stopped session stopped: a cap or the turn limit. */
-  stopCode?: "session_limit" | "daily_limit" | "monthly_limit" | "no_credits" | "max_iterations" | "claude_limit";
+  stopCode?: "session_limit" | "daily_limit" | "monthly_limit" | "no_credits" | "max_iterations" | "claude_limit" | "codex_limit";
   /** Ran on the creator's own Claude account (no credit charged). */
   own: boolean;
+  /** Which of the creator's AI programs ran an own-account run. */
+  provider?: "claude" | "codex";
   /** What the wallet charged for it (real cost plus margin), in dollars; null when credits are not charged. */
   chargedUsd: number | null;
   createdAt: string;
@@ -186,7 +188,8 @@ export class SessionManager {
    * the plan and the app connected (for the commit at the end); no credit
    * and no spending limit apply, since the model is paid by the creator.
    */
-  async startOwn(principal: Principal, rawTask: unknown, rawProjectId?: unknown, rawKind?: unknown): Promise<{ id: string; system: string; tools: OwnTool[]; maxTurns: number }> {
+  async startOwn(principal: Principal, rawTask: unknown, rawProjectId?: unknown, rawKind?: unknown, rawProvider?: unknown): Promise<{ id: string; system: string; tools: OwnTool[]; maxTurns: number }> {
+    const provider = ownProvider(rawProvider);
     const projectId = typeof rawProjectId === "string" && /^[0-9a-f]{16,64}$/.test(rawProjectId) ? rawProjectId : null;
     const task = typeof rawTask === "string" ? rawTask.trim() : "";
     if (!task || task.length > MAX_TASK) throw new SessionError("invalid_task", `describe the task in 1 to ${MAX_TASK} characters`);
@@ -204,10 +207,10 @@ export class SessionManager {
     const id = await this.sessions.create(principal.accountId, principal.deviceId, task, projectId, kind);
     await this.options.db.query("UPDATE agent_sessions SET run = $2::jsonb WHERE id = $1", [
       id,
-      JSON.stringify({ mode: "own", outcome: "other", stopReason: null, finalText: "", iterations: 0, toolCalls: [], costUsd: 0, reportedAt: Date.now() }),
+      JSON.stringify({ mode: "own", provider, outcome: "other", stopReason: null, finalText: "", iterations: 0, toolCalls: [], costUsd: 0, reportedAt: Date.now() }),
     ]);
     this.ownRunning.set(id, { deviceId: principal.deviceId, accountId: principal.accountId, stop: false });
-    return { id, system: ownSystem(kind), tools: ownTools(), maxTurns: ownMaxTurns(kind) };
+    return { id, system: ownSystem(kind, provider), tools: ownTools(), maxTurns: ownMaxTurns(kind) };
   }
 
   /** One of this device's own-account runs that is still going, with its project. */
@@ -657,7 +660,7 @@ function toProgress(
   paths: (string | undefined)[],
   charged: Map<string, number> | null = null,
 ): Progress {
-  const run = (row.run ?? {}) as Partial<Omit<AgentRun, "toolCalls">> & { mode?: string; toolCalls?: { name: string; ok: boolean; code?: string; path?: string }[] };
+  const run = (row.run ?? {}) as Partial<Omit<AgentRun, "toolCalls">> & { mode?: string; provider?: string; toolCalls?: { name: string; ok: boolean; code?: string; path?: string }[] };
   return {
     id: row.id,
     task: row.task,
@@ -671,6 +674,7 @@ function toProgress(
     chargedUsd: charged ? usd(charged.get(row.id) ?? 0) : null,
     projectId: row.project_id ?? null,
     own: run.mode === "own",
+    ...(run.mode === "own" ? { provider: run.provider === "codex" ? ("codex" as const) : ("claude" as const) } : {}),
     createdAt: new Date(row.created_at).toISOString(),
   };
 }
@@ -678,7 +682,7 @@ function toProgress(
 function stopCodeOf(run: Partial<AgentRun>): Progress["stopCode"] {
   if (run.outcome === "budget") return "session_limit";
   if (run.outcome === "max_iterations") return "max_iterations";
-  if (run.outcome === "limit" && run.limit === "claude_limit") return "claude_limit";
+  if (run.outcome === "limit" && (run.limit === "claude_limit" || run.limit === "codex_limit")) return run.limit;
   if (run.outcome === "limit" && (run.limit === "daily_limit" || run.limit === "monthly_limit" || run.limit === "no_credits")) return run.limit;
   return undefined;
 }

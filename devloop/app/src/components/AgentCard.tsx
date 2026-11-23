@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { ArrowRight, Bot, CheckCircle2, ChevronDown, ChevronUp, ListChecks, Loader2, Square, XCircle } from "lucide-react";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { core, type SessionProgress, type SessionStatus, type WalletSummary } from "../core";
+import { core, type AiAccount, type SessionProgress, type SessionStatus, type WalletSummary } from "../core";
 import { clearTask, pendingTask } from "../handoff";
 import { parseRoadmap, ROADMAP_FILE, type RoadmapItem } from "../roadmap";
 import { afterRun, began, openSteps, QUEUE_EVENT, readQueue, writeQueue, type Queue, type StopReason } from "../roadmapQueue";
@@ -74,10 +74,10 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
   useEffect(() => {
     core.wallet().then(setWallet, () => undefined);
   }, [current?.status]);
-  // Runs on the creator's own Claude account (Settings): no credits, so no estimate.
-  const [ownClaude, setOwnClaude] = useState(false);
+  // Runs on the creator's own Claude or ChatGPT plan (Settings): no credits, so no estimate.
+  const [account, setAccount] = useState<AiAccount>("credits");
   useEffect(() => {
-    core.ownClaudeOn().then(setOwnClaude, () => undefined);
+    core.aiAccount().then(setAccount, () => undefined);
   }, [current?.status]);
 
   // The server says "waiting for approval" until the approved action ends; once
@@ -227,7 +227,7 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
   const open = current && OPEN.includes(current.status);
   useEffect(() => onBusy?.(Boolean(open)), [open, onBusy]);
   // What the credits paid, once they are charged; the AI's cost during the beta.
-  const chargeText = (s: SessionProgress) => (s.own ? t("claude.badge") : s.chargedUsd != null ? t("agent.charged", { cost: formatCredits(s.chargedUsd, language) }) : t("agent.cost", { cost: formatCredits(s.priceUsd, language) }));
+  const chargeText = (s: SessionProgress) => (s.own ? t(s.provider === "codex" ? "codex.badge" : "claude.badge") : s.chargedUsd != null ? t("agent.charged", { cost: formatCredits(s.chargedUsd, language) }) : t("agent.cost", { cost: formatCredits(s.priceUsd, language) }));
 
   return (
     <Card>
@@ -339,7 +339,7 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
               </div>
             )}
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-              <p className="text-xs text-zinc-500">{ownClaude ? t("claude.badge") : wallet?.enforced ? t("agent.estimate", { cost: formatCredits(wallet.estimateUsd, language), balance: formatCredits(wallet.balanceUsd, language) }) : ""}</p>
+              <p className="text-xs text-zinc-500">{account !== "credits" ? t(account === "codex" ? "codex.badge" : "claude.badge") : wallet?.enforced ? t("agent.estimate", { cost: formatCredits(wallet.estimateUsd, language), balance: formatCredits(wallet.balanceUsd, language) }) : ""}</p>
               <Button type="submit" variant={step ? "secondary" : "primary"} icon={busy ? Loader2 : Bot} disabled={busy || !task.trim()}>
                 {t("agent.run")}
               </Button>

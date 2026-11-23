@@ -256,7 +256,11 @@ const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
   // "?demo&run=on" shows the latest run still going.
   claude_status: () => ({ found: true, signedIn: query.get("claude") !== "out", method: "claude.ai", plan: "max_5x", version: "2.1.330" }),
   open_claude_setup_page: () => null,
-  own_claude_on: () => localStorage.getItem("pilotblox.demo.ownClaude") === "1",
+  own_claude_on: () => (localStorage.getItem("pilotblox.demo.aiAccount") ?? "credits") !== "credits",
+  codex_status: () => ({ found: query.get("codex") !== "none", signedIn: query.get("codex") !== "out", method: "chatgpt", plan: null, version: "0.169.0" }),
+  open_codex_setup_page: () => null,
+  ai_account: () => localStorage.getItem("pilotblox.demo.aiAccount") ?? "credits",
+  set_ai_account: (args) => (localStorage.setItem("pilotblox.demo.aiAccount", String(args.account)), args.account),
   set_own_claude: (args) => (localStorage.setItem("pilotblox.demo.ownClaude", args.on ? "1" : "0"), args.on === true),
   list_sessions: () => ({ sessions: fresh ? [] : query.get("run") === "on" || query.get("run") === "done" ? [{ ...SESSIONS[0], status: "running", finalText: null }, ...SESSIONS.slice(1)] : SESSIONS }),
   // "?demo&studio=missing" shows Studio not found in its default folder.

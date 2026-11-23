@@ -1,0 +1,384 @@
+//! Runs the agent on the creator's own ChatGPT account, through the official
+//! Codex CLI the creator installed and signed in to (same design as
+//! [`crate::own_claude`]).
+//!
+//! PilotBlox never reads Codex's credentials: it only asks `codex login status`
+//! whether someone is signed in. Codex runs `codex exec --json` in an empty
+//! scratch folder with a read-only sandbox, its shell, web, image, agent and
+//! plugin tools turned off and the creator's own config ignored; the project is
+//! reached only through PilotBlox's local MCP server.
+
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::time::Duration;
+
+use serde_json::Value;
+
+use crate::own_claude::{ClaudeStatus, SERVER_NAME};
+
+/// The environment variable that carries the MCP server's token to Codex.
+pub const TOKEN_ENV: &str = "PILOTBLOX_MCP_TOKEN";
+
+/// OpenAI's page on installing Codex, for runs on the creator's own account.
+pub const CODEX_SETUP_PAGE: &str = "https://developers.openai.com/codex/cli";
+
+/// Codex's built-in tools PilotBlox turns off for its runs.
+const DISABLED_FEATURES: [&str; 16] = [
+    "shell_tool",
+    "unified_exec",
+    "shell_snapshot",
+    "view_image",
+    "image_generation",
+    "apps",
+    "plugins",
+    "hooks",
+    "skill_search",
+    "tool_suggest",
+    "sleep_tool",
+    "computer_use",
+    "browser_use",
+    "goals",
+    "multi_agent",
+    "multi_agent_v2",
+];
+
+/// Version numbers of an extension folder like `openai.chatgpt-26.1111.21308-win32-x64`.
+fn extension_version(name: &str) -> Option<Vec<u32>> {
+    let rest = name.strip_prefix("openai.chatgpt-")?;
+    let version = rest.split('-').next()?;
+    version.split('.').map(|n| n.parse().ok()).collect()
+}
+
+/// Where Codex may be, best first: the program on the PATH, npm's global
+/// folder, then the copy bundled with the ChatGPT extension of VS Code (and
+/// its forks), newest version first.
+pub fn candidates(
+    path_var: Option<&std::ffi::OsStr>,
+    home: Option<&Path>,
+    appdata: Option<&Path>,
+) -> Vec<PathBuf> {
+    let names: &[&str] = if cfg!(windows) {
+        &["codex.exe", "codex.cmd"]
+    } else {
+        &["codex"]
+    };
+    let mut out = Vec::new();
+    if let Some(path_var) = path_var {
+        for dir in std::env::split_paths(path_var) {
+            out.extend(names.iter().map(|n| dir.join(n)));
+        }
+    }
+    if let Some(appdata) = appdata {
+        out.extend(names.iter().map(|n| appdata.join("npm").join(n)));
+    }
+    if let Some(home) = home {
+        let (platform, exe) = if cfg!(windows) {
+            ("windows-x86_64", "codex.exe")
+        } else if cfg!(target_os = "macos") {
+            ("macos-aarch64", "codex")
+        } else {
+            ("linux-x86_64", "codex")
+        };
+        for editor in [".vscode", ".vscode-insiders", ".cursor", ".windsurf"] {
+            let Ok(entries) = std::fs::read_dir(home.join(editor).join("extensions")) else {
+                continue;
+            };
+            let mut found: Vec<(Vec<u32>, PathBuf)> = entries
+                .flatten()
+                .filter_map(|e| {
+                    let name = e.file_name().to_string_lossy().into_owned();
+                    let version = extension_version(&name)?;
+                    Some((version, e.path().join("bin").join(platform).join(exe)))
+                })
+                .collect();
+            found.sort_by(|a, b| b.0.cmp(&a.0));
+            out.extend(found.into_iter().map(|(_, p)| p));
+        }
+    }
+    out
+}
+
+/// The Codex program on this computer, if any.
+pub fn find_codex() -> Option<PathBuf> {
+    let home =
+        std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).map(PathBuf::from);
+    let appdata = std::env::var_os("APPDATA").map(PathBuf::from);
+    candidates(
+        std::env::var_os("PATH").as_deref(),
+        home.as_deref(),
+        appdata.as_deref(),
+    )
+    .into_iter()
+    .find(|p| p.is_file())
+}
+
+/// Reads `codex login status`: signed in and how (ChatGPT plan or API key).
+/// Codex does not say which ChatGPT plan, so the plan stays unknown.
+pub fn parse_login_status(success: bool, text: &str) -> (bool, Option<String>) {
+    let lower = text.to_lowercase();
+    if !success || lower.contains("not logged in") {
+        return (false, None);
+    }
+    let method = if lower.contains("chatgpt") {
+        Some("chatgpt".to_owned())
+    } else if lower.contains("api key") {
+        Some("api_key".to_owned())
+    } else {
+        None
+    };
+    (lower.contains("logged in"), method)
+}
+
+/// Looks for Codex and asks it whether someone is signed in.
+pub fn status() -> ClaudeStatus {
+    let Some(program) = find_codex() else {
+        return ClaudeStatus::default();
+    };
+    let version = {
+        let mut cmd = crate::own_claude::command(&program);
+        cmd.arg("--version");
+        crate::own_claude::output_within(cmd, Duration::from_secs(20))
+            .map(|(_, t)| t)
+            .and_then(|t| t.split_whitespace().last().map(str::to_owned))
+    };
+    let mut cmd = crate::own_claude::command(&program);
+    cmd.args(["login", "status"]);
+    let (signed_in, method) = crate::own_claude::output_within(cmd, Duration::from_secs(20))
+        .map(|(ok, t)| parse_login_status(ok, &t))
+        .unwrap_or((false, None));
+    ClaudeStatus {
+        found: true,
+        signed_in,
+        method,
+        plan: None,
+        version,
+    }
+}
+
+/// A path as a TOML basic string (Windows backslashes become forward slashes).
+fn toml_path(path: &Path) -> String {
+    let text = path.to_string_lossy().replace('\\', "/").replace('"', "");
+    format!("\"{text}\"")
+}
+
+/// The arguments for one run. The task goes in on stdin; the MCP token in [`TOKEN_ENV`].
+pub fn run_args(
+    instructions_file: &Path,
+    scratch: &Path,
+    port: u16,
+    model: Option<&str>,
+) -> Vec<OsString> {
+    let mut args: Vec<OsString> = [
+        "exec",
+        "--json",
+        // Nothing of the run is kept, and the creator's own config, rules and hooks do not apply.
+        "--ephemeral",
+        "--ignore-user-config",
+        "--ignore-rules",
+        "--skip-git-repo-check",
+        // Codex's own file access is limited to an empty folder it cannot write to.
+        "--sandbox",
+        "read-only",
+    ]
+    .iter()
+    .map(OsString::from)
+    .collect();
+    args.push("--cd".into());
+    args.push(scratch.into());
+    for feature in DISABLED_FEATURES {
+        args.push("--disable".into());
+        args.push(feature.into());
+    }
+    let server = format!("mcp_servers.{SERVER_NAME}");
+    let config = [
+        "agents.enabled=false".to_owned(),
+        "skills.bundled.enabled=false".to_owned(),
+        "skills.include_instructions=false".to_owned(),
+        "memories.use_memories=false".to_owned(),
+        "memories.generate_memories=false".to_owned(),
+        "web_search=\"disabled\"".to_owned(),
+        "approval_policy=\"never\"".to_owned(),
+        format!("model_instructions_file={}", toml_path(instructions_file)),
+        format!("{server}.url=\"http://127.0.0.1:{port}/mcp\""),
+        format!("{server}.bearer_token_env_var=\"{TOKEN_ENV}\""),
+        // PilotBlox's tools need no second approval: the risky ones ask on the app's screen.
+        format!("{server}.default_tools_approval_mode=\"approve\""),
+        // Approvals on the app's screen wait up to 16 minutes.
+        format!("{server}.tool_timeout_sec=1200"),
+        format!("{server}.startup_timeout_sec=30"),
+        format!("{server}.required=true"),
+    ];
+    for value in config {
+        args.push("-c".into());
+        args.push(value.into());
+    }
+    if let Some(model) = model {
+        args.push("--model".into());
+        args.push(model.into());
+    }
+    args.push("-".into());
+    args
+}
+
+/// Whether an error text from Codex says the plan's usage limit was reached.
+pub fn is_limit_text(text: &str) -> bool {
+    let lower = text.to_lowercase();
+    lower.contains("usage limit")
+        || lower.contains("rate limit")
+        || lower.contains("hit your limit")
+        || lower.contains("too many requests")
+        || lower.contains("429")
+}
+
+/// The text of an MCP result's content blocks.
+pub fn content_text(result: &Value) -> String {
+    result
+        .get("content")
+        .and_then(Value::as_array)
+        .map(|parts| {
+            parts
+                .iter()
+                .filter_map(|p| p.get("text").and_then(Value::as_str))
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .unwrap_or_default()
+}
+
+/// Starts Codex for a run; the caller pipes the task and reads the events.
+pub fn command(
+    program: &Path,
+    instructions_file: &Path,
+    scratch: &Path,
+    port: u16,
+    token: &str,
+    model: Option<&str>,
+) -> Command {
+    let mut cmd = crate::own_claude::command(program);
+    cmd.args(run_args(instructions_file, scratch, port, model))
+        .current_dir(scratch)
+        .env(TOKEN_ENV, token);
+    cmd
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_codex_on_the_path_first_then_the_newest_extension() {
+        let dir = std::env::temp_dir().join(format!("pilotblox-codex-find-{}", std::process::id()));
+        let ext = dir.join(".vscode").join("extensions");
+        for v in ["26.1111.21308", "26.900.1", "27.1.0"] {
+            std::fs::create_dir_all(ext.join(format!("openai.chatgpt-{v}-win32-x64"))).unwrap();
+        }
+        std::fs::create_dir_all(ext.join("anthropic.claude-code-2.1.330-win32-x64")).unwrap();
+        let path_dir = dir.join("bin");
+        let list = candidates(Some(path_dir.as_os_str()), Some(&dir), None);
+        assert!(list[0].starts_with(&path_dir));
+        let versions: Vec<String> = list
+            .iter()
+            .filter_map(|p| p.to_str())
+            .filter(|p| p.contains("openai.chatgpt-"))
+            .map(|p| {
+                p.split("openai.chatgpt-")
+                    .nth(1)
+                    .unwrap()
+                    .split('-')
+                    .next()
+                    .unwrap()
+                    .to_owned()
+            })
+            .collect();
+        assert_eq!(versions, ["27.1.0", "26.1111.21308", "26.900.1"]);
+        assert!(
+            !list
+                .iter()
+                .any(|p| p.to_string_lossy().contains("claude-code"))
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn login_status_keeps_only_whether_and_how() {
+        assert_eq!(
+            parse_login_status(true, "Logged in using ChatGPT\n"),
+            (true, Some("chatgpt".into()))
+        );
+        assert_eq!(
+            parse_login_status(true, "Logged in using an API key - sk-***"),
+            (true, Some("api_key".into()))
+        );
+        assert_eq!(parse_login_status(false, "Not logged in"), (false, None));
+        assert_eq!(parse_login_status(true, "Not logged in"), (false, None));
+    }
+
+    #[test]
+    fn arguments_turn_off_codexs_own_tools_and_config() {
+        let args: Vec<String> = run_args(
+            Path::new(r"C:\data\run\instructions.md"),
+            Path::new(r"C:\data\run\scratch"),
+            5123,
+            None,
+        )
+        .into_iter()
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+        let after = |flag: &str| args[args.iter().position(|a| a == flag).unwrap() + 1].clone();
+        assert_eq!(args[0], "exec");
+        assert_eq!(after("--sandbox"), "read-only");
+        assert_eq!(after("--cd"), r"C:\data\run\scratch");
+        for flag in [
+            "--json",
+            "--ephemeral",
+            "--ignore-user-config",
+            "--ignore-rules",
+        ] {
+            assert!(args.contains(&flag.to_owned()), "{flag}");
+        }
+        for feature in [
+            "shell_tool",
+            "unified_exec",
+            "apps",
+            "plugins",
+            "multi_agent",
+        ] {
+            assert!(
+                args.windows(2)
+                    .any(|w| w[0] == "--disable" && w[1] == feature),
+                "{feature}"
+            );
+        }
+        let has = |value: &str| args.windows(2).any(|w| w[0] == "-c" && w[1] == value);
+        assert!(has("web_search=\"disabled\""));
+        assert!(has("approval_policy=\"never\""));
+        assert!(has(
+            "model_instructions_file=\"C:/data/run/instructions.md\""
+        ));
+        assert!(has(
+            "mcp_servers.pilotblox.url=\"http://127.0.0.1:5123/mcp\""
+        ));
+        assert!(has(
+            "mcp_servers.pilotblox.bearer_token_env_var=\"PILOTBLOX_MCP_TOKEN\""
+        ));
+        assert!(has(
+            "mcp_servers.pilotblox.default_tools_approval_mode=\"approve\""
+        ));
+        assert!(!args.contains(&"--model".to_owned()));
+        assert_eq!(args.last().unwrap(), "-");
+        // The token never goes on the command line.
+        assert!(!args.iter().any(|a| a.contains("Bearer")));
+    }
+
+    #[test]
+    fn tells_a_plan_limit_from_other_errors() {
+        assert!(is_limit_text(
+            "You've hit your usage limit. Try again in 3 hours."
+        ));
+        assert!(is_limit_text(
+            "exceeded retry limit, last status: 429 Too Many Requests"
+        ));
+        assert!(!is_limit_text("stream disconnected before completion"));
+    }
+}

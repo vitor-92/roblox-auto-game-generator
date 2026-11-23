@@ -94,6 +94,10 @@ pub fn open_claude_setup_page() -> Result<()> {
     spawn_browser(CLAUDE_CODE_SETUP_PAGE)
 }
 
+pub fn open_codex_setup_page() -> Result<()> {
+    spawn_browser(crate::own_codex::CODEX_SETUP_PAGE)
+}
+
 /// Starts the default browser on a URL the caller already checked.
 fn spawn_browser(url: &str) -> Result<()> {
     #[cfg(target_os = "windows")]
@@ -1811,19 +1815,38 @@ impl<S: SecretStore> Backend<S> {
         self.registry_file.with_file_name("ai-account")
     }
 
-    /// Whether the agent runs on the creator's own Claude account on this computer.
+    /// Which of the creator's own AI accounts runs the agent on this computer, if any.
+    pub fn own_ai(&self) -> Option<crate::own_claude::Provider> {
+        std::fs::read_to_string(self.own_claude_file())
+            .ok()
+            .and_then(|t| crate::own_claude::Provider::parse(&t))
+    }
+
+    /// Whether the agent runs on one of the creator's own AI accounts (no credits).
     pub fn own_claude_on(&self) -> bool {
-        std::fs::read_to_string(self.own_claude_file()).is_ok_and(|t| t.trim() == "own")
+        self.own_ai().is_some()
+    }
+
+    /// Picks the creator's Claude or Codex account, or none (PilotBlox's credits).
+    pub fn set_own_ai(
+        &self,
+        provider: Option<crate::own_claude::Provider>,
+    ) -> Result<Option<crate::own_claude::Provider>> {
+        let file = self.own_claude_file();
+        match provider {
+            Some(provider) => std::fs::write(&file, format!("{}\n", provider.as_str()))
+                .map_err(|e| CommandError::new("io", e))?,
+            None if file.exists() => {
+                std::fs::remove_file(&file).map_err(|e| CommandError::new("io", e))?
+            }
+            None => {}
+        }
+        Ok(provider)
     }
 
     pub fn set_own_claude(&self, on: bool) -> Result<bool> {
-        let file = self.own_claude_file();
-        if on {
-            std::fs::write(&file, "own\n").map_err(|e| CommandError::new("io", e))?;
-        } else if file.exists() {
-            std::fs::remove_file(&file).map_err(|e| CommandError::new("io", e))?;
-        }
-        Ok(on)
+        self.set_own_ai(on.then_some(crate::own_claude::Provider::Claude))
+            .map(|p| p.is_some())
     }
 
     /// Where a run's instruction and MCP files live while it goes on.
@@ -1844,6 +1867,7 @@ impl<S: SecretStore> Backend<S> {
     pub fn start_own_session(
         &self,
         transport: &dyn Transport,
+        provider: crate::own_claude::Provider,
         task: &str,
         kind: Option<&str>,
     ) -> Result<serde_json::Value> {
@@ -1856,7 +1880,7 @@ impl<S: SecretStore> Backend<S> {
             &self.vault,
             pilotblox_roblox::http::Method::Post,
             "/sessions/own",
-            Some(serde_json::json!({ "task": task, "projectId": project_id, "kind": kind })),
+            Some(serde_json::json!({ "task": task, "projectId": project_id, "kind": kind, "provider": provider.as_str() })),
         )
     }
 

@@ -6,6 +6,7 @@ mod github;
 mod launch;
 mod license;
 mod own_claude;
+mod own_codex;
 mod own_mcp;
 mod studio;
 mod supervisor;
@@ -430,8 +431,8 @@ fn start_session(
     task: String,
     kind: Option<String>,
 ) -> Answer<serde_json::Value> {
-    if app.own_claude_on() {
-        return start_own_session(handle, &app, &task, kind.as_deref());
+    if let Some(provider) = app.own_ai() {
+        return start_own_session(handle, &app, provider, &task, kind.as_deref());
     }
     app.start_session(&UreqTransport::new(), &task, kind.as_deref())
 }
@@ -456,31 +457,49 @@ impl own_claude::Host for OwnHost {
     }
 }
 
-/// Starts a run on the creator's own Claude account: Claude Code must be
-/// installed and signed in; the server hands out the run, then Claude Code
+/// Starts a run on the creator's own AI account: Claude Code or Codex must be
+/// installed and signed in; the server hands out the run, then the program
 /// works in the background while the agent card follows it on the server.
 fn start_own_session(
     handle: AppHandle,
     app: &Backend<SystemStore>,
+    provider: own_claude::Provider,
     task: &str,
     kind: Option<&str>,
 ) -> Answer<serde_json::Value> {
-    let Some(program) = own_claude::find_claude() else {
-        return Err(CommandError::new(
-            "claude_not_found",
-            "install Claude Code and sign in to it, or turn off \"Use my Claude account\"",
-        ));
+    let (program, status): (Option<std::path::PathBuf>, fn() -> own_claude::ClaudeStatus) =
+        match provider {
+            own_claude::Provider::Claude => (own_claude::find_claude(), own_claude::status),
+            own_claude::Provider::Codex => (own_codex::find_codex(), own_codex::status),
+        };
+    let Some(program) = program else {
+        return Err(match provider {
+            own_claude::Provider::Claude => CommandError::new(
+                "claude_not_found",
+                "install Claude Code and sign in to it, or switch back to PilotBlox credits",
+            ),
+            own_claude::Provider::Codex => CommandError::new(
+                "codex_not_found",
+                "install Codex and sign in to it, or switch back to PilotBlox credits",
+            ),
+        });
     };
-    if !own_claude::status().signed_in {
-        return Err(CommandError::new(
-            "claude_signed_out",
-            "sign in to Claude Code (run `claude` once and log in), then try again",
-        ));
+    if !status().signed_in {
+        return Err(match provider {
+            own_claude::Provider::Claude => CommandError::new(
+                "claude_signed_out",
+                "sign in to Claude Code (run `claude` once and log in), then try again",
+            ),
+            own_claude::Provider::Codex => CommandError::new(
+                "codex_signed_out",
+                "sign in to Codex (run `codex login`), then try again",
+            ),
+        });
     }
     let Some(project) = app.agent_project_path() else {
         return Err(CommandError::new("no_project", "open a project first"));
     };
-    let reply = app.start_own_session(&UreqTransport::new(), task, kind)?;
+    let reply = app.start_own_session(&UreqTransport::new(), provider, task, kind)?;
     let started = own_claude::Started::from_reply(&reply)
         .ok_or_else(|| CommandError::new("server", "unexpected answer from the server"))?;
     let id = started.id.clone();
@@ -488,7 +507,9 @@ fn start_own_session(
     let task = task.to_owned();
     std::thread::spawn(move || {
         let host: Arc<dyn own_claude::Host> = Arc::new(OwnHost { handle });
-        own_claude::run(host, &program, &project, &work_dir, &started, &task);
+        own_claude::run(
+            host, provider, &program, &project, &work_dir, &started, &task,
+        );
     });
     Ok(serde_json::json!({ "id": id }))
 }
@@ -496,6 +517,37 @@ fn start_own_session(
 #[tauri::command(async)]
 fn claude_status() -> own_claude::ClaudeStatus {
     own_claude::status()
+}
+
+#[tauri::command(async)]
+fn codex_status() -> own_claude::ClaudeStatus {
+    own_codex::status()
+}
+
+#[tauri::command]
+fn open_codex_setup_page() -> Answer<()> {
+    backend::open_codex_setup_page()
+}
+
+/// "credits", "claude" or "codex": who pays for the agent on this computer.
+#[tauri::command]
+fn ai_account(app: App<'_>) -> &'static str {
+    app.own_ai().map_or("credits", own_claude::Provider::as_str)
+}
+
+#[tauri::command]
+fn set_ai_account(app: App<'_>, account: String) -> Answer<&'static str> {
+    let provider = match account.as_str() {
+        "credits" => None,
+        other => Some(
+            own_claude::Provider::parse(other)
+                .filter(|_| other != "own")
+                .ok_or_else(|| CommandError::new("invalid", "unknown AI account"))?,
+        ),
+    };
+    Ok(app
+        .set_own_ai(provider)?
+        .map_or("credits", own_claude::Provider::as_str))
 }
 
 #[tauri::command(async)]
@@ -960,6 +1012,10 @@ pub fn run() {
             bridge_status,
             start_session,
             claude_status,
+            codex_status,
+            open_codex_setup_page,
+            ai_account,
+            set_ai_account,
             open_claude_setup_page,
             own_claude_on,
             set_own_claude,

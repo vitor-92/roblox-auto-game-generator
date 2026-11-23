@@ -10,10 +10,24 @@
 import { SYSTEM, TOOLS, type AgentRun } from "./agent.js";
 import { loadSkill, MAX_ITERATIONS, type SessionKind } from "./skills.js";
 
+/** Which of the creator's AI programs runs the agent. */
+export type OwnProvider = "claude" | "codex";
+
+export function ownProvider(raw: unknown): OwnProvider {
+  return raw === "codex" ? "codex" : "claude";
+}
+
 /** Tells the model how this mode differs from a server run. */
 export const OWN_NOTE = [
   "This run uses the creator's own Claude account, through Claude Code on the creator's computer.",
   "Your tools are PilotBlox's, listed with the prefix `mcp__pilotblox__` (so `read_file` here is `mcp__pilotblox__read_file`); there are no others, so do not look for a shell or other file tools.",
+].join("\n");
+
+/** The same for Codex: its local folder is an empty scratch folder, so only the pilotblox tools reach the game. */
+export const OWN_NOTE_CODEX = [
+  "This run uses the creator's own ChatGPT account, through Codex on the creator's computer.",
+  "The game project is reached only through the tools of the `pilotblox` MCP server (read_file, write_file, edit_file, list_dir, search_text, run_checks and the others listed). Codex's local working folder is an empty scratch folder, and its read-only sandbox does not apply to the pilotblox tools: `write_file` and `edit_file` change the real project.",
+  "Never use apply_patch, a shell or any other built-in tool; they do not reach the project.",
 ].join("\n");
 
 /** Turns allowed per kind of run: the server's, plus room for Claude Code's own bookkeeping. */
@@ -22,8 +36,8 @@ export function ownMaxTurns(kind: SessionKind): number {
 }
 
 /** What Claude Code is told for one run: the shared rules, this mode's note and the run's skill. */
-export function ownSystem(kind: SessionKind): string {
-  return [SYSTEM, OWN_NOTE, loadSkill(kind)].join("\n\n");
+export function ownSystem(kind: SessionKind, provider: OwnProvider = "claude"): string {
+  return [SYSTEM, provider === "codex" ? OWN_NOTE_CODEX : OWN_NOTE, loadSkill(kind)].join("\n\n");
 }
 
 export type OwnTool = { name: string; description: string; inputSchema: unknown };
@@ -68,7 +82,7 @@ export function parseOwnReport(body: unknown): OwnReport {
   return { iterations, toolCalls, finalText: short(b.finalText, MAX_FINAL_TEXT) ?? "" };
 }
 
-export const OWN_OUTCOMES = ["done", "failed", "stopped", "claude_limit", "max_turns"] as const;
+export const OWN_OUTCOMES = ["done", "failed", "stopped", "claude_limit", "codex_limit", "max_turns"] as const;
 export type OwnOutcome = (typeof OWN_OUTCOMES)[number];
 
 /** How the run ended, as the app saw it. */
@@ -84,7 +98,8 @@ export function ownEnding(outcome: OwnOutcome): { status: "done" | "failed" | "s
     case "stopped":
       return { status: "stopped", run: { outcome: "stopped" } };
     case "claude_limit":
-      return { status: "stopped", run: { outcome: "limit", limit: "claude_limit" } };
+    case "codex_limit":
+      return { status: "stopped", run: { outcome: "limit", limit: outcome } };
     case "max_turns":
       return { status: "stopped", run: { outcome: "max_iterations" } };
     default:
