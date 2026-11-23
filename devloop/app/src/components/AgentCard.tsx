@@ -36,7 +36,7 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
   const [task, setTask] = useState(pending.task);
   // The kind that came with a written request (a first build, a fix) goes with it; a request typed here is a plain cycle.
   const [kind, setKind] = useState(pending.kind);
-  useEffect(clearTask, [path]);
+  // The written request stays until a run starts: the card mounts again while the page loads.
   const box = useRef<HTMLTextAreaElement>(null);
   // A step picked on the roadmap: its request goes in the box, ready to run.
   useEffect(() => {
@@ -113,6 +113,7 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
     try {
       if (runKind === "first_build") await writeDraftRoadmap(path, t);
       const { id } = await core.startSession(request, runKind);
+      clearTask();
       setCurrent(await core.sessionProgress(id));
       setTask("");
       setKind("cycle");

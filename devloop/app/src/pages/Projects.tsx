@@ -306,7 +306,6 @@ function GameCard({ row, onForget }: { row: ProjectRow; onForget: () => void }) 
             </div>
             <p className="text-sm text-zinc-600 dark:text-zinc-400">
               {!journey ? t("common.loading") : next ? t("home.nextStep", { n: JOURNEY.indexOf(next) + 1, step: t(`journey.${next}.title`) }) : t("overview.allDone")}
-              {row.uncommitted > 0 && <span className="ml-2 text-amber-600 dark:text-amber-400">· {t("projects.uncommitted", { count: row.uncommitted })}</span>}
             </p>
           </>
         )}
@@ -364,7 +363,8 @@ export function Projects({ create, onChanged }: { create: boolean; onChanged: ()
     setAdding(false);
     setIdea(null);
     clearIdea();
-    if (create) window.location.hash = "#/";
+    // After "Create game" the form already opened the new game: only a cancel goes back home.
+    if (create && window.location.hash.startsWith("#/new")) window.location.hash = "#/";
     void load();
     onChanged();
   };
