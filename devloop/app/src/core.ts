@@ -244,6 +244,9 @@ export type SessionKind = "cycle" | "first_build" | "launch_prepare" | "analysis
 export type ScoredIdea = { id: string; idea: GameIdea; total: number; verdict: IdeaVerdict; criteria: IdeaCriterion[]; failedRequirements: string[]; createdAt?: string; revisionOf?: string | null; changes?: string | null };
 
 export type KeyStatus = { saved: boolean; hint: string | null };
+/** The creator's own Roblox sign-in (decision 14), without the session itself. */
+export type RobloxAccount = { id: number; name: string; displayName: string };
+export type RobloxStatus = { signedIn: boolean; account: RobloxAccount | null; ended: boolean };
 export type FileList = { files: { path: string; size: number }[]; truncated: boolean };
 export type FileText = { path: string; text: string | null; size: number; binary: boolean; tooLarge: boolean; hash: string };
 export type RemoteStatus = { url: string | null; branch: string | null; autoSync: boolean; ahead: number; behind: number };
@@ -364,6 +367,12 @@ export const core = {
   keyStatus: () => invoke<KeyStatus>("key_status"),
   saveKey: (key: string) => invoke<KeyStatus>("save_key", { key }),
   forgetKey: () => invoke<KeyStatus>("forget_key"),
+  robloxStatus: () => invoke<RobloxStatus>("roblox_status"),
+  robloxSignIn: () => invoke<RobloxAccount>("roblox_sign_in"),
+  robloxSignOut: () => invoke<RobloxStatus>("roblox_sign_out"),
+  robloxCreateExperience: (path: string, name: string) => invoke<{ universeId: number; placeId: number }>("roblox_create_experience", { path, name }),
+  robloxPageText: (path: string, confirmedUniverse: number) => invoke<{ name: string; languages: string[] }>("roblox_page_text", { path, confirmedUniverse }),
+  robloxMakePublic: (path: string, confirmedUniverse: number) => invoke<null>("roblox_make_public", { path, confirmedUniverse }),
   projectFiles: (path: string) => invoke<FileList>("project_files", { path }),
   readProjectFile: (path: string, file: string) => invoke<FileText>("read_project_file", { path, file }),
   writeProjectFile: (path: string, file: string, text: string, expected: string | null) => invoke<FileText>("write_project_file", { path, file, text, expected }),

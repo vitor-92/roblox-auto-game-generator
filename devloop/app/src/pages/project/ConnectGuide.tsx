@@ -1,7 +1,8 @@
 import clsx from "clsx";
-import { Check, ExternalLink, Link2, Loader2, MonitorPlay, Search } from "lucide-react";
-import { useState, type FormEvent, type ReactNode } from "react";
+import { Check, ExternalLink, Link2, Loader2, MonitorPlay, Plus, Search } from "lucide-react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { KeyGuide } from "../../components/KeyGuide";
+import { useRobloxStatus } from "../../components/RobloxSignIn";
 import { Term } from "../../components/Term";
 import { core, type Experience } from "../../core";
 import { useErrorText, useLanguage } from "../../language";
@@ -90,6 +91,50 @@ export function ExperienceLinkForm({ path, onConnected }: { path: string; onConn
   );
 }
 
+/** With the creator signed in to Roblox: names and creates a private experience and links the game to it. */
+function CreateExperience({ path, onConnected }: { path: string; onConnected: () => void }) {
+  const { t } = useLanguage();
+  const errorText = useErrorText();
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [made, setMade] = useState(false);
+
+  useEffect(() => {
+    // The game's name from its page text, or its folder.
+    core.launchOverview(path).then((view) => setName((current) => current || view.page?.name || path.split(/[\\/]/).pop() || ""), () => undefined);
+  }, [path]);
+
+  const create = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await core.robloxCreateExperience(path, name.trim());
+      setMade(true);
+      onConnected();
+    } catch (reason) {
+      setError(errorText(reason));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 dark:border-emerald-500/30 dark:bg-emerald-500/5">
+      <p className="text-emerald-900 dark:text-emerald-100">{t("connect.create.signedIn")}</p>
+      <form className="flex flex-col gap-2 sm:flex-row" onSubmit={create}>
+        <input className="input flex-1" aria-label={t("connect.create.name")} placeholder={t("connect.create.name")} maxLength={50} value={name} onChange={(e) => setName(e.target.value)} />
+        <Button type="submit" variant="primary" icon={busy ? Loader2 : Plus} disabled={busy || made || !name.trim()}>
+          {t("connect.create.make")}
+        </Button>
+      </form>
+      {made && <p className="text-emerald-700 dark:text-emerald-400">{t("connect.create.made")}</p>}
+      {error && <p className="text-red-600 dark:text-red-400">{error}</p>}
+    </div>
+  );
+}
+
 /**
  * Connecting a game to Roblox for someone who never did it: create the
  * experience, paste its link (the ids come from it), create the key.
@@ -99,15 +144,30 @@ export function ConnectGuide({ path, idsSet, keySaved, onConnected }: { path: st
   const errorText = useErrorText();
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { status: roblox } = useRobloxStatus();
   const connected = idsSet || done;
+  const linked = () => {
+    setDone(true);
+    onConnected();
+  };
   return (
     <Card>
       <CardHeader title={t("connect.title")} description={t("connect.hint")} icon={Link2} />
       <CardBody>
         <ol>
           <Step n={1} done={connected} title={<>{t("connect.create.title")} <Term id="experience">{t("glossary.experience.term")}</Term></>}>
+            {roblox?.signedIn && !connected && <CreateExperience path={path} onConnected={linked} />}
+            {roblox?.signedIn && !connected && <p className="font-medium text-zinc-700 dark:text-zinc-300">{t("connect.create.orStudio")}</p>}
             <p>{t("connect.create.how")}</p>
-            {/* The experience is made in Studio (File > Publish to Roblox), so the button opens Studio. */}
+            {roblox && !roblox.signedIn && !connected && (
+              <p>
+                {t("connect.create.signInHint")}{" "}
+                <a className="font-medium text-indigo-600 underline dark:text-indigo-300" href={settingsHref("key")}>
+                  {t("robloxAccount.signIn")}
+                </a>
+              </p>
+            )}
+            {/* Without the sign-in, the experience is made in Studio (File > Publish to Roblox), so the button opens Studio. */}
             <Button size="sm" icon={MonitorPlay} onClick={() => void core.launchStudio().catch((reason) => setError(errorText(reason)))}>
               {t("play.launchStudio")}
             </Button>
@@ -118,13 +178,7 @@ export function ConnectGuide({ path, idsSet, keySaved, onConnected }: { path: st
             <Button size="sm" icon={ExternalLink} onClick={() => void core.openCreatorHub(CREATIONS_URL)}>
               {t("connect.create.open")}
             </Button>
-            <ExperienceLinkForm
-              path={path}
-              onConnected={() => {
-                setDone(true);
-                onConnected();
-              }}
-            />
+            <ExperienceLinkForm path={path} onConnected={linked} />
           </Step>
           <Step n={3} done={keySaved} title={<>{t("connect.key.title")} <Term id="openCloud">{t("glossary.openCloud.term")}</Term></>}>
             {keySaved ? (

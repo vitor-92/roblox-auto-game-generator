@@ -247,6 +247,31 @@ pub struct ProjectRow {
     pub uncommitted: usize,
 }
 
+/// Whether the creator is signed in to Roblox, without the session.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RobloxStatus {
+    pub signed_in: bool,
+    pub account: Option<pilotblox_roblox::RobloxAccount>,
+    /// Roblox ended the session (signed out elsewhere, or expired).
+    pub ended: bool,
+}
+
+/// Errors of the signed-in steps: the session never appears in them.
+fn roblox_error(error: pilotblox_roblox::SessionError) -> CommandError {
+    use pilotblox_roblox::SessionError as E;
+    match error {
+        E::SignedOut => CommandError::new("roblox_signed_out", error),
+        E::Invalid => CommandError::new("roblox_signed_out", error),
+        E::Network(_) => CommandError::new("network", error),
+        E::Failed {
+            what: "Make the experience public",
+            ..
+        } => CommandError::new("roblox_public_failed", error),
+        E::Failed { .. } | E::Unexpected(_) => CommandError::new("roblox_failed", error),
+    }
+}
+
 /// Whether a key is saved, without the key.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct KeyStatus {
@@ -2635,6 +2660,147 @@ impl<S: SecretStore> Backend<S> {
             .open_cloud_key()?
             .ok_or_else(|| CommandError::new("no_key", "save an Open Cloud key first"))?;
         check_key(transport, &key).map_err(|e| CommandError::new("key_check_failed", e))
+    }
+
+    // The creator's own Roblox sign-in (decision 14): the session stays in the
+    // system vault of this machine and goes only to roblox.com.
+
+    fn roblox_session(&self) -> Result<pilotblox_roblox::RobloxSession> {
+        self.vault
+            .roblox_session()?
+            .ok_or_else(|| CommandError::new("roblox_signed_out", "sign in to Roblox first"))
+    }
+
+    /// Who is signed in, checked with Roblox. A session Roblox ended is
+    /// forgotten here too.
+    pub fn roblox_status(
+        &self,
+        transport: &dyn pilotblox_roblox::WebTransport,
+    ) -> Result<RobloxStatus> {
+        let Some(session) = self.vault.roblox_session()? else {
+            return Ok(RobloxStatus::default());
+        };
+        match pilotblox_roblox::session::who(&pilotblox_roblox::Web::new(transport, &session)) {
+            Ok(account) => Ok(RobloxStatus {
+                signed_in: true,
+                account: Some(account),
+                ended: false,
+            }),
+            Err(pilotblox_roblox::SessionError::SignedOut) => {
+                self.vault.forget_roblox_session()?;
+                Ok(RobloxStatus {
+                    signed_in: false,
+                    account: None,
+                    ended: true,
+                })
+            }
+            Err(error) => Err(roblox_error(error)),
+        }
+    }
+
+    /// Keeps a session the login window caught, once Roblox says it works.
+    pub fn save_roblox_session(
+        &self,
+        session: &pilotblox_roblox::RobloxSession,
+        transport: &dyn pilotblox_roblox::WebTransport,
+    ) -> Result<pilotblox_roblox::RobloxAccount> {
+        let account =
+            pilotblox_roblox::session::who(&pilotblox_roblox::Web::new(transport, session))
+                .map_err(roblox_error)?;
+        self.vault.save_roblox_session(session)?;
+        Ok(account)
+    }
+
+    /// Ends the session on Roblox (best effort) and forgets it here.
+    pub fn roblox_sign_out(
+        &self,
+        transport: &dyn pilotblox_roblox::WebTransport,
+    ) -> Result<RobloxStatus> {
+        if let Some(session) = self.vault.roblox_session()? {
+            let _ = pilotblox_roblox::session::sign_out(&pilotblox_roblox::Web::new(
+                transport, &session,
+            ));
+        }
+        self.vault.forget_roblox_session()?;
+        Ok(RobloxStatus::default())
+    }
+
+    /// Creates a private experience with the creator's session and links the
+    /// game to it (`pilotblox.json`).
+    pub fn roblox_create_experience(
+        &self,
+        path: &Path,
+        name: &str,
+        transport: &dyn pilotblox_roblox::WebTransport,
+    ) -> Result<pilotblox_roblox::NewExperience> {
+        let root = self.listed(path)?;
+        let mut settings = ProjectSettings::load(&root)?;
+        if settings.universe_id.is_some() {
+            return Err(CommandError::new(
+                "already_linked",
+                "this game is already linked to an experience",
+            ));
+        }
+        let session = self.roblox_session()?;
+        let made = pilotblox_roblox::session::create_experience(
+            &pilotblox_roblox::Web::new(transport, &session),
+            name,
+        )
+        .map_err(roblox_error)?;
+        settings.universe_id = Some(made.universe_id);
+        settings.place_id = Some(made.place_id);
+        self.save_project_settings(path, settings)?;
+        Ok(made)
+    }
+
+    /// Sends `page.json`'s name, description and translations to the
+    /// experience whose id the confirmation showed.
+    pub fn roblox_page_text(
+        &self,
+        path: &Path,
+        confirmed_universe: u64,
+        transport: &dyn pilotblox_roblox::WebTransport,
+        sleep: &dyn Fn(Duration),
+    ) -> Result<pilotblox_roblox::PageTextSent> {
+        let root = self.listed(path)?;
+        let universe = self.linked_universe(&root)?;
+        let project = pilotblox_core::project::ProjectRoot::new(&root)
+            .map_err(|e| CommandError::new("not_listed", e))?;
+        let page =
+            crate::launch::page_text(&project).map_err(|e| CommandError::new("bad_page", e))?;
+        let session = self.roblox_session()?;
+        pilotblox_roblox::session::set_page_text(
+            &pilotblox_roblox::Web::new(transport, &session),
+            universe,
+            pilotblox_roblox::WebConfirmation::confirmed_for(confirmed_universe),
+            &page,
+            sleep,
+        )
+        .map_err(roblox_error)
+    }
+
+    /// Opens the experience to everyone.
+    pub fn roblox_make_public(
+        &self,
+        path: &Path,
+        confirmed_universe: u64,
+        transport: &dyn pilotblox_roblox::WebTransport,
+    ) -> Result<()> {
+        let root = self.listed(path)?;
+        let universe = self.linked_universe(&root)?;
+        let session = self.roblox_session()?;
+        pilotblox_roblox::session::make_public(
+            &pilotblox_roblox::Web::new(transport, &session),
+            universe,
+            pilotblox_roblox::WebConfirmation::confirmed_for(confirmed_universe),
+        )
+        .map_err(roblox_error)
+    }
+
+    fn linked_universe(&self, root: &Path) -> Result<u64> {
+        ProjectSettings::load(root)?.universe_id.ok_or_else(|| {
+            CommandError::new("no_ids", "the project has no Roblox experience id yet")
+        })
     }
 }
 

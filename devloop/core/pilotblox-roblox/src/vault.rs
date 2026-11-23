@@ -14,6 +14,14 @@ use zeroize::Zeroizing;
 pub const SERVICE: &str = "PilotBlox";
 /// Entry name of the Open Cloud key.
 const OPEN_CLOUD_ENTRY: &str = "roblox-open-cloud-key";
+/// Entry name of the creator's Roblox session (its parts add `-1`, `-2`...).
+const ROBLOX_SESSION_ENTRY: &str = "roblox-session";
+/// Characters per part: under Windows' 1280 per entry.
+const SESSION_PART: usize = 1000;
+/// A session is a few thousand characters at most (8192, see `RobloxSession::parse`).
+const MAX_SESSION_PARTS: usize = 9;
+
+use crate::session::RobloxSession;
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum VaultError {
@@ -219,6 +227,56 @@ impl<S: SecretStore> Vault<S> {
     pub fn forget_open_cloud_key(&self) -> Result<bool> {
         self.store.delete(OPEN_CLOUD_ENTRY)
     }
+
+    /// Stores the creator's Roblox session (decision 14). Windows keeps at
+    /// most 1280 characters per entry, so it goes in parts: the first entry
+    /// holds how many parts follow.
+    pub fn save_roblox_session(&self, session: &RobloxSession) -> Result<()> {
+        self.forget_roblox_session()?;
+        let chars: Vec<char> = session.expose().chars().collect();
+        let parts: Vec<String> = chars
+            .chunks(SESSION_PART)
+            .map(|part| part.iter().collect())
+            .collect();
+        for (index, part) in parts.iter().enumerate() {
+            self.store
+                .set(&format!("{ROBLOX_SESSION_ENTRY}-{}", index + 1), part)?;
+        }
+        self.store
+            .set(ROBLOX_SESSION_ENTRY, &parts.len().to_string())
+    }
+
+    /// The stored session, if any. A broken or partial entry counts as none.
+    pub fn roblox_session(&self) -> Result<Option<RobloxSession>> {
+        let Some(count) = self.store.get(ROBLOX_SESSION_ENTRY)? else {
+            return Ok(None);
+        };
+        let Ok(count) = count.parse::<usize>() else {
+            return Ok(None);
+        };
+        let mut value = Zeroizing::new(String::new());
+        for index in 1..=count.min(MAX_SESSION_PARTS) {
+            match self.store.get(&format!("{ROBLOX_SESSION_ENTRY}-{index}"))? {
+                Some(part) => value.push_str(&part),
+                None => return Ok(None),
+            }
+        }
+        Ok(RobloxSession::parse(&value).ok())
+    }
+
+    /// Removes the session and its parts. True if there was one.
+    pub fn forget_roblox_session(&self) -> Result<bool> {
+        let had = self.store.delete(ROBLOX_SESSION_ENTRY)?;
+        for index in 1..=MAX_SESSION_PARTS {
+            if !self
+                .store
+                .delete(&format!("{ROBLOX_SESSION_ENTRY}-{index}"))?
+            {
+                break;
+            }
+        }
+        Ok(had)
+    }
 }
 
 #[cfg(test)]
@@ -285,5 +343,32 @@ mod tests {
         let error = map_error(keyring::Error::BadEncoding(KEY.as_bytes().to_vec()));
         assert!(!error.to_string().contains("SECRET"));
         assert!(!format!("{error:?}").contains("SECRET"));
+    }
+
+    #[test]
+    fn roblox_session_is_stored_in_parts_and_forgotten() {
+        let vault = Vault::new(MemoryStore::default());
+        assert!(vault.roblox_session().expect("read").is_none());
+        let long = format!("_|WARNING|_{}", "A1".repeat(1300));
+        let session = RobloxSession::parse(&long).expect("valid");
+        vault.save_roblox_session(&session).expect("saved");
+        let back = vault.roblox_session().expect("read").expect("some");
+        assert_eq!(back.expose(), long);
+        assert_eq!(
+            vault
+                .store
+                .get("roblox-session")
+                .expect("count")
+                .as_deref()
+                .map(String::as_str),
+            Some("3")
+        );
+        // A shorter session replaces every old part.
+        let short = RobloxSession::parse(&"B".repeat(60)).expect("valid");
+        vault.save_roblox_session(&short).expect("saved");
+        assert!(vault.store.get("roblox-session-2").expect("part").is_none());
+        assert!(vault.forget_roblox_session().expect("forget"));
+        assert!(vault.roblox_session().expect("read").is_none());
+        assert!(vault.store.get("roblox-session-1").expect("part").is_none());
     }
 }

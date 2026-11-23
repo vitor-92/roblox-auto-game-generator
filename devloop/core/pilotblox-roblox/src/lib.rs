@@ -10,6 +10,7 @@ pub mod luau;
 pub mod page;
 pub mod products;
 pub mod publish;
+pub mod session;
 pub mod vault;
 
 pub use ads::{AdsConfirmation, AdsError, Campaign, CampaignDraft};
@@ -24,5 +25,9 @@ pub use products::{
 };
 pub use publish::{
     LiveConfirmation, PlaceTarget, PublishError, PublishMode, Published, publish_place,
+};
+pub use session::{
+    NewExperience, PageTextSent, RobloxAccount, RobloxSession, SessionError, UreqWebTransport, Web,
+    WebConfirmation, WebTransport,
 };
 pub use vault::{MemoryStore, OpenCloudKey, SecretStore, SystemStore, Vault, VaultError};

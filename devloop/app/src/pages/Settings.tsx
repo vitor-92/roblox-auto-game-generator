@@ -7,6 +7,7 @@ import { Button, Card, CardBody, CardHeader, PageHeader, Tabs } from "../ui";
 import { Account } from "./Account";
 import { ClaudeAccount } from "./ClaudeAccount";
 import { KeySettings } from "./KeySettings";
+import { RobloxSignIn } from "../components/RobloxSignIn";
 
 function Appearance() {
   const { t, language, setLanguage } = useLanguage();
@@ -41,7 +42,7 @@ function Appearance() {
   );
 }
 
-/** Everything that is about the creator, not about one game: account and credits, the Roblox key, language and theme. */
+/** Everything that is about the creator, not about one game: account and credits, the Roblox key and sign-in, language and theme. */
 export function Settings({ tab }: { tab: SettingsTab }) {
   const { t } = useLanguage();
   return (
@@ -50,7 +51,12 @@ export function Settings({ tab }: { tab: SettingsTab }) {
       <Tabs value={tab} onChange={(next) => (window.location.hash = settingsHref(next))} items={SETTINGS_TABS.map((value) => ({ value, label: t(`settings.tab.${value}`) }))} />
       {tab === "account" && <Account />}
       {tab === "claude" && <ClaudeAccount />}
-      {tab === "key" && <KeySettings />}
+      {tab === "key" && (
+        <>
+          <KeySettings />
+          <RobloxSignIn />
+        </>
+      )}
       {tab === "appearance" && <Appearance />}
     </div>
   );

@@ -8,6 +8,7 @@ mod license;
 mod own_claude;
 mod own_codex;
 mod own_mcp;
+mod roblox_login;
 mod studio;
 mod studio_sync;
 mod supervisor;
@@ -995,6 +996,62 @@ fn check_key(app: App<'_>) -> Answer<KeyReport> {
     app.check_key(&UreqTransport::new())
 }
 
+/// Who is signed in to Roblox (decision 14), checked with Roblox.
+#[tauri::command(async)]
+fn roblox_status(app: App<'_>) -> Answer<backend::RobloxStatus> {
+    app.roblox_status(&pilotblox_roblox::UreqWebTransport::new())
+}
+
+/// Opens Roblox's login page in an app window and keeps the session in the
+/// system vault once the creator signs in.
+#[tauri::command]
+async fn roblox_sign_in(handle: AppHandle) -> Answer<pilotblox_roblox::RobloxAccount> {
+    let window_handle = handle.clone();
+    let session =
+        tauri::async_runtime::spawn_blocking(move || roblox_login::catch_session(&window_handle))
+            .await
+            .map_err(|e| CommandError::new("login_failed", e))??;
+    let app = handle.state::<Backend<SystemStore>>();
+    app.save_roblox_session(&session, &pilotblox_roblox::UreqWebTransport::new())
+}
+
+#[tauri::command(async)]
+fn roblox_sign_out(app: App<'_>) -> Answer<backend::RobloxStatus> {
+    app.roblox_sign_out(&pilotblox_roblox::UreqWebTransport::new())
+}
+
+#[tauri::command(async)]
+fn roblox_create_experience(
+    app: App<'_>,
+    path: PathBuf,
+    name: String,
+) -> Answer<pilotblox_roblox::NewExperience> {
+    app.roblox_create_experience(&path, &name, &pilotblox_roblox::UreqWebTransport::new())
+}
+
+#[tauri::command(async)]
+fn roblox_page_text(
+    app: App<'_>,
+    path: PathBuf,
+    confirmed_universe: u64,
+) -> Answer<pilotblox_roblox::PageTextSent> {
+    app.roblox_page_text(
+        &path,
+        confirmed_universe,
+        &pilotblox_roblox::UreqWebTransport::new(),
+        &std::thread::sleep,
+    )
+}
+
+#[tauri::command(async)]
+fn roblox_make_public(app: App<'_>, path: PathBuf, confirmed_universe: u64) -> Answer<()> {
+    app.roblox_make_public(
+        &path,
+        confirmed_universe,
+        &pilotblox_roblox::UreqWebTransport::new(),
+    )
+}
+
 /// The toolchain binary ships next to the app (in development both are in
 /// `target/<profile>`).
 fn toolchain_exe() -> PathBuf {
@@ -1067,8 +1124,12 @@ pub fn run() {
             app.manage(TrayItems { open, quit });
             Ok(())
         })
-        // Closing the window keeps PilotBlox running in the tray; "Quit" ends it.
+        // Closing the main window keeps PilotBlox running in the tray; "Quit"
+        // ends it. Other windows (the Roblox login) really close.
         .on_window_event(|window, event| {
+            if window.label() != "main" {
+                return;
+            }
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
                 let _ = window.hide();
@@ -1165,6 +1226,12 @@ pub fn run() {
             save_key,
             forget_key,
             check_key,
+            roblox_status,
+            roblox_sign_in,
+            roblox_sign_out,
+            roblox_create_experience,
+            roblox_page_text,
+            roblox_make_public,
             project_files,
             read_project_file,
             write_project_file,

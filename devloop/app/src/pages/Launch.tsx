@@ -1,11 +1,12 @@
 import clsx from "clsx";
-import { ArrowLeft, ArrowRight, Bot, Check, ClipboardCopy, ExternalLink, Image as ImageIcon, Package, Rocket } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bot, Check, ClipboardCopy, ExternalLink, Globe, Image as ImageIcon, Package, Rocket, Send, UserRound } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { core, type KitItem, type LaunchOverview, type ProductsPlan } from "../core";
 import type { MessageKey } from "../i18n";
 import { useErrorText, useLanguage } from "../language";
 import { AdsCard } from "../components/AdsCard";
-import { projectHref } from "../routes";
+import { projectHref, settingsHref } from "../routes";
+import { useRobloxStatus } from "../components/RobloxSignIn";
 import { Badge, Button, Callout, Card, CardBody, CardHeader, LinkButton, Skeleton } from "../ui";
 import { ImageMaker } from "../components/ImageMaker";
 import { Term } from "../components/Term";
@@ -103,7 +104,7 @@ export function Launch({ path, onChanged }: { path: string; onChanged?: () => vo
             )}
             {current === "images" && <ImagesCard path={path} view={view} onChanged={changed} onSent={() => mark({ imagesSent: true })} />}
             {current === "products" && <ProductsCard path={path} view={view} onDone={load} onAllThere={() => mark({ productsDone: true })} />}
-            {current === "paste" && <KitCard view={view} marks={marks} mark={mark} />}
+            {current === "paste" && <KitCard path={path} view={view} marks={marks} mark={mark} />}
             {current === "ads" && <AdsCard path={path} />}
           </div>
           <div className="flex items-center justify-between gap-3">
@@ -291,7 +292,84 @@ function ProductsCard({ path, view, onDone, onAllThere }: { path: string; view: 
   );
 }
 
-function KitCard({ view, marks, mark }: { view: LaunchOverview; marks: LaunchMarks; mark: (change: Partial<LaunchMarks>) => void }) {
+/**
+ * With the creator signed in to Roblox (decision 14): the page text and going
+ * public are sent from here, each after a confirmation, instead of pasted.
+ */
+function AccountActions({ path, view, marks, mark }: { path: string; view: LaunchOverview; marks: LaunchMarks; mark: (change: Partial<LaunchMarks>) => void }) {
+  const { t } = useLanguage();
+  const errorText = useErrorText();
+  const { status } = useRobloxStatus();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  if (!status) return null;
+  if (!status.signedIn || !status.account) {
+    return (
+      <Callout tone="brand" icon={UserRound} action={<LinkButton href={settingsHref("key")}>{t("robloxAccount.signIn")}</LinkButton>}>
+        {t("launch.account.signIn")}
+      </Callout>
+    );
+  }
+  const universe = view.universeId;
+  const textIds = view.kit.map((item) => item.id).filter((id) => id === "name" || id === "description" || id.startsWith("translation:"));
+  const run = async (confirmText: string, action: (universe: number) => Promise<string>, done: string[]) => {
+    if (!universe || !window.confirm(confirmText)) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      setMessage({ ok: true, text: await action(universe) });
+      mark({ pasted: [...new Set([...marks.pasted, ...done])] });
+    } catch (reason) {
+      setMessage({ ok: false, text: errorText(reason) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-3 rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 dark:border-emerald-500/30 dark:bg-emerald-500/5">
+      <p className="font-medium text-zinc-900 dark:text-zinc-100">{t("launch.account.title")}</p>
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">{t("launch.account.hint", { name: status.account.displayName })}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant="primary"
+          icon={Send}
+          disabled={busy || !universe || !view.page}
+          onClick={() =>
+            void run(
+              t("launch.account.textConfirm", { universe: universe ?? 0, n: view.page?.languages.length ?? 0 }),
+              async (id) => {
+                const sent = await core.robloxPageText(path, id);
+                return t("launch.account.textDone", { languages: sent.languages.join(", ") || "—" });
+              },
+              textIds,
+            )
+          }
+        >
+          {t("launch.account.text")}
+        </Button>
+        <Button
+          icon={Globe}
+          disabled={busy || !universe}
+          onClick={() =>
+            void run(
+              t("launch.account.publicConfirm", { universe: universe ?? 0 }),
+              async (id) => {
+                await core.robloxMakePublic(path, id);
+                return t("launch.account.publicDone");
+              },
+              ["go_public"],
+            )
+          }
+        >
+          {t("launch.account.public")}
+        </Button>
+      </div>
+      {message && <p className={message.ok ? "text-sm text-emerald-700 dark:text-emerald-300" : "text-sm text-red-600 dark:text-red-400"}>{message.text}</p>}
+    </div>
+  );
+}
+
+function KitCard({ path, view, marks, mark }: { path: string; view: LaunchOverview; marks: LaunchMarks; mark: (change: Partial<LaunchMarks>) => void }) {
   const { t } = useLanguage();
   const errorText = useErrorText();
   const [copied, setCopied] = useState<string | null>(null);
@@ -316,6 +394,7 @@ function KitCard({ view, marks, mark }: { view: LaunchOverview; marks: LaunchMar
     <Card>
       <CardHeader title={t("launch.kit.title")} description={t("launch.kit.hint")} icon={ClipboardCopy} />
       <CardBody className="space-y-4">
+        {view.kit.length > 0 && <AccountActions path={path} view={view} marks={marks} mark={mark} />}
         {view.kit.length === 0 ? (
           <p className="text-sm text-zinc-500">{t("launch.kit.none")}</p>
         ) : (

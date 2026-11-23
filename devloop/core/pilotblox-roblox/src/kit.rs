@@ -1,8 +1,10 @@
 //! The copy-and-paste kit: what has no Open Cloud API (name, description,
 //! translations, the Maturity & Compliance questionnaire, server size,
 //! going public) becomes ready text plus the Creator Hub page to paste it
-//! in. PilotBlox never uses the account cookie, so the creator does these
-//! steps by hand, with everything prepared.
+//! in. Without the Roblox sign-in (decision 14, [`crate::session`]) the
+//! creator does these steps by hand, with everything prepared; with it, the
+//! page text and going public are sent by the app and the questionnaire and
+//! server size stay here.
 
 use std::collections::HashMap;
 

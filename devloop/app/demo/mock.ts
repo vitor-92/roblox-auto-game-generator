@@ -347,6 +347,7 @@ const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
   notifications_read: () => ({ unread: 0, notifications: [] }),
   account_status: () => (fresh ? { signedIn: false, email: null, deviceId: null, devices: [] } : { signedIn: true, email: "ana@example.com", deviceId: "d1", devices: [{ id: "d1", name: "Windows PC", createdAt: iso(400), lastSeenAt: iso(0) }] }),
   key_status: () => (fresh ? { saved: false, hint: null } : { saved: true, hint: "…k3Qz" }),
+  roblox_status: () => (fresh ? { signedIn: false, account: null, ended: false } : { signedIn: true, account: { id: 1, name: "ana_makes", displayName: "Ana" }, ended: false }),
   set_tray_labels: () => undefined,
   set_agent_project: () => "p1",
 };
