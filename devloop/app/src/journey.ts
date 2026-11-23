@@ -1,6 +1,7 @@
 // Where a game is on its journey (idea, build, test, publish, launch, measure,
 // grow), worked out from what the core and the server already know. The
 // rules are a pure function so they can be tested; the hook gathers the facts.
+import { BOARD_FILE, parseBoard } from "./board";
 import { useCallback, useEffect, useState } from "react";
 import { core } from "./core";
 import type { MessageKey } from "./i18n";
@@ -27,6 +28,8 @@ export type Facts = {
   telemetry: "none" | "waiting" | "data";
   schedules: number;
   runs: number;
+  /** The improvement board: cards done, and whether its schedule is on. */
+  board: { done: number; scheduled: boolean };
   signedIn: boolean;
   keySaved: boolean;
 };
@@ -36,7 +39,7 @@ export type StepState = "done" | "next" | "progress" | "todo";
 export type StepView = { step: JourneyStep; state: StepState; status: MessageKey; params?: Record<string, string | number> };
 export type JourneyView = { steps: StepView[]; next: JourneyStep | null; done: number };
 
-const EMPTY: Facts = { concept: false, tested: "none", commits: 0, uncommitted: 0, ids: false, published: false, page: false, icon: false, telemetry: "none", schedules: 0, runs: 0, signedIn: false, keySaved: false };
+const EMPTY: Facts = { concept: false, tested: "none", commits: 0, uncommitted: 0, ids: false, published: false, page: false, icon: false, telemetry: "none", schedules: 0, runs: 0, board: { done: 0, scheduled: false }, signedIn: false, keySaved: false };
 
 /** One line on each step, and which one comes next. */
 export function journeyOf(facts: Facts): JourneyView {
@@ -66,7 +69,7 @@ export function journeyOf(facts: Facts): JourneyView {
       facts.telemetry === "data"
         ? { done: true, key: "journey.metrics.status.done" }
         : { done: false, key: facts.telemetry === "waiting" ? "journey.metrics.status.waiting" : "journey.metrics.status.todo" },
-    grow: facts.schedules > 0 || facts.runs > 0 ? { done: true, key: "journey.grow.status.done" } : { done: false, key: "journey.grow.status.todo" },
+    grow: facts.schedules > 0 || facts.runs > 0 || facts.board.done > 0 || facts.board.scheduled ? { done: true, key: "journey.grow.status.done" } : { done: false, key: "journey.grow.status.todo" },
   };
   const next = JOURNEY.find((step) => !status[step].done && !status[step].progress) ?? null;
   const steps = JOURNEY.map(
@@ -106,7 +109,7 @@ async function gather(path: string): Promise<Facts> {
   // Each fact fails on its own: signed out, the server's answers are missing
   // and those steps stay open.
   const soft = <T>(call: Promise<T>, fallback: T) => call.catch(() => fallback);
-  const [history, changes, settings, launch, account, key, id, games, schedules, runs, roadmapFile] = await Promise.all([
+  const [history, changes, settings, launch, account, key, id, games, schedules, runs, roadmapFile, boardFile] = await Promise.all([
     soft(core.history(path, 50), []),
     soft(core.workingChanges(path), []),
     soft(core.projectSettings(path), { universeId: null, placeId: null }),
@@ -118,7 +121,9 @@ async function gather(path: string): Promise<Facts> {
     soft(core.schedules(), { schedules: [] }),
     soft(core.autonomyRuns(), { runs: [] }),
     soft(core.readProjectFile(path, ROADMAP_FILE), null),
+    soft(core.readProjectFile(path, BOARD_FILE), null),
   ]);
+  const board = parseBoard(boardFile?.text ?? null);
   const plan = parseRoadmap(roadmapFile?.text ?? null);
   const game = games.games.find((g) => g.projectId === id && !g.revoked);
   return {
@@ -134,6 +139,7 @@ async function gather(path: string): Promise<Facts> {
     telemetry: !game ? "none" : game.lastDay ? "data" : "waiting",
     schedules: schedules.schedules.filter((s) => s.projectId === id && s.enabled).length,
     runs: runs.runs.filter((r) => r.projectId === id).length,
+    board: { done: board.cards.filter((c) => c.column === "done").length, scheduled: board.schedule.enabled },
     signedIn: Boolean(account?.signedIn),
     keySaved: Boolean(key?.saved),
   };

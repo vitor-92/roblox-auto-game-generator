@@ -3,7 +3,7 @@ import { isMessageKey } from "./i18n";
 import { journeyOf, type Facts } from "./journey";
 import { JOURNEY } from "./routes";
 
-const NEW_GAME: Facts = { concept: false, tested: "none", commits: 1, uncommitted: 0, ids: false, published: false, page: false, icon: false, telemetry: "none", schedules: 0, runs: 0, signedIn: true, keySaved: true };
+const NEW_GAME: Facts = { concept: false, tested: "none", commits: 1, uncommitted: 0, ids: false, published: false, page: false, icon: false, telemetry: "none", schedules: 0, runs: 0, board: { done: 0, scheduled: false }, signedIn: true, keySaved: true };
 
 describe("journey", () => {
   it("a new game starts on Build, with the idea behind it", () => {

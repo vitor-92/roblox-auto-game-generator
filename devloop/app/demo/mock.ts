@@ -183,12 +183,36 @@ const IDEAS: ScoredIdea[] = [
 
 const iso = (hoursAgo: number) => new Date(Date.now() - hoursAgo * 3600_000).toISOString();
 
+// The demo game's improvement board, kept in memory so the screen's moves show.
+let demoBoard = JSON.stringify({
+  version: 1,
+  cards: [
+    { id: "ai-oven-hint", title: "Show the perfect-bake window sooner", detail: "Light the green part of the oven bar 0.3 s earlier for the first three bakes.", why: "Half of new players miss their first perfect bake and leave before the first sale.", size: "S", source: "ai_numbers", column: "backlog", human: false, createdAt: "2026-11-23T09:00:00.000Z" },
+    { id: "ai-daily-order", title: "Add a daily special order", detail: "One order a day pays triple and shows on the door board.", why: "Gives 9-12 players a reason to come back tomorrow.", size: "M", source: "ai_player", column: "backlog", human: false, createdAt: "2026-11-23T09:00:00.000Z" },
+    { id: "ai-passes", title: "Create the Big Oven pass", detail: "In the Creator Hub, Monetization > Passes: create Big Oven for 149 Robux, then paste its id here.", why: "The shop button is ready but hidden until the pass exists.", size: "S", source: "ai_code", column: "todo", human: true, createdAt: "2026-11-23T09:00:00.000Z" },
+    { id: "you-music", title: "Calm music in the bakery", detail: "", why: "", size: "S", source: "you", column: "todo", human: false, next: true, createdAt: "2026-11-23T09:30:00.000Z" },
+    { id: "ai-phone-buttons", title: "Bigger serve button on phones", detail: "", why: "", size: "S", source: "ai_code", column: "doing", human: false, running: { since: "2026-11-23T10:00:00.000Z" }, createdAt: "2026-11-23T09:00:00.000Z" },
+    { id: "ai-save-tips", title: "Save tips between sessions", detail: "", why: "", size: "M", source: "ai_code", column: "blocked", human: false, blocked: { code: "checks_failed", reason: "test", at: "2026-11-23T10:00:00.000Z" }, createdAt: "2026-11-23T09:00:00.000Z" },
+    { id: "ai-cat-skins", title: "Two cat customer skins", detail: "", why: "", size: "M", source: "ai_player", column: "done", human: false, done: { at: "2026-11-23T08:00:00.000Z", commit: "9f2c1aa0", shortId: "9f2c1aa", summary: "Added a tabby and a tuxedo cat; both pass the checks." }, createdAt: "2026-11-22T09:00:00.000Z" },
+  ],
+  dismissed: [],
+  schedule: { enabled: true, hour: 2, minute: 0, days: [1, 3, 5], max: 3, scope: "picked" },
+  lastLivePublish: "2026-11-22T12:00:00.000Z",
+});
+
 const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
   ...codeAnswers(GAME, fresh),
+  // board.json: read and written in memory; every other file as the code screen fakes it.
+  write_project_file: (a) => {
+    if (a.path === GAME && a.file === "board.json") demoBoard = String(a.text);
+    return { path: a.file, text: a.text, size: String(a.text).length, binary: false, tooLarge: false, hash: `h-${Date.now()}` };
+  },
   core_info: () => ({ name: "pilotblox", version: "0.1.0" }),
   // The demo game's roadmap, as the agent keeps it.
   read_project_file: (a) =>
-    a.path === GAME && a.file === "roadmap.json"
+    a.path === GAME && a.file === "board.json"
+      ? { path: "board.json", size: demoBoard.length, binary: false, tooLarge: false, hash: `b-${demoBoard.length}`, text: demoBoard }
+      : a.path === GAME && a.file === "roadmap.json"
       ? {
           path: "roadmap.json",
           size: 1,
@@ -250,7 +274,7 @@ const answers: Record<string, (args: Record<string, unknown>) => unknown> = {
     { kind: "lint", outcome: "passed", millis: 520, summary: "no problems", code: "lint_clean", params: {}, diagnostics: [], output: "" },
     { kind: "test", outcome: "passed", millis: 1930, summary: "23 passed, 0 failed", code: "tests_counts", params: { passed: "23", failed: "0" }, diagnostics: [], output: "" },
   ],
-  project_settings: (a) => (a.path === GAME ? { universeId: 6841230951, placeId: 18764423107 } : { universeId: null, placeId: null }),
+  project_settings: (a) => (a.path === GAME ? { universeId: 6841230951, placeId: 18764423107, audience: "9-12 years old · likes pets" } : { universeId: null, placeId: null }),
   bridge_status: () => (fresh ? { state: "signed_out" } : { state: "connected", since: now - 4000 }),
   pending_approval: () => null,
   // "?demo&run=on" shows the latest run still going.

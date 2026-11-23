@@ -46,6 +46,7 @@ import {
 } from "../board";
 import { boardRunner, changeBoard, loadBoard, type RunnerState } from "../boardRunner";
 import { confirmed } from "../confirm";
+import { parseAudience, type Audience } from "../audience";
 import { core, type CardDraft } from "../core";
 import { useErrorText, useLanguage } from "../language";
 import { readConcept } from "../notebook";
@@ -300,6 +301,7 @@ export function BoardCard({ path }: { path: string }) {
   const [showSchedule, setShowSchedule] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const mine = runner.path === path;
+  const audienceText = (a: Audience) => [a.age === "any" ? "" : t(`audience.age.${a.age}`), a.note].filter(Boolean).join(" · ");
 
   const load = useCallback(async () => {
     try {
@@ -478,7 +480,7 @@ export function BoardCard({ path }: { path: string }) {
       />
       <CardBody className="space-y-4">
         <p className="text-xs text-zinc-500 dark:text-zinc-400">
-          {audience ? t("board.audience", { audience }) : t("board.noAudience")}{" "}
+          {audience ? t("board.audience", { audience: audienceText(parseAudience(audience)) }) : t("board.noAudience")}{" "}
           <a className="text-indigo-600 underline dark:text-indigo-300" href={projectHref(path, "idea")}>
             {t("board.audienceEdit")}
           </a>
