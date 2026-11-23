@@ -32,7 +32,7 @@ export function kitKind(item: Pick<KitItem, "id">): { kind: string; language?: s
 const KIT_STEPS: Record<string, number> = { name: 2, description: 2, translation: 3, questionnaire: 3, server_size: 2, go_public: 3 };
 
 /** The game's launch (F5.5), in numbered parts like the journey: one part on screen at a time. */
-export function Launch({ path }: { path: string }) {
+export function Launch({ path, onChanged }: { path: string; onChanged?: () => void }) {
   const { t } = useLanguage();
   const errorText = useErrorText();
   const [view, setView] = useState<LaunchOverview | null>(null);
@@ -45,6 +45,11 @@ export function Launch({ path }: { path: string }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path]);
   useEffect(load, [load]);
+  // After a change here (an image saved), the step's status at the top reads the files again too.
+  const changed = useCallback(() => {
+    load();
+    onChanged?.();
+  }, [load, onChanged]);
   useEffect(() => setPicked(null), [path]);
 
   const prepare = async () => {
@@ -96,7 +101,7 @@ export function Launch({ path }: { path: string }) {
                 </CardBody>
               </Card>
             )}
-            {current === "images" && <ImagesCard path={path} view={view} onChanged={load} onSent={() => mark({ imagesSent: true })} />}
+            {current === "images" && <ImagesCard path={path} view={view} onChanged={changed} onSent={() => mark({ imagesSent: true })} />}
             {current === "products" && <ProductsCard path={path} view={view} onDone={load} onAllThere={() => mark({ productsDone: true })} />}
             {current === "paste" && <KitCard view={view} marks={marks} mark={mark} />}
             {current === "ads" && <AdsCard path={path} />}
