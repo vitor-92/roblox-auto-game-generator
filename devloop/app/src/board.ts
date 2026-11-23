@@ -1,5 +1,6 @@
 // The improvement board of a game (Grow): cards in five columns, kept in
-// `board.json` in the game's folder (left out of git, so undoing a card's
+// `board.json` in the game's folder (with the app's other notes on the game:
+// local runs and routines, launch progress) (left out of git, so undoing a card's
 // commit never fights with the board). The agent appends cards to it during
 // a check or when it splits a card; everything else here is pure, so the
 // screen, the runner and the scheduler share the same rules.
@@ -69,6 +70,8 @@ export type Board = {
   autonomy?: LocalAutonomy[];
   /** Local nightly cycle and weekly analysis. */
   routines?: Routine[];
+  /** What was done for the game's launch (Launch step), kept with the game so every copy of the app sees it. */
+  launch?: { imagesSent: boolean; productsDone: boolean; pasted: string[] };
 };
 
 export const MAX_LOCAL_RUNS = 20;
@@ -238,6 +241,11 @@ export function parseBoard(raw: string | null, now = new Date().toISOString()): 
   if (autonomy.length) board.autonomy = autonomy;
   const routines = Array.isArray(v.routines) ? v.routines.map(readRoutine).filter((r): r is Routine => r !== null) : [];
   if (routines.length) board.routines = routines;
+  if (v.launch && typeof v.launch === "object") {
+    const l = v.launch as Record<string, unknown>;
+    const pasted = Array.isArray(l.pasted) ? l.pasted.filter((p): p is string => typeof p === "string").map((p) => p.slice(0, 80)).slice(0, 50) : [];
+    board.launch = { imagesSent: l.imagesSent === true, productsDone: l.productsDone === true, pasted };
+  }
   return board;
 }
 

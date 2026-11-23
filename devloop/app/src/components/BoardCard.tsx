@@ -140,6 +140,14 @@ function CardForm({
     setError(null);
     try {
       await onSave({ title: title.trim(), detail: detail.trim(), why: why.trim(), size, human }, column);
+      if (!start) {
+        setTitle("");
+        setDetail("");
+        setWhy("");
+        setSize("M");
+        setHuman(false);
+        setProposal(null);
+      }
     } catch (reason) {
       setError(errorText(reason));
     } finally {
@@ -513,17 +521,18 @@ export function BoardCard({ path }: { path: string }) {
             onCancel={() => setForm(null)}
             onSave={async (fields, column) => {
               await change((b) => (form.edit ? editCard(b, form.edit.id, fields) : addCard(b, fields, column)));
-              setForm(null);
+              // A new card's form stays open, empty, for the next one; an edit is done.
+              if (form.edit) setForm(null);
             }}
           />
         )}
         {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-        <div className="-mx-1 overflow-x-auto pb-2">
+        <div className="board-scroll -mx-1 overflow-x-auto pb-2">
           <div className="grid min-w-[1050px] grid-cols-5 gap-3 px-1">
             {COLUMNS.map((column) => {
               const cards = shown.filter((c) => c.column === column);
               return (
-                <section key={column} className={clsx("flex min-h-40 flex-col gap-2 rounded-xl border-2 border-dashed bg-zinc-50/60 p-2 dark:bg-zinc-900/40", COLUMN_TONE[column])}>
+                <section key={column} className={clsx("flex max-h-[34rem] min-h-40 flex-col gap-2 rounded-xl border-2 border-dashed bg-zinc-50/60 p-2 dark:bg-zinc-900/40", COLUMN_TONE[column])}>
                   <header className="flex items-center justify-between gap-2 px-1">
                     <h4 className="text-xs font-semibold uppercase tracking-wide text-zinc-600 dark:text-zinc-300">
                       {t(`board.column.${column}`)} <span className="text-zinc-400">{cards.length}</span>
@@ -534,7 +543,11 @@ export function BoardCard({ path }: { path: string }) {
                       </Button>
                     )}
                   </header>
-                  {board === null ? null : cards.length === 0 ? <p className="px-1 text-xs text-zinc-400">{t(`board.empty.${column}`)}</p> : <ul className="space-y-2">{cards.map(tile)}</ul>}
+                  {board === null ? null : cards.length === 0 ? (
+                    <p className="px-1 text-xs text-zinc-400">{t(`board.empty.${column}`)}</p>
+                  ) : (
+                    <ul className="board-scroll -mr-1 min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">{cards.map(tile)}</ul>
+                  )}
                 </section>
               );
             })}

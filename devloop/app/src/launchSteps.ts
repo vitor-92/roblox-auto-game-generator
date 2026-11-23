@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { LaunchOverview } from "./core";
 import type { MessageKey } from "./i18n";
+import { changeBoard, loadBoard } from "./boardRunner";
 
 export const LAUNCH_STEPS = ["prepare", "images", "products", "paste", "ads"] as const;
 export type LaunchStep = (typeof LAUNCH_STEPS)[number];
@@ -68,19 +69,42 @@ function readAll(): Record<string, LaunchMarks> {
   }
 }
 
-/** What this computer remembers doing for the game's launch, and a way to add to it. */
+/** Two records of the same launch, joined: anything either says was done. */
+export function mergeMarks(a: Partial<LaunchMarks> | undefined, b: Partial<LaunchMarks> | undefined): LaunchMarks {
+  return {
+    imagesSent: Boolean(a?.imagesSent || b?.imagesSent),
+    productsDone: Boolean(a?.productsDone || b?.productsDone),
+    pasted: [...new Set([...(a?.pasted ?? []), ...(b?.pasted ?? [])])],
+  };
+}
+
+/**
+ * What was done for the game's launch, and a way to add to it. Kept in the
+ * game's folder (board.json, out of git), so the installed app and any other
+ * copy see the same; marks this computer kept before are carried over.
+ */
 export function useLaunchMarks(path: string): { marks: LaunchMarks; mark: (change: Partial<LaunchMarks>) => void } {
-  const [marks, setMarks] = useState<LaunchMarks>(() => ({ ...NO_MARKS, ...readAll()[path] }));
-  useEffect(() => setMarks({ ...NO_MARKS, ...readAll()[path] }), [path]);
+  const [marks, setMarks] = useState<LaunchMarks>(() => mergeMarks(NO_MARKS, readAll()[path]));
+  useEffect(() => {
+    let alive = true;
+    const legacy = readAll()[path];
+    setMarks(mergeMarks(NO_MARKS, legacy));
+    void loadBoard(path).then(({ board }) => {
+      if (!alive) return;
+      const merged = mergeMarks(board.launch, legacy);
+      setMarks(merged);
+      // Old marks from this computer move into the game once.
+      if (legacy && JSON.stringify(merged) !== JSON.stringify(mergeMarks(board.launch, undefined))) void changeBoard(path, (b) => ({ ...b, launch: merged })).catch(() => undefined);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [path]);
   const mark = useCallback(
     (change: Partial<LaunchMarks>) => {
       setMarks((current) => {
         const next = { ...current, ...change };
-        try {
-          localStorage.setItem(MARKS_KEY, JSON.stringify({ ...readAll(), [path]: next }));
-        } catch {
-          // storage unavailable: the marks last until the screen closes
-        }
+        void changeBoard(path, (b) => ({ ...b, launch: next })).catch(() => undefined);
         return next;
       });
     },
