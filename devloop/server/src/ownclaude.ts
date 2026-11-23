@@ -30,9 +30,13 @@ export const OWN_NOTE_CODEX = [
   "Never use apply_patch, a shell or any other built-in tool; they do not reach the project.",
 ].join("\n");
 
-/** Turns allowed per kind of run: the server's, plus room for Claude Code's own bookkeeping. */
+/**
+ * Turns allowed per kind of run: four times the server's. Claude Code counts
+ * its own bookkeeping as turns, and the turns come out of the creator's plan,
+ * not our credits; a roadmap step like a shop took more than twice as many.
+ */
 export function ownMaxTurns(kind: SessionKind): number {
-  return MAX_ITERATIONS[kind] * 2;
+  return MAX_ITERATIONS[kind] * 4;
 }
 
 /** What Claude Code is told for one run: the shared rules, this mode's note and the run's skill. */
