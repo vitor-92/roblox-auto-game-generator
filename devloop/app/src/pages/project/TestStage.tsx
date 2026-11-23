@@ -145,7 +145,7 @@ export function TestStage({ path, onChanged }: { path: string; onChanged: () => 
 
       <Part n={2} done={played > 0} title={t("play.title")} hint={t("play.hint")}>
         <CardBody className="border-t border-zinc-100 dark:border-zinc-800">
-          <StudioPlay path={path} />
+          <StudioPlay path={path} onConnected={onChanged} />
         </CardBody>
       </Part>
 

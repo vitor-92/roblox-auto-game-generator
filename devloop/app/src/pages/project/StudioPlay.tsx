@@ -54,7 +54,7 @@ export function askAgentToFix(path: string, request: string): void {
  * Playing the game for real: install Studio, open the place, then start and
  * stop the play test from here and read what went wrong.
  */
-export function StudioPlay({ path }: { path: string }) {
+export function StudioPlay({ path, onConnected }: { path: string; onConnected?: () => void }) {
   const { t } = useLanguage();
   const errorText = useErrorText();
   const [found, setFound] = useState<Found>("checking");
@@ -283,6 +283,8 @@ export function StudioPlay({ path }: { path: string }) {
                     onConnected={() => {
                       setChanging(false);
                       void loadIds();
+                      // The game page knows the ids too (Publish step, the steps' status).
+                      onConnected?.();
                     }}
                   />
                 </div>
