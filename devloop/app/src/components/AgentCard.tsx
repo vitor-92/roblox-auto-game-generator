@@ -3,13 +3,14 @@ import { ArrowRight, Bot, CheckCircle2, ChevronDown, ChevronUp, ListChecks, Load
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { core, type AiAccount, type SessionProgress, type SessionStatus, type WalletSummary } from "../core";
 import { clearTask, pendingTask } from "../handoff";
-import { parseRoadmap, ROADMAP_FILE, type RoadmapItem } from "../roadmap";
+import { isCreatorStep, parseRoadmap, ROADMAP_FILE, type RoadmapItem } from "../roadmap";
+import { projectHref } from "../routes";
 import { afterRun, began, openSteps, QUEUE_EVENT, readQueue, writeQueue, type Queue, type StopReason } from "../roadmapQueue";
 import { askForStep, nextRoadmapStep, rememberAsked, writeDraftRoadmap, type AgentAsk } from "./Roadmap";
 import { formatCredits } from "../credits";
 import { prefixOf, runLabel } from "../runLabel";
 import { useErrorText, useLanguage } from "../language";
-import { Badge, Button, Card, CardBody, CardHeader, type Tone } from "../ui";
+import { Badge, Button, Card, CardBody, CardHeader, LinkButton, type Tone } from "../ui";
 
 const STATUS_TONE: Record<SessionStatus, Tone> = {
   queued: "amber",
@@ -313,9 +314,16 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
                 <p className="font-semibold text-zinc-900 dark:text-zinc-50">{step.title}</p>
                 {step.detail && <p className="mt-0.5 line-clamp-2 text-sm text-zinc-600 dark:text-zinc-400">{step.detail}</p>}
               </div>
-              <Button variant="primary" icon={busy ? Loader2 : ArrowRight} disabled={busy} onClick={() => void runStep(step)}>
-                {same ? t("agent.nextStep.continue") : t("agent.nextStep.run")}
-              </Button>
+              {isCreatorStep(step) ? (
+                // Only the creator can play: the step leads to Test instead of asking the agent.
+                <LinkButton variant="primary" icon={ArrowRight} href={projectHref(path, "test")}>
+                  {t("roadmap.playIt")}
+                </LinkButton>
+              ) : (
+                <Button variant="primary" icon={busy ? Loader2 : ArrowRight} disabled={busy} onClick={() => void runStep(step)}>
+                  {same ? t("agent.nextStep.continue") : t("agent.nextStep.run")}
+                </Button>
+              )}
             </div>
           );
         })()}
