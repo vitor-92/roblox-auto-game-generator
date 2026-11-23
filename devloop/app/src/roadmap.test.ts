@@ -31,7 +31,7 @@ describe("roadmap", () => {
     const roadmap = defaultRoadmap(concept, (id) => `T:${id}`, (id) => `F:${id}`);
     expect(roadmap.items[0]).toEqual({ id: "core_action", phase: "first_test", title: "T:core_action", detail: "Throw paper planes into windows", done: false });
     expect(roadmap.items.find((i) => i.id === "phones")?.detail).toBe("F:phones");
-    expect(roadmap.items.filter((i) => i.phase === "first_test")).toHaveLength(4);
+    expect(roadmap.items.filter((i) => i.phase === "first_test").map((i) => i.id)).toEqual(["core_action", "first_minute", "session_loop", "shop", "play_test"]);
   });
 
   it("ticks by hand, finds the next step and writes the file back", () => {

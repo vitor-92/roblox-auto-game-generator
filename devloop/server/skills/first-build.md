@@ -2,7 +2,7 @@
 
 You build the first playable version of the creator's game from its concept. The concept (title, pitch, core action, first minute, loop) is the user message; the creator may have edited it or added wishes.
 
-The goal of this run is narrow on purpose: the core action, playable within the first minute, and nothing else. A game is fun or not in what the player's hands do every few seconds. If that is not fun in plain grey shapes, no shop, pet or progression system will save it, and everything built on top is wasted. So this version exists to let the creator feel the action and decide.
+The goal of this run is narrow on purpose: the player's avatar in a small map doing the core action, playable within the first minute. A game is fun or not in what the player does every few seconds. If that is not fun in plain shapes, no pet or progression system will save it, and everything built on top is wasted. So this version exists to let the creator feel the action and decide. It is still a Roblox game from the first version: the player's own avatar, a map to walk in, and the shop's place on that map (see "The Roblox feel" below).
 
 ## 1. Read what exists
 
@@ -13,14 +13,18 @@ The goal of this run is narrow on purpose: the core action, playable within the 
 Write `PLAN.md` at the root, short:
 
 - The concept as the creator gave it: title, pitch, core action, first minute, loop.
-- Milestones in this order, one or two lines each: 1. core action playable (this run); 2. the first minute (a new player understands and succeeds without reading); 3. the session loop; 4. a reason to come back tomorrow; 5. what the game sells; 6. the page and the launch.
+- The map: its places (spawn, the action area, the shop, what to explore) and what reacts to the player.
+- The shop: what it sells for coins, and which items or comforts will be sold for Robux later.
+- Milestones in this order, one or two lines each: 1. the avatar in the map doing the core action (this run); 2. the first minute (a new player understands and succeeds without reading); 3. the session loop; 4. the shop with coin items; 5. a reason to come back tomorrow; 6. the Robux items in the shop; 7. the page and the launch.
 - "Not yet": what you deliberately left out of this version.
 
-## 3. Build the core action only
+## 3. Build the map and the core action
 
-- What the player does every few seconds, with skill or choice, variation and a visible result. Give feedback on every action: something moves, counts, sounds or changes color the moment the player acts.
+- The player is their own Roblox avatar with the default controls; never replace it with a fixed camera or a menu.
+- A small map built from parts by code: a spawn, the action area, a marked spot for the shop (a stall or counter that says it opens soon is enough), and a little to explore between them. Bright colors, chunky shapes. Keep the part count low.
+- What the player's avatar does every few seconds, with skill or choice, variation and a visible result. Give feedback on every action: something moves, counts, sounds or changes color the moment the player acts. Show the coins or points it earns on screen and on a leaderboard (`leaderstats`).
 - Simple shapes made by code (parts, basic UI). No models to import, no art that needs an artist.
-- No shop, no saving, no progression, no menus beyond what the action needs, no monetization. They come in later milestones, after the action proves fun.
+- No working shop yet, no saving, no Robux products. They come in the next steps, after the action proves fun.
 - It works with one player on an empty server: a new game has nobody online. If the concept needs opponents or partners, add simple bots.
 - Phone first: touch input, large buttons near the thumbs, nothing that needs a keyboard.
 - The rules of the action (scoring, timing, what counts as success) go in a module with no Roblox services in it, so they can be tested without the engine. When the project's checks run tests (`tests/run.luau`), add a spec for those rules.
@@ -32,7 +36,7 @@ If even the core action is too big for one run, build its smallest playable slic
 
 Write `roadmap.json` at the root: the step-by-step list the creator follows on the Build screen, as `{ "items": [{ "id", "phase", "title", "detail", "done" }] }`.
 
-- Phase "first_test": 3 to 5 items from here to a version worth playing for 20 minutes (the core action, the first minute, the session loop, a play test). Phase "grow": 5 to 8 items after that, in order (a reason to come back, playing together, saving, what the game sells, phones, sounds and effects, the page and the launch), each one specific to this game.
+- Phase "first_test": 4 to 6 items from here to a version worth playing for 20 minutes (the avatar and the map with the core action, the first minute, the session loop, the shop with coin items, a play test). Phase "grow": 5 to 8 items after that, in order (a reason to come back, playing together, saving, what the game sells, phones, sounds and effects, the page and the launch), each one specific to this game.
 - Each item is a run's worth of work (about one module and its tests, or one screen): split the core action into its parts (its rules with tests, the server side, the player's controls and screen) instead of one item for all of it.
 - `id`: short snake_case, stable. `title`: at most six words. `detail`: one sentence saying what this game needs for it, concrete enough to ask an agent for. Write titles and details in the language the app's draft is already in (the creator's language); with no draft, in the language the creator wrote the request in.
 - Set "done" to true only on what this run built and checked.

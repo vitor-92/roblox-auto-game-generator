@@ -2,6 +2,15 @@
 
 How we build Roblox games that hold up with real players. The project's own conventions win over these notes when they differ; these are for what the project has not decided.
 
+## The Roblox feel (every game)
+
+Players open Roblox to be somewhere with their avatar and their friends, not to use an app. A game that could be a phone app with a menu and a button is not a Roblox game, however clever.
+
+- **The player is their avatar.** They walk, run and jump with their own Roblox character (the default character and controls, never a fixed camera over a board with no body). The core action is done with the avatar in the world: walking to things, touching them, using a tool in hand, standing on a spot.
+- **A map to be in.** A small world built from parts: a spawn, the place where the core action happens, the shop, and something to explore or climb between them. Things in it react when touched or used (`ProximityPrompt`, touched parts, tools). Even a first version has the map; grey blocks are fine, an empty baseplate is not.
+- **The shop is part of the game from the start.** A place on the map the player walks to (a stall, a counter, a pad) that sells things for the coins the core action earns: better tools, more speed or room, looks. Later the same shop sells Robux products next to the coin items. Plan what it sells when the game is designed, so the core action makes the player want it.
+- **What Roblox players love:** numbers going up and showing them off (a leaderboard, a title over the head, a rare look), collecting, quick loud rewards, silly humor, being seen by others in the same server, codes and updates. Bright saturated colors and chunky readable shapes, in the look of popular Roblox games.
+
 ## Structure
 
 - Rojo layout: `src/server` (ServerScriptService), `src/client` (StarterPlayerScripts), `src/shared` (ReplicatedStorage). Check `default.project.json` for the real mapping before adding a folder.
