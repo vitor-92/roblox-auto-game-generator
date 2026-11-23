@@ -67,7 +67,9 @@ if ($Mode -eq 'fetch') {
     # A flat, readable list: every question (follow-ups under their option).
     function Flatten($question, [string]$parent) {
         $options = @($question.options | ForEach-Object {
-            [ordered]@{ id = $_.id; text = $_.text; followUps = @($_.childQuestions | ForEach-Object { Flatten $_ $question.id }) }
+            # Follow-ups come as child questions or as child sections of questions.
+            $children = @($_.childQuestions) + @($_.childSections | ForEach-Object { $_.questions })
+            [ordered]@{ id = $_.id; text = $_.text; followUps = @($children | Where-Object { $_ } | ForEach-Object { Flatten $_ $question.id }) }
         })
         return [ordered]@{ id = $question.id; text = $question.text; type = $question.type; parent = $parent; options = $options }
     }
@@ -77,6 +79,8 @@ if ($Mode -eq 'fetch') {
     $out = [ordered]@{ questionnaireId = $questionnaireId; sections = $sections }
     $path = "$gameDir/questionnaire.questions.json"
     ConvertTo-Json -InputObject $out -Depth 30 | Set-Content $path -Encoding UTF8
+    # Everything Roblox sent, for questions this flat list does not show.
+    ConvertTo-Json -InputObject $questionnaire -Depth 40 | Set-Content "$gameDir/questionnaire.raw.json" -Encoding UTF8
     Write-Host "questions written to $gameDir/questionnaire.questions.json ($($sections.Count) sections)"
     return
 }
