@@ -3,6 +3,9 @@
 # makes the experience public.
 #
 # Usage: ./scripts/game-page.ps1 06-bait-buddy [-Public] [-SkipImages]
+#    or: ./scripts/game-page.ps1 -Folder <game folder> -Universe <id> -Place <id> [-Public]
+#        for a game made outside games/ (a PilotBlox project); page.json and
+#        its images are read from that folder.
 #
 # Open Cloud with ROBLOX_API_KEY does the images (asset:read/write). Name,
 # description, translations and going public use ROBLOX_COOKIE (Open Cloud
@@ -10,7 +13,10 @@
 # 2026-11-19. The cookie is never printed or logged.
 # The maturity questionnaire has no API: it stays in the Creator Dashboard.
 param(
-    [Parameter(Mandatory = $true)][string]$Slot,
+    [string]$Slot,
+    [string]$Folder,
+    [int64]$Universe,
+    [int64]$Place,
     [switch]$Public,
     [switch]$SkipImages
 )
@@ -28,12 +34,22 @@ function Read-EnvValue([string]$Name) {
 $apiKey = Read-EnvValue 'ROBLOX_API_KEY'
 if (-not $apiKey) { throw 'ROBLOX_API_KEY is not set (environment or .env).' }
 
-$slots = (Get-Content "$root/portfolio/slots.json" -Raw | ConvertFrom-Json).slots
-$entry = $slots | Where-Object { $_.slot -eq $Slot } | Select-Object -First 1
-if (-not $entry) { throw "No slot $Slot in portfolio/slots.json." }
-$universe = $entry.universeId
-$place = $entry.placeId
-$page = Get-Content "$root/games/$Slot/page.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+if ($Folder) {
+    if (-not $Universe -or -not $Place) { throw 'With -Folder, give -Universe and -Place too.' }
+    $gameDir = (Resolve-Path $Folder).Path
+    $universe = $Universe
+    $place = $Place
+} else {
+    if (-not $Slot) { throw 'Give a slot (games/<slot>) or -Folder with -Universe and -Place.' }
+    $slots = (Get-Content "$root/portfolio/slots.json" -Raw | ConvertFrom-Json).slots
+    $entry = $slots | Where-Object { $_.slot -eq $Slot } | Select-Object -First 1
+    if (-not $entry) { throw "No slot $Slot in portfolio/slots.json." }
+    $gameDir = "$root/games/$Slot"
+    $universe = $entry.universeId
+    $place = $entry.placeId
+}
+$page = Get-Content "$gameDir/page.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+$gameName = if ($entry) { $entry.game } else { $page.name }
 
 Add-Type -AssemblyName System.Net.Http
 $api = New-Object System.Net.Http.HttpClient
@@ -101,7 +117,7 @@ function Upload-Image([string]$file, [string]$name) {
 
 # Icon and gallery thumbnails (fields of the start place asset).
 if (-not $SkipImages) {
-    $iconId = Upload-Image "$root/games/$Slot/$($page.icon)" "$($entry.game) icon"
+    $iconId = Upload-Image "$gameDir/$($page.icon)" "$gameName icon"
     Wait-Operation (Read-Body (Send-Patch "https://apis.roblox.com/assets/v1/assets/$place`?updateMask=icon" (Request-Part @{ assetId = "$place"; icon = "assets/$iconId" })) 'Set icon') 'Set icon'
     Write-Host 'icon set'
 
@@ -109,7 +125,7 @@ if (-not $SkipImages) {
     $index = 0
     foreach ($thumb in $page.thumbnails) {
         $index++
-        $id = Upload-Image "$root/games/$Slot/$($thumb.file)" "$($entry.game) thumbnail $index"
+        $id = Upload-Image "$gameDir/$($thumb.file)" "$gameName thumbnail $index"
         $previews += @{ asset = "assets/$id"; altText = $thumb.altText }
     }
     Wait-Operation (Read-Body (Send-Patch "https://apis.roblox.com/assets/v1/assets/$place`?updateMask=previews" (Request-Part @{ assetId = "$place"; previews = $previews })) 'Set thumbnails') 'Set thumbnails'

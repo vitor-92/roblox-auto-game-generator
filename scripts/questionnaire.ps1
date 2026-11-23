@@ -8,9 +8,13 @@
 #   ./scripts/questionnaire.ps1 06-bait-buddy submit
 #       read games/<slot>/questionnaire.answers.json ({ "<question id>": "<option id>" }),
 #       validate them, show the age rating Roblox would give, and (submit) file them.
+#   ./scripts/questionnaire.ps1 -Folder <game folder> -Universe <id> <mode>
+#       the same for a game made outside games/ (files in that folder).
 param(
-    [Parameter(Mandatory = $true)][string]$Slot,
-    [Parameter(Mandatory = $true)][ValidateSet('fetch', 'preview', 'submit')][string]$Mode
+    [string]$Slot,
+    [Parameter(Mandatory = $true)][ValidateSet('fetch', 'preview', 'submit')][string]$Mode,
+    [string]$Folder,
+    [int64]$Universe
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -46,8 +50,15 @@ function Invoke-Hub([string]$Method, [string]$Uri, $Body) {
 }
 
 $slots = (Get-Content "$root/portfolio/slots.json" -Raw | ConvertFrom-Json).slots
-$universe = ($slots | Where-Object { $_.slot -eq $Slot } | Select-Object -First 1).universeId
-if (-not $universe) { throw "No universeId for $Slot." }
+if ($Folder) {
+    if (-not $Universe) { throw 'With -Folder, give -Universe too.' }
+    $gameDir = (Resolve-Path $Folder).Path
+    $universe = $Universe
+} else {
+    $gameDir = "$root/games/$Slot"
+    $universe = ($slots | Where-Object { $_.slot -eq $Slot } | Select-Object -First 1).universeId
+    if (-not $universe) { throw "No universeId for $Slot." }
+}
 
 $questionnaireId = (Invoke-Hub 'GET' "$base/questionnaires/$universe/latest" $null).questionnaireId
 $questionnaire = (Invoke-Hub 'GET' "$base/questionnaires/$questionnaireId`?localeCode=en_us" $null).questionnaire
@@ -64,13 +75,13 @@ if ($Mode -eq 'fetch') {
         [ordered]@{ section = $_.name; questions = @($_.questions | ForEach-Object { Flatten $_ '' }) }
     })
     $out = [ordered]@{ questionnaireId = $questionnaireId; sections = $sections }
-    $path = "$root/games/$Slot/questionnaire.questions.json"
+    $path = "$gameDir/questionnaire.questions.json"
     ConvertTo-Json -InputObject $out -Depth 30 | Set-Content $path -Encoding UTF8
-    Write-Host "questions written to games/$Slot/questionnaire.questions.json ($($sections.Count) sections)"
+    Write-Host "questions written to $gameDir/questionnaire.questions.json ($($sections.Count) sections)"
     return
 }
 
-$answersFile = Get-Content "$root/games/$Slot/questionnaire.answers.json" -Raw -Encoding UTF8 | ConvertFrom-Json
+$answersFile = Get-Content "$gameDir/questionnaire.answers.json" -Raw -Encoding UTF8 | ConvertFrom-Json
 # Each answer's value is JSON text: an option id ("\"id\"") or, for
 # check-box questions, a list of option ids ("[\"a\",\"b\"]").
 $answers = @($answersFile.answers.PSObject.Properties | ForEach-Object {
