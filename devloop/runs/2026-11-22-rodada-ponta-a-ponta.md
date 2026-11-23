@@ -61,3 +61,24 @@ Pedido do usuário (2026-11-22): um jogo novo do zero até público pelo PilotBl
 | 34 | Testar | O aviso `rbxassetid://203785492` vem do lugar-modelo do Roblox, não do jogo, mas o app oferece "Pedir ao agente para corrigir" | atrito de UI | anotado |
 | 35 | Agente | "1 passos" no andamento (plural) | atrito de UI (leve) | anotado |
 | 36 | Dev | O Studio aberto pelo app de desenvolvimento fecha quando o `cargo tauri dev` reinicia (processo filho); não acontece no app instalado | só desenvolvimento | — |
+| 37 | Construir | "Salvar o progresso" pelo agente: DataStore `anzolorbital_player_v1` com tentativas, salva ao sair, a cada 2 min e ao fechar o servidor; dado que não carregou não sobrescreve; 82 testes. Não conferido ao vivo: o Studio bloqueia DataStore sem "Enable Studio Access to API Services" | conferido em código | — |
+| 38 | Agente | O agente mandou ligar "Configurações do jogo > Segurança > Permitir acesso do Studio aos serviços de API": o Studio mostra esses nomes em inglês | agente errou (informação) | regra nova em `62e5b8d` (nomes de menu como na tela, em inglês, com tradução depois) |
+| 39 | Testar | **Pedido do usuário**: o Studio reabre com "Auto Recovery File Found" quando foi fechado com mudanças (a cópia dos scripts conta como mudança) e nada carrega até alguém responder | bug | corrigido em `60647bf`: depois de abrir o lugar, e quando a consulta não acha o jogo, o app procura o aviso pela automação de interface do Windows e aperta Ignore. Não conferido ao vivo: no reinício seguinte o aviso não apareceu |
+| 40 | Lançar | "Pedir ao agente" da parte 1 inicia a execução na hora e leva ao Construir (bom); o agente escreveu `page.json` honesto (nome, descrição, pt/es/zh, "nada é vendido por Robux") e não inventou produtos | conferido | — |
+| 41 | Agente | Ids dos produtos voltam em `products.ids.json`, fora da árvore do jogo, e nada dizia ao agente como ligá-los ao código | informação faltando | regra nova em `e398a75` (id 0 na configuração até o arquivo existir; copiar quando existir; botão "em breve" com id 0) |
+| 42 | Construir | Loja por Robux: o agente criou a aba "R$ Robux" com Carretel Turbo (25) e Vitrine Gigante (199, produto de compra única porque o app não cria passes), entrega única e salva antes de confirmar, `products.json`, página atualizada; 124 testes | conferido em código | — |
+| 43 | Lançar | Ícone e miniatura pelo Codex (plano do ChatGPT): 1254² e 1536×1024, estilo Roblox, ~40 s cada; "Usar no jogo" e "Enviar ao Roblox" funcionaram | conferido | — |
+| 44 | Lançar | O status "falta o ícone" não atualizava depois de salvar e enviar o ícone | bug | corrigido em `a67e135` |
+| 45 | Lançar | "Criar 2 produtos": o Roblox respondeu 500 depois de criar os dois; nenhum `products.ids.json`, e a conferência seguinte só dizia "No Roblox", sem como gravar os números | bug | corrigido em `459f14f` (a conferência grava os números quando todos existem) |
+| 46 | Construir | "liga eles na loja": o agente leu `products.ids.json` e pôs os números na configuração; botões "R$ 25"/"R$ 199" no lugar de "EM BREVE". No Studio os dois produtos aparecem à venda (preço mostrado 23 e 180 R$, provavelmente preço regional). Não conferido: a janela de compra do Roblox (não sai na captura) | conferido em parte | — |
+| 47 | Testar | Erros conhecidos aparecem crus ("Studio access to APIs is not allowed", a linha do modelo vazio) | informação faltando | corrigido em `ac10d3d` (explicação em português para cada um) |
+| 48 | Lançar (cookie) | `zh-cn` recusado pelo Roblox ("Invalid language code"); o certo é `zh-hans` | agente errou (instrução errada) | corrigido em `db11e41` (skill e avaliação) |
+| 49 | Lançar (cookie) | Página enviada pelo script: nome, descrição, pt/es/zh-hans, ícone e miniatura. Classificação 13+ até responder o questionário | conferido | — |
+| 50 | Lançar (cookie) | O questionário só listava a primeira pergunta: as seguintes vêm em `childSections` das opções | bug (script) | corrigido em `9db158a` e `4c7e533` (232 perguntas, cada uma uma vez, com as seguintes por opção) |
+| 51 | Lançar (cookie) | Respostas a partir do que o jogo tem (sem violência, compras fixas, chat do Roblox): prévia Minimal (5+), sem país restrito; enviado | conferido | — |
+| 52 | Publicar | "Publicar ao vivo" com confirmação; versão 3 ao vivo | conferido | — |
+| 53 | Público | Experiência pública: https://www.roblox.com/games/126346772381705, "Anzol Orbital: Sky Fishing", na API pública de jogos | conferido | — |
+
+## Resultado
+
+O jogo foi da ideia ao público pelo PilotBlox. Passos que um usuário sem cookie faz à mão, e onde o app explica: criar a experiência (Testar/Publicar: File › Publish to Roblox no Studio e colar o link), nome/descrição/traduções (Lançar › Colar no Creator Hub), questionário e tornar público (mesmo kit). Pendências em U27 do STATE.
