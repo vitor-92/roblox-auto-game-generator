@@ -2,14 +2,15 @@ import { open as pickFile } from "@tauri-apps/plugin-dialog";
 import clsx from "clsx";
 import { Bot, Check, ExternalLink, FolderOpen, Loader2, MonitorPlay, Play, RefreshCw, ScrollText, Square } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useRobloxStatus } from "../../components/RobloxSignIn";
 import { Term } from "../../components/Term";
 import { asCoreError, core, type ProjectSettings, type StudioInstall } from "../../core";
 import { offerTask } from "../../handoff";
 import { publishedHere } from "../../journey";
 import { useErrorText, useLanguage } from "../../language";
-import { projectHref } from "../../routes";
+import { projectHref, settingsHref } from "../../routes";
 import { Button, LinkButton } from "../../ui";
-import { ExperienceLinkForm } from "./ConnectGuide";
+import { CreateExperience, ExperienceLinkForm } from "./ConnectGuide";
 
 /** How long the automatic play test runs before reading the errors. */
 const SMOKE_SECONDS = 20;
@@ -100,6 +101,9 @@ export function StudioPlay({ path, onConnected, auto = false, smoke = 0 }: { pat
     core.projectSettings(path).then(setIds, () => setIds({ universeId: null, placeId: null }));
   }, [path]);
   useEffect(loadIds, [loadIds]);
+  // Signed in to Roblox, the experience is created from here (no Studio, no link to paste).
+  const { status: roblox } = useRobloxStatus();
+  const canCreate = ids !== null && ids.universeId === null;
 
   const check = useCallback(async (quiet = false): Promise<Found> => {
     if (!quiet) setFound("checking");
@@ -314,7 +318,26 @@ export function StudioPlay({ path, onConnected, auto = false, smoke = 0 }: { pat
             linked !== null && (
               <div className="space-y-3 rounded-lg border border-indigo-200 bg-indigo-50/60 p-3 dark:border-indigo-500/30 dark:bg-indigo-500/5">
                 {!changing && <p className="text-zinc-700 dark:text-zinc-300">{t("play.linkWhy")}</p>}
+                {/* Signed in to Roblox, PilotBlox creates the private experience itself; Studio stays as the other way. */}
+                {roblox?.signedIn && canCreate && (
+                  <CreateExperience
+                    path={path}
+                    onConnected={() => {
+                      void loadIds();
+                      onConnected?.();
+                    }}
+                  />
+                )}
+                {roblox && !roblox.signedIn && canCreate && (
+                  <p className="text-zinc-700 dark:text-zinc-300">
+                    {t("connect.create.signInHint")}{" "}
+                    <a className="font-medium text-indigo-600 underline dark:text-indigo-300" href={settingsHref("key")}>
+                      {t("robloxAccount.signIn")}
+                    </a>
+                  </p>
+                )}
                 <div className="space-y-1.5">
+                  {roblox?.signedIn && canCreate && <p className="font-medium text-zinc-700 dark:text-zinc-300">{t("connect.create.orStudio")}</p>}
                   <p className="font-medium text-zinc-800 dark:text-zinc-200">{t("play.create.title")}</p>
                   <p className="text-zinc-600 dark:text-zinc-400">{t("connect.create.how")}</p>
                   <Button size="sm" icon={MonitorPlay} disabled={!install?.path} onClick={() => void launchStudio()}>

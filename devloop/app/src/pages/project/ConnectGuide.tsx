@@ -92,7 +92,7 @@ export function ExperienceLinkForm({ path, onConnected }: { path: string; onConn
 }
 
 /** With the creator signed in to Roblox: names and creates a private experience and links the game to it. */
-function CreateExperience({ path, onConnected }: { path: string; onConnected: () => void }) {
+export function CreateExperience({ path, onConnected }: { path: string; onConnected: () => void }) {
   const { t } = useLanguage();
   const errorText = useErrorText();
   const [name, setName] = useState("");
