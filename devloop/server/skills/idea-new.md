@@ -23,6 +23,18 @@ Then the rest: what the player wants tomorrow and why, how other players change 
 - The shop is designed with the game: it opens from a button always on screen, anywhere in the map (never only by walking to a stall). Say what it sells for the coins the core action earns, and which of those things (or comforts next to them) are sold for Robux.
 - Capture what Roblox players enjoy: showing off progress and looks to the server, collecting, quick loud rewards, humor, playing next to friends.
 
+## Clear, small and exciting
+
+What creators asked to change after playing earlier games, so get it right in the concept:
+
+- **The rule fits one sentence.** How the player loses and how they win, said plainly ("run until you trip twice; what you caught goes home"). No mechanic that undoes another (a way to recover what a mistake cost, a stop in the middle to bank or keep going): each one blurs the rule.
+- **Few things, done well.** One core mechanic, one collection, one place to show it off. Variety (pets, zones, items) is rows in a table with small differences, not one system each.
+- **Where the excitement comes from.** Say what raises the tension after a mistake (something chasing, one life left), what rewards playing well beyond surviving (a combo that multiplies, a near miss that pays) and the goal of every round (a personal and a server record shown in the world). Add one or two rare moments that break the routine (a short golden rush, a jump to a high row).
+- **A difficulty curve.** Easy for the first 20 to 30 seconds while the player learns, then it gets hard fast, with numbers (speed, spacing, how soon the hardest part arrives).
+- **No useless repeats.** A collection keeps one of each kind (and each rare variant); a repeat turns into progress for that kind (a level, a material), never a second copy standing around.
+- **The player's own space has a job.** If players get a lot, farm, house or shop: what visitors see first, where the things they collect live, and what grows with upgrades (one pen that gets bigger, not several). Decorations are placed freely on a grid inside an area, not in fixed slots.
+- **For the players the creator wants.** When the message names them (ages, tastes), pick the tone, the difficulty, the humor and what is sold for them.
+
 ## Rules
 
 - Original: no name, characters, art, levels or signature mechanic combination of an existing game. Working inside a genre is fine.

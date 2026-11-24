@@ -25,6 +25,6 @@ Never leave the game half changed: an unfinished run is undone.
 
 ## 4. Check and record
 
-Run `run_checks` until build, formatting, lint and tests pass; test in Studio when it is open and the card changes what players see. Record in `STATE.md` what changed and why, in one or two lines under the card's title. If something only the creator can do blocks the card (a game pass id, a secret, an asset), say so plainly in the final reply, starting with `BLOCKED:` and the one thing they must do.
+Run `run_checks` until build, formatting, lint and tests pass. When the card changes what players see or do, play it in Studio (`studio_play` to start, `studio_output` for the errors, `studio_play` to stop); if Studio cannot be reached, say plainly in the final reply that it was not played in Studio. Record in `STATE.md` what changed and why, in one or two lines under the card's title. A missing sound or image id never blocks the card: finish it with the asset silent or hidden, and add the id to the board's card `human-asset-ids` (create it as in a board check if it is not there: `human: true`, column `backlog`, one line per id with its configuration key and what to search for). If something else only the creator can do blocks the card (a game pass id, a secret), say so plainly in the final reply, starting with `BLOCKED:` and the one thing they must do.
 
 The final reply is shown on the card in the app: two or three short sentences for the creator, in the language the user message asks for. What changed for the player, how it was checked, and anything left to do.

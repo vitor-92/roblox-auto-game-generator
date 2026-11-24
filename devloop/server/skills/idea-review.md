@@ -20,6 +20,9 @@ Sometimes the message carries a change the creator wants ("make it co-op", "set 
 - A weak hook is fixed in what shows on the icon and in the first minute, not with late-game systems.
 - Weak play with friends is fixed by putting the group inside the main loop. An optional feature on the side stays weak.
 - Whatever is left "for after launch" does not count.
+- Keep the rule in one sentence (how the player loses and wins) and cut any mechanic that undoes another, such as a way to recover what a mistake cost or a stop in the middle to bank or keep going.
+- Check the concept still says where the excitement comes from (tension after a mistake, a reward for playing well, a goal each round), how the difficulty rises, that a collection keeps one of each kind with repeats turning into progress, and what the player's own space is for. Fill what is missing without growing the game.
+- When the message names the players the creator wants, design for them.
 - Cut what the change made unnecessary. A revision that only adds grows the game and makes it harder to build; the revised concept should be no bigger than the old one.
 - Keep it a Roblox game: the player's own avatar in a map, and a shop designed with the game that opens from a button always on screen (coin items, then Robux items). A concept without them gets them in this revision.
 - Keep what already scored well, and keep the rules: original, all ages, no free text chat, nothing random sold for Robux, no power sold over other players, phone first, buildable by a solo creator with an AI agent.

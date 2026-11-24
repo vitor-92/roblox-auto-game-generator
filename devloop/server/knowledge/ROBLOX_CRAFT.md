@@ -7,10 +7,10 @@ How we build Roblox games that hold up with real players. The project's own conv
 Players open Roblox to be somewhere with their avatar and their friends, not to use an app. A game that could be a phone app with a menu and a button is not a Roblox game, however clever.
 
 - **The player is their avatar.** They walk, run and jump with their own Roblox character (the default character and controls, never a fixed camera over a board with no body). The core action is done with the avatar in the world: walking to things, touching them, using a tool in hand, standing on a spot.
-- **A map to be in.** A small world built from parts: a spawn, the place where the core action happens, and something to explore or climb between them. Things in it react when touched or used (`ProximityPrompt`, touched parts, tools). Even a first version has the map; grey blocks are fine, an empty baseplate is not.
+- **A map to be in.** A small world built from parts: a spawn, the place where the core action happens, and something to explore or climb between them. Things in it react when touched or used (`ProximityPrompt`, touched parts, tools). Even a first version has the map; simple blocks are fine when they have Roblox materials and color, an empty baseplate is not.
 - **The shop is part of the game from the start, one tap away.** A big "SHOP" button always on screen (next to the coins, at the side, with a cart or bag icon) opens the shop window from anywhere in the map: the player never has to walk to a place to buy, and the window never closes because they moved. It sells things for the coins the core action earns (better tools, more speed or room, looks) and, later, Robux items in a tab of the same window. A stall on the map that opens the same window is a nice extra, never the only way in. Plan what it sells when the game is designed, so the core action makes the player want it.
 - **What Roblox players love:** numbers going up and showing them off (a leaderboard, a title over the head, a rare look), collecting, quick loud rewards, silly humor, being seen by others in the same server, codes and updates. Bright saturated colors and chunky readable shapes, in the look of popular Roblox games.
-- **The look is blocky Roblox, by default.** Build everything from square parts: trees with a square trunk and stacked cube leaves, rocks as tilted blocks, animals and props as a few blocks with block eyes, fences and houses from planks. No spheres, cylinders or smooth meshes unless the creator asks for another style. Give every surface a Roblox material (`Grass`, `Wood`, `WoodPlanks`, `Slate`, `Cobblestone`, `Brick`, `Sand`, `Snow`, `Ice`, `Fabric`, `Neon` for glows) and a bright color, so nothing is a flat grey `SmoothPlastic` block. The world around the action is dressed, never an empty baseplate: trees, ponds, paths, flowers and props fill the spawn and the edges, reused by cloning a few models so it stays light on phones.
+- **The look is blocky Roblox, by default.** Build everything from square parts: trees with a square trunk and stacked cube leaves, rocks as tilted blocks, animals and props as a few blocks with block eyes, fences and houses from planks. No spheres, cylinders or smooth meshes unless the creator asks for another style. Every object is shaped like what it is: a clover is a blocky four-leaf clover, a coin a flat block coin, never a plain ball standing in for it. Give every surface a Roblox material (`Grass`, `Wood`, `WoodPlanks`, `Slate`, `Cobblestone`, `Brick`, `Sand`, `Snow`, `Ice`, `Fabric`, `Neon` for glows) and a bright color, so nothing is a flat grey `SmoothPlastic` block. The world around the action is dressed, never an empty baseplate: trees, ponds, paths, flowers and props fill the spawn and the edges, reused by cloning a few models so it stays light on phones.
 
 ## Structure
 
@@ -34,6 +34,8 @@ The client is the player's computer, and some players change it. Anything worth 
 - Wrap every DataStore call in `pcall` and retry a few times with a pause; DataStores fail and throttle. A player whose data did not load must not play on empty data that later overwrites the real one: keep them out of saving until the load succeeds.
 - Use `UpdateAsync` for values that two servers may write. Save when the player leaves and in `game:BindToClose`, and at an interval of a minute or more, never on every change.
 - Keep what is saved small and flat; save ids and counts, not instances or long histories.
+- Lock a save to the server using it (a session id and a time in the record, set with `UpdateAsync`). A player who hops to another server quickly would otherwise load data the old server has not finished saving: the new server waits a few seconds for the old one to release it, then takes over, and the old one stops writing.
+- When a change touches what is saved (a rule changes, an item is removed, several things merge into one), old saves are migrated on load without loss, and what a player paid for and lost is refunded once.
 
 ## Money
 
@@ -43,13 +45,46 @@ The client is the player's computer, and some players change it. Anything worth 
 - A purchase prompt appears because the player tapped something that clearly sells; never as a surprise, and never in the first minute.
 - Robux prices show the Robux icon, never "R$" or "$" (players in Brazil read "R$" as real money in reais). Roblox fonts draw it from `utf8.char(0xE002)`: `utf8.char(0xE002) .. " 25"`. Coin prices use the game's own coin icon, so the two currencies never look alike.
 - Roblox draws only older emoji: newer ones such as 🪙 show as nothing, so a price reads as a bare number. Use ones that work (💰, ⭐, 🛒) or an image, and look at every emoji on screen in a play test.
-- Developer products are created by the creator on the Launch screen from `products.json` at the project root (a list of `{ "key", "name", "price", "description" }`, price in Robux); their ids come back in `products.ids.json` (`{ "<key>": <id> }`). The game cannot read either file at runtime: keep each product in the configuration table under its key with its id, `0` until `products.ids.json` has it, and whenever that file exists copy its ids into the configuration. A Robux button whose product id is still `0` says it opens soon instead of prompting. Robux items sit in the same shop window as the coin items, in their own tab.
+- Developer products are created by the creator on the Launch screen from `products.json` at the project root (a list of `{ "key", "name", "price", "description" }`, price in Robux); their ids come back in `products.ids.json` (`{ "<key>": <id> }`). The game cannot read either file at runtime: keep each product in the configuration table under its key with its id, `0` until `products.ids.json` has it, and whenever that file exists copy its ids into the configuration. A Robux item or pass whose id is still `0` is hidden from the shop until it is set, never a button that says it opens soon. Robux items sit in the same shop window as the coin items, in their own tab.
 
 ## The first minute
 
 - The player is doing the core action within 30 seconds of joining, without reading. No walls of text, no long tutorial, no menu to cross first.
 - Show what to do with the world itself (an arrow, a glow, the only thing that moves), and reward the first success loudly.
 - It must work alone on an empty server.
+
+## A clean screen
+
+- Counts live in the HUD (a basket, a number with an icon), never as a crowd of things following the avatar. Only the one pet or companion the player chose walks beside them.
+- Nothing sits over the avatar while they play: tutorial hints go at the top of the screen, short and small, and disappear once done.
+- One thing at a time draws the eye: a reward pops, then fades; do not stack panels over the action.
+
+## Excitement
+
+A run or a round needs more than surviving:
+
+- Tension after a mistake: something playful chasing the player, one life left shown as hearts, a heartbeat sound.
+- A reward for playing well: a combo that multiplies what they earn and resets on a mistake, a "close call!" bonus for a dodge in the last moment.
+- A goal every round: the personal record and the server's record shown in the world (a flag at that distance) with fireworks when passed.
+- Speed that is felt: the camera widens and wind lines show as it gets faster.
+- A rare moment now and then (a few seconds of golden rewards, a jump to a high row) to break the routine.
+
+## Difficulty and balance
+
+- The curve: easy for the first 20 to 30 seconds while the player learns, then harder quickly (speed, spacing, double moves). All of it in named numbers in the configuration table.
+- When the creator asks for "a bit" easier or harder, change those numbers by about 10%, nothing else.
+- When prices or rewards change, a test plays a typical player through the economy (runs, earnings, purchases) and checks the pace (something to buy every two or three rounds at first, every session later).
+
+## Players' own space
+
+- If players get a lot, farm, house or shop, the front is what visitors see first (a reception area to decorate), and the working part (pens, machines) sits behind it with room to grow.
+- What grows with upgrades is one thing getting bigger (one pen through several sizes), not several copies.
+- A collection keeps one of each kind (and rare variant); a repeat becomes progress for that kind (a level, a material).
+- Decorating is free placement: pick an item, see a see-through preview on a grid, rotate it in 90° steps, place, move or put it back, only inside the area. The server checks the owner, the item, the bounds and overlaps, and saves position and rotation.
+
+## Servers and lots
+
+When the map has a fixed number of spots per player (lots, plots, pens), a player who joins a full server is told so and sent to another one (`TeleportService`), never left without a spot. Say in the final reply the server size the creator should set in the Creator Hub (equal to the number of spots).
 
 ## Phone first
 
@@ -62,7 +97,7 @@ Players come from everywhere, whatever language the creator writes to you in. Ev
 ## Assets (sounds, images, meshes)
 
 - Never write an asset id you have not seen work in this project. A guessed `rbxassetid://` (or a built-in `rbxasset://sounds/...` file) usually fails with "not approved for the requester" or plays something else: audio must be owned by the creator or public in the Creator Store.
-- Put every asset in the configuration table with id `0` and a name ("cast_swoosh", "catch_thud"), play or show it only when the id is not `0`, and list the missing ones in `STATE.md` so the creator can pick them in the Creator Store (Toolbox) and paste the ids.
+- Put every asset in the configuration table with id `0` and a name ("cast_swoosh", "catch_thud"), play or show it only when the id is not `0`, and list the missing ones in `STATE.md` so the creator can pick them in the Creator Store (Toolbox) and paste the ids. A missing id never stops the work: finish the code with the asset silent or hidden.
 - Until then, feedback comes from what code can make: color, size, motion, particles, camera shake, text.
 
 ## Performance

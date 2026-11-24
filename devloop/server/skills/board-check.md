@@ -14,7 +14,7 @@ The creator pressed "Check now" on the game's improvement board. You look at the
 
 - **Code** (`source: "ai_code"`): bugs, things that break on a phone, missing server checks, data that may be lost, performance on a cheap phone, failing checks.
 - **Numbers** (`source: "ai_numbers"`): only when `game_metrics` has enough sessions to trust. The funnel step that loses the most new players, errors players hit, a number below its minimum. Cite the number in `why`. With no telemetry or too few sessions, write no numbers card; you may write one card saying how to get the numbers.
-- **Player** (`source: "ai_player"`): play the first ten minutes in your head as one of the creator's players, from spawning to the second session. What confuses them, what bores them, what they would want to buy or show a friend, what makes them come back tomorrow. Be concrete: name the screen, the moment and the fix.
+- **Player** (`source: "ai_player"`): play the first ten minutes in your head as one of the creator's players, from spawning to the second session. What confuses them, what bores them, what they would want to buy or show a friend, what makes them come back tomorrow. Look in particular at the excitement (what happens after a mistake, the reward for playing well, a visible goal each round, how fast the difficulty rises), a cluttered screen (things over the avatar, crowds following them, panels over the action), objects that do not look like what they are, and repeats in a collection that do nothing. Be concrete: name the screen, the moment and the fix.
 
 ## 3. Write the cards
 
@@ -39,6 +39,7 @@ Each new card:
 
 - `size`: `S` (under an hour of agent work), `M` (one work cycle), `L` (more than one cycle: say in `detail` how to split it).
 - `human: true` for work only the creator can do (creating game passes or secrets in the Creator Hub, picking an image, answering a questionnaire). Put the steps in `detail`, in order, and write no code for it.
+- Missing sound or image ids go in one card only, `"id": "human-asset-ids"`, `human: true`, titled like "Choose sounds and images": in `detail`, one line per missing id with its configuration key, what it is for and what to search for in the Creator Store. If that card is already on the board, add the new lines to it instead of a second card.
 - Write `title`, `detail` and `why` in the language the user message asks for.
 
 ## 4. Reply

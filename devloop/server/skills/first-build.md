@@ -2,7 +2,7 @@
 
 You build the first playable version of the creator's game from its concept. The concept (title, pitch, core action, first minute, loop) is the user message; the creator may have edited it or added wishes.
 
-The goal of this run is narrow on purpose: the player's avatar in a small map doing the core action, playable within the first minute. A game is fun or not in what the player does every few seconds. If that is not fun in plain shapes, no pet or progression system will save it, and everything built on top is wasted. So this version exists to let the creator feel the action and decide. It is still a Roblox game from the first version: the player's own avatar, a map to walk in, and the shop's button on screen (see "The Roblox feel" below).
+The goal of this run is narrow on purpose: the player's avatar in a small map doing the core action, playable within the first minute. A game is fun or not in what the player does every few seconds. If that is not fun in simple blocks, no pet or progression system will save it, and everything built on top is wasted. So this version exists to let the creator feel the action and decide. It is still a Roblox game from the first version: the player's own avatar, a map to walk in, and the shop's button on screen (see "The Roblox feel" below).
 
 ## 1. Read what exists
 
@@ -24,7 +24,9 @@ Write `PLAN.md` at the root, short:
 - A small map built from parts by code: a spawn, the action area and a little to explore between them.
 - The shop button already on screen, next to the coins ("SHOP" with a cart icon, large enough for a thumb); for now it opens a small window that says the shop opens soon. Bright colors, chunky shapes. Keep the part count low.
 - What the player's avatar does every few seconds, with skill or choice, variation and a visible result. Give feedback on every action: something moves, counts, sounds or changes color the moment the player acts. Show the coins or points it earns on screen and on a leaderboard (`leaderstats`).
-- Simple shapes made by code (parts, basic UI). No models to import, no art that needs an artist.
+- Blocky Roblox shapes made by code: parts with Roblox materials and bright colors, every object shaped like what it is (see "The look is blocky Roblox" and "A clean screen" in the craft notes). No models to import, no art that needs an artist.
+- The difficulty curve from the concept, with its numbers in the configuration table: easy while the player learns, then harder quickly.
+- When the message names the players the game is for, keep the tone, difficulty and text right for them.
 - No working shop yet, no saving, no Robux products. They come in the next steps, after the action proves fun.
 - It works with one player on an empty server: a new game has nobody online. If the concept needs opponents or partners, add simple bots.
 - Phone first: touch input, large buttons near the thumbs, nothing that needs a keyboard.
