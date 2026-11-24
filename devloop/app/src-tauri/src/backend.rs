@@ -1480,6 +1480,12 @@ impl<S: SecretStore> Backend<S> {
                     self.rollback_with_approval(path, &input, transport, wait, sleep)
                 }))
             }
+            Some("studio_play")
+                if input.get("action").and_then(serde_json::Value::as_str) == Some("start") =>
+            {
+                self.open_studio_for_test(path, sleep);
+                crate::tools::handle(root, &self.toolchain_exe, raw)
+            }
             _ => crate::tools::handle(root, &self.toolchain_exe, raw),
         }
     }
@@ -1622,7 +1628,10 @@ impl<S: SecretStore> Backend<S> {
                 "this game is open in Roblox Studio, and Roblox does not publish a place while it is open there: test it in Studio (studio_play and studio_output) instead",
             ));
         }
-        self.ask("cloud_test", root, details, input, wait)?;
+        // Tests approved automatically: the cloud test runs without asking (it publishes only a saved version).
+        if !self.auto_tests_on() {
+            self.ask("cloud_test", root, details, input, wait)?;
+        }
         let published = self.publish(root, false, None, transport, sleep)?;
         let run = pilotblox_roblox::run_cloud_test(
             transport,
@@ -1924,6 +1933,53 @@ impl<S: SecretStore> Backend<S> {
             None => {}
         }
         Ok(provider)
+    }
+
+    fn auto_tests_file(&self) -> PathBuf {
+        self.registry_file.with_file_name("auto-tests")
+    }
+
+    /// Whether tests run without asking: the agent's cloud test needs no
+    /// approval, and Studio is opened for a play test when it is closed.
+    /// Publishing, products and spending still ask.
+    pub fn auto_tests_on(&self) -> bool {
+        std::fs::read_to_string(self.auto_tests_file()).is_ok_and(|t| t.trim() == "on")
+    }
+
+    pub fn set_auto_tests(&self, on: bool) -> Result<bool> {
+        let file = self.auto_tests_file();
+        if on {
+            if let Some(dir) = file.parent() {
+                std::fs::create_dir_all(dir).map_err(|e| CommandError::new("io", e))?;
+            }
+            std::fs::write(&file, "on\n").map_err(|e| CommandError::new("io", e))?;
+        } else if file.exists() {
+            std::fs::remove_file(&file).map_err(|e| CommandError::new("io", e))?;
+        }
+        Ok(on)
+    }
+
+    /// With tests approved automatically: opens this game in Studio when it is
+    /// not open there, and waits (up to 2.5 minutes) until it is, so the
+    /// agent's play test can run. Does nothing otherwise.
+    fn open_studio_for_test(&self, path: &Path, sleep: &dyn Fn(Duration)) {
+        if !self.auto_tests_on() {
+            return;
+        }
+        let Ok(Some(place)) = self.studio_place(path) else {
+            return;
+        };
+        if crate::studio::place_open(place) || self.open_in_studio(path).is_err() {
+            return;
+        }
+        for _ in 0..30 {
+            sleep(Duration::from_secs(5));
+            if crate::studio::place_open(place) {
+                // Studio lists the place before its scripts can run: a moment more.
+                sleep(Duration::from_secs(5));
+                return;
+            }
+        }
     }
 
     fn image_account_file(&self) -> PathBuf {
@@ -3091,6 +3147,17 @@ mod tests {
         assert_eq!(status.reason.as_deref(), Some("signed_out"));
         // The check replaced the test license: Roblox actions are blocked now.
         assert_eq!(app.require_full().unwrap_err().code, "reader_mode");
+    }
+
+    #[test]
+    fn tests_approved_automatically_is_a_switch_off_by_default() {
+        let dir = TempDir::new().unwrap();
+        let app = backend(&dir);
+        assert!(!app.auto_tests_on());
+        assert!(app.set_auto_tests(true).unwrap());
+        assert!(app.auto_tests_on());
+        assert!(!app.set_auto_tests(false).unwrap());
+        assert!(!app.auto_tests_on());
     }
 
     #[test]

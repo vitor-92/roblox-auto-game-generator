@@ -11,6 +11,8 @@ import { projectHref } from "../../routes";
 import { Button, LinkButton } from "../../ui";
 import { ExperienceLinkForm } from "./ConnectGuide";
 
+/** How long the automatic play test runs before reading the errors. */
+const SMOKE_SECONDS = 20;
 const STUDIO_SETUP_URL = "https://create.roblox.com/docs/studio/setup";
 const CREATIONS_URL = "https://create.roblox.com/dashboard/creations";
 
@@ -72,7 +74,12 @@ export function askAgentToFix(path: string, request: string): void {
  * Playing the game for real: install Studio, open the place, then start and
  * stop the play test from here and read what went wrong.
  */
-export function StudioPlay({ path, onConnected }: { path: string; onConnected?: () => void }) {
+/**
+ * `auto`: tests are approved automatically, so Studio opens without asking.
+ * `smoke`: each new value runs a short play test (open Studio if needed, play
+ * a few seconds, stop and read the errors).
+ */
+export function StudioPlay({ path, onConnected, auto = false, smoke = 0 }: { path: string; onConnected?: () => void; auto?: boolean; smoke?: number }) {
   const { t } = useLanguage();
   const errorText = useErrorText();
   const [found, setFound] = useState<Found>("checking");
@@ -172,10 +179,15 @@ export function StudioPlay({ path, onConnected }: { path: string; onConnected?: 
     }
   };
 
-  /** Studio is not open with this game: re-check, and ask to open it for this action. */
+  /** Studio is not open with this game: re-check, and ask to open it for this action (or open it, when tests are approved automatically). */
   const notOpen = (action: "play" | "output") => {
     void check(true);
     setOutput(null);
+    if (auto && install?.path && linked === true) {
+      pending.current = action;
+      void openStudio();
+      return;
+    }
     setAsked(action);
   };
 
@@ -234,6 +246,24 @@ export function StudioPlay({ path, onConnected }: { path: string; onConnected?: 
       setError(errorText(reason));
     }
   };
+
+  // A short play test on its own: play, wait a few seconds, stop and read the errors.
+  const [smoking, setSmoking] = useState(false);
+  useEffect(() => {
+    if (!smoke || !auto) return;
+    setSmoking(true);
+    void whenOpen("play");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [smoke]);
+  useEffect(() => {
+    if (!smoking || !playing) return;
+    const timer = window.setTimeout(() => {
+      setSmoking(false);
+      void play(false);
+    }, SMOKE_SECONDS * 1000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [smoking, playing]);
 
   const errors = output ? errorLines(output) : [];
 

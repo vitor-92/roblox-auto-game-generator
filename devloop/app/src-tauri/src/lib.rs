@@ -306,6 +306,17 @@ fn new_image(
     }))
 }
 
+/// Whether tests run without asking (cloud tests, opening Studio for a play test).
+#[tauri::command]
+fn auto_tests(app: App<'_>) -> bool {
+    app.auto_tests_on()
+}
+
+#[tauri::command]
+fn set_auto_tests(app: App<'_>, on: bool) -> Answer<bool> {
+    app.set_auto_tests(on)
+}
+
 #[tauri::command]
 fn image_account(app: App<'_>) -> &'static str {
     if app.images_on_codex() {
@@ -1326,6 +1337,8 @@ pub fn run() {
             review_idea,
             polish_card,
             set_project_audience,
+            auto_tests,
+            set_auto_tests,
             idea_job,
             create_github_repo,
             open_github_token_page,

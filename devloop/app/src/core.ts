@@ -327,6 +327,9 @@ export const core = {
   polishCard: (text: string, game: string, audience: string, language: string) => invoke<{ jobId: string }>("polish_card", { text, game, audience, language }),
   polishJob: (id: string) => invoke<PolishJob>("idea_job", { id }),
   setProjectAudience: (path: string, audience: string) => invoke<ProjectSettings>("set_project_audience", { path, audience }),
+  /** Tests approved automatically: cloud tests without asking, Studio opened for a play test. */
+  autoTests: () => invoke<boolean>("auto_tests"),
+  setAutoTests: (on: boolean) => invoke<boolean>("set_auto_tests", { on }),
   subscribe: (plan: string) => invoke<string>("subscribe", { plan }),
   upgradePlan: (plan: string) => invoke<{ ok: boolean }>("upgrade_plan", { plan }),
   billingStatus: () => invoke<{ plan: string; status: string; graceUntil: string | null; periodEnd: string | null; cancelScheduled?: boolean }>("billing_status"),

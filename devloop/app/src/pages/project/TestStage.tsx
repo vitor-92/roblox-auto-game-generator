@@ -46,6 +46,12 @@ export function TestStage({ path, onChanged }: { path: string; onChanged: () => 
   const [steps, setSteps] = useState<StepReport[] | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Tests approved automatically: the checks run when the step opens, and a short play test follows when they pass.
+  const [auto, setAuto] = useState(false);
+  const [smoke, setSmoke] = useState(0);
+  useEffect(() => {
+    core.autoTests().then(setAuto, () => setAuto(false));
+  }, []);
 
   useEffect(() => {
     setPlaytest(readPlaytest(path));
@@ -59,13 +65,15 @@ export function TestStage({ path, onChanged }: { path: string; onChanged: () => 
     onChanged();
   };
 
-  const run = async () => {
+  const run = async (thenPlay = false) => {
     setRunning(true);
     setError(null);
     try {
       const report = await core.runChecks(path);
       setSteps(report);
-      keep({ ...playtest, checks: report.some((step) => step.outcome === "failed") ? "failed" : "passed" });
+      const failed = report.some((step) => step.outcome === "failed");
+      keep({ ...playtest, checks: failed ? "failed" : "passed" });
+      if (thenPlay && !failed) setSmoke((n) => n + 1);
     } catch (reason) {
       setError(errorText(reason));
     } finally {
@@ -82,11 +90,37 @@ export function TestStage({ path, onChanged }: { path: string; onChanged: () => 
         .join("\n"),
     });
 
+  // With tests approved automatically, everything that can run on its own runs when the step opens.
+  useEffect(() => {
+    if (auto) void run(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto, path]);
+
+  const switchAuto = async (on: boolean) => {
+    try {
+      setAuto(await core.setAutoTests(on));
+    } catch (reason) {
+      setError(errorText(reason));
+    }
+  };
+
   const toggle = (item: PlayItem) => keep({ ...playtest, played: playtest.played.includes(item) ? playtest.played.filter((other) => other !== item) : [...playtest.played, item] });
   const played = PLAY_ITEMS.filter((item) => playtest.played.includes(item)).length;
 
   return (
     <div className="space-y-6">
+      <Card>
+        <label className="flex cursor-pointer items-start gap-3 px-5 py-4">
+          <input type="checkbox" className="mt-1" checked={auto} onChange={(e) => void switchAuto(e.target.checked)} />
+          <span className="min-w-0">
+            <span className="flex items-center gap-2 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              <Bot className="h-4 w-4 text-indigo-500" />
+              {t("test.auto.title")}
+            </span>
+            <span className="mt-0.5 block text-sm text-zinc-500 dark:text-zinc-400">{t("test.auto.hint")}</span>
+          </span>
+        </label>
+      </Card>
       <Part
         n={1}
         done={playtest.checks === "passed"}
@@ -95,7 +129,7 @@ export function TestStage({ path, onChanged }: { path: string; onChanged: () => 
         action={
           <div className="flex items-center gap-3">
             {playtest.checks && !running && <Badge tone={playtest.checks === "passed" ? "green" : "red"}>{t(`test.checks.${playtest.checks}`)}</Badge>}
-            <Button variant="primary" icon={Play} onClick={() => void run()} disabled={running}>
+            <Button variant="primary" icon={Play} onClick={() => void run(auto)} disabled={running}>
               {running ? t("project.running") : t("project.runChecks")}
             </Button>
           </div>
@@ -145,7 +179,7 @@ export function TestStage({ path, onChanged }: { path: string; onChanged: () => 
 
       <Part n={2} done={played > 0} title={t("play.title")} hint={t("play.hint")}>
         <CardBody className="border-t border-zinc-100 dark:border-zinc-800">
-          <StudioPlay path={path} onConnected={onChanged} />
+          <StudioPlay path={path} onConnected={onChanged} auto={auto} smoke={smoke} />
         </CardBody>
       </Part>
 

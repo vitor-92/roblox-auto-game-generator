@@ -1294,6 +1294,8 @@ const en = {
   "autonomy.local": "Runs on this computer, on your own AI plan (no credits). The app must stay open; each cycle is one change you can undo.",
   "schedule.local": "On your own AI plan these run on this computer while PilotBlox is open (the tray is enough), not on the server.",
   "error.codex_missing": "Codex could not be started on this computer. Check that it is installed and signed in.",
+  "test.auto.title": "Approve tests automatically",
+  "test.auto.hint": "Runs every test that can run on its own: the checks when this step opens, then a short play test in Studio (opened for you), and the agent's tests (Studio play tests and Roblox cloud tests) without asking. Publishing live, products and spending still ask.",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -2587,6 +2589,8 @@ const es: Dictionary = {
   "autonomy.local": "Corre en esta computadora, con tu propio plan de IA (sin créditos). La app debe quedar abierta; cada ciclo es un cambio que puedes deshacer.",
   "schedule.local": "Con tu propio plan de IA, esto corre en esta computadora mientras PilotBlox está abierto (basta la bandeja), no en el servidor.",
   "error.codex_missing": "No se pudo iniciar Codex en esta computadora. Revisa que esté instalado y con la sesión iniciada.",
+  "test.auto.title": "Aprobar pruebas automáticamente",
+  "test.auto.hint": "Corre todas las pruebas que pueden correr solas: las verificaciones al abrir este paso, luego una prueba corta en Studio (lo abre por ti), y las pruebas del agente (en Studio y en la nube de Roblox) sin preguntar. Publicar en vivo, productos y gastos siguen preguntando.",
 };
 
 const pt: Dictionary = {
@@ -3877,6 +3881,8 @@ const pt: Dictionary = {
   "autonomy.local": "Roda neste computador, no seu plano de IA (sem créditos). O app precisa ficar aberto; cada ciclo é uma alteração que dá para desfazer.",
   "schedule.local": "No seu plano de IA, isto roda neste computador enquanto o PilotBlox está aberto (a bandeja basta), não no servidor.",
   "error.codex_missing": "Não deu para abrir o Codex neste computador. Confira se ele está instalado e com login feito.",
+  "test.auto.title": "Aprovar testes automaticamente",
+  "test.auto.hint": "Roda todo teste que dá para rodar sozinho: as verificações ao abrir este passo, depois um teste rápido no Studio (aberto para você), e os testes do agente (no Studio e na nuvem do Roblox) sem perguntar. Publicar ao vivo, produtos e gastos continuam perguntando.",
 };
 
 const zh: Dictionary = {
@@ -5167,6 +5173,8 @@ const zh: Dictionary = {
   "autonomy.local": "在这台电脑上用你自己的 AI 套餐运行（不消耗点数）。应用需保持打开；每个周期都是一次可撤销的改动。",
   "schedule.local": "使用你自己的 AI 套餐时，这些在 PilotBlox 打开时（托盘即可）在这台电脑上运行，而不是在服务器上。",
   "error.codex_missing": "无法在这台电脑上启动 Codex。请确认已安装并已登录。",
+  "test.auto.title": "自动批准测试",
+  "test.auto.hint": "运行所有可以自动运行的测试：打开此步骤时运行检查，然后在 Studio 中进行简短试玩（自动打开），智能体的测试（Studio 试玩和 Roblox 云测试）也不再询问。正式发布、商品和花费仍会询问。",
 };
 
 export const MESSAGES: Record<Language, Dictionary> = { en, es, pt, zh };
