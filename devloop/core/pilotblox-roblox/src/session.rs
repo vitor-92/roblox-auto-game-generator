@@ -418,6 +418,36 @@ pub fn create_experience(web: &Web<'_>, name: &str) -> Result<NewExperience> {
     })
 }
 
+/// Sets how many players one server of the place holds (the start place's
+/// "Server size" on the Creator Hub). Roblox answers with the place's
+/// settings: they must show the new size.
+pub fn set_server_size(
+    web: &Web<'_>,
+    universe_id: u64,
+    place_id: u64,
+    size: u32,
+    confirmation: WebConfirmation,
+) -> Result<()> {
+    check(confirmation, universe_id)?;
+    if !(1..=700).contains(&size) {
+        return Err(SessionError::Failed {
+            what: "Set the server size",
+            status: 0,
+            message: "the server size must be 1 to 700 players".to_owned(),
+        });
+    }
+    let answer = web.call(
+        "Set the server size",
+        Method::Patch,
+        &format!("https://develop.roblox.com/v2/places/{place_id}"),
+        Some(serde_json::json!({ "maxPlayerCount": size })),
+    )?;
+    if answer.get("maxPlayerCount").and_then(|v| v.as_u64()) != Some(u64::from(size)) {
+        return Err(SessionError::Unexpected("Set the server size"));
+    }
+    Ok(())
+}
+
 /// Turns on "Enable Studio Access to API Services" (Game Settings › Security),
 /// so DataStores work in Studio's play tests of this private experience.
 /// Roblox answers with the configuration: it must say the access is on.
@@ -725,6 +755,59 @@ mod tests {
         assert_eq!(
             seen[3].2.as_deref(),
             Some(r#"{"studioAccessToApisAllowed":true}"#)
+        );
+    }
+
+    #[test]
+    fn server_size_must_come_back_set() {
+        let s = session();
+        let set = Fake::answering(vec![(200, r#"{"id":9,"maxPlayerCount":8}"#, None)]);
+        assert!(
+            set_server_size(
+                &Web::new(&set, &s),
+                7,
+                9,
+                8,
+                WebConfirmation::confirmed_for(7)
+            )
+            .is_ok()
+        );
+        assert!(set.seen.borrow()[0].1.ends_with("/v2/places/9"));
+        assert_eq!(
+            set.seen.borrow()[0].2.as_deref(),
+            Some(r#"{"maxPlayerCount":8}"#)
+        );
+        let ignored = Fake::answering(vec![(200, r#"{"id":9,"maxPlayerCount":50}"#, None)]);
+        assert!(
+            set_server_size(
+                &Web::new(&ignored, &s),
+                7,
+                9,
+                8,
+                WebConfirmation::confirmed_for(7)
+            )
+            .is_err()
+        );
+        let none = Fake::answering(vec![]);
+        assert!(
+            set_server_size(
+                &Web::new(&none, &s),
+                7,
+                9,
+                0,
+                WebConfirmation::confirmed_for(7)
+            )
+            .is_err()
+        );
+        assert!(
+            set_server_size(
+                &Web::new(&none, &s),
+                7,
+                9,
+                8,
+                WebConfirmation::confirmed_for(6)
+            )
+            .is_err()
         );
     }
 

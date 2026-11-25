@@ -3031,6 +3031,39 @@ impl<S: SecretStore> Backend<S> {
         Ok(serde_json::json!({ "created": plan.create.len(), "reused": plan.reuse.len() }))
     }
 
+    /// Sets the start place's players per server to what `page.json` asks
+    /// for, on the experience whose id the confirmation showed.
+    pub fn roblox_server_size(
+        &self,
+        path: &Path,
+        confirmed_universe: u64,
+        transport: &dyn pilotblox_roblox::WebTransport,
+    ) -> Result<u32> {
+        let root = self.listed(path)?;
+        let settings = ProjectSettings::load(&root)?;
+        let (Some(universe), Some(place)) = (settings.universe_id, settings.place_id) else {
+            return Err(CommandError::new(
+                "no_ids",
+                "the project has no Roblox experience id yet",
+            ));
+        };
+        let project = pilotblox_core::project::ProjectRoot::new(&root)
+            .map_err(|e| CommandError::new("not_listed", e))?;
+        let size = crate::launch::page_server_size(&project)
+            .map_err(|e| CommandError::new("bad_page", e))?
+            .ok_or_else(|| CommandError::new("bad_page", "page.json sets no serverSize"))?;
+        let session = self.roblox_session()?;
+        pilotblox_roblox::set_server_size(
+            &pilotblox_roblox::Web::new(transport, &session),
+            universe,
+            place,
+            size,
+            pilotblox_roblox::WebConfirmation::confirmed_for(confirmed_universe),
+        )
+        .map_err(roblox_error)?;
+        Ok(size)
+    }
+
     /// Turns on Studio's access to the experience's APIs (saving in play tests).
     pub fn roblox_studio_api_access(
         &self,

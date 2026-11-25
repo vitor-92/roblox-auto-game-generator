@@ -452,6 +452,21 @@ function AccountActions({ path, view, marks, mark }: { path: string; view: Launc
         >
           {t("launch.account.text")}
         </Button>
+        {view.kit.some((item) => item.id === "server_size") && (
+          <Button
+            icon={UserRound}
+            disabled={busy || !universe}
+            onClick={() =>
+              void run(
+                t("launch.account.sizeConfirm", { universe: universe ?? 0 }),
+                async (id) => t("launch.account.sizeDone", { n: await core.robloxServerSize(path, id) }),
+                ["server_size"],
+              )
+            }
+          >
+            {t("launch.account.size")}
+          </Button>
+        )}
         <Button
           icon={Globe}
           disabled={busy || !universe}

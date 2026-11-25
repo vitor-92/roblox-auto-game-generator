@@ -162,6 +162,14 @@ pub fn overview(root: &ProjectRoot) -> LaunchOverview {
 }
 
 /// The page text of `page.json` (name, description, translations).
+/// The players per server `page.json` asks for, if any.
+pub fn page_server_size(root: &ProjectRoot) -> Result<Option<u32>, String> {
+    let value =
+        read_json(root, "page.json")?.ok_or_else(|| "the project has no page.json".to_owned())?;
+    let page: PageFile = serde_json::from_value(value).map_err(|e| format!("page.json: {e}"))?;
+    Ok(page.server_size)
+}
+
 pub fn page_text(root: &ProjectRoot) -> Result<PageText, String> {
     let value =
         read_json(root, "page.json")?.ok_or_else(|| "the project has no page.json".to_owned())?;

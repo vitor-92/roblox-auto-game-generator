@@ -1010,6 +1010,15 @@ fn launch_products_plan(app: App<'_>, path: PathBuf) -> Answer<serde_json::Value
 }
 
 #[tauri::command(async)]
+fn roblox_server_size(app: App<'_>, path: PathBuf, confirmed_universe: u64) -> Answer<u32> {
+    app.roblox_server_size(
+        &path,
+        confirmed_universe,
+        &pilotblox_roblox::UreqWebTransport::new(),
+    )
+}
+
+#[tauri::command(async)]
 fn roblox_studio_api_access(app: App<'_>, path: PathBuf) -> Answer<()> {
     app.roblox_studio_api_access(&path, &pilotblox_roblox::UreqWebTransport::new())
 }
@@ -1396,6 +1405,7 @@ pub fn run() {
             launch_passes_apply,
             roblox_questionnaire_fetch,
             roblox_studio_api_access,
+            roblox_server_size,
             roblox_questionnaire_preview,
             roblox_questionnaire_submit,
             launch_images,

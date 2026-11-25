@@ -393,6 +393,7 @@ export const core = {
   robloxSignOut: () => invoke<RobloxStatus>("roblox_sign_out"),
   robloxCreateExperience: (path: string, name: string) => invoke<{ universeId: number; placeId: number }>("roblox_create_experience", { path, name }),
   robloxPageText: (path: string, confirmedUniverse: number) => invoke<{ name: string; languages: string[] }>("roblox_page_text", { path, confirmedUniverse }),
+  robloxServerSize: (path: string, confirmedUniverse: number) => invoke<number>("roblox_server_size", { path, confirmedUniverse }),
   robloxMakePublic: (path: string, confirmedUniverse: number) => invoke<null>("roblox_make_public", { path, confirmedUniverse }),
   projectFiles: (path: string) => invoke<FileList>("project_files", { path }),
   readProjectFile: (path: string, file: string) => invoke<FileText>("read_project_file", { path, file }),
