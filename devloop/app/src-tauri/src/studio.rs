@@ -356,7 +356,8 @@ fn run(tool: &str, arguments: Value) -> Result<Value, StudioError> {
 }
 
 /// Picks the Studio window of this game: the one whose place id matches, or
-/// the only one open.
+/// the only one open when it shows no other game (a local Baseplate, or this
+/// game's place unknown). A lone window with another game's place is not it.
 pub fn choose_studio(list: &Value, place_id: Option<u64>) -> Option<String> {
     let studios = list.get("studios").and_then(Value::as_array)?;
     let matching = studios.iter().find(|s| {
@@ -365,10 +366,16 @@ pub fn choose_studio(list: &Value, place_id: Option<u64>) -> Option<String> {
                 || s.get("placeId").and_then(Value::as_str) == Some(id.to_string().as_str())
         })
     });
-    let chosen = matching.or(if studios.len() == 1 {
-        studios.first()
-    } else {
-        None
+    let other_game = |s: &Value| {
+        place_id.is_some()
+            && s.get("placeId").is_some_and(|p| {
+                p.as_u64().is_some_and(|n| n > 0)
+                    || p.as_str().is_some_and(|t| !t.is_empty() && t != "0")
+            })
+    };
+    let chosen = matching.or(match studios.as_slice() {
+        [only] if !other_game(only) => Some(only),
+        _ => None,
     })?;
     chosen.get("id").and_then(Value::as_str).map(str::to_owned)
 }
@@ -568,6 +575,10 @@ mod tests {
         assert_eq!(choose_studio(&two, Some(999)), None);
         let one = json!({ "studios": [{ "id": "only", "name": "Baseplate" }] });
         assert_eq!(choose_studio(&one, Some(999)).as_deref(), Some("only"));
+        // The only window has another game open: it is not this game's.
+        let other = json!({ "studios": [{ "id": "wobble", "placeId": 137450221592458u64 }] });
+        assert_eq!(choose_studio(&other, Some(999)), None);
+        assert_eq!(choose_studio(&other, None).as_deref(), Some("wobble"));
         assert_eq!(choose_studio(&json!({ "studios": [] }), None), None);
     }
 
