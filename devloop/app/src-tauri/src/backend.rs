@@ -295,6 +295,100 @@ pub fn with_project(raw: &str, project: &str) -> String {
     }
 }
 
+/// The answers to the questions the chosen options lead to, from the first
+/// ones: an answer to a question off that path is dropped (Roblox refuses the
+/// whole questionnaire with it).
+pub fn reachable_answers(
+    questions: &serde_json::Value,
+    answers: &serde_json::Value,
+) -> serde_json::Value {
+    let Some(given) = answers.as_object() else {
+        return answers.clone();
+    };
+    let by_id: std::collections::HashMap<&str, &serde_json::Value> = questions
+        .get("questions")
+        .and_then(serde_json::Value::as_array)
+        .map(|list| {
+            list.iter()
+                .filter_map(|q| Some((q.get("id")?.as_str()?, q)))
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut todo: Vec<String> = questions
+        .get("first")
+        .and_then(serde_json::Value::as_array)
+        .map(|f| {
+            f.iter()
+                .filter_map(|v| v.as_str().map(str::to_owned))
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut kept = serde_json::Map::new();
+    while let Some(id) = todo.pop() {
+        if kept.contains_key(&id) {
+            continue;
+        }
+        let Some(answer) = given.get(&id) else {
+            continue;
+        };
+        kept.insert(id.clone(), answer.clone());
+        let picked: Vec<&str> = match answer {
+            serde_json::Value::Array(list) => {
+                list.iter().filter_map(serde_json::Value::as_str).collect()
+            }
+            other => other.as_str().into_iter().collect(),
+        };
+        let options = by_id
+            .get(id.as_str())
+            .and_then(|q| q.get("options"))
+            .and_then(serde_json::Value::as_array);
+        for option in options.into_iter().flatten() {
+            if option
+                .get("id")
+                .and_then(serde_json::Value::as_str)
+                .is_some_and(|o| picked.contains(&o))
+            {
+                for next in option
+                    .get("followUps")
+                    .and_then(serde_json::Value::as_array)
+                    .into_iter()
+                    .flatten()
+                {
+                    if let Some(next) = next.as_str() {
+                        todo.push(next.to_owned());
+                    }
+                }
+            }
+        }
+    }
+    serde_json::Value::Object(kept)
+}
+
+#[cfg(test)]
+mod questionnaire_tests {
+    use super::reachable_answers;
+    use serde_json::json;
+
+    /// An answer to a question no chosen option leads to is dropped; the path's answers stay.
+    #[test]
+    fn answers_off_the_chosen_path_are_dropped() {
+        let questions = json!({
+            "first": ["q1"],
+            "questions": [
+                { "id": "q1", "type": "RadioButtonQuestion", "options": [
+                    { "id": "yes", "followUps": ["q2"] }, { "id": "no", "followUps": ["q3"] } ] },
+                { "id": "q2", "type": "CheckBoxQuestion", "options": [ { "id": "a", "followUps": [] }, { "id": "b", "followUps": [] } ] },
+                { "id": "q3", "type": "RadioButtonQuestion", "options": [ { "id": "x", "followUps": [] } ] }
+            ]
+        });
+        let answers = json!({ "q1": "yes", "q2": ["a", "b"], "q3": "x" });
+        assert_eq!(
+            reachable_answers(&questions, &answers),
+            json!({ "q1": "yes", "q2": ["a", "b"] })
+        );
+    }
+}
+
 pub struct Backend<S: SecretStore> {
     account: crate::account::Account,
     approvals: crate::approvals::Approvals,
@@ -3180,6 +3274,14 @@ impl<S: SecretStore> Backend<S> {
         let answers = file.get("answers").cloned().ok_or_else(|| {
             CommandError::new("bad_answers", "questionnaire.answers.json has no answers")
         })?;
+        // Roblox refuses (400) answers to questions the chosen options never lead to.
+        let questions = std::fs::read_to_string(root.join("questionnaire.questions.json"))
+            .ok()
+            .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
+        let answers = match questions {
+            Some(questions) => reachable_answers(&questions, &answers),
+            None => answers,
+        };
         Ok((answers, notes))
     }
 
