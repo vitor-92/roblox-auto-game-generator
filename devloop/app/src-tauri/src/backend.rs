@@ -264,6 +264,12 @@ fn roblox_error(error: pilotblox_roblox::SessionError) -> CommandError {
         E::SignedOut => CommandError::new("roblox_signed_out", error),
         E::Invalid => CommandError::new("roblox_signed_out", error),
         E::Network(_) => CommandError::new("network", error),
+        // Too many experiences made public lately: Roblox's limit, not the questionnaire.
+        E::Failed {
+            what: "Make the experience public",
+            status: 429,
+            ..
+        } => CommandError::new("roblox_public_limit", error),
         E::Failed {
             what: "Make the experience public",
             ..
