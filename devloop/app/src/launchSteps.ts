@@ -2,7 +2,7 @@
 // images, the products, the by-hand kit and the ads. What closes each part is
 // a pure function of the launch overview and what this computer remembers
 // doing (Roblox has no API to read back the kit), so it can be tested.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { LaunchOverview } from "./core";
 import type { MessageKey } from "./i18n";
 import { changeBoard, loadBoard } from "./boardRunner";
@@ -143,13 +143,16 @@ export function useLaunchMarks(path: string): { marks: LaunchMarks; mark: (chang
       alive = false;
     };
   }, [path]);
+  // Saved outside React's state updater: a mark made just before the screen
+  // changes (starting an agent run opens Build) is still written.
+  const current = useRef(marks);
+  current.current = marks;
   const mark = useCallback(
     (change: Partial<LaunchMarks>) => {
-      setMarks((current) => {
-        const next = { ...current, ...change };
-        void changeBoard(path, (b) => ({ ...b, launch: next })).catch(() => undefined);
-        return next;
-      });
+      const next = { ...current.current, ...change };
+      current.current = next;
+      setMarks(next);
+      void changeBoard(path, (b) => ({ ...b, launch: { ...(b.launch ?? NO_MARKS), ...change } })).catch(() => undefined);
     },
     [path],
   );
