@@ -1,0 +1,42 @@
+# Rodada 4 — um jogo do zero até público, só pelo PilotBlox (2026-11-25)
+
+Jogo: **Sail the Rain Gutter** (pasta `Documents/PilotBlox/sail-the-rain-gutter`), experiência 10778951606, lugar 124612069893091.
+Link: https://www.roblox.com/games/124612069893091
+
+## Caminho feito no app
+
+1. Ideias: ideia nova "Gutter Boats" (nota 53, execução fraca) → "Change this idea" pedindo para simplificar → "Sail the Rain Gutter" (58).
+2. Novo jogo a partir da ideia; experiência criada pelo app com a conta Roblox (acesso do Studio às APIs ligado junto).
+3. Construir: primeira versão + "Run all" no roteiro: 22 passos seguidos sozinhos (fila no app todo), parou no passo de criador "First play test".
+4. Testar: checks (build, formatação, lint, 418 testes) → Play abriu o Studio com o jogo e começou o teste → loop, save, loja e passes conferidos → 5 de 5 marcados.
+5. Publicar: versão salva 2, depois ao vivo (versão 3).
+6. Lançar: página pelo agente → ícone + 3 miniaturas (plano ChatGPT) → 5 produtos e 3 passes criados → agente ligou os ids → texto da página em 4 línguas enviado → questionário (232 perguntas, agente respondeu, "Minimal") enviado → **tornado público**.
+
+## Achados
+
+| # | Etapa | Achado | Tipo | Situação |
+|---|---|---|---|---|
+| 1 | Ideias | Enquanto a ideia nova é escrita, a ideia anterior continua aberta embaixo, como se fosse o resultado. | atrito de UI | corrigido em 0.1.33: a anterior some enquanto a nova é escrita |
+| 2 | Ideias | "Players" abre na última escolha (17+ ficou de outra ideia); quem não percebe gera para o público errado. | atrito de UI | mantido: lembrar a última escolha é de propósito |
+| 3 | Ideias | Nota 53 com execução 1: "Change this idea" com um pedido de simplificar subiu para 58 (execução 2). Funcionou bem. | — | ok |
+| 4 | Novo jogo | Formulário veio preenchido (nome, pasta padrão) e abriu a tela Construir com a ideia e o roteiro. | — | ok |
+| 5 | Construir | O cartão "A ideia" mostra a ação principal inteira (um bloco de 20 linhas). | atrito de UI | corrigido em 0.1.33: texto longo corta em 3 linhas com "Mostrar tudo" |
+| 6 | Construir | O roteiro inicial copia seções inteiras da ideia em cada passo: a lista vira parede de texto. | atrito de UI | corrigido em 0.1.33: idem, nos detalhes de cada passo |
+| 7 | Construir | A fila só avançava com a tela Construir aberta; em outra tela ela parava em silêncio entre uma execução e outra. | bug | corrigido: executor da fila no app todo, com um spinner ao lado do jogo no menu |
+| 8 | Visão geral | Com o agente trabalhando, "Agora" pedia "Revisar e salvar" as alterações que ele ainda estava fazendo, e não dizia que havia uma execução. | atrito de UI | corrigido: "O agente está trabalhando" + "Acompanhar" |
+| 9 | Construir | O Wobble Movers foi publicado sem som: o agente deixa os ids de áudio em 0 e manda a pessoa achar sons na loja (achado 19 da rodada 2). | falta | feito: ferramenta `find_sound` (loja de criadores do Roblox, só efeitos grátis) e regra de nunca deixar id 0 |
+| 10 | Construir | A fila "Executar tudo" fez 22 passos seguidos sozinha e parou no passo de criador ("Primeiro teste"), como devia. Sons com ids reais da loja. | — | ok |
+| 11 | Testar | Com o Studio aberto em OUTRO jogo (Wobble Movers), o app dizia "Este jogo está aberto no Studio"; o Play copiaria os scripts deste jogo para dentro do outro. | bug grave | corrigido em 0.1.34: uma janela única com outro jogo não conta como este |
+| 12 | Testar | Checks: build, formatação, lint e 418 testes passaram em 2 s. | — | ok |
+| 13 | Lançar | "Ask the agent" leva à tela Construir e já inicia a rodada, enquanto "ligar ids" e "questionário" só preenchem o pedido e esperam Run: três comportamentos para o mesmo tipo de botão. | atrito de UI | corrigido em 0.1.35: os pedidos escritos pelo app começam direto |
+| 14 | Lançar | Ao criar os produtos, a parte 3 se marcava feita e a tela pulava para a parte 4, deixando os passes sem criar e os ids fora do código. | bug | corrigido em 0.1.35: a parte só fecha com passes no Roblox e ids ligados; a tela fica na parte 3 |
+| 15 | Lançar | Texto da parte 4 dizia "o questionário continua na página dele, abaixo", mas ele mudou para a parte 5. | texto | corrigido em 0.1.35 |
+| 16 | Menu | "Lançar" ficava verde com página e ícone prontos, antes do jogo ser público. | bug de estado | corrigido em 0.1.35: só fica verde quando público |
+| 17 | Testar | A linha do template do Roblox (203785492) contava como "1 problema" e oferecia "Pedir ao agente para corrigir". | atrito de UI | corrigido em 0.1.35: não conta; vira só uma nota |
+| 18 | Lançar | Só a 1ª miniatura feita entrava na página; as outras pediam "Adicionar à página" uma a uma. | atrito de UI | corrigido em 0.1.35: as 3 primeiras entram sozinhas |
+| 19 | Lançar | board.json perdia a marca "questionário enviado" ao ser lido de novo. | bug | corrigido em 0.1.35 |
+| 20 | Testar | "Abrindo o Studio…" aparecia duas vezes. | texto | corrigido em 0.1.35 |
+| 21 | Lançar | Depois de tornar público, a tela voltava para a parte 1 (Preparar a página). | atrito de UI | corrigido em 0.1.35: abre em "Tornar público", com "O jogo é público" |
+| 22 | Testar | Play abriu o Studio com o jogo, esperou carregar e começou o teste sozinho; Parar leu a saída. Save, loja e loop conferidos. | — | ok |
+| 23 | Lançar | Questionário: 232 perguntas, respostas do agente com 3 pontos para confirmar, classificação Minimal, enviado; jogo tornado público pelo app. | — | ok |
+| 24 | Construir | Marcar à mão o passo "Primeiro teste" deixa roadmap.json como alteração não salva. | atrito pequeno | aberto |
