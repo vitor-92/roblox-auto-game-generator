@@ -72,6 +72,8 @@ A run or a round needs more than surviving:
 ## Difficulty and balance
 
 - The curve: easy for the first 20 to 30 seconds while the player learns, then harder quickly (speed, spacing, double moves). All of it in named numbers in the configuration table.
+- Speeds are measured against the avatar: a walking Roblox character moves 16 studs/s and jumps about 7 studs high. Anything the player rides or that carries them forward (a boat, a cart, a board, an auto-runner) starts at 1.5 times walking or more (24+ studs/s) and tops out at 2 to 3 times (40 to 50), or it feels slower than walking. Reaction time is spacing divided by speed: about 2 to 3 seconds between obstacles at the start, about 1 at the top; when the speed rises, the spacing grows with it.
+- What looks jumpable is jumpable. With a jump or hop button, every low obstacle is cleared by it, and its length fits in the distance travelled in the air (speed times hop time). An obstacle that must be dodged instead is clearly taller than the others and gets a short hint the first time it appears.
 - When the creator asks for "a bit" easier or harder, change those numbers by about 10%, nothing else.
 - When prices or rewards change, a test plays a typical player through the economy (runs, earnings, purchases) and checks the pace (something to buy every two or three rounds at first, every session later).
 
