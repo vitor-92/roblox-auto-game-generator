@@ -277,6 +277,16 @@ impl<'a> Web<'a> {
         )
     }
 
+    pub(crate) fn call_json(
+        &self,
+        what: &'static str,
+        method: Method,
+        url: &str,
+        json: serde_json::Value,
+    ) -> Result<serde_json::Value> {
+        self.call(what, method, url, Some(json))
+    }
+
     pub(crate) fn get(&self, what: &'static str, url: &str) -> Result<serde_json::Value> {
         self.call(what, Method::Get, url, None)
     }

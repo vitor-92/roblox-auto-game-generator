@@ -11,6 +11,7 @@ pub mod page;
 pub mod passes;
 pub mod products;
 pub mod publish;
+pub mod questionnaire;
 pub mod session;
 pub mod vault;
 

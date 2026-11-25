@@ -433,6 +433,7 @@ function AccountActions({ path, view, marks, mark }: { path: string; view: Launc
     <div className="space-y-3 rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 dark:border-emerald-500/30 dark:bg-emerald-500/5">
       <p className="font-medium text-zinc-900 dark:text-zinc-100">{t("launch.account.title")}</p>
       <p className="text-sm text-zinc-600 dark:text-zinc-400">{t("launch.account.hint", { name: status.account.displayName })}</p>
+      <Questionnaire path={path} view={view} />
       <div className="flex flex-wrap gap-2">
         <Button
           variant="primary"
@@ -468,6 +469,99 @@ function AccountActions({ path, view, marks, mark }: { path: string; view: Launc
           {t("launch.account.public")}
         </Button>
       </div>
+      {message && <p className={message.ok ? "text-sm text-emerald-700 dark:text-emerald-300" : "text-sm text-red-600 dark:text-red-400"}>{message.text}</p>}
+    </div>
+  );
+}
+
+/**
+ * The Maturity & Compliance questionnaire (an experience cannot go public
+ * without it): fetch the questions, let the agent answer them from the code,
+ * see the rating Roblox would give, then send, each after the creator sees it.
+ */
+function Questionnaire({ path, view }: { path: string; view: LaunchOverview }) {
+  const { t } = useLanguage();
+  const errorText = useErrorText();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const [rating, setRating] = useState<{ labels: string[]; canSubmit: boolean; notes: string } | null>(null);
+  const universe = view.universeId;
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await action();
+    } catch (reason) {
+      setMessage({ ok: false, text: errorText(reason) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-2 rounded-md bg-white/70 p-3 dark:bg-zinc-900/60">
+      <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">{t("launch.quiz.title")}</p>
+      <p className="text-xs text-zinc-600 dark:text-zinc-400">{t("launch.quiz.hint")}</p>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          disabled={busy || !universe}
+          onClick={() =>
+            void run(async () => {
+              const got = await core.robloxQuestionnaireFetch(path);
+              setMessage({ ok: true, text: t("launch.quiz.fetched", { n: got.questions }) });
+            })
+          }
+        >
+          {t("launch.quiz.fetch")}
+        </Button>
+        <Button
+          size="sm"
+          icon={Bot}
+          disabled={busy}
+          onClick={async () => {
+            await core.setAgentProject(path);
+            offerTask(path, t("launch.quiz.task"), "launch_prepare");
+            window.location.hash = projectHref(path, "build");
+          }}
+        >
+          {t("launch.quiz.answer")}
+        </Button>
+        <Button
+          size="sm"
+          disabled={busy || !universe}
+          onClick={() =>
+            void run(async () => {
+              setRating(await core.robloxQuestionnairePreview(path));
+            })
+          }
+        >
+          {t("launch.quiz.preview")}
+        </Button>
+        {rating?.canSubmit && universe && (
+          <Button
+            size="sm"
+            variant="primary"
+            icon={Send}
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                if (!(await confirmed(t("launch.quiz.confirm", { universe, rating: rating.labels.join(", ") || "—" })))) return;
+                await core.robloxQuestionnaireSubmit(path, universe);
+                setMessage({ ok: true, text: t("launch.quiz.sent") });
+              })
+            }
+          >
+            {t("launch.quiz.submit")}
+          </Button>
+        )}
+      </div>
+      {rating && (
+        <div className="space-y-1 text-sm">
+          <p className="text-zinc-800 dark:text-zinc-200">{t("launch.quiz.rating", { labels: rating.labels.join(" · ") || "—" })}</p>
+          {rating.notes && <p className="text-xs text-amber-700 dark:text-amber-300">{t("launch.quiz.notes", { notes: rating.notes })}</p>}
+          {!rating.canSubmit && <p className="text-xs text-red-600 dark:text-red-400">{t("launch.quiz.blocked")}</p>}
+        </div>
+      )}
       {message && <p className={message.ok ? "text-sm text-emerald-700 dark:text-emerald-300" : "text-sm text-red-600 dark:text-red-400"}>{message.text}</p>}
     </div>
   );

@@ -3031,6 +3031,99 @@ impl<S: SecretStore> Backend<S> {
         Ok(serde_json::json!({ "created": plan.create.len(), "reused": plan.reuse.len() }))
     }
 
+    /// Fetches the experience's questionnaire into `questionnaire.questions.json`
+    /// (and Roblox's full answer into `questionnaire.raw.json`), for the agent to answer.
+    pub fn roblox_questionnaire_fetch(
+        &self,
+        path: &Path,
+        transport: &dyn pilotblox_roblox::WebTransport,
+    ) -> Result<serde_json::Value> {
+        let root = self.listed(path)?;
+        let universe = self.linked_universe(&root)?;
+        let session = self.roblox_session()?;
+        let (questions, raw) = pilotblox_roblox::questionnaire::fetch(
+            &pilotblox_roblox::Web::new(transport, &session),
+            universe,
+        )
+        .map_err(roblox_error)?;
+        let write = |name: &str, value: &serde_json::Value| {
+            let text = serde_json::to_string_pretty(value).unwrap_or_default();
+            std::fs::write(root.join(name), format!("{text}\n"))
+                .map_err(|e| CommandError::new("io", e))
+        };
+        write(
+            "questionnaire.questions.json",
+            &serde_json::to_value(&questions).unwrap_or_default(),
+        )?;
+        write("questionnaire.raw.json", &raw)?;
+        Ok(serde_json::json!({ "questions": questions.questions.len() }))
+    }
+
+    fn questionnaire_answers(root: &Path) -> Result<(serde_json::Value, String)> {
+        let text =
+            std::fs::read_to_string(root.join("questionnaire.answers.json")).map_err(|_| {
+                CommandError::new(
+                    "no_answers",
+                    "the agent has not written questionnaire.answers.json yet",
+                )
+            })?;
+        let file: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))
+            .map_err(|e| {
+                CommandError::new("bad_answers", format!("questionnaire.answers.json: {e}"))
+            })?;
+        let notes = file
+            .get("notes")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or("")
+            .to_owned();
+        let answers = file.get("answers").cloned().ok_or_else(|| {
+            CommandError::new("bad_answers", "questionnaire.answers.json has no answers")
+        })?;
+        Ok((answers, notes))
+    }
+
+    /// The rating Roblox would give the agent's answers, and its notes for the creator.
+    pub fn roblox_questionnaire_preview(
+        &self,
+        path: &Path,
+        transport: &dyn pilotblox_roblox::WebTransport,
+    ) -> Result<serde_json::Value> {
+        let root = self.listed(path)?;
+        let universe = self.linked_universe(&root)?;
+        let (answers, notes) = Self::questionnaire_answers(&root)?;
+        let session = self.roblox_session()?;
+        let seen = pilotblox_roblox::questionnaire::preview(
+            &pilotblox_roblox::Web::new(transport, &session),
+            universe,
+            &answers,
+        )
+        .map_err(roblox_error)?;
+        Ok(
+            serde_json::json!({ "labels": seen.labels, "canSubmit": seen.can_submit, "notes": notes }),
+        )
+    }
+
+    /// Sends the answers to the experience whose id the confirmation showed.
+    pub fn roblox_questionnaire_submit(
+        &self,
+        path: &Path,
+        confirmed_universe: u64,
+        transport: &dyn pilotblox_roblox::WebTransport,
+    ) -> Result<serde_json::Value> {
+        let root = self.listed(path)?;
+        let universe = self.linked_universe(&root)?;
+        let (answers, _) = Self::questionnaire_answers(&root)?;
+        let session = self.roblox_session()?;
+        let id = pilotblox_roblox::questionnaire::submit(
+            &pilotblox_roblox::Web::new(transport, &session),
+            universe,
+            &answers,
+            pilotblox_roblox::WebConfirmation::confirmed_for(confirmed_universe),
+        )
+        .map_err(roblox_error)?;
+        Ok(serde_json::json!({ "submissionId": id }))
+    }
+
     fn linked_universe(&self, root: &Path) -> Result<u64> {
         ProjectSettings::load(root)?.universe_id.ok_or_else(|| {
             CommandError::new("no_ids", "the project has no Roblox experience id yet")

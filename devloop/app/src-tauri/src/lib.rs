@@ -1010,6 +1010,29 @@ fn launch_products_plan(app: App<'_>, path: PathBuf) -> Answer<serde_json::Value
 }
 
 #[tauri::command(async)]
+fn roblox_questionnaire_fetch(app: App<'_>, path: PathBuf) -> Answer<serde_json::Value> {
+    app.roblox_questionnaire_fetch(&path, &pilotblox_roblox::UreqWebTransport::new())
+}
+
+#[tauri::command(async)]
+fn roblox_questionnaire_preview(app: App<'_>, path: PathBuf) -> Answer<serde_json::Value> {
+    app.roblox_questionnaire_preview(&path, &pilotblox_roblox::UreqWebTransport::new())
+}
+
+#[tauri::command(async)]
+fn roblox_questionnaire_submit(
+    app: App<'_>,
+    path: PathBuf,
+    confirmed_universe: u64,
+) -> Answer<serde_json::Value> {
+    app.roblox_questionnaire_submit(
+        &path,
+        confirmed_universe,
+        &pilotblox_roblox::UreqWebTransport::new(),
+    )
+}
+
+#[tauri::command(async)]
 fn launch_passes_plan(app: App<'_>, path: PathBuf) -> Answer<serde_json::Value> {
     app.launch_passes_plan(&path, &pilotblox_roblox::UreqWebTransport::new())
 }
@@ -1366,6 +1389,9 @@ pub fn run() {
             launch_products_apply,
             launch_passes_plan,
             launch_passes_apply,
+            roblox_questionnaire_fetch,
+            roblox_questionnaire_preview,
+            roblox_questionnaire_submit,
             launch_images,
             open_creator_hub,
             ads_overview,
