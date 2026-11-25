@@ -68,6 +68,8 @@ export function ImageMaker({ path, view, images, onSaved }: { path: string; view
       if (kind === "thumbnail" && page && page.thumbnails.length === 0) await changePage(path, (json) => toggleThumbnail(json, file, scene.trim() || title));
       const cost = made.own === "codex" ? t("images.ownMade") : t("images.charged", { price: formatCredits(made.priceUsd, language) });
       setMessage({ ok: true, text: `${t("images.inGallery", { file: file.replace(/^assets\//, "") })} ${cost}.` });
+      // The page needs one icon and a few thumbnails: after an icon, the next picture is a thumbnail.
+      if (kind === "icon") setKind("thumbnail");
       onSaved();
     } catch (reason) {
       setMessage({ ok: false, text: errorText(reason) });
@@ -83,7 +85,7 @@ export function ImageMaker({ path, view, images, onSaved }: { path: string; view
         <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t("images.title")}</p>
         <span className="inline-flex rounded-lg bg-white p-0.5 text-xs shadow-sm ring-1 ring-zinc-200 dark:bg-zinc-900 dark:ring-zinc-700">
           {(["icon", "thumbnail"] as const).map((k) => (
-            <button key={k} type="button" onClick={() => setKind(k)} className={clsx("focus-ring rounded-md px-2.5 py-1 font-medium", kind === k ? "bg-indigo-600 text-white" : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-300")}>
+            <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)} className={clsx("focus-ring rounded-md px-2.5 py-1 font-medium", kind === k ? "bg-indigo-600 text-white" : "text-zinc-600 hover:text-zinc-900 dark:text-zinc-300")}>
               {t(`images.kind.${k}`)}
             </button>
           ))}
