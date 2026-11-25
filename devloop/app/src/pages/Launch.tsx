@@ -11,7 +11,7 @@ import { Badge, Button, Callout, Card, CardBody, CardHeader, LinkButton, Skeleto
 import { ImageMaker } from "../components/ImageMaker";
 import { ImageGallery } from "../components/ImageGallery";
 import { Term } from "../components/Term";
-import { LAUNCH_STEPS, launchStepsOf, useLaunchMarks, type LaunchMarks, type LaunchStep, type LaunchStepView } from "../launchSteps";
+import { LAUNCH_STEPS, launchStepsOf, useLaunchMarks, type LaunchMarks, type LaunchStep, type LaunchStepView, isPageTextItem, pageTextChanged, pageTextPrint, pastedNow } from "../launchSteps";
 import { confirmed } from "../confirm";
 import { publishedHere } from "../journey";
 
@@ -433,14 +433,15 @@ function AccountActions({ path, view, marks, mark }: { path: string; view: Launc
     );
   }
   const universe = view.universeId;
-  const textIds = view.kit.map((item) => item.id).filter((id) => id === "name" || id === "description" || id.startsWith("translation:"));
-  const run = async (confirmText: string, action: (universe: number) => Promise<string>, done: string[]) => {
+  const textIds = view.kit.map((item) => item.id).filter(isPageTextItem);
+  const changed = pageTextChanged(view, marks);
+  const run = async (confirmText: string, action: (universe: number) => Promise<string>, done: string[], extra: Partial<LaunchMarks> = {}) => {
     if (!universe || !(await confirmed(confirmText))) return;
     setBusy(true);
     setMessage(null);
     try {
       setMessage({ ok: true, text: await action(universe) });
-      mark({ pasted: [...new Set([...marks.pasted, ...done])] });
+      mark({ pasted: [...new Set([...marks.pasted, ...done])], ...extra });
     } catch (reason) {
       setMessage({ ok: false, text: errorText(reason) });
     } finally {
@@ -451,6 +452,7 @@ function AccountActions({ path, view, marks, mark }: { path: string; view: Launc
     <div className="space-y-3 rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 dark:border-emerald-500/30 dark:bg-emerald-500/5">
       <p className="font-medium text-zinc-900 dark:text-zinc-100">{t("launch.account.title")}</p>
       <p className="text-sm text-zinc-600 dark:text-zinc-400">{t("launch.account.hint", { name: status.account.displayName })}</p>
+      {changed && <p className="text-sm font-medium text-amber-700 dark:text-amber-300">{t("launch.account.textChanged")}</p>}
       <div className="flex flex-wrap gap-2">
         <Button
           variant="primary"
@@ -464,6 +466,7 @@ function AccountActions({ path, view, marks, mark }: { path: string; view: Launc
                 return t("launch.account.textDone", { languages: sent.languages.join(", ") || "—" });
               },
               textIds,
+              { pageText: pageTextPrint(view.page) },
             )
           }
         >
@@ -686,7 +689,7 @@ function KitCard({ path, view, marks, mark }: { path: string; view: LaunchOvervi
             const { kind, language } = kitKind(item);
             const steps = Array.from({ length: KIT_STEPS[kind] ?? 0 }, (_, i) => t(`launch.kit.${kind}.step${i + 1}` as MessageKey, { language: language ?? "" }));
             const issues = problems(item);
-            const pasted = marks.pasted.includes(item.id);
+            const pasted = pastedNow(view, marks).includes(item.id);
             return (
               <div key={item.id} className="space-y-2 rounded-lg border border-zinc-100 p-3 dark:border-zinc-800">
                 <div className="flex flex-wrap items-center gap-2">
@@ -706,7 +709,14 @@ function KitCard({ path, view, marks, mark }: { path: string; view: LaunchOvervi
                     type="checkbox"
                     className="h-4 w-4 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500 dark:border-zinc-700"
                     checked={pasted}
-                    onChange={(event) => mark({ pasted: event.target.checked ? [...marks.pasted, item.id] : marks.pasted.filter((id) => id !== item.id) })}
+                    onChange={(event) => {
+                      // Ticking a text item after the text changed: the other text items wait for the new text too.
+                      const kept = pastedNow(view, marks);
+                      mark({
+                        pasted: event.target.checked ? [...new Set([...kept, item.id])] : kept.filter((id) => id !== item.id),
+                        ...(event.target.checked && isPageTextItem(item.id) ? { pageText: pageTextPrint(view.page) } : {}),
+                      });
+                    }}
                   />
                   {t("launch.kit.pasted")}
                 </label>

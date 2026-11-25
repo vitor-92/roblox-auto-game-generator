@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowRight, Check, CircleDashed, Gamepad2 } from "lucide-react";
 import clsx from "clsx";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useAgentRun } from "../agentRun";
 import { ReaderNotice } from "../components/ReaderNotice";
 import { core, type CommitSummary, type WorkingChange } from "../core";
 import { useJourney } from "../journey";
@@ -50,6 +51,15 @@ export function Project({ path, name, stage, file }: { path: string; name: strin
   useEffect(() => {
     void load();
   }, [load]);
+
+  // When an agent run ends it has saved its work: the change count and history
+  // read during the run are stale, so read them again.
+  const run = useAgentRun(path);
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    if (wasRunning.current && !run) void load();
+    wasRunning.current = Boolean(run);
+  }, [run, load]);
 
   // The agent's tools act on the project the creator has open.
   useEffect(() => {

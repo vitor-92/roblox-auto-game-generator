@@ -71,7 +71,7 @@ export type Board = {
   /** Local nightly cycle and weekly analysis. */
   routines?: Routine[];
   /** What was done for the game's launch (Launch step), kept with the game so every copy of the app sees it. */
-  launch?: { imagesSent: boolean; productsDone: boolean; pasted: string[]; questionnaireSent?: boolean; passesDone?: boolean; idsToWire?: boolean };
+  launch?: { imagesSent: boolean; productsDone: boolean; pasted: string[]; questionnaireSent?: boolean; passesDone?: boolean; idsToWire?: boolean; pageText?: string };
 };
 
 export const MAX_LOCAL_RUNS = 20;
@@ -247,6 +247,7 @@ export function parseBoard(raw: string | null, now = new Date().toISOString()): 
     board.launch = { imagesSent: l.imagesSent === true, productsDone: l.productsDone === true, pasted };
     // Later marks: kept only when there, so older boards read the same.
     for (const key of ["questionnaireSent", "passesDone", "idsToWire"] as const) if (typeof l[key] === "boolean") board.launch[key] = l[key];
+    if (typeof l.pageText === "string") board.launch.pageText = l.pageText;
   }
   return board;
 }

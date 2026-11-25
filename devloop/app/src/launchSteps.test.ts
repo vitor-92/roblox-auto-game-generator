@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { LaunchOverview } from "./core";
 import { isMessageKey } from "./i18n";
-import { LAUNCH_STEPS, launchStepsOf, NO_MARKS } from "./launchSteps";
+import { LAUNCH_STEPS, launchStepsOf, NO_MARKS, pageTextPrint, pastedNow } from "./launchSteps";
 
 const EMPTY: LaunchOverview = { universeId: 1, placeId: 2, products: null, productsProblem: "missing", passes: null, passesProblem: "missing", page: null, pageProblem: "missing", questionnaireAnswers: 0, kit: [] };
 const PAGE: LaunchOverview["page"] = { name: "Bait Buddy", description: "Fish with a friend.", languages: ["pt"], icon: "assets/icon.png", thumbnails: [{ file: "assets/t1.png", altText: "a lake" }] };
@@ -52,5 +52,16 @@ describe("launch steps", () => {
     const views = [launchStepsOf(EMPTY, NO_MARKS), launchStepsOf(READY, NO_MARKS), launchStepsOf(READY, { imagesSent: true, productsDone: true, pasted: ["name", "translation:pt"] })];
     for (const view of views) for (const step of view.steps) expect(isMessageKey(step.status)).toBe(true);
     for (const step of LAUNCH_STEPS) expect(isMessageKey(`launch.step.${step}.title`)).toBe(true);
+  });
+  it("a page text changed after it was sent reopens the page part", () => {
+    const sent = { imagesSent: true, productsDone: true, pasted: ["name", "translation:pt"], pageText: pageTextPrint(PAGE) };
+    expect(launchStepsOf(READY, sent).steps[3].state).toBe("done");
+    const edited = { ...READY, page: { ...PAGE!, description: "Fish with a friend. Now with boats." } };
+    const view = launchStepsOf(edited, sent);
+    expect(view.next).toBe("paste");
+    expect(view.steps[3].status).toBe("launch.step.paste.changed");
+    expect(pastedNow(edited, sent)).toEqual([]);
+    // Marks from before the fingerprint existed stay done.
+    expect(launchStepsOf(edited, { ...sent, pageText: undefined }).steps[3].state).toBe("done");
   });
 });

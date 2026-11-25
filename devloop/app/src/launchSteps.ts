@@ -12,7 +12,8 @@ export type LaunchStep = (typeof LAUNCH_STEPS)[number];
 
 /** What this computer did for the game's launch. */
 // passesDone: every pass is on Roblox. idsToWire: products or passes were just made and their ids are not in the code yet.
-export type LaunchMarks = { imagesSent: boolean; productsDone: boolean; pasted: string[]; questionnaireSent?: boolean; passesDone?: boolean; idsToWire?: boolean };
+// pageText: a fingerprint of the page text when it was last sent or pasted, so a later change to page.json reopens the part.
+export type LaunchMarks = { imagesSent: boolean; productsDone: boolean; pasted: string[]; questionnaireSent?: boolean; passesDone?: boolean; idsToWire?: boolean; pageText?: string };
 export const NO_MARKS: LaunchMarks = { imagesSent: false, productsDone: false, pasted: [], questionnaireSent: false };
 
 export type LaunchStepState = "done" | "next" | "todo" | "optional";
@@ -21,12 +22,37 @@ export type LaunchView = { steps: LaunchStepView[]; next: LaunchStep | null };
 
 type Status = { done: boolean | "optional"; status: MessageKey; params?: Record<string, number> };
 
+/** The kit items that carry the page text (name, description, translations). */
+export const isPageTextItem = (id: string): boolean => id === "name" || id === "description" || id.startsWith("translation:");
+
+/** A short fingerprint of the page text (FNV-1a over name and description). */
+export function pageTextPrint(page: { name: string; description: string } | null): string | undefined {
+  if (!page) return undefined;
+  let h = 0x811c9dc5;
+  for (const ch of page.name + "\n" + page.description) {
+    h ^= ch.codePointAt(0) ?? 0;
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16);
+}
+
+/** Has the page text changed since it was last sent or pasted? */
+export function pageTextChanged(view: LaunchOverview, marks: LaunchMarks): boolean {
+  return Boolean(marks.pageText && view.page && pageTextPrint(view.page) !== marks.pageText);
+}
+
+/** The kit items still counted as pasted: the text ones drop out when the text changed since. */
+export function pastedNow(view: LaunchOverview, marks: LaunchMarks): string[] {
+  return pageTextChanged(view, marks) ? marks.pasted.filter((id) => !isPageTextItem(id)) : marks.pasted;
+}
+
 export function launchStepsOf(view: LaunchOverview, marks: LaunchMarks): LaunchView {
   const page = view.page;
   const images = page ? (page.icon ? 1 : 0) + page.thumbnails.length : 0;
   // Going public has its own part; the page part is the rest of the kit.
   const kit = view.kit.map((item) => item.id).filter((id) => id !== "go_public");
-  const pasted = kit.filter((id) => marks.pasted.includes(id)).length;
+  const done = pastedNow(view, marks);
+  const pasted = kit.filter((id) => done.includes(id)).length;
   const status: Record<LaunchStep, Status> = {
     prepare: page ? { done: true, status: "launch.step.prepare.done" } : { done: false, status: view.pageProblem === "invalid" ? "launch.page.invalid" : "launch.step.prepare.todo" },
     images: !page
@@ -53,6 +79,8 @@ export function launchStepsOf(view: LaunchOverview, marks: LaunchMarks): LaunchV
       ? { done: false, status: "launch.kit.none" }
       : pasted === kit.length
         ? { done: true, status: "launch.step.paste.done" }
+        : pageTextChanged(view, marks)
+          ? { done: false, status: "launch.step.paste.changed" }
         : { done: false, status: "launch.step.paste.todo", params: { done: pasted, total: kit.length } },
     // The end of the launch: the questionnaire sent, then the game made public.
     public: marks.pasted.includes("go_public")
@@ -89,6 +117,7 @@ export function mergeMarks(a: Partial<LaunchMarks> | undefined, b: Partial<Launc
     passesDone: Boolean(a?.passesDone || b?.passesDone),
     // The newest record says whether ids still wait (the game's own first).
     idsToWire: Boolean(a?.idsToWire ?? b?.idsToWire),
+    ...(a?.pageText || b?.pageText ? { pageText: a?.pageText ?? b?.pageText } : {}),
   };
 }
 
