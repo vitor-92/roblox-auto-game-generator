@@ -181,6 +181,11 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
     try {
       const written = await core.writeProjectFile(path, ROADMAP_FILE, serializeRoadmap(changed), stored?.hash ?? null);
       setStored({ hash: written.hash });
+      // A tick by hand is saved at once when it is the only change (never mixed into work in progress).
+      const pending = await core.workingChanges(path).catch(() => null);
+      if (pending && pending.length === 1 && pending[0].path === ROADMAP_FILE) {
+        await core.commitChanges(path, t(item.done ? "roadmap.untickedCommit" : "roadmap.tickedCommit", { title: item.title })).catch(() => undefined);
+      }
       journeyChanged();
     } catch (reason) {
       setRoadmap(roadmap);
