@@ -13,6 +13,7 @@ import { ImageGallery } from "../components/ImageGallery";
 import { Term } from "../components/Term";
 import { LAUNCH_STEPS, launchStepsOf, useLaunchMarks, type LaunchMarks, type LaunchStep, type LaunchStepView, isPageTextItem, pageTextChanged, pageTextPrint, pastedNow } from "../launchSteps";
 import { confirmed } from "../confirm";
+import { parseRoadmap, ROADMAP_FILE, serializeRoadmap, withLaunchDone } from "../roadmap";
 import { publishedHere } from "../journey";
 
 /** Roblox's limits for the page text (what the kit warns about). */
@@ -493,6 +494,17 @@ function AccountActions({ path, view, marks, mark }: { path: string; view: Launc
   );
 }
 
+/** The game is public: the roadmap's launch step is done (saved at once when it is the only change). */
+async function tickLaunchStep(path: string, message: string): Promise<void> {
+  const file = await core.readProjectFile(path, ROADMAP_FILE).catch(() => null);
+  const roadmap = parseRoadmap(file?.text ?? null);
+  const changed = roadmap && withLaunchDone(roadmap);
+  if (!changed) return;
+  await core.writeProjectFile(path, ROADMAP_FILE, serializeRoadmap(changed), file?.hash ?? null).catch(() => undefined);
+  const pending = await core.workingChanges(path).catch(() => null);
+  if (pending && pending.length === 1 && pending[0].path === ROADMAP_FILE) await core.commitChanges(path, message).catch(() => undefined);
+}
+
 /**
  * The Maturity & Compliance questionnaire (an experience cannot go public
  * without it): fetch the questions, let the agent answer them from the code,
@@ -524,6 +536,7 @@ function PublicCard({ path, view, marks, mark }: { path: string; view: LaunchOve
     try {
       await core.robloxMakePublic(path, universe);
       mark({ pasted: [...new Set([...marks.pasted, "go_public"])] });
+      await tickLaunchStep(path, t("roadmap.tickedCommit", { title: t("roadmap.item.launch") }));
       setMessage({ ok: true, text: t("launch.account.publicDone") });
     } catch (reason) {
       setMessage({ ok: false, text: errorText(reason) });

@@ -9,9 +9,24 @@ export const ROADMAP_FILE = "roadmap.json";
 export type Phase = "first_test" | "grow";
 export type RoadmapItem = { id: string; phase: Phase; title: string; detail: string; done: boolean };
 
-/** Steps only the creator can do (playing the game in Studio): the agent is never asked to do them. */
+/**
+ * Steps the agent is never asked to do: playing the game (the creator, in
+ * Test) and the launch (the Launch step's own parts; it ticks itself when the
+ * game goes public).
+ */
 export function isCreatorStep(item: Pick<RoadmapItem, "id">): boolean {
-  return item.id === "play_test";
+  return item.id === "play_test" || item.id === "launch";
+}
+
+/** Where a creator step is done, and the label of the way there. */
+export function creatorStepLink(item: Pick<RoadmapItem, "id">): { stage: "test" | "launch"; label: "roadmap.playIt" | "roadmap.openLaunch" } {
+  return item.id === "launch" ? { stage: "launch", label: "roadmap.openLaunch" } : { stage: "test", label: "roadmap.playIt" };
+}
+
+/** The roadmap with the launch step ticked (the game went public); null when there is nothing to change. */
+export function withLaunchDone(roadmap: Roadmap): Roadmap | null {
+  const step = roadmap.items.find((i) => i.id === "launch");
+  return step && !step.done ? toggled(roadmap, "launch") : null;
 }
 export type Feature = { title: string; detail: string };
 export type Roadmap = { items: RoadmapItem[]; features: Feature[] };

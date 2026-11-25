@@ -3,7 +3,7 @@ import { ArrowRight, Bot, CheckCircle2, ChevronDown, ChevronUp, ListChecks, Load
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { core, type AiAccount, type SessionProgress, type SessionStatus, type WalletSummary } from "../core";
 import { clearTask, pendingTask } from "../handoff";
-import { isCreatorStep, type RoadmapItem } from "../roadmap";
+import { creatorStepLink, isCreatorStep, type RoadmapItem } from "../roadmap";
 import { projectHref } from "../routes";
 import { QUEUE_EVENT, readQueue, readQueueEnd, writeQueue, type Queue, type StopReason } from "../roadmapQueue";
 import { askForStep, nextRoadmapStep, rememberAsked, writeDraftRoadmap, type AgentAsk } from "./Roadmap";
@@ -262,8 +262,8 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
               </div>
               {isCreatorStep(step) ? (
                 // Only the creator can play: the step leads to Test instead of asking the agent.
-                <LinkButton variant="primary" icon={ArrowRight} href={projectHref(path, "test")}>
-                  {t("roadmap.playIt")}
+                <LinkButton variant="primary" icon={ArrowRight} href={projectHref(path, creatorStepLink(step).stage)}>
+                  {t(creatorStepLink(step).label)}
                 </LinkButton>
               ) : (
                 <Button variant="primary" icon={busy ? Loader2 : ArrowRight} disabled={busy} onClick={() => void runStep(step)}>

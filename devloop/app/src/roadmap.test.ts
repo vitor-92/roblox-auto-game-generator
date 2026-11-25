@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { defaultRoadmap, nextItem, parseRoadmap, roadmapSections, serializeRoadmap, toggled } from "./roadmap";
+import { creatorStepLink, defaultRoadmap, isCreatorStep, nextItem, parseRoadmap, roadmapSections, serializeRoadmap, toggled, withLaunchDone } from "./roadmap";
+import { openSteps } from "./roadmapQueue";
 
 describe("roadmap", () => {
   it("reads what the agent wrote, leniently", () => {
@@ -63,5 +64,27 @@ describe("roadmap sections", () => {
     const allDone = roadmapSections({ items: [item("a", "first_test", true), item("b", "grow", false)], features: [] });
     expect(allDone.open.map((s) => s.phase)).toEqual(["grow"]);
     expect(roadmapSections({ items: [item("a", "grow", false)], features: [] }).done).toEqual([]);
+  });
+});
+
+describe("the launch step", () => {
+  const plan = {
+    items: [
+      { id: "core_action", phase: "first_test" as const, title: "Core", detail: "", done: true },
+      { id: "polish", phase: "grow" as const, title: "Polish", detail: "", done: false },
+      { id: "launch", phase: "grow" as const, title: "Page and launch", detail: "", done: false },
+    ],
+    features: [],
+  };
+  it("is never sent to the agent and leads to Launch", () => {
+    expect(isCreatorStep({ id: "launch" })).toBe(true);
+    expect(openSteps(plan, "all").map((i) => i.id)).toEqual(["polish"]);
+    expect(creatorStepLink({ id: "launch" })).toEqual({ stage: "launch", label: "roadmap.openLaunch" });
+    expect(creatorStepLink({ id: "play_test" }).stage).toBe("test");
+  });
+  it("is ticked once the game is public", () => {
+    const done = withLaunchDone(plan);
+    expect(done?.items.find((i) => i.id === "launch")?.done).toBe(true);
+    expect(done && withLaunchDone(done)).toBeNull();
   });
 });
