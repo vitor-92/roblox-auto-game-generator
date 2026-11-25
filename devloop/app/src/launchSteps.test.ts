@@ -15,7 +15,7 @@ describe("launch steps", () => {
   it("a game with nothing starts on preparing the page; ads are optional", () => {
     const view = launchStepsOf(EMPTY, NO_MARKS);
     expect(view.next).toBe("prepare");
-    expect(view.steps.map((s) => s.state)).toEqual(["next", "todo", "todo", "todo", "optional"]);
+    expect(view.steps.map((s) => s.state)).toEqual(["next", "todo", "todo", "todo", "todo", "optional"]);
     expect(view.steps[1].status).toBe("launch.step.needsPage");
   });
 
@@ -32,8 +32,14 @@ describe("launch steps", () => {
     expect(view.steps[3].params).toEqual({ done: 1, total: 2 });
 
     view = launchStepsOf(READY, { imagesSent: true, productsDone: true, pasted: ["name", "translation:pt", "old-item"] });
+    expect(view.next).toBe("public");
+    expect(view.steps[4].status).toBe("launch.step.public.todo");
+    expect(launchStepsOf(READY, { imagesSent: true, productsDone: true, pasted: ["name", "translation:pt"], questionnaireSent: true }).steps[4].status).toBe("launch.step.public.ready");
+
+    // Going public closes the launch (and is not one of the page's items).
+    view = launchStepsOf({ ...READY, kit: [...KIT, { id: "go_public", title: "Public", copy: null, link: "https://create.roblox.com/", steps: [], warnings: [] }] }, { imagesSent: true, productsDone: true, pasted: ["name", "translation:pt", "go_public"], questionnaireSent: true });
     expect(view.next).toBeNull();
-    expect(view.steps.map((s) => s.state)).toEqual(["done", "done", "done", "done", "optional"]);
+    expect(view.steps.map((s) => s.state)).toEqual(["done", "done", "done", "done", "done", "optional"]);
   });
 
   it("a game that sells nothing skips products once the page is ready; a broken file does not", () => {

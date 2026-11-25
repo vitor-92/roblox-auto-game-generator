@@ -13,6 +13,7 @@ import { ImageGallery } from "../components/ImageGallery";
 import { Term } from "../components/Term";
 import { LAUNCH_STEPS, launchStepsOf, useLaunchMarks, type LaunchMarks, type LaunchStep, type LaunchStepView } from "../launchSteps";
 import { confirmed } from "../confirm";
+import { publishedHere } from "../journey";
 import { offerTask } from "../handoff";
 
 /** Roblox's limits for the page text (what the kit warns about). */
@@ -114,6 +115,7 @@ export function Launch({ path, onChanged }: { path: string; onChanged?: () => vo
               </>
             )}
             {current === "paste" && <KitCard path={path} view={view} marks={marks} mark={mark} />}
+            {current === "public" && <PublicCard path={path} view={view} marks={marks} mark={mark} />}
             {current === "ads" && <AdsCard path={path} />}
           </div>
           <div className="flex items-center justify-between gap-3">
@@ -433,7 +435,6 @@ function AccountActions({ path, view, marks, mark }: { path: string; view: Launc
     <div className="space-y-3 rounded-lg border border-emerald-200 bg-emerald-50/60 p-3 dark:border-emerald-500/30 dark:bg-emerald-500/5">
       <p className="font-medium text-zinc-900 dark:text-zinc-100">{t("launch.account.title")}</p>
       <p className="text-sm text-zinc-600 dark:text-zinc-400">{t("launch.account.hint", { name: status.account.displayName })}</p>
-      <Questionnaire path={path} view={view} />
       <div className="flex flex-wrap gap-2">
         <Button
           variant="primary"
@@ -467,22 +468,6 @@ function AccountActions({ path, view, marks, mark }: { path: string; view: Launc
             {t("launch.account.size")}
           </Button>
         )}
-        <Button
-          icon={Globe}
-          disabled={busy || !universe}
-          onClick={() =>
-            void run(
-              t("launch.account.publicConfirm", { universe: universe ?? 0 }),
-              async (id) => {
-                await core.robloxMakePublic(path, id);
-                return t("launch.account.publicDone");
-              },
-              ["go_public"],
-            )
-          }
-        >
-          {t("launch.account.public")}
-        </Button>
       </div>
       {message && <p className={message.ok ? "text-sm text-emerald-700 dark:text-emerald-300" : "text-sm text-red-600 dark:text-red-400"}>{message.text}</p>}
     </div>
@@ -494,7 +479,79 @@ function AccountActions({ path, view, marks, mark }: { path: string; view: Launc
  * without it): fetch the questions, let the agent answer them from the code,
  * see the rating Roblox would give, then send, each after the creator sees it.
  */
-function Questionnaire({ path, view }: { path: string; view: LaunchOverview }) {
+/**
+ * The last part: what a public game needs (a live version, the page, the
+ * pictures, the questionnaire), each ticked or with where to do it, then
+ * the questionnaire and "Make the game public" (after a confirmation).
+ */
+function PublicCard({ path, view, marks, mark }: { path: string; view: LaunchOverview; marks: LaunchMarks; mark: (change: Partial<LaunchMarks>) => void }) {
+  const { t } = useLanguage();
+  const errorText = useErrorText();
+  const { status } = useRobloxStatus();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const universe = view.universeId;
+  const isPublic = marks.pasted.includes("go_public");
+  const checks: { ok: boolean; label: MessageKey; href?: string }[] = [
+    { ok: publishedHere(path), label: "launch.public.live", href: projectHref(path, "publish") },
+    { ok: marks.pasted.includes("name"), label: "launch.public.page" },
+    { ok: marks.imagesSent, label: "launch.public.images" },
+    { ok: Boolean(marks.questionnaireSent), label: "launch.public.quiz" },
+  ];
+  const makePublic = async () => {
+    if (!universe || !(await confirmed(t("launch.account.publicConfirm", { universe })))) return;
+    setBusy(true);
+    setMessage(null);
+    try {
+      await core.robloxMakePublic(path, universe);
+      mark({ pasted: [...new Set([...marks.pasted, "go_public"])] });
+      setMessage({ ok: true, text: t("launch.account.publicDone") });
+    } catch (reason) {
+      setMessage({ ok: false, text: errorText(reason) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card>
+      <CardHeader title={t("launch.step.public.title")} description={t("launch.public.hint")} icon={Globe} />
+      <CardBody className="space-y-4">
+        <ul className="space-y-1.5 text-sm">
+          {checks.map((c) => (
+            <li key={c.label} className="flex items-center gap-2">
+              <span className={clsx("flex h-5 w-5 shrink-0 items-center justify-center rounded-full", c.ok ? "bg-emerald-500 text-white" : "bg-zinc-200 dark:bg-zinc-700")}>{c.ok && <Check className="h-3 w-3" strokeWidth={3.5} />}</span>
+              <span className={c.ok ? "text-zinc-800 dark:text-zinc-200" : "text-zinc-600 dark:text-zinc-400"}>{t(c.label)}</span>
+              {!c.ok && c.href && (
+                <a href={c.href} className="focus-ring rounded text-xs font-medium text-indigo-600 hover:text-indigo-500 dark:text-indigo-300">
+                  {t("launch.public.go")}
+                </a>
+              )}
+            </li>
+          ))}
+        </ul>
+        {!status?.signedIn ? (
+          <Callout tone="brand" icon={UserRound} action={<LinkButton href={settingsHref("key")}>{t("robloxAccount.signIn")}</LinkButton>}>
+            {t("launch.account.signIn")}
+          </Callout>
+        ) : (
+          <>
+            <Questionnaire path={path} view={view} onSent={() => mark({ questionnaireSent: true })} />
+            {isPublic ? (
+              <p className="text-sm font-medium text-emerald-700 dark:text-emerald-300">{t("launch.public.isPublic")}</p>
+            ) : (
+              <Button variant="primary" icon={Globe} disabled={busy || !universe} onClick={() => void makePublic()}>
+                {t("launch.account.public")}
+              </Button>
+            )}
+          </>
+        )}
+        {message && <p className={message.ok ? "text-sm text-emerald-700 dark:text-emerald-300" : "text-sm text-red-600 dark:text-red-400"}>{message.text}</p>}
+      </CardBody>
+    </Card>
+  );
+}
+
+function Questionnaire({ path, view, onSent }: { path: string; view: LaunchOverview; onSent?: () => void }) {
   const { t } = useLanguage();
   const errorText = useErrorText();
   const [busy, setBusy] = useState(false);
@@ -563,6 +620,7 @@ function Questionnaire({ path, view }: { path: string; view: LaunchOverview }) {
                 if (!(await confirmed(t("launch.quiz.confirm", { universe, rating: rating.labels.join(", ") || "—" })))) return;
                 await core.robloxQuestionnaireSubmit(path, universe);
                 setMessage({ ok: true, text: t("launch.quiz.sent") });
+                onSent?.();
               })
             }
           >

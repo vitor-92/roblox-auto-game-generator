@@ -7,12 +7,12 @@ import type { LaunchOverview } from "./core";
 import type { MessageKey } from "./i18n";
 import { changeBoard, loadBoard } from "./boardRunner";
 
-export const LAUNCH_STEPS = ["prepare", "images", "products", "paste", "ads"] as const;
+export const LAUNCH_STEPS = ["prepare", "images", "products", "paste", "public", "ads"] as const;
 export type LaunchStep = (typeof LAUNCH_STEPS)[number];
 
 /** What this computer did for the game's launch. */
-export type LaunchMarks = { imagesSent: boolean; productsDone: boolean; pasted: string[] };
-export const NO_MARKS: LaunchMarks = { imagesSent: false, productsDone: false, pasted: [] };
+export type LaunchMarks = { imagesSent: boolean; productsDone: boolean; pasted: string[]; questionnaireSent?: boolean };
+export const NO_MARKS: LaunchMarks = { imagesSent: false, productsDone: false, pasted: [], questionnaireSent: false };
 
 export type LaunchStepState = "done" | "next" | "todo" | "optional";
 export type LaunchStepView = { step: LaunchStep; state: LaunchStepState; status: MessageKey; params?: Record<string, number> };
@@ -23,7 +23,8 @@ type Status = { done: boolean | "optional"; status: MessageKey; params?: Record<
 export function launchStepsOf(view: LaunchOverview, marks: LaunchMarks): LaunchView {
   const page = view.page;
   const images = page ? (page.icon ? 1 : 0) + page.thumbnails.length : 0;
-  const kit = view.kit.map((item) => item.id);
+  // Going public has its own part; the page part is the rest of the kit.
+  const kit = view.kit.map((item) => item.id).filter((id) => id !== "go_public");
   const pasted = kit.filter((id) => marks.pasted.includes(id)).length;
   const status: Record<LaunchStep, Status> = {
     prepare: page ? { done: true, status: "launch.step.prepare.done" } : { done: false, status: view.pageProblem === "invalid" ? "launch.page.invalid" : "launch.step.prepare.todo" },
@@ -48,6 +49,10 @@ export function launchStepsOf(view: LaunchOverview, marks: LaunchMarks): LaunchV
       : pasted === kit.length
         ? { done: true, status: "launch.step.paste.done" }
         : { done: false, status: "launch.step.paste.todo", params: { done: pasted, total: kit.length } },
+    // The end of the launch: the questionnaire sent, then the game made public.
+    public: marks.pasted.includes("go_public")
+      ? { done: true, status: "launch.step.public.done" }
+      : { done: false, status: marks.questionnaireSent ? "launch.step.public.ready" : "launch.step.public.todo" },
     ads: { done: "optional", status: "launch.step.ads.optional" },
   };
   const next = LAUNCH_STEPS.find((step) => status[step].done === false) ?? null;
@@ -75,6 +80,7 @@ export function mergeMarks(a: Partial<LaunchMarks> | undefined, b: Partial<Launc
     imagesSent: Boolean(a?.imagesSent || b?.imagesSent),
     productsDone: Boolean(a?.productsDone || b?.productsDone),
     pasted: [...new Set([...(a?.pasted ?? []), ...(b?.pasted ?? [])])],
+    questionnaireSent: Boolean(a?.questionnaireSent || b?.questionnaireSent),
   };
 }
 
