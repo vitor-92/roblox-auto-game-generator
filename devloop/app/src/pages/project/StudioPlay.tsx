@@ -71,6 +71,32 @@ export function askAgentToFix(path: string, request: string): void {
   window.location.hash = projectHref(path, "build");
 }
 
+/** With the Roblox sign-in: turns on Studio's access to the game's APIs (one click instead of Game Settings). */
+function ApiAccessButton({ path }: { path: string }) {
+  const { t } = useLanguage();
+  const errorText = useErrorText();
+  const [state, setState] = useState<"idle" | "busy" | "done" | string>("idle");
+  if (state === "done") return <span className="font-medium text-emerald-700 dark:text-emerald-300">{t("play.apiAccess.done")}</span>;
+  return (
+    <>
+      <Button
+        size="sm"
+        disabled={state === "busy"}
+        onClick={() => {
+          setState("busy");
+          core.robloxStudioApiAccess(path).then(
+            () => setState("done"),
+            (reason) => setState(errorText(reason)),
+          );
+        }}
+      >
+        {t("play.apiAccess.run")}
+      </Button>
+      {state !== "idle" && state !== "busy" && <span className="w-full text-red-600 dark:text-red-400">{state}</span>}
+    </>
+  );
+}
+
 /**
  * Playing the game for real: install Studio, open the place, then start and
  * stop the play test from here and read what went wrong.
@@ -433,9 +459,10 @@ export function StudioPlay({ path, onConnected, auto = false, smoke = 0 }: { pat
                 <p className="text-sm font-medium text-red-700 dark:text-red-400">{t("play.errors", { n: errors.length })}</p>
                 <pre className="max-h-48 overflow-auto rounded-lg bg-zinc-50 p-3 font-mono text-xs text-red-700 dark:bg-zinc-950 dark:text-red-300">{errors.join("\n")}</pre>
                 {problemHints(errors).map((hint) => (
-                  <p key={hint} className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
-                    {t(`play.hint.${hint}`)}
-                  </p>
+                  <div key={hint} className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
+                    <span className="min-w-0 flex-1">{t(`play.hint.${hint}`)}</span>
+                    {hint === "apiAccess" && <ApiAccessButton path={path} />}
+                  </div>
                 ))}
                 <Button size="sm" variant="primary" icon={Bot} onClick={() => askAgentToFix(path, t("play.fixTask", { errors: errors.join("\n") }))}>
                   {t("test.askFix")}

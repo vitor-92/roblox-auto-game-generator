@@ -3031,6 +3031,23 @@ impl<S: SecretStore> Backend<S> {
         Ok(serde_json::json!({ "created": plan.create.len(), "reused": plan.reuse.len() }))
     }
 
+    /// Turns on Studio's access to the experience's APIs (saving in play tests).
+    pub fn roblox_studio_api_access(
+        &self,
+        path: &Path,
+        transport: &dyn pilotblox_roblox::WebTransport,
+    ) -> Result<()> {
+        let root = self.listed(path)?;
+        let universe = self.linked_universe(&root)?;
+        let session = self.roblox_session()?;
+        pilotblox_roblox::allow_studio_api_access(
+            &pilotblox_roblox::Web::new(transport, &session),
+            universe,
+            pilotblox_roblox::WebConfirmation::confirmed_for(universe),
+        )
+        .map_err(roblox_error)
+    }
+
     /// Fetches the experience's questionnaire into `questionnaire.questions.json`
     /// (and Roblox's full answer into `questionnaire.raw.json`), for the agent to answer.
     pub fn roblox_questionnaire_fetch(

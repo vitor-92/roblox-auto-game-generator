@@ -343,6 +343,7 @@ export const core = {
   launchImage: (path: string, file: string) => invoke<string>("launch_image", { path, file }),
   launchProductsPlan: (path: string) => invoke<ProductsPlan>("launch_products_plan", { path }),
   launchProductsApply: (path: string, token: string) => invoke<{ created: number; reused: number }>("launch_products_apply", { path, token }),
+  robloxStudioApiAccess: (path: string) => invoke<void>("roblox_studio_api_access", { path }),
   robloxQuestionnaireFetch: (path: string) => invoke<{ questions: number }>("roblox_questionnaire_fetch", { path }),
   robloxQuestionnairePreview: (path: string) => invoke<{ labels: string[]; canSubmit: boolean; notes: string }>("roblox_questionnaire_preview", { path }),
   robloxQuestionnaireSubmit: (path: string, confirmedUniverse: number) => invoke<{ submissionId: string }>("roblox_questionnaire_submit", { path, confirmedUniverse }),

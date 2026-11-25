@@ -405,10 +405,42 @@ pub fn create_experience(web: &Web<'_>, name: &str) -> Result<NewExperience> {
         &format!("https://develop.roblox.com/v2/universes/{universe_id}/configuration"),
         Some(serde_json::json!({ "name": name })),
     )?;
+    // A new experience can save in Studio's play tests too (best effort: the
+    // experience is made either way, and the Test step can turn it on later).
+    let _ = allow_studio_api_access(
+        web,
+        universe_id,
+        WebConfirmation::confirmed_for(universe_id),
+    );
     Ok(NewExperience {
         universe_id,
         place_id,
     })
+}
+
+/// Turns on "Enable Studio Access to API Services" (Game Settings › Security),
+/// so DataStores work in Studio's play tests of this private experience.
+/// Roblox answers with the configuration: it must say the access is on.
+pub fn allow_studio_api_access(
+    web: &Web<'_>,
+    universe_id: u64,
+    confirmation: WebConfirmation,
+) -> Result<()> {
+    check(confirmation, universe_id)?;
+    let answer = web.call(
+        "Allow Studio access to APIs",
+        Method::Patch,
+        &format!("https://develop.roblox.com/v2/universes/{universe_id}/configuration"),
+        Some(serde_json::json!({ "studioAccessToApisAllowed": true })),
+    )?;
+    if answer
+        .get("studioAccessToApisAllowed")
+        .and_then(|v| v.as_bool())
+        != Some(true)
+    {
+        return Err(SessionError::Unexpected("Allow Studio access to APIs"));
+    }
+    Ok(())
 }
 
 /// Proof that the creator confirmed changing this experience's page or
@@ -672,6 +704,8 @@ mod tests {
             (403, "{}", Some("tok1")),
             (200, r#"{"universeId":7,"rootPlaceId":8}"#, None),
             (200, "{}", None),
+            // Studio access to APIs, best effort: a refusal does not undo the experience.
+            (400, r#"{"message":"no"}"#, None),
         ]);
         let s = session();
         let made = create_experience(&Web::new(&fake, &s), "Sky Fishing").expect("made");
@@ -688,6 +722,34 @@ mod tests {
         assert_eq!(seen[2].3.as_deref(), Some("tok1"));
         assert!(seen[2].1.ends_with("/v2/universes/7/configuration"));
         assert_eq!(seen[2].2.as_deref(), Some(r#"{"name":"Sky Fishing"}"#));
+        assert_eq!(
+            seen[3].2.as_deref(),
+            Some(r#"{"studioAccessToApisAllowed":true}"#)
+        );
+    }
+
+    #[test]
+    fn studio_api_access_must_come_back_on() {
+        let s = session();
+        let on = Fake::answering(vec![(200, r#"{"studioAccessToApisAllowed":true}"#, None)]);
+        assert!(
+            allow_studio_api_access(&Web::new(&on, &s), 7, WebConfirmation::confirmed_for(7))
+                .is_ok()
+        );
+        let ignored = Fake::answering(vec![(200, r#"{"name":"x"}"#, None)]);
+        assert!(
+            allow_studio_api_access(
+                &Web::new(&ignored, &s),
+                7,
+                WebConfirmation::confirmed_for(7)
+            )
+            .is_err()
+        );
+        let other = Fake::answering(vec![]);
+        assert!(
+            allow_studio_api_access(&Web::new(&other, &s), 7, WebConfirmation::confirmed_for(8))
+                .is_err()
+        );
     }
 
     #[test]

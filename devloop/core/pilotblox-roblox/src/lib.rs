@@ -29,6 +29,7 @@ pub use products::{
 pub use publish::{
     LiveConfirmation, PlaceTarget, PublishError, PublishMode, Published, publish_place,
 };
+pub use session::allow_studio_api_access;
 pub use session::{
     NewExperience, PageTextSent, RobloxAccount, RobloxSession, SessionError, UreqWebTransport, Web,
     WebConfirmation, WebTransport,
