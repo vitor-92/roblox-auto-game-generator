@@ -592,7 +592,8 @@ function KitCard({ path, view, marks, mark }: { path: string; view: LaunchOvervi
     <Card>
       <CardHeader title={t("launch.kit.title")} description={t("launch.kit.hint")} icon={ClipboardCopy} />
       <CardBody className="space-y-4">
-        {view.kit.length > 0 && <AccountActions path={path} view={view} marks={marks} mark={mark} />}
+        {/* Signed in: the questionnaire and going public do not wait for the page text (sending the text does). */}
+        {view.universeId && <AccountActions path={path} view={view} marks={marks} mark={mark} />}
         {view.kit.length === 0 ? (
           <p className="text-sm text-zinc-500">{t("launch.kit.none")}</p>
         ) : (
