@@ -68,8 +68,8 @@ export function Launch({ path, onChanged }: { path: string; onChanged?: () => vo
   };
 
   const steps = view ? launchStepsOf(view, marks) : null;
-  // The part the creator picked, or the first one still open.
-  const current: LaunchStep = picked ?? steps?.next ?? "prepare";
+  // The part the creator picked, or the first one still open; all done, the last one (the game is public).
+  const current: LaunchStep = picked ?? steps?.next ?? (steps ? "public" : "prepare");
   const at = LAUNCH_STEPS.indexOf(current);
   const before = at > 0 ? LAUNCH_STEPS[at - 1] : null;
   const after = at < LAUNCH_STEPS.length - 1 ? LAUNCH_STEPS[at + 1] : null;
