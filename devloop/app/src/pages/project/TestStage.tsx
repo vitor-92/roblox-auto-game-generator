@@ -165,7 +165,7 @@ export function TestStage({ path, onChanged }: { path: string; onChanged: () => 
             })}
             {playtest.checks === "failed" && steps && (
               <div className="flex flex-wrap gap-2">
-                <Button size="sm" variant="primary" icon={Bot} onClick={() => askAgentToFix(path, fixRequest(steps))}>
+                <Button size="sm" variant="primary" icon={Bot} onClick={() => void askAgentToFix(path, fixRequest(steps))}>
                   {t("test.askFix")}
                 </Button>
                 <LinkButton href={projectHref(path, "build")} size="sm" variant="ghost">

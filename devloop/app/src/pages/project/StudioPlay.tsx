@@ -70,9 +70,17 @@ export function problemHints(lines: string[]): ("apiAccess" | "assetDenied" | "t
   return [...found];
 }
 
-/** Hands the errors to the agent: the Build step opens with the request written. */
-export function askAgentToFix(path: string, request: string): void {
-  offerTask(path, request, "fix");
+/**
+ * Hands the errors to the agent: the run starts at once (like every request the
+ * app writes) and Build opens on it. If it cannot start (the agent is busy on
+ * this game, no credit), the request waits on Build instead, written.
+ */
+export async function askAgentToFix(path: string, request: string): Promise<void> {
+  try {
+    await core.startSession(request, "fix", path);
+  } catch {
+    offerTask(path, request, "fix");
+  }
   window.location.hash = projectHref(path, "build");
 }
 
@@ -475,7 +483,7 @@ export function StudioPlay({ path, onConnected, auto = false, smoke = 0 }: { pat
                     {hint === "apiAccess" && <ApiAccessButton path={path} />}
                   </div>
                 ))}
-                <Button size="sm" variant="primary" icon={Bot} onClick={() => askAgentToFix(path, t("play.fixTask", { errors: errors.join("\n") }))}>
+                <Button size="sm" variant="primary" icon={Bot} onClick={() => void askAgentToFix(path, t("play.fixTask", { errors: errors.join("\n") }))}>
                   {t("test.askFix")}
                 </Button>
               </>
