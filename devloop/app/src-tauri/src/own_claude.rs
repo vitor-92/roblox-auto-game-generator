@@ -26,7 +26,7 @@ use serde_json::{Value, json};
 pub const SERVER_NAME: &str = "pilotblox";
 const TOOL_PREFIX: &str = "mcp__pilotblox__";
 /// Tools only PilotBlox's server answers.
-pub const SERVER_TOOLS: [&str; 2] = ["game_metrics", "decline_request"];
+pub const SERVER_TOOLS: [&str; 3] = ["game_metrics", "decline_request", "find_sound"];
 /// Most characters of one tool result given to the model (as on the server).
 pub const MAX_RESULT_CHARS: usize = 30_000;
 /// How long a tool call may take before Claude Code gives up (approvals wait up to 16 minutes).

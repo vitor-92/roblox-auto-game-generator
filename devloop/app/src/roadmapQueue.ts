@@ -96,6 +96,7 @@ export function readQueue(path: string): Queue | null {
 }
 
 export function writeQueue(path: string, queue: Queue | null): void {
+  if (queue && queue.runs === 0) writeQueueEnd(path, null);
   try {
     const next = { ...all() };
     if (queue) next[path] = queue;
@@ -103,6 +104,39 @@ export function writeQueue(path: string, queue: Queue | null): void {
     localStorage.setItem(KEY, JSON.stringify(next));
   } catch {
     // storage unavailable: the queue ends with this screen
+  }
+  window.dispatchEvent(new Event(QUEUE_EVENT));
+}
+
+/** The games with a queue going. */
+export function queuedPaths(): string[] {
+  return Object.keys(all());
+}
+
+// Why a game's last queue ended, for the agent card (until a new queue starts).
+const END_KEY = "pilotblox.roadmapQueueEnd";
+
+function ends(): Record<string, StopReason> {
+  try {
+    const value = JSON.parse(localStorage.getItem(END_KEY) ?? "{}") as unknown;
+    return value && typeof value === "object" ? (value as Record<string, StopReason>) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function readQueueEnd(path: string): StopReason | null {
+  return ends()[path] ?? null;
+}
+
+export function writeQueueEnd(path: string, reason: StopReason | null): void {
+  try {
+    const next = { ...ends() };
+    if (reason) next[path] = reason;
+    else delete next[path];
+    localStorage.setItem(END_KEY, JSON.stringify(next));
+  } catch {
+    // storage unavailable: the card just does not say why
   }
   window.dispatchEvent(new Event(QUEUE_EVENT));
 }

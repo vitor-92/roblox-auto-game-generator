@@ -410,7 +410,8 @@ export function Ideas({ id }: { id?: string }) {
           </Card>
         )
       ) : (
-        <IdeaDetail idea={current} versions={versionsOf(current.id, ideas)} onStarted={started} running={working} projects={projects} />
+        // While an idea is being written, only it shows: the one open before is not its result.
+        !job && <IdeaDetail idea={current} versions={versionsOf(current.id, ideas)} onStarted={started} running={working} projects={projects} />
       )}
     </div>
   );

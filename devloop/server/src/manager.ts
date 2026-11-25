@@ -17,6 +17,7 @@ import { polishCard, readPolishInput } from "./cards.js";
 import { MapStore, renderMap, updateMap } from "./projectmap.js";
 import { codexImagePrompt, IMAGE_SIZE, imageCost, imagePrompt, readBrief, type GenerateImage, type ImagePrices } from "./images.js";
 import { gameMetrics } from "./gamemetrics.js";
+import { findSounds } from "./sounds.js";
 import { OWN_SILENT_MS, OWN_STOP_SILENT_MS, ownEnding, ownMaxTurns, ownProvider, ownSystem, ownTools, parseOwnOutcome, parseOwnReport, type OwnTool } from "./ownclaude.js";
 import type { Notifier } from "./alerts.js";
 import type { LiveWatch } from "./watch.js";
@@ -262,6 +263,7 @@ export class SessionManager {
   async ownTool(principal: Principal, id: string, rawName: unknown, input: unknown): Promise<ToolResult> {
     const row = await this.ownSession(principal, id);
     const name = typeof rawName === "string" ? rawName : "";
+    if (name === "find_sound") return { id, ok: true, output: await findSounds(input && typeof input === "object" ? (input as { query?: unknown }).query : undefined) };
     if (name === "game_metrics") return { id, ok: true, output: { metrics: await gameMetrics(this.options.db, principal.accountId, row.project_id) } };
     if (name === "decline_request") {
       await this.options.db.query("UPDATE agent_sessions SET run = run || '{\"declined\": true}'::jsonb WHERE id = $1", [id]);

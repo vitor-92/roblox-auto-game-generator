@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import clsx from "clsx";
-import { Bell, Check, Code2, Crown, Gamepad2, Hammer, Home, Lightbulb, Menu, Moon, Plus, RefreshCw, Settings, Sparkles, Sun, X, type LucideIcon } from "lucide-react";
+import { Bell, Check, Code2, Crown, Gamepad2, Hammer, Home, Lightbulb, Loader2, Menu, Moon, Plus, RefreshCw, Settings, Sparkles, Sun, X, type LucideIcon } from "lucide-react";
 import logo from "../assets/logo.png";
 import logoOnDark from "../assets/logo-on-dark.png";
 import { useEffect, useState, type ReactNode } from "react";
@@ -8,6 +8,19 @@ import { core, type BridgeState, type ProjectRow } from "../core";
 import { useLanguage } from "../language";
 import { ApprovalDialog } from "./ApprovalDialog";
 import { UpdateButton, UpdateDialog, useUpdate } from "../components/Update";
+import { startQueueRunner } from "../queueRunner";
+import { QUEUE_EVENT, queuedPaths } from "../roadmapQueue";
+
+/** The games with a roadmap queue going (a spinner by their name). */
+function useQueuedPaths(): string[] {
+  const [paths, setPaths] = useState<string[]>(queuedPaths);
+  useEffect(() => {
+    const update = () => setPaths(queuedPaths());
+    window.addEventListener(QUEUE_EVENT, update);
+    return () => window.removeEventListener(QUEUE_EVENT, update);
+  }, []);
+  return paths;
+}
 import { useJourney } from "../journey";
 import { useGamesFromIdeas } from "../handoff";
 import { ideaHref, latestVersions, useIdeas, VERDICT_DOT, versionsOf } from "../ideasStore";
@@ -215,6 +228,9 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
   const bridge = useBridgeState();
   const unread = useUnread(bridge !== null && bridge.state !== "signed_out", route);
   const updates = useUpdate();
+  // The roadmap's queues move on from here, whatever screen is open.
+  useEffect(() => startQueueRunner(t), [t]);
+  const queued = useQueuedPaths();
   // The improvement boards' schedules run while the app is open (in the tray too).
   useBoardScheduler();
 
@@ -284,7 +300,13 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
                   label={project.name}
                   active={open && route.stage === "overview"}
                   onClick={close}
-                  trailing={<Dot tone={!project.exists ? "red" : project.uncommitted > 0 ? "amber" : "green"} />}
+                  trailing={
+                    queued.includes(project.path) ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-yellow" aria-label={t("roadmap.queueOn")} />
+                    ) : (
+                      <Dot tone={!project.exists ? "red" : project.uncommitted > 0 ? "amber" : "green"} />
+                    )
+                  }
                 />
                 {open && <GameSteps path={project.path} stage={route.stage} changed={project.uncommitted} onClick={close} />}
               </div>

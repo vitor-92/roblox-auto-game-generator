@@ -3,9 +3,9 @@ import { ArrowRight, Bot, CheckCircle2, ChevronDown, ChevronUp, ListChecks, Load
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { core, type AiAccount, type SessionProgress, type SessionStatus, type WalletSummary } from "../core";
 import { clearTask, pendingTask } from "../handoff";
-import { isCreatorStep, parseRoadmap, ROADMAP_FILE, type RoadmapItem } from "../roadmap";
+import { isCreatorStep, type RoadmapItem } from "../roadmap";
 import { projectHref } from "../routes";
-import { afterRun, began, openSteps, QUEUE_EVENT, readQueue, writeQueue, type Queue, type StopReason } from "../roadmapQueue";
+import { QUEUE_EVENT, readQueue, readQueueEnd, writeQueue, type Queue, type StopReason } from "../roadmapQueue";
 import { askForStep, nextRoadmapStep, rememberAsked, writeDraftRoadmap, type AgentAsk } from "./Roadmap";
 import { formatCredits } from "../credits";
 import { prefixOf, runLabel } from "../runLabel";
@@ -49,9 +49,6 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
   }, [ask]);
   const [current, setCurrent] = useState<SessionProgress | null>(null);
   const [history, setHistory] = useState<SessionProgress[]>([]);
-  // Whether a run in this game ever finished: before that, the roadmap's first step is the first version.
-  const ranBefore = useRef(false);
-  ranBefore.current = history.some((s) => s.status === "done");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [wallet, setWallet] = useState<WalletSummary | null>(null);
@@ -100,7 +97,6 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
           if (!OPEN.includes(next.status)) {
             loadHistory();
             onFinished();
-            void queueAfter(next);
           }
         },
         (reason) => setError(errorText(reason)),
@@ -164,82 +160,20 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
     return start(ask.task, ask.kind);
   };
 
-  // ---- The roadmap's queue (Run all / Run phase): one step after another until done or a reason to stop.
+  // ---- The roadmap's queue (Run all / Run phase): the app-wide runner (queueRunner.ts) moves it on;
+  // here it is shown, and a run it starts shows up as this card's current run.
   const [queue, setQueue] = useState<Queue | null>(() => readQueue(path));
-  const [queueEnd, setQueueEnd] = useState<StopReason | null>(null);
-  const moving = useRef(false);
-  const readPlan = async () => parseRoadmap((await core.readProjectFile(path, ROADMAP_FILE).catch(() => null))?.text ?? null);
-
-  /** Starts the queue's next run on `item`, or ends the queue when it cannot start. */
-  const queueRun = async (q: Queue, roadmap: NonNullable<Awaited<ReturnType<typeof readPlan>>>, item: RoadmapItem, started = true) => {
-    const next = began(q, roadmap);
-    writeQueue(path, next);
-    const id = await runStep(item, started);
-    if (id) writeQueue(path, { ...next, lastRun: id });
-    else {
-      writeQueue(path, null);
-      setQueueEnd("failed");
-    }
-  };
-
-  /** A run ended: if it was the queue's, start the next step or say why the queue stops. */
-  const queueAfter = async (finished: SessionProgress) => {
-    const q = readQueue(path);
-    if (!q || q.lastRun !== finished.id || moving.current) return;
-    moving.current = true;
-    try {
-      const roadmap = await readPlan();
-      const out = roadmap ? afterRun(q, roadmap, finished) : ({ stop: "failed" } as const);
-      if ("stop" in out) {
-        writeQueue(path, null);
-        setQueueEnd(out.stop);
-      } else if (roadmap) {
-        await queueRun(out.queue, roadmap, out.next);
-      }
-    } finally {
-      moving.current = false;
-    }
-  };
-
+  const [queueEnd, setQueueEnd] = useState<StopReason | null>(() => readQueueEnd(path));
   useEffect(() => {
     const update = () => {
       const q = readQueue(path);
       setQueue(q);
-      if (q) setQueueEnd(null);
-      // A new queue from the roadmap's Run all / Run phase: its first step starts here.
-      if (q && q.runs === 0 && !moving.current) {
-        moving.current = true;
-        void (async () => {
-          // A new game has only the plan from its idea: it goes into roadmap.json first, and its first step is the first version.
-          // A roadmap.json left by a first version that never ran (or failed) does not count as started.
-          const file = await core.readProjectFile(path, ROADMAP_FILE).catch(() => null);
-          if (!file) await writeDraftRoadmap(path, t);
-          const roadmap = await readPlan();
-          const started = file !== null && (Boolean(roadmap?.items.some((i) => i.done)) || ranBefore.current);
-          const first = roadmap ? openSteps(roadmap, q.scope)[0] : undefined;
-          if (roadmap && first) await queueRun(q, roadmap, first, started);
-          else {
-            writeQueue(path, null);
-            setQueueEnd("failed");
-          }
-        })()
-          .finally(() => {
-            moving.current = false;
-          });
-      }
+      setQueueEnd(q ? null : readQueueEnd(path));
+      loadHistory();
     };
     window.addEventListener(QUEUE_EVENT, update);
     return () => window.removeEventListener(QUEUE_EVENT, update);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [path]);
-
-  // Back on this screen after the queue's run ended elsewhere: move the queue on.
-  useEffect(() => {
-    const q = readQueue(path);
-    const last = history.find((s) => s.id === q?.lastRun);
-    if (q && last && !OPEN.includes(last.status)) void queueAfter(last);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [history]);
+  }, [path, loadHistory]);
 
   const open = current && OPEN.includes(current.status);
   useEffect(() => onBusy?.(Boolean(open)), [open, onBusy]);

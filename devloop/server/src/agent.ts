@@ -2,6 +2,7 @@
 // and the loop never reach the app. Tool calls go to the creator's app
 // through the bridge; the Rust core executes them in the project folder.
 import type Anthropic from "@anthropic-ai/sdk";
+import { findSounds } from "./sounds.js";
 import { AppUnavailable, type ToolBridge, type ToolName, type ToolResult } from "./bridge.js";
 import { BLOCKED_TOOL_MESSAGE, confidentialNote, serverDetector, SessionGuard, stringsOf, WITHHELD_REPLY } from "./guard.js";
 import { MemoryStore, type RunSnapshot, type SessionStatus, type SessionStore } from "./sessions.js";
@@ -28,6 +29,18 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
       "The game's numbers from PilotBlox telemetry for the last 14 days: players, new players, sessions and their length, day-1 and day-7 retention, funnels, Robux by product, errors by version and the most common errors, with each one compared to the minimum and the goal. Use it before choosing a task and cite the numbers. Says when the game has no telemetry yet.",
     strict: true,
     input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
+  },
+  {
+    name: "find_sound",
+    description:
+      "Searches Roblox's Creator Store for free sound effects (pickups, splashes, hits, wins, buttons, ambience). Returns up to 8 with their asset id, title, length in seconds and creator, best first. Use it for every sound the game plays instead of leaving a sound id at 0, then put the id in the game as rbxassetid://<id>.",
+    strict: true,
+    input_schema: {
+      type: "object",
+      properties: { query: { type: "string", description: "What the sound is, in two or three words, like 'coin pickup' or 'water splash'." } },
+      required: ["query"],
+      additionalProperties: false,
+    },
   },
   {
     name: "decline_request",
@@ -225,7 +238,7 @@ export const APPROVAL_TIMEOUT_MS = 16 * 60 * 1000;
 
 const TOOL_NAMES = new Set<string>(TOOLS.map((tool) => tool.name));
 /** Tools the server answers itself; they never reach the app. */
-const SERVER_TOOLS = new Set(["decline_request", "game_metrics"]);
+const SERVER_TOOLS = new Set(["decline_request", "game_metrics", "find_sound"]);
 
 // The part of the system prompt every session shares. What a session is for
 // comes from its skill (skills.ts); both stay in this server package and are
@@ -463,6 +476,8 @@ export async function runSession(options: SessionOptions): Promise<AgentRun> {
         if (!result) {
           if (!TOOL_NAMES.has(use.name)) {
             result = { id: use.id, ok: false, error: { code: "unknown_tool", message: use.name } };
+          } else if (use.name === "find_sound") {
+            result = { id: use.id, ok: true, output: await findSounds((use.input as { query?: unknown }).query) };
           } else if (use.name === "game_metrics") {
             const metrics = options.metrics ? await options.metrics() : { available: false, reason: "no telemetry for this session" };
             result = { id: use.id, ok: true, output: metrics as Record<string, unknown> };

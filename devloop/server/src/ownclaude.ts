@@ -53,7 +53,7 @@ export function ownTools(): OwnTool[] {
 
 const TOOL_NAMES = new Set(TOOLS.map((tool) => tool.name));
 /** Tools this server answers itself for a run on the creator's account. */
-export const OWN_SERVER_TOOLS = new Set(["game_metrics", "decline_request"]);
+export const OWN_SERVER_TOOLS = new Set(["game_metrics", "decline_request", "find_sound"]);
 
 export const MAX_REPORTED_CALLS = 500;
 export const MAX_FINAL_TEXT = 8_000;

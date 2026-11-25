@@ -10,6 +10,7 @@ import { useErrorText, useLanguage } from "../language";
 import { readConcept } from "../notebook";
 import { defaultRoadmap, isCreatorStep, nextItem, parseRoadmap, ROADMAP_FILE, roadmapSections, serializeRoadmap, toggled, type Roadmap, type RoadmapItem, type RoadmapSections } from "../roadmap";
 import { projectHref } from "../routes";
+import { ClampText } from "./ClampText";
 import { Button, Card, CardBody, CardHeader, LinkButton } from "../ui";
 
 export type AgentAsk = { task: string; kind: SessionKind; n: number };
@@ -105,10 +106,7 @@ export function IdeaSummary({ path }: { path: string }) {
               <p className="font-semibold text-zinc-900 dark:text-zinc-50">{idea.title}</p>
               <p className="text-sm text-zinc-600 dark:text-zinc-400">{idea.pitch}</p>
               {idea.sections.coreAction && (
-                <p className="text-sm text-zinc-700 dark:text-zinc-300">
-                  <span className="font-medium">{t("ideas.section.coreAction")}: </span>
-                  {idea.sections.coreAction}
-                </p>
+                <ClampText className="text-sm text-zinc-700 dark:text-zinc-300" lines={2} text={`${t("ideas.section.coreAction")}: ${idea.sections.coreAction}`} />
               )}
             </>
           ) : (
@@ -234,7 +232,7 @@ export function RoadmapCards({ path, refresh, busy, onAsk }: { path: string; ref
                     {item.title}
                     {isNext && <span className="ml-2 rounded bg-brand-yellow px-1.5 py-0.5 font-sans text-[10px] font-semibold normal-case tracking-normal text-zinc-950 no-underline">{t("roadmap.next")}</span>}
                   </p>
-                  {item.detail && <p className="mt-0.5 text-sm leading-snug text-zinc-600 dark:text-zinc-400">{item.detail}</p>}
+                  {item.detail && <ClampText className="mt-0.5 text-sm leading-snug text-zinc-600 dark:text-zinc-400" lines={2} limit={160} text={item.detail} />}
                 </div>
                 {working ? (
                   <span className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-medium text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-200">
