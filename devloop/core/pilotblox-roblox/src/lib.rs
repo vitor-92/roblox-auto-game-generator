@@ -8,6 +8,7 @@ pub mod keycheck;
 pub mod kit;
 pub mod luau;
 pub mod page;
+pub mod passes;
 pub mod products;
 pub mod publish;
 pub mod session;
@@ -19,6 +20,7 @@ pub use keycheck::{Action, KeyReport, Problem, check_key};
 pub use kit::{CreatorHub, KitItem, PageText, QuestionAnswer, build_kit, questionnaire_from_files};
 pub use luau::{CloudRun, LogLine, LuauError, run_cloud_test};
 pub use page::{PageConfirmation, PageError, PageImages, Polling, Thumbnail, set_page_images};
+pub use passes::{ExistingPass, PassPlan, PassSpec, apply_passes, plan_passes, validate_passes};
 pub use products::{
     ProductError, ProductPlan, ProductSpec, ProductsConfirmation, apply_plan, plan_products,
     validate_catalog,

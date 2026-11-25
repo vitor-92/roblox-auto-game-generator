@@ -6,7 +6,7 @@ import type { ToolName, ToolResult } from "./bridge.js";
 import { migrate, type Db } from "./db.js";
 import { app } from "./http.js";
 import { SessionManager } from "./manager.js";
-import { ownEnding, ownProvider, ownSystem, ownTools, parseOwnOutcome, parseOwnReport, OWN_SILENT_MS } from "./ownclaude.js";
+import { ownEnding, ownProvider, ownSystem, ownTools, parseOwnOutcome, parseOwnReport, OWN_SILENT_MS, OWN_STOP_SILENT_MS } from "./ownclaude.js";
 import { testDb } from "./testdb.js";
 
 let db: Db;
@@ -132,6 +132,25 @@ describe("runs on the creator's own Claude account", () => {
     await db.query("UPDATE agent_sessions SET run = run || jsonb_build_object('reportedAt', $2::float8) WHERE id = $1", [id, Date.now() - OWN_SILENT_MS - 1000]);
     expect((await http("POST", "/sessions/own", me.accessToken, { task: "next" })).status).toBe(201);
     expect((await http("GET", `/sessions/${id}`, me.accessToken)).body.status).toBe("failed");
+  });
+
+  it("Stop ends at once a run whose app went away, and waits for a live one's next report", async () => {
+    await setup();
+    const me = await signIn("own4@devloop.test");
+    connected.add(me.deviceId);
+    const live = (await http("POST", "/sessions/own", me.accessToken, { task: "add a bonus" })).body.id;
+    await http("POST", `/sessions/${live}/stop`, me.accessToken);
+    // A live run is still reporting: it hears the stop and ends itself.
+    expect((await http("GET", `/sessions/${live}`, me.accessToken)).body.status).toBe("running");
+    expect((await http("POST", `/sessions/${live}/own/report`, me.accessToken, { iterations: 1, toolCalls: [] })).body).toEqual({ stop: true });
+    await http("POST", `/sessions/${live}/own/finish`, me.accessToken, { outcome: "stopped", finalText: "" });
+
+    const gone = (await http("POST", "/sessions/own", me.accessToken, { task: "add a shop" })).body.id;
+    await db.query("UPDATE agent_sessions SET run = run || jsonb_build_object('reportedAt', $2::float8) WHERE id = $1", [gone, Date.now() - OWN_STOP_SILENT_MS - 1000]);
+    await http("POST", `/sessions/${gone}/stop`, me.accessToken);
+    expect((await http("GET", `/sessions/${gone}`, me.accessToken)).body.status).toBe("stopped");
+    // The computer is free for the next run.
+    expect((await http("POST", "/sessions/own", me.accessToken, { task: "next" })).status).toBe(201);
   });
 });
 

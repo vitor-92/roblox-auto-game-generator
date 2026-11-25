@@ -17,7 +17,7 @@ import { polishCard, readPolishInput } from "./cards.js";
 import { MapStore, renderMap, updateMap } from "./projectmap.js";
 import { codexImagePrompt, IMAGE_SIZE, imageCost, imagePrompt, readBrief, type GenerateImage, type ImagePrices } from "./images.js";
 import { gameMetrics } from "./gamemetrics.js";
-import { OWN_SILENT_MS, ownEnding, ownMaxTurns, ownProvider, ownSystem, ownTools, parseOwnOutcome, parseOwnReport, type OwnTool } from "./ownclaude.js";
+import { OWN_SILENT_MS, OWN_STOP_SILENT_MS, ownEnding, ownMaxTurns, ownProvider, ownSystem, ownTools, parseOwnOutcome, parseOwnReport, type OwnTool } from "./ownclaude.js";
 import type { Notifier } from "./alerts.js";
 import type { LiveWatch } from "./watch.js";
 import type { Entitlements } from "./plans.js";
@@ -734,7 +734,14 @@ export class SessionManager {
     await this.owned(principal, id);
     const entry = this.running.get(id) ?? this.ownRunning.get(id);
     if (entry) entry.stop = true;
-    else await this.options.db.query("UPDATE agent_sessions SET status = 'stopped', updated_at = now() WHERE id = $1 AND status IN ('running', 'waiting_tool', 'waiting_approval', 'paused')", [id]);
+    // An own-account run hears the stop with its next report; if its app went away (closed or
+    // restarted mid-run) no report comes, so a run silent for a minute ends now.
+    const silent = await this.options.db.query(
+      "UPDATE agent_sessions SET status = 'stopped', updated_at = now() WHERE id = $1 AND status = 'running' AND run->>'mode' = 'own' AND coalesce((run->>'reportedAt')::float8, 0) < $2 RETURNING id",
+      [id, Date.now() - OWN_STOP_SILENT_MS],
+    );
+    if (silent.length > 0) this.ownRunning.delete(id);
+    else if (!entry) await this.options.db.query("UPDATE agent_sessions SET status = 'stopped', updated_at = now() WHERE id = $1 AND status IN ('running', 'waiting_tool', 'waiting_approval', 'paused')", [id]);
   }
 
   private async owned(principal: Principal, id: string) {

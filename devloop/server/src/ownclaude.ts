@@ -113,3 +113,5 @@ export function ownEnding(outcome: OwnOutcome): { status: "done" | "failed" | "s
 
 /** An own-account run that has not reported for this long is treated as gone (app closed or crashed). */
 export const OWN_SILENT_MS = 5 * 60 * 1000;
+/** Stop on an own-account run silent this long ends it at once: its app is gone and would never hear the stop. */
+export const OWN_STOP_SILENT_MS = 60 * 1000;

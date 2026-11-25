@@ -82,6 +82,20 @@ pub struct WebRequest<'a> {
     pub method: Method,
     pub url: &'a str,
     pub json: Option<String>,
+    /// A multipart form (name, value) instead of JSON (game passes take one).
+    pub form: Option<Vec<(String, String)>>,
+}
+
+/// A `multipart/form-data` body of text fields with `boundary`.
+pub fn multipart(fields: &[(String, String)], boundary: &str) -> String {
+    let mut body = String::new();
+    for (name, value) in fields {
+        body.push_str(&format!(
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n"
+        ));
+    }
+    body.push_str(&format!("--{boundary}--\r\n"));
+    body
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -171,13 +185,30 @@ impl WebTransport for UreqWebTransport {
                 } else {
                     self.agent.patch(request.url)
                 };
+                let boundary = format!(
+                    "PilotBlox{:x}",
+                    std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_nanos())
+                        .unwrap_or(0)
+                );
+                let (content_type, body) = match &request.form {
+                    Some(fields) => (
+                        format!("multipart/form-data; boundary={boundary}"),
+                        multipart(fields, &boundary),
+                    ),
+                    None => (
+                        "application/json".to_owned(),
+                        request.json.clone().unwrap_or_default(),
+                    ),
+                };
                 let mut builder = builder
                     .header("cookie", cookie.as_str())
-                    .header("content-type", "application/json");
+                    .header("content-type", content_type.as_str());
                 if let Some(token) = csrf {
                     builder = builder.header("x-csrf-token", token);
                 }
-                builder.send(request.json.as_deref().unwrap_or("").as_bytes())
+                builder.send(body.as_bytes())
             }
         };
         let mut response = result.map_err(network)?;
@@ -216,11 +247,41 @@ impl<'a> Web<'a> {
         url: &str,
         json: Option<serde_json::Value>,
     ) -> Result<serde_json::Value> {
-        let request = WebRequest {
-            method,
-            url,
-            json: json.map(|v| v.to_string()),
-        };
+        self.send(
+            what,
+            WebRequest {
+                method,
+                url,
+                json: json.map(|v| v.to_string()),
+                form: None,
+            },
+        )
+    }
+
+    /// A multipart form post (game passes).
+    pub(crate) fn call_form(
+        &self,
+        what: &'static str,
+        method: Method,
+        url: &str,
+        fields: Vec<(String, String)>,
+    ) -> Result<serde_json::Value> {
+        self.send(
+            what,
+            WebRequest {
+                method,
+                url,
+                json: None,
+                form: Some(fields),
+            },
+        )
+    }
+
+    pub(crate) fn get(&self, what: &'static str, url: &str) -> Result<serde_json::Value> {
+        self.call(what, Method::Get, url, None)
+    }
+
+    fn send(&self, what: &'static str, request: WebRequest<'_>) -> Result<serde_json::Value> {
         for attempt in 0..2 {
             let token = self.csrf.borrow().clone();
             let response = self
@@ -353,7 +414,7 @@ impl WebConfirmation {
     }
 }
 
-fn check(confirmation: WebConfirmation, universe_id: u64) -> Result<()> {
+pub(crate) fn check(confirmation: WebConfirmation, universe_id: u64) -> Result<()> {
     if confirmation.universe_id != universe_id {
         return Err(SessionError::Failed {
             what: "Confirm",
@@ -578,6 +639,21 @@ mod tests {
             None,
         )]);
         assert_eq!(who(&Web::new(&fake, &s)), Err(SessionError::SignedOut));
+    }
+
+    #[test]
+    fn multipart_fields_are_framed_by_the_boundary() {
+        let body = multipart(
+            &[
+                ("name".into(), "Mover Pass".into()),
+                ("price".into(), "149".into()),
+            ],
+            "B",
+        );
+        assert_eq!(
+            body,
+            "--B\r\nContent-Disposition: form-data; name=\"name\"\r\n\r\nMover Pass\r\n--B\r\nContent-Disposition: form-data; name=\"price\"\r\n\r\n149\r\n--B--\r\n"
+        );
     }
 
     #[test]
