@@ -26,6 +26,8 @@ The client is the player's computer, and some players change it. Anything worth 
 
 - A RemoteEvent says what the player tried to do ("I want to buy item 3"), never the result ("give me 500 coins"). The server checks that the player can, then does it.
 - Validate every argument of every remote: type, range, that the item exists, that the player owns it, that they are close enough, that enough time has passed since the last call. A remote without a rate limit will be called a thousand times a second by someone.
+- Ranges come from the real values: a time from `os.time()` or `workspace:GetServerTimeNow()` is about 1.7 billion, so a check like "under 1e9" drops every honest call. A test sends the arguments the client really sends (a real clock, real positions) and checks the server accepts them.
+- When the client shows something before the server confirms it (a stacked layer, a placed item), the server always answers, also when it refuses, so the client corrects itself. A silent refusal leaves the player seeing progress the server never counted.
 - Never trust a position, a score or a timer sent by the client for something that matters.
 
 ## Saving
