@@ -1010,6 +1010,16 @@ fn launch_products_plan(app: App<'_>, path: PathBuf) -> Answer<serde_json::Value
 }
 
 #[tauri::command(async)]
+fn launch_passes_plan(app: App<'_>, path: PathBuf) -> Answer<serde_json::Value> {
+    app.launch_passes_plan(&path, &pilotblox_roblox::UreqWebTransport::new())
+}
+
+#[tauri::command(async)]
+fn launch_passes_apply(app: App<'_>, path: PathBuf, token: String) -> Answer<serde_json::Value> {
+    app.launch_passes_apply(&path, &token, &pilotblox_roblox::UreqWebTransport::new())
+}
+
+#[tauri::command(async)]
 fn launch_products_apply(app: App<'_>, path: PathBuf, token: String) -> Answer<serde_json::Value> {
     app.launch_products_apply(&path, &token, &UreqTransport::new(), &std::thread::sleep)
 }
@@ -1354,6 +1364,8 @@ pub fn run() {
             launch_image,
             launch_products_plan,
             launch_products_apply,
+            launch_passes_plan,
+            launch_passes_apply,
             launch_images,
             open_creator_hub,
             ads_overview,

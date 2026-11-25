@@ -3,7 +3,7 @@ import type { LaunchOverview } from "./core";
 import { isMessageKey } from "./i18n";
 import { LAUNCH_STEPS, launchStepsOf, NO_MARKS } from "./launchSteps";
 
-const EMPTY: LaunchOverview = { universeId: 1, placeId: 2, products: null, productsProblem: "missing", page: null, pageProblem: "missing", questionnaireAnswers: 0, kit: [] };
+const EMPTY: LaunchOverview = { universeId: 1, placeId: 2, products: null, productsProblem: "missing", passes: null, passesProblem: "missing", page: null, pageProblem: "missing", questionnaireAnswers: 0, kit: [] };
 const PAGE: LaunchOverview["page"] = { name: "Bait Buddy", description: "Fish with a friend.", languages: ["pt"], icon: "assets/icon.png", thumbnails: [{ file: "assets/t1.png", altText: "a lake" }] };
 const KIT = [
   { id: "name", title: "Name", copy: "Bait Buddy", link: "https://create.roblox.com/", steps: [], warnings: [] },

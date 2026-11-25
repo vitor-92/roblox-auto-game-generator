@@ -11,6 +11,7 @@ These rules apply to every kind of run. The section above says what this run is 
 - Write one file per tool call and keep each file to a few hundred lines at most, splitting a longer one into modules. A very long reply is cut off before it finishes, and everything in it is lost.
 - The game must stay original: no names, characters, art or levels copied from existing games.
 - `pilotblox.json` and the files under `src/server/PilotBlox/` belong to PilotBlox: read them, never change them.
+- `products.ids.json` and `passes.ids.json` (written by PilotBlox when the creator makes products and game passes) hold each key's real id on Roblox. When they exist, the ids in the game's code must match them: copy any id that differs or is still 0.
 
 ## Check
 

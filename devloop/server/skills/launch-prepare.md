@@ -32,6 +32,10 @@ Everything you write must be true of the game as it is in the code today. A page
 
 Only when the code sells developer products and the file is missing or out of date. It is a list of `{ "key", "name", "price", "description" }`: `key` is the name the code looks up, `price` is in Robux. Take keys and prices from the code; never invent a product the game does not sell.
 
+## 3b. `passes.json` (project root)
+
+Only when the code sells game passes (bought once, kept for good: `UserOwnsGamePassAsync`, `PromptGamePassPurchase`) and the file is missing or out of date. Same shape as `products.json`: `{ "key", "name", "price", "description" }`, `name` at most 50 characters and different for each pass, `price` in Robux from the code. The creator makes them from the Launch screen.
+
 ## 4. Questionnaire answers
 
 Roblox asks every game a Maturity & Compliance questionnaire. Only when `questionnaire.questions.json` exists in the project (the questions as Roblox gave them): write `questionnaire.answers.json` as `{ "notes": "...", "answers": { "<question id>": "<option id>" } }`, with a list of option ids for check-box questions. Answer from what the game contains today. When the code does not settle an answer, pick the more cautious option and name that question in `notes`, so the creator confirms it. If the questions file is not there, do not write one: say in the final reply that the creator answers the questionnaire in the Creator Hub.

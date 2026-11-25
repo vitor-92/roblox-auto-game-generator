@@ -174,6 +174,8 @@ export type LaunchOverview = {
   placeId: number | null;
   products: ProductSpec[] | null;
   productsProblem: "missing" | "invalid" | null;
+  passes: ProductSpec[] | null;
+  passesProblem: "missing" | "invalid" | null;
   page: { name: string; description: string; languages: string[]; icon: string | null; thumbnails: { file: string; altText: string }[] } | null;
   pageProblem: "missing" | "invalid" | null;
   questionnaireAnswers: number;
@@ -341,6 +343,8 @@ export const core = {
   launchImage: (path: string, file: string) => invoke<string>("launch_image", { path, file }),
   launchProductsPlan: (path: string) => invoke<ProductsPlan>("launch_products_plan", { path }),
   launchProductsApply: (path: string, token: string) => invoke<{ created: number; reused: number }>("launch_products_apply", { path, token }),
+  launchPassesPlan: (path: string) => invoke<ProductsPlan>("launch_passes_plan", { path }),
+  launchPassesApply: (path: string, token: string) => invoke<{ created: number; reused: number }>("launch_passes_apply", { path, token }),
   launchImages: (path: string, confirmedPlace: number) => invoke<{ icon: number | null; thumbnails: number[] }>("launch_images", { path, confirmedPlace }),
   openCreatorHub: (url: string) => invoke<void>("open_creator_hub", { url }),
   adsOverview: (path: string) => invoke<AdsOverview>("ads_overview", { path }),

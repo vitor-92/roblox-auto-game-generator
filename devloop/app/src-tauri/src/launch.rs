@@ -59,6 +59,9 @@ pub struct LaunchOverview {
     pub products: Option<Vec<ProductSpec>>,
     /// Why the products are not shown: `missing` or `invalid`.
     pub products_problem: Option<String>,
+    /// Game passes from `passes.json` (bought once, kept for good).
+    pub passes: Option<Vec<pilotblox_roblox::PassSpec>>,
+    pub passes_problem: Option<String>,
     pub page: Option<PageView>,
     pub page_problem: Option<String>,
     pub questionnaire_answers: usize,
@@ -85,6 +88,15 @@ pub fn overview(root: &ProjectRoot) -> LaunchOverview {
         Err(_) => (None, Some("invalid".to_owned())),
         Ok(Some(value)) => match serde_json::from_value::<Vec<ProductSpec>>(value) {
             Ok(list) if pilotblox_roblox::validate_catalog(&list).is_ok() => (Some(list), None),
+            _ => (None, Some("invalid".to_owned())),
+        },
+    };
+
+    let (passes, passes_problem) = match read_json(root, "passes.json") {
+        Ok(None) => (None, Some("missing".to_owned())),
+        Err(_) => (None, Some("invalid".to_owned())),
+        Ok(Some(value)) => match serde_json::from_value::<Vec<pilotblox_roblox::PassSpec>>(value) {
+            Ok(list) if pilotblox_roblox::validate_passes(&list).is_ok() => (Some(list), None),
             _ => (None, Some("invalid".to_owned())),
         },
     };
@@ -140,6 +152,8 @@ pub fn overview(root: &ProjectRoot) -> LaunchOverview {
         place_id: settings.place_id,
         products,
         products_problem,
+        passes,
+        passes_problem,
         page,
         page_problem,
         questionnaire_answers: questionnaire.len(),
@@ -215,6 +229,16 @@ fn base64(bytes: &[u8]) -> String {
 
 /// What the creator saw for the products to create: names and prices, hashed.
 /// The apply step re-plans and refuses if this changed in between.
+/// The confirmation's token for creating exactly these passes on this experience.
+pub fn passes_token(universe_id: u64, create: &[pilotblox_roblox::PassSpec]) -> String {
+    let mut hash = Sha256::new();
+    hash.update(format!("passes:{universe_id}"));
+    for p in create {
+        hash.update(format!("\n{}={}@{}", p.key, p.name, p.price));
+    }
+    hash.finalize().iter().map(|b| format!("{b:02x}")).collect()
+}
+
 pub fn plan_token(universe_id: u64, create: &[ProductSpec]) -> String {
     let mut hash = Sha256::new();
     hash.update(universe_id.to_string());

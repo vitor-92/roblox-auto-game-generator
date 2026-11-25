@@ -2964,6 +2964,73 @@ impl<S: SecretStore> Backend<S> {
         .map_err(roblox_error)
     }
 
+    fn pass_catalog(root: &Path) -> Result<Vec<pilotblox_roblox::PassSpec>> {
+        let text = std::fs::read_to_string(root.join("passes.json"))
+            .map_err(|_| CommandError::new("no_passes", "the project has no passes.json"))?;
+        let list: Vec<pilotblox_roblox::PassSpec> =
+            serde_json::from_str(text.trim_start_matches('\u{feff}'))
+                .map_err(|e| CommandError::new("bad_passes", format!("passes.json: {e}")))?;
+        pilotblox_roblox::validate_passes(&list).map_err(|e| CommandError::new("bad_passes", e))?;
+        Ok(list)
+    }
+
+    /// What creating the game passes would do (kept by name, or new), with
+    /// the Roblox sign-in: Open Cloud keys rarely have the game pass scope.
+    pub fn launch_passes_plan(
+        &self,
+        path: &Path,
+        transport: &dyn pilotblox_roblox::WebTransport,
+    ) -> Result<serde_json::Value> {
+        let root = self.listed(path)?;
+        self.require_full()?;
+        let universe = self.linked_universe(&root)?;
+        let specs = Self::pass_catalog(&root)?;
+        let session = self.roblox_session()?;
+        let plan = pilotblox_roblox::plan_passes(
+            &pilotblox_roblox::Web::new(transport, &session),
+            universe,
+            &specs,
+        )
+        .map_err(roblox_error)?;
+        Ok(serde_json::json!({
+            "create": plan.create,
+            "reuse": plan.reuse.iter().map(|(key, id)| serde_json::json!({ "key": key, "id": id })).collect::<Vec<_>>(),
+            "token": crate::launch::passes_token(universe, &plan.create),
+        }))
+    }
+
+    /// Creates the passes the creator confirmed and writes every key's id to `passes.ids.json`.
+    pub fn launch_passes_apply(
+        &self,
+        path: &Path,
+        token: &str,
+        transport: &dyn pilotblox_roblox::WebTransport,
+    ) -> Result<serde_json::Value> {
+        let root = self.listed(path)?;
+        self.require_full()?;
+        let universe = self.linked_universe(&root)?;
+        let specs = Self::pass_catalog(&root)?;
+        let session = self.roblox_session()?;
+        let web = pilotblox_roblox::Web::new(transport, &session);
+        let plan = pilotblox_roblox::plan_passes(&web, universe, &specs).map_err(roblox_error)?;
+        if crate::launch::passes_token(universe, &plan.create) != token {
+            return Err(CommandError::new(
+                "plan_changed",
+                "the passes changed since you confirmed; check them again",
+            ));
+        }
+        let ids = pilotblox_roblox::apply_passes(
+            &web,
+            &plan,
+            pilotblox_roblox::WebConfirmation::confirmed_for(universe),
+        )
+        .map_err(roblox_error)?;
+        let json = serde_json::to_string_pretty(&ids).unwrap_or_default();
+        std::fs::write(root.join("passes.ids.json"), format!("{json}\n"))
+            .map_err(|e| CommandError::new("io", e))?;
+        Ok(serde_json::json!({ "created": plan.create.len(), "reused": plan.reuse.len() }))
+    }
+
     fn linked_universe(&self, root: &Path) -> Result<u64> {
         ProjectSettings::load(root)?.universe_id.ok_or_else(|| {
             CommandError::new("no_ids", "the project has no Roblox experience id yet")

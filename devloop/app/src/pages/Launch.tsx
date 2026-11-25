@@ -13,6 +13,7 @@ import { ImageGallery } from "../components/ImageGallery";
 import { Term } from "../components/Term";
 import { LAUNCH_STEPS, launchStepsOf, useLaunchMarks, type LaunchMarks, type LaunchStep, type LaunchStepView } from "../launchSteps";
 import { confirmed } from "../confirm";
+import { offerTask } from "../handoff";
 
 /** Roblox's limits for the page text (what the kit warns about). */
 export const NAME_LIMIT = 50;
@@ -105,7 +106,13 @@ export function Launch({ path, onChanged }: { path: string; onChanged?: () => vo
               </Card>
             )}
             {current === "images" && <ImagesCard path={path} view={view} onChanged={changed} onSent={() => mark({ imagesSent: true })} />}
-            {current === "products" && <ProductsCard path={path} view={view} onDone={load} onAllThere={() => mark({ productsDone: true })} />}
+            {current === "products" && (
+              <>
+                <ProductsCard path={path} view={view} onDone={load} onAllThere={() => mark({ productsDone: true })} />
+                {view.passes && <PassesCard path={path} view={view} onDone={load} />}
+                {(view.products || view.passes) && <WireIdsCard path={path} />}
+              </>
+            )}
             {current === "paste" && <KitCard path={path} view={view} marks={marks} mark={mark} />}
             {current === "ads" && <AdsCard path={path} />}
           </div>
@@ -288,6 +295,104 @@ function ProductsCard({ path, view, onDone, onAllThere }: { path: string; view: 
         {message && <p className={message.ok ? "text-sm text-emerald-700 dark:text-emerald-300" : "text-sm text-red-600 dark:text-red-400"}>{message.text}</p>}
       </CardBody>
     </Card>
+  );
+}
+
+/**
+ * Game passes (bought once, kept for good) from `passes.json`, made with the
+ * Roblox sign-in after a confirmation; passes already there with the same
+ * name are kept. The ids go to `passes.ids.json`.
+ */
+function PassesCard({ path, view, onDone }: { path: string; view: LaunchOverview; onDone: () => void }) {
+  const { t } = useLanguage();
+  const errorText = useErrorText();
+  const roblox = useRobloxStatus();
+  const [plan, setPlan] = useState<ProductsPlan | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const signedIn = roblox.status?.signedIn === true;
+
+  const run = async (action: () => Promise<void>) => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await action();
+    } catch (reason) {
+      setMessage({ ok: false, text: errorText(reason) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const create = () =>
+    run(async () => {
+      if (!plan || !(await confirmed(t("launch.passes.confirm", { n: plan.create.length, names: plan.create.map((p) => `${p.name} (${p.price} R$)`).join(", ") })))) return;
+      const done = await core.launchPassesApply(path, plan.token);
+      setMessage({ ok: true, text: t("launch.passes.done", { created: done.created, reused: done.reused }) });
+      setPlan(null);
+      onDone();
+    });
+
+  return (
+    <Card>
+      <CardHeader title={t("launch.passes.title")} description={t("launch.passes.hint")} icon={Package} />
+      <CardBody className="space-y-3">
+        <ul className="divide-y divide-zinc-100 text-sm dark:divide-zinc-800">
+          {(view.passes ?? []).map((p) => {
+            const state = plan ? (plan.create.some((c) => c.key === p.key) ? "new" : "exists") : null;
+            return (
+              <li key={p.key} className="flex items-center gap-3 py-1.5">
+                <span className="mr-auto text-zinc-900 dark:text-zinc-100">{p.name}</span>
+                <span className="tabular-nums text-zinc-500">{t("launch.products.price", { price: p.price })}</span>
+                {state && <Badge tone={state === "new" ? "amber" : "green"}>{t(`launch.products.${state}`)}</Badge>}
+              </li>
+            );
+          })}
+        </ul>
+        {!signedIn && <p className="text-sm text-amber-700 dark:text-amber-300">{t("launch.passes.signIn")}</p>}
+        <div className="flex flex-wrap gap-2">
+          <Button
+            disabled={busy || !view.universeId || !signedIn}
+            onClick={() =>
+              void run(async () => {
+                setPlan(await core.launchPassesPlan(path));
+              })
+            }
+          >
+            {t("launch.products.check")}
+          </Button>
+          {plan && plan.create.length > 0 && (
+            <Button variant="primary" disabled={busy} onClick={() => void create()}>
+              {t("launch.passes.create", { n: plan.create.length })}
+            </Button>
+          )}
+        </div>
+        {plan && plan.create.length === 0 && <p className="text-sm text-emerald-700 dark:text-emerald-300">{t("launch.passes.allThere")}</p>}
+        {message && <p className={message.ok ? "text-sm text-emerald-700 dark:text-emerald-300" : "text-sm text-red-600 dark:text-red-400"}>{message.text}</p>}
+      </CardBody>
+    </Card>
+  );
+}
+
+/** After creating products or passes: the agent copies their ids into the game's code. */
+function WireIdsCard({ path }: { path: string }) {
+  const { t } = useLanguage();
+  return (
+    <Callout
+      icon={Bot}
+      action={
+        <Button
+          onClick={() => {
+            offerTask(path, t("launch.wire.task"));
+            window.location.hash = projectHref(path, "build");
+          }}
+        >
+          {t("launch.wire.run")}
+        </Button>
+      }
+    >
+      {t("launch.wire.hint")}
+    </Callout>
   );
 }
 
