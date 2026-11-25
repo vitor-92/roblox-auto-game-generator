@@ -155,6 +155,21 @@ describe("runs on the creator's own Claude account", () => {
 });
 
 describe("own-account rules", () => {
+  it("runs up to three games at once on the creator's own account when the app routes calls by game", async () => {
+    await setup();
+    const me = await signIn("own-three@devloop.test");
+    connected.add(me.deviceId);
+    const start = (game: string, parallel = true) => http("POST", "/sessions/own", me.accessToken, { task: `work on ${game}`, projectId: game.repeat(16), parallel });
+    expect((await start("a")).status).toBe(201);
+    expect((await start("a")).body.error).toBe("busy");
+    expect((await start("b", false)).body.error).toBe("busy");
+    expect((await start("b")).status).toBe(201);
+    expect((await start("c")).status).toBe(201);
+    expect((await start("d")).body.error).toBe("too_many_sessions");
+    const [row] = await db.query<{ parallel: boolean }>("SELECT parallel FROM agent_sessions WHERE task = 'work on a'");
+    expect(row.parallel).toBe(true);
+  });
+
   it("reports are checked and capped", () => {
     const r = parseOwnReport({ iterations: -1, toolCalls: [{ name: "edit_file", ok: true, path: "x".repeat(500) }, { name: "edit_file", ok: false, code: "Bad Code!" }, "junk"], finalText: 5 });
     expect(r.iterations).toBe(0);

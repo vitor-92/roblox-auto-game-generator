@@ -118,6 +118,8 @@ export type ManagerOptions = {
   readRanges?: boolean;
   /** Sessions one account may run at the same time (on different computers). */
   maxSessionsPerAccount?: number;
+  /** Runs at once on the creator's own AI account (no cost to us; one per game). Default 3. */
+  maxOwnSessionsPerAccount?: number;
 };
 
 const MAX_TASK = 4000;
@@ -242,7 +244,7 @@ export class SessionManager {
     if (!bridge) throw new SessionError("app_not_connected", "this computer is not connected to PilotBlox");
     await this.closeSilentOwn(principal.deviceId);
     if (busyFor([...this.running.values(), ...this.ownRunning.values()], principal.deviceId, game)) throw new SessionError("busy", busyMessage(game));
-    const max = this.options.maxSessionsPerAccount ?? 2;
+    const max = this.options.maxOwnSessionsPerAccount ?? 3;
     if ([...this.ownRunning.values()].filter((entry) => entry.accountId === principal.accountId).length >= max) {
       throw new SessionError("too_many_sessions", `this account already runs ${max} sessions`);
     }
@@ -250,7 +252,7 @@ export class SessionManager {
       throw new SessionError("not_roblox_project", "PilotBlox only works in a Rojo project (default.project.json)");
     }
     const kind = sessionKind(rawKind);
-    const id = await this.sessions.create(principal.accountId, principal.deviceId, task, projectId, kind);
+    const id = await this.sessions.create(principal.accountId, principal.deviceId, task, projectId, kind, game.parallel);
     await this.options.db.query("UPDATE agent_sessions SET run = $2::jsonb WHERE id = $1", [
       id,
       JSON.stringify({ mode: "own", provider, outcome: "other", stopReason: null, finalText: "", iterations: 0, toolCalls: [], costUsd: 0, reportedAt: Date.now() }),
@@ -260,10 +262,10 @@ export class SessionManager {
   }
 
   /** One of this device's own-account runs that is still going, with its project. */
-  private async ownSession(principal: Principal, id: string): Promise<{ project_id: string | null; run: Record<string, unknown> }> {
+  private async ownSession(principal: Principal, id: string): Promise<{ project_id: string | null; parallel: boolean; run: Record<string, unknown> }> {
     if (!/^[0-9a-f-]{36}$/.test(id)) throw new SessionError("not_found", "no such session");
-    const [row] = await this.options.db.query<{ project_id: string | null; run: Record<string, unknown> }>(
-      "SELECT project_id, run FROM agent_sessions WHERE id = $1 AND account_id = $2 AND device_id = $3 AND status = 'running' AND run->>'mode' = 'own'",
+    const [row] = await this.options.db.query<{ project_id: string | null; parallel: boolean; run: Record<string, unknown> }>(
+      "SELECT project_id, parallel, run FROM agent_sessions WHERE id = $1 AND account_id = $2 AND device_id = $3 AND status = 'running' AND run->>'mode' = 'own'",
       [id, principal.accountId, principal.deviceId],
     );
     if (!row) throw new SessionError("not_found", "no such session");
@@ -304,10 +306,10 @@ export class SessionManager {
       JSON.stringify({ ...report, ...ending.run, reportedAt: Date.now() }),
       ending.status,
     ]);
-    const game = this.ownRunning.get(id);
     this.ownRunning.delete(id);
+    // The game from the session's row, so a server restart mid-run still commits in the right game.
     const device = this.options.bridgeFor(principal.deviceId);
-    const bridge = device && game?.parallel && game.projectId ? inGame(device, game.projectId) : device;
+    const bridge = device && row.parallel && row.project_id ? inGame(device, row.project_id) : device;
     if (ending.status === "done" && row.run.declined !== true && bridge) await this.commit(id, bridge, report.finalText);
   }
 
