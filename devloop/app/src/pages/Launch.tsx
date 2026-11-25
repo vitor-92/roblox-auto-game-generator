@@ -60,7 +60,7 @@ export function Launch({ path, onChanged }: { path: string; onChanged?: () => vo
     try {
       await core.setAgentProject(path);
       // Only the kind and a title go: what to write and how is the server's.
-      await core.startSession(t("launch.prepare.title"), "launch_prepare");
+      await core.startSession(t("launch.prepare.title"), "launch_prepare", path);
       window.location.hash = projectHref(path, "build");
     } catch (reason) {
       setError(errorText(reason));
@@ -384,7 +384,7 @@ function PassesCard({ path, view, onDone, onAllThere }: { path: string; view: La
  */
 async function startAgent(path: string, task: string, kind: SessionKind): Promise<void> {
   await core.setAgentProject(path);
-  await core.startSession(task, kind);
+  await core.startSession(task, kind, path);
   window.location.hash = projectHref(path, "build");
 }
 

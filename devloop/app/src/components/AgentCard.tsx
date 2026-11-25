@@ -112,7 +112,7 @@ export function AgentCard({ path, onFinished, ask, onBusy }: { path: string; onF
     setError(null);
     try {
       if (runKind === "first_build") await writeDraftRoadmap(path, t);
-      const { id } = await core.startSession(request, runKind);
+      const { id } = await core.startSession(request, runKind, path);
       clearTask();
       setCurrent(await core.sessionProgress(id));
       // Only the box's own request leaves it; a roadmap step run from the button keeps what was typed.

@@ -7,7 +7,7 @@ import { Auth } from "./auth.js";
 import type { ToolName, ToolResult } from "./bridge.js";
 import { migrate, type Db } from "./db.js";
 import { app } from "./http.js";
-import { SessionManager } from "./manager.js";
+import { busyFor, SessionManager } from "./manager.js";
 import { testDb } from "./testdb.js";
 
 type Block = Record<string, unknown>;
@@ -23,10 +23,13 @@ let connected: Set<string>;
 let model: CreateMessage;
 const outbox: string[] = [];
 const toolLog: string[] = [];
+/** The game each call named (or "-" for none), in order. */
+const gameLog: string[] = [];
 
 const fakeBridge = {
-  call: async (tool: ToolName, input: Record<string, unknown>): Promise<ToolResult> => {
+  call: async (tool: ToolName, input: Record<string, unknown>, _timeout?: number, _id?: string, project?: string): Promise<ToolResult> => {
     toolLog.push(`${tool} ${JSON.stringify(input)}`);
+    gameLog.push(`${tool}@${project ?? "-"}`);
     return { id: "x", ok: true, output: {} };
   },
 };
@@ -49,9 +52,11 @@ async function setup(spendCapUsd = 10) {
 
 beforeEach(async () => {
   toolLog.length = 0;
+  gameLog.length = 0;
 });
 
 afterEach(async () => {
+  if (!server?.listening) return; // the pure tests start no server
   await new Promise((done) => server.close(done));
   await db.close();
 });
@@ -163,6 +168,47 @@ describe("agent sessions over HTTP", () => {
     expect(toolLog).toEqual([]);
   });
 
+  it("runs two games at once on one computer when the app routes calls by game", async () => {
+    await setup();
+    const me = await signIn("two@devloop.test");
+    connected.add(me.deviceId);
+    let release!: () => void;
+    const gate = new Promise<void>((done) => (release = done));
+    model = async (params) => {
+      await gate;
+      const first = JSON.stringify(params.messages).includes("game A") ? "src/A.luau" : "src/B.luau";
+      return params.messages.length > 1
+        ? reply("end_turn", [{ type: "text", text: "Done." }])
+        : reply("tool_use", [{ type: "tool_use", id: `t-${first}`, name: "write_file", input: { path: first, content: "return 1" } }]);
+    };
+    const A = "a".repeat(16);
+    const B = "b".repeat(16);
+    const a = await http("POST", "/sessions", me.accessToken, { task: "game A", projectId: A, parallel: true });
+    expect(a.status).toBe(201);
+    // The same game twice still waits.
+    expect((await http("POST", "/sessions", me.accessToken, { task: "game A again", projectId: A, parallel: true })).body.error).toBe("busy");
+    // An older app (no parallel) waits for the computer.
+    expect((await http("POST", "/sessions", me.accessToken, { task: "old app", projectId: B })).body.error).toBe("busy");
+    const b = await http("POST", "/sessions", me.accessToken, { task: "game B", projectId: B, parallel: true });
+    expect(b.status).toBe(201);
+    // The account limit (2) holds.
+    expect((await http("POST", "/sessions", me.accessToken, { task: "game C", projectId: "c".repeat(16), parallel: true })).body.error).toBe("too_many_sessions");
+    release();
+    await Promise.all([manager.settled(a.body.id), manager.settled(b.body.id)]);
+    // Every call of each session named its own game, the commit too.
+    expect(gameLog.filter((g) => g.endsWith(`@${A}`)).sort()).toEqual([`git_commit@${A}`, `write_file@${A}`]);
+    expect(gameLog.filter((g) => g.endsWith(`@${B}`)).sort()).toEqual([`git_commit@${B}`, `write_file@${B}`]);
+    expect(toolLog).toContain('write_file {"path":"src/A.luau","content":"return 1"}');
+    expect(toolLog).toContain('write_file {"path":"src/B.luau","content":"return 1"}');
+
+    // Sessions of older apps keep calls without a game (those apps refuse the field).
+    gameLog.length = 0;
+    model = async () => reply("end_turn", [{ type: "text", text: "Done." }]);
+    const old = await http("POST", "/sessions", me.accessToken, { task: "old app", projectId: B });
+    await manager.settled(old.body.id);
+    expect(gameLog).toEqual(["git_commit@-"]);
+  });
+
   it("refuses new sessions past the spend cap and bad tasks", async () => {
     await setup(0);
     const me = await signIn("cap@devloop.test");
@@ -173,5 +219,16 @@ describe("agent sessions over HTTP", () => {
     expect((await http("POST", "/sessions", me.accessToken, { task: "x".repeat(5000) })).body.error).toBe("invalid_task");
     expect((await http("POST", "/sessions", me.accessToken, { task: "x".repeat(5000), kind: "first_build" })).body.error).toBe("spend_cap");
     expect((await http("GET", "/sessions/not-a-uuid", me.accessToken)).status).toBe(404);
+  });
+});
+
+describe("busyFor", () => {
+  it("different games run together only when every session routes by game", () => {
+    const a = { deviceId: "d", accountId: "x", projectId: "a", parallel: true };
+    expect(busyFor([a], "d", { projectId: "b", parallel: true })).toBe(false);
+    expect(busyFor([a], "d", { projectId: "a", parallel: true })).toBe(true);
+    expect(busyFor([a], "d", { projectId: "b", parallel: false })).toBe(true);
+    expect(busyFor([{ ...a, parallel: false }], "d", { projectId: "b", parallel: true })).toBe(true);
+    expect(busyFor([a], "other", { projectId: "a", parallel: false })).toBe(false);
   });
 });

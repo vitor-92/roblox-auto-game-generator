@@ -1,6 +1,7 @@
 //! Actions with an effect outside the computer (publishing, creating
 //! products) wait here for the creator's click. The server can ask; only the
-//! screen can say yes. One request at a time: the agent waits for the answer.
+//! screen can say yes. One request at a time: the agent waits for the answer,
+//! and a second run asking meanwhile (two games at once) waits its turn.
 
 use std::sync::{Condvar, Mutex};
 use std::time::{Duration, Instant};
@@ -51,18 +52,30 @@ impl Approvals {
         let Ok(mut slot) = self.slot.lock() else {
             return Decision::Declined;
         };
+        let deadline = Instant::now() + timeout;
+        // Another run's request is on screen: wait for it to be answered.
+        while slot.pending.is_some() {
+            let now = Instant::now();
+            if now >= deadline {
+                return Decision::TimedOut;
+            }
+            slot = match self.changed.wait_timeout(slot, deadline - now) {
+                Ok((guard, _)) => guard,
+                Err(_) => return Decision::Declined,
+            };
+        }
         slot.next_id += 1;
         request.id = slot.next_id;
         let id = request.id;
         slot.pending = Some(request);
         slot.answer = None;
-        let deadline = Instant::now() + timeout;
         loop {
             if let Some((answered, approve)) = slot.answer
                 && answered == id
             {
                 slot.pending = None;
                 slot.answer = None;
+                self.changed.notify_all();
                 return if approve {
                     Decision::Approved
                 } else {
@@ -72,6 +85,7 @@ impl Approvals {
             let now = Instant::now();
             if now >= deadline {
                 slot.pending = None;
+                self.changed.notify_all();
                 return Decision::TimedOut;
             }
             slot = match self.changed.wait_timeout(slot, deadline - now) {
@@ -147,6 +161,47 @@ mod tests {
             Decision::Declined
         );
         assert!(clicker.join().unwrap());
+    }
+
+    /// Two games' runs ask at once: the second waits for the first to be
+    /// answered instead of replacing it on screen, then gets its own answer.
+    #[test]
+    fn a_second_request_waits_its_turn() {
+        let approvals = Arc::new(Approvals::default());
+        let first = {
+            let approvals = approvals.clone();
+            std::thread::spawn(move || approvals.request(request(), Duration::from_secs(5)))
+        };
+        while approvals.pending().is_none() {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let shown = approvals.pending().unwrap().id;
+        let second = {
+            let approvals = approvals.clone();
+            std::thread::spawn(move || {
+                let mut other = request();
+                other.project = "other".into();
+                approvals.request(other, Duration::from_secs(5))
+            })
+        };
+        std::thread::sleep(Duration::from_millis(50));
+        assert_eq!(
+            approvals.pending().unwrap().id,
+            shown,
+            "the first stays on screen"
+        );
+        assert!(approvals.decide(shown, true));
+        assert_eq!(first.join().unwrap(), Decision::Approved);
+        loop {
+            if let Some(p) = approvals.pending()
+                && p.project == "other"
+            {
+                assert!(approvals.decide(p.id, false));
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(second.join().unwrap(), Decision::Declined);
     }
 
     #[test]

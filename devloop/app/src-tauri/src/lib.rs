@@ -535,16 +535,25 @@ fn start_session(
     app: App<'_>,
     task: String,
     kind: Option<String>,
+    path: Option<PathBuf>,
 ) -> Answer<serde_json::Value> {
     if let Some(provider) = app.own_ai() {
-        return start_own_session(handle, &app, provider, &task, kind.as_deref());
+        let project = app.run_project(path.as_deref())?;
+        return start_own_session(handle, &app, provider, &task, kind.as_deref(), project);
     }
-    app.start_session(&UreqTransport::new(), &task, kind.as_deref())
+    app.start_session(
+        &UreqTransport::new(),
+        &task,
+        kind.as_deref(),
+        path.as_deref(),
+    )
 }
 
-/// The app's side of a run on the creator's own Claude account.
+/// The app's side of a run on the creator's own Claude account, in one game.
 struct OwnHost {
     handle: AppHandle,
+    /// The game's id: every tool call of an agent run acts on it (none for ideas).
+    project: Option<String>,
 }
 
 impl own_claude::Host for OwnHost {
@@ -558,7 +567,10 @@ impl own_claude::Host for OwnHost {
     fn tool(&self, raw: &str) -> String {
         self.handle
             .state::<Backend<SystemStore>>()
-            .answer_tool_call(raw)
+            .answer_tool_call(&match &self.project {
+                Some(id) => backend::with_project(raw, id),
+                None => raw.to_owned(),
+            })
     }
 }
 
@@ -571,6 +583,7 @@ fn start_own_session(
     provider: own_claude::Provider,
     task: &str,
     kind: Option<&str>,
+    project: PathBuf,
 ) -> Answer<serde_json::Value> {
     let (program, status): (Option<std::path::PathBuf>, fn() -> own_claude::ClaudeStatus) =
         match provider {
@@ -601,17 +614,18 @@ fn start_own_session(
             ),
         });
     }
-    let Some(project) = app.agent_project_path() else {
-        return Err(CommandError::new("no_project", "open a project first"));
-    };
-    let reply = app.start_own_session(&UreqTransport::new(), provider, task, kind)?;
+    let reply = app.start_own_session(&UreqTransport::new(), provider, task, kind, &project)?;
     let started = own_claude::Started::from_reply(&reply)
         .ok_or_else(|| CommandError::new("server", "unexpected answer from the server"))?;
     let id = started.id.clone();
     let work_dir = app.own_run_dir(&id);
     let task = task.to_owned();
+    let project_id = backend::Backend::<SystemStore>::project_id(&project);
     std::thread::spawn(move || {
-        let host: Arc<dyn own_claude::Host> = Arc::new(OwnHost { handle });
+        let host: Arc<dyn own_claude::Host> = Arc::new(OwnHost {
+            handle,
+            project: Some(project_id),
+        });
         own_claude::run(
             host, provider, &program, &project, &work_dir, &started, &task,
         );
@@ -752,7 +766,10 @@ fn follow_own_idea(
     let work_dir = app.own_run_dir(&format!("idea-{job}"));
     let job = job.to_owned();
     std::thread::spawn(move || {
-        let host: Arc<dyn own_ideas::IdeaHost> = Arc::new(OwnHost { handle });
+        let host: Arc<dyn own_ideas::IdeaHost> = Arc::new(OwnHost {
+            handle,
+            project: None,
+        });
         own_ideas::follow(host, provider, program, work_dir, job);
     });
 }

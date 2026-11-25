@@ -111,10 +111,10 @@ class BoardRunner {
     if (board.cards.some((c) => c.running)) await changeBoard(path, (b) => releaseStale(b, reason));
   }
 
-  /** Refuses when another run of the agent is going on (from the Build screen, say). */
-  private async agentFree(): Promise<boolean> {
-    const list = await core.listSessions().catch(() => ({ sessions: [] as SessionProgress[] }));
-    return !list.sessions.some((s) => OPEN.includes(s.status));
+  /** Refuses when another run of the agent is going on in this game (from the Build screen, say); other games may run. */
+  private async agentFree(path: string): Promise<boolean> {
+    const [id, list] = await Promise.all([core.projectId(path).catch(() => null), core.listSessions().catch(() => ({ sessions: [] as SessionProgress[] }))]);
+    return !list.sessions.some((s) => OPEN.includes(s.status) && (id === null || s.projectId === id));
   }
 
   stop() {
@@ -126,7 +126,7 @@ class BoardRunner {
   /** Does the cards, in this order; stops at a plan or credit limit, or when asked. */
   async runCards(path: string, ids: string[], context: RunContext): Promise<void> {
     if (this.busy || ids.length === 0) return;
-    if (!(await this.agentFree())) {
+    if (!(await this.agentFree(path))) {
       this.set({ stopped: { code: "agent_busy", message: "" } });
       return;
     }
@@ -156,7 +156,7 @@ class BoardRunner {
     const head = (await core.history(path, 1).catch(() => []))[0]?.id ?? null;
     let sessionId: string;
     try {
-      sessionId = (await core.startSession(cardTask(card, context), "card")).id;
+      sessionId = (await core.startSession(cardTask(card, context), "card", path)).id;
     } catch (error) {
       const code = (error as { code?: string }).code ?? "failed";
       const message = (error as { message?: string }).message ?? String(error);
@@ -189,7 +189,7 @@ class BoardRunner {
   /** The board's check: the agent appends cards to the backlog. */
   async runCheck(path: string, context: RunContext): Promise<void> {
     if (this.busy) return;
-    if (!(await this.agentFree())) {
+    if (!(await this.agentFree(path))) {
       this.set({ stopped: { code: "agent_busy", message: "" } });
       return;
     }
@@ -200,7 +200,7 @@ class BoardRunner {
       const { board } = await loadBoard(path);
       // The board must exist (and be out of git) before the agent appends to it.
       if (!board.cards.length) await changeBoard(path, (b) => b);
-      const sessionId = (await core.startSession(checkTask(board, context), "board_check")).id;
+      const sessionId = (await core.startSession(checkTask(board, context), "board_check", path)).id;
       this.set({ sessionId });
       const run = await this.follow(sessionId);
       if (run.status !== "done" && !this.stopRequested) this.set({ stopped: { code: run.stopCode ?? "failed", message: run.finalText.slice(0, 300) } });
@@ -236,7 +236,7 @@ class BoardRunner {
    */
   async runAutonomy(path: string, maxCycles: number, language = "en"): Promise<void> {
     if (this.busy) return;
-    if (!(await this.agentFree())) {
+    if (!(await this.agentFree(path))) {
       this.set({ stopped: { code: "agent_busy", message: "" } });
       return;
     }
@@ -256,7 +256,7 @@ class BoardRunner {
         const head = (await core.history(path, 1).catch(() => []))[0]?.id ?? null;
         let progress: SessionProgress;
         try {
-          const { id } = await core.startSession(autonomousTask(seq, maxCycles, language), "cycle");
+          const { id } = await core.startSession(autonomousTask(seq, maxCycles, language), "cycle", path);
           this.set({ sessionId: id });
           progress = await this.follow(id);
         } catch (error) {
@@ -294,12 +294,12 @@ class BoardRunner {
 
   /** The nightly cycle or the weekly analysis, on this computer. */
   async runRoutine(path: string, kind: Routine["kind"], language = "en"): Promise<void> {
-    if (this.busy || !(await this.agentFree())) return;
+    if (this.busy || !(await this.agentFree(path))) return;
     this.stopRequested = false;
     this.set({ path, kind: "routine", queue: [], current: null, sessionId: null, stopped: null });
     try {
       await core.setAgentProject(path).catch(() => undefined);
-      const { id } = await core.startSession(routineTask(kind, language), kind);
+      const { id } = await core.startSession(routineTask(kind, language), kind, path);
       this.set({ sessionId: id });
       await this.follow(id);
     } catch (error) {

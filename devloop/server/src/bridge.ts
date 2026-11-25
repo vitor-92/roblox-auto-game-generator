@@ -86,7 +86,7 @@ export class ToolBridge {
    * session send the same call again: the app answers a repeated id from
    * its memory instead of running the tool twice.
    */
-  call(tool: ToolName, input: Record<string, unknown>, timeoutMs = 30_000, callId?: string): Promise<ToolResult> {
+  call(tool: ToolName, input: Record<string, unknown>, timeoutMs = 30_000, callId?: string, project?: string): Promise<ToolResult> {
     if (this.socket.readyState !== WebSocket.OPEN) return Promise.reject(new AppUnavailable("app not connected"));
     const id = callId ?? String(this.nextId++);
     if (this.pending.has(id)) return Promise.reject(new Error(`call ${id} is already waiting`));
@@ -96,7 +96,8 @@ export class ToolBridge {
         reject(new AppUnavailable(`tool ${tool} timed out`));
       }, timeoutMs);
       this.pending.set(id, { resolve, reject, timer });
-      this.socket.send(JSON.stringify({ id, tool, input }));
+      // project: the game the call acts on, for apps that run two games at once (only those get it).
+      this.socket.send(JSON.stringify(project ? { id, tool, input, project } : { id, tool, input }));
     });
   }
 
@@ -111,6 +112,11 @@ export class ToolBridge {
       this.pending.delete(id);
     }
   }
+}
+
+/** The same bridge with every call naming one game (a session of an app that runs games in parallel). */
+export function inGame(bridge: Pick<ToolBridge, "call">, project: string): Pick<ToolBridge, "call"> {
+  return { call: (tool, input, timeoutMs, callId) => bridge.call(tool, input, timeoutMs, callId, project) };
 }
 
 /**

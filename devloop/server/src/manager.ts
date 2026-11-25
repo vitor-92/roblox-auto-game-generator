@@ -6,7 +6,7 @@
 // never the model's reasoning.
 import { runSession, SYSTEM, type AgentRun, type CreateMessage, type StreamMessage, type Tokens } from "./agent.js";
 import type { Principal } from "./auth.js";
-import type { ToolBridge, ToolResult } from "./bridge.js";
+import { inGame, type ToolBridge, type ToolResult } from "./bridge.js";
 import type { Db } from "./db.js";
 import { PgSessions, type SessionStatus, type SessionStore } from "./sessions.js";
 import { commitMessage, loadSkill, MAX_ITERATIONS, sessionKind } from "./skills.js";
@@ -127,11 +127,26 @@ const maxTask = (rawKind: unknown) => (rawKind === "first_build" ? MAX_FIRST_BUI
 /** Extraction attempts in 30 days that put an account under review (no new sessions or ideas). */
 export const REVIEW_AFTER = 5;
 
+/** The game a session works on, and whether its app routes calls by game (so it may run next to another game). */
+type Game = { projectId: string | null; parallel: boolean };
+type Running = { deviceId: string; accountId: string } & Game;
+
+/**
+ * Is this computer too busy for a new session? An app that routes calls by
+ * game may run sessions of different games at once; the same game twice, or
+ * any session of an older app, still waits for the computer.
+ */
+export function busyFor(running: Running[], deviceId: string, game: Game): boolean {
+  return running.some((entry) => entry.deviceId === deviceId && (!game.parallel || !entry.parallel || entry.projectId === game.projectId));
+}
+
+const busyMessage = (game: Game) => (game.parallel ? "the agent is already working on this game" : "an agent session is already running on this computer");
+
 export class SessionManager {
   private readonly sessions: PgSessions;
-  private readonly running = new Map<string, { deviceId: string; accountId: string; stop: boolean; done: Promise<AgentRun | undefined> }>();
+  private readonly running = new Map<string, Running & { stop: boolean; done: Promise<AgentRun | undefined> }>();
   /** Runs on the creator's own Claude account, going on in their app. */
-  private readonly ownRunning = new Map<string, { deviceId: string; accountId: string; stop: boolean }>();
+  private readonly ownRunning = new Map<string, Running & { stop: boolean }>();
   readonly usage: Usage;
   readonly queue: ModelQueue;
   private readonly ideasRunning = new Set<string>();
@@ -182,9 +197,10 @@ export class SessionManager {
     return Number(rows[0]?.total ?? 0);
   }
 
-  async start(principal: Principal, rawTask: unknown, rawProjectId?: unknown, rawKind?: unknown): Promise<string> {
+  async start(principal: Principal, rawTask: unknown, rawProjectId?: unknown, rawKind?: unknown, rawParallel?: unknown): Promise<string> {
     // The app's id for the game (a hash of its local path), for per-game history.
     const projectId = typeof rawProjectId === "string" && /^[0-9a-f]{16,64}$/.test(rawProjectId) ? rawProjectId : null;
+    const game: Game = { projectId, parallel: rawParallel === true && projectId !== null };
     const task = typeof rawTask === "string" ? rawTask.trim() : "";
     if (!task || task.length > maxTask(rawKind)) throw new SessionError("invalid_task", `describe the task in 1 to ${maxTask(rawKind)} characters`);
     if (!this.options.createMessage) throw new SessionError("not_configured", "the agent is not configured on this server");
@@ -192,8 +208,7 @@ export class SessionManager {
     await this.options.entitlements?.require(principal.accountId, "agent");
     const bridge = this.options.bridgeFor(principal.deviceId);
     if (!bridge) throw new SessionError("app_not_connected", "this computer is not connected to PilotBlox");
-    const busy = [...this.running.values()].some((entry) => entry.deviceId === principal.deviceId);
-    if (busy) throw new SessionError("busy", "an agent session is already running on this computer");
+    if (busyFor([...this.running.values(), ...this.ownRunning.values()], principal.deviceId, game)) throw new SessionError("busy", busyMessage(game));
     const mine = [...this.running.values()].filter((entry) => entry.accountId === principal.accountId).length;
     const max = this.options.maxSessionsPerAccount ?? 2;
     if (mine >= max) throw new SessionError("too_many_sessions", `this account already runs ${max} sessions`);
@@ -204,8 +219,8 @@ export class SessionManager {
       throw new SessionError("not_roblox_project", "PilotBlox only works in a Rojo project (default.project.json)");
     }
 
-    const id = await this.sessions.create(principal.accountId, principal.deviceId, task, projectId, sessionKind(rawKind));
-    this.launch(id, principal.deviceId, principal.accountId, bridge);
+    const id = await this.sessions.create(principal.accountId, principal.deviceId, task, projectId, sessionKind(rawKind), game.parallel);
+    this.launch(id, principal.deviceId, principal.accountId, bridge, game);
     return id;
   }
 
@@ -215,9 +230,10 @@ export class SessionManager {
    * the plan and the app connected (for the commit at the end); no credit
    * and no spending limit apply, since the model is paid by the creator.
    */
-  async startOwn(principal: Principal, rawTask: unknown, rawProjectId?: unknown, rawKind?: unknown, rawProvider?: unknown): Promise<{ id: string; system: string; tools: OwnTool[]; maxTurns: number }> {
+  async startOwn(principal: Principal, rawTask: unknown, rawProjectId?: unknown, rawKind?: unknown, rawProvider?: unknown, rawParallel?: unknown): Promise<{ id: string; system: string; tools: OwnTool[]; maxTurns: number }> {
     const provider = ownProvider(rawProvider);
     const projectId = typeof rawProjectId === "string" && /^[0-9a-f]{16,64}$/.test(rawProjectId) ? rawProjectId : null;
+    const game: Game = { projectId, parallel: rawParallel === true && projectId !== null };
     const task = typeof rawTask === "string" ? rawTask.trim() : "";
     if (!task || task.length > maxTask(rawKind)) throw new SessionError("invalid_task", `describe the task in 1 to ${maxTask(rawKind)} characters`);
     await this.checkStanding(principal.accountId);
@@ -225,8 +241,11 @@ export class SessionManager {
     const bridge = this.options.bridgeFor(principal.deviceId);
     if (!bridge) throw new SessionError("app_not_connected", "this computer is not connected to PilotBlox");
     await this.closeSilentOwn(principal.deviceId);
-    const busy = [...this.running.values(), ...this.ownRunning.values()].some((entry) => entry.deviceId === principal.deviceId);
-    if (busy) throw new SessionError("busy", "an agent session is already running on this computer");
+    if (busyFor([...this.running.values(), ...this.ownRunning.values()], principal.deviceId, game)) throw new SessionError("busy", busyMessage(game));
+    const max = this.options.maxSessionsPerAccount ?? 2;
+    if ([...this.ownRunning.values()].filter((entry) => entry.accountId === principal.accountId).length >= max) {
+      throw new SessionError("too_many_sessions", `this account already runs ${max} sessions`);
+    }
     if (this.options.requireRojo !== false && !isRojoProject(await bridge.call("read_file", { path: "default.project.json" }, 30_000, `rojo-${randomUUID()}`))) {
       throw new SessionError("not_roblox_project", "PilotBlox only works in a Rojo project (default.project.json)");
     }
@@ -236,7 +255,7 @@ export class SessionManager {
       id,
       JSON.stringify({ mode: "own", provider, outcome: "other", stopReason: null, finalText: "", iterations: 0, toolCalls: [], costUsd: 0, reportedAt: Date.now() }),
     ]);
-    this.ownRunning.set(id, { deviceId: principal.deviceId, accountId: principal.accountId, stop: false });
+    this.ownRunning.set(id, { deviceId: principal.deviceId, accountId: principal.accountId, ...game, stop: false });
     return { id, system: ownSystem(kind, provider), tools: ownTools(), maxTurns: ownMaxTurns(kind) };
   }
 
@@ -285,8 +304,10 @@ export class SessionManager {
       JSON.stringify({ ...report, ...ending.run, reportedAt: Date.now() }),
       ending.status,
     ]);
+    const game = this.ownRunning.get(id);
     this.ownRunning.delete(id);
-    const bridge = this.options.bridgeFor(principal.deviceId);
+    const device = this.options.bridgeFor(principal.deviceId);
+    const bridge = device && game?.parallel && game.projectId ? inGame(device, game.projectId) : device;
     if (ending.status === "done" && row.run.declined !== true && bridge) await this.commit(id, bridge, report.finalText);
   }
 
@@ -300,11 +321,11 @@ export class SessionManager {
   }
 
   /** Resumes a session after a restart or when its device reconnects. */
-  resume(id: string, deviceId: string, accountId: string): boolean {
+  resume(id: string, deviceId: string, accountId: string, game: Game = { projectId: null, parallel: false }): boolean {
     if (this.running.has(id) || !this.options.createMessage) return false;
     const bridge = this.options.bridgeFor(deviceId);
     if (!bridge) return false;
-    this.launch(id, deviceId, accountId, bridge);
+    this.launch(id, deviceId, accountId, bridge, game);
     return true;
   }
 
@@ -312,15 +333,17 @@ export class SessionManager {
   async resumeFor(deviceId: string): Promise<number> {
     await this.closeSilentOwn(deviceId);
     // Runs on the creator's own account belong to the app; this server never picks them up with its own model.
-    const rows = await this.options.db.query<{ id: string; account_id: string }>(
-      "SELECT id, account_id FROM agent_sessions WHERE device_id = $1 AND status IN ('queued', 'running', 'waiting_tool', 'waiting_approval', 'paused') AND coalesce(run->>'mode', '') <> 'own' ORDER BY created_at",
+    const rows = await this.options.db.query<{ id: string; account_id: string; project_id: string | null; parallel: boolean }>(
+      "SELECT id, account_id, project_id, parallel FROM agent_sessions WHERE device_id = $1 AND status IN ('queued', 'running', 'waiting_tool', 'waiting_approval', 'paused') AND coalesce(run->>'mode', '') <> 'own' ORDER BY created_at",
       [deviceId],
     );
-    return rows.filter((row) => this.resume(row.id, deviceId, row.account_id)).length;
+    return rows.filter((row) => this.resume(row.id, deviceId, row.account_id, { projectId: row.project_id, parallel: row.parallel === true && row.project_id !== null })).length;
   }
 
-  private launch(id: string, deviceId: string, accountId: string, bridge: Pick<ToolBridge, "call">) {
-    const entry = { deviceId, accountId, stop: false, done: Promise.resolve<AgentRun | undefined>(undefined) };
+  private launch(id: string, deviceId: string, accountId: string, device: Pick<ToolBridge, "call">, game: Game) {
+    // A session of an app that runs games in parallel names its game in every call.
+    const bridge = game.parallel && game.projectId ? inGame(device, game.projectId) : device;
+    const entry = { deviceId, accountId, ...game, stop: false, done: Promise.resolve<AgentRun | undefined>(undefined) };
     entry.done = (async () => {
       const limits = await this.usage.limits(accountId);
       // The session can spend at most what the balance pays for (with the margin);

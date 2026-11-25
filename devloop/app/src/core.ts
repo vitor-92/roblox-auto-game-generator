@@ -309,7 +309,8 @@ export const core = {
   bridgeStatus: () => invoke<BridgeState>("bridge_status"),
   pendingApproval: () => invoke<ApprovalRequest | null>("pending_approval"),
   decideApproval: (id: number, approve: boolean) => invoke<boolean>("decide_approval", { id, approve }),
-  startSession: (task: string, kind: SessionKind = "cycle") => invoke<{ id: string }>("start_session", { task, kind }),
+  /** Starts a run in the game at `path` (each run keeps its own game, so two games can run at once). */
+  startSession: (task: string, kind: SessionKind = "cycle", path?: string) => invoke<{ id: string }>("start_session", { task, kind, path: path ?? null }),
   listSessions: () => invoke<{ sessions: SessionProgress[] }>("list_sessions"),
   sessionProgress: (id: string) => invoke<SessionProgress>("session_progress", { id }),
   stopSession: (id: string) => invoke<unknown>("stop_session", { id }),

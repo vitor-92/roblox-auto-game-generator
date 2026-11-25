@@ -559,12 +559,12 @@ export function app({ releaseToken, version, db, auth, bridges, manager, autonom
       if (!manager) throw new HttpError(503, "not_configured", "the agent is not configured on this server");
       if (route === "POST /sessions") {
         const body = await readJson(req);
-        return send(res, 201, { id: await manager.start(principal, body.task, body.projectId, body.kind) });
+        return send(res, 201, { id: await manager.start(principal, body.task, body.projectId, body.kind, body.parallel) });
       }
       // A run on the creator's own Claude account: the app runs Claude Code and reports here.
       if (route === "POST /sessions/own") {
         const body = await readJson(req);
-        return send(res, 201, await manager.startOwn(principal, body.task, body.projectId, body.kind, body.provider));
+        return send(res, 201, await manager.startOwn(principal, body.task, body.projectId, body.kind, body.provider, body.parallel));
       }
       const own = /^\/sessions\/([0-9a-f-]{36})\/own\/(report|tool|finish)$/.exec(url.pathname);
       if (own && req.method === "POST") {

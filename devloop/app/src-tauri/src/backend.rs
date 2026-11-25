@@ -280,6 +280,21 @@ pub struct KeyStatus {
     pub hint: Option<String>,
 }
 
+/// The same tool call, naming the game it acts on (a run on the creator's
+/// own AI account knows its game; the call from its program does not).
+pub fn with_project(raw: &str, project: &str) -> String {
+    match serde_json::from_str::<serde_json::Value>(raw) {
+        Ok(serde_json::Value::Object(mut call)) => {
+            call.insert(
+                "project".into(),
+                serde_json::Value::String(project.to_owned()),
+            );
+            serde_json::Value::Object(call).to_string()
+        }
+        _ => raw.to_owned(),
+    }
+}
+
 pub struct Backend<S: SecretStore> {
     account: crate::account::Account,
     approvals: crate::approvals::Approvals,
@@ -1404,14 +1419,24 @@ impl<S: SecretStore> Backend<S> {
             }
             .to_string();
         }
-        let chosen = self.agent_project.lock().ok().and_then(|p| p.clone());
-        let Some(path) = chosen else {
+        let Some(path) = self.project_of_call(&request) else {
             return crate::supervisor::no_project_reply(raw);
         };
+        // The game the call names was only for choosing the folder: the tools
+        // read the call without it (they refuse fields they do not know).
+        let mut request = request;
+        let named = request
+            .as_object_mut()
+            .is_some_and(|call| call.remove("project").is_some());
+        let stripped = if named {
+            request.to_string()
+        } else {
+            String::new()
+        };
+        let raw = if named { stripped.as_str() } else { raw };
         let Ok(root) = pilotblox_core::project::ProjectRoot::new(&path) else {
             return crate::supervisor::no_project_reply(raw);
         };
-        let request: serde_json::Value = serde_json::from_str(raw).unwrap_or_default();
         let key = request
             .get("id")
             .and_then(serde_json::Value::as_str)
@@ -1885,10 +1910,9 @@ impl<S: SecretStore> Backend<S> {
         transport: &dyn Transport,
         task: &str,
         kind: Option<&str>,
+        path: Option<&Path>,
     ) -> Result<serde_json::Value> {
-        let Some(project) = self.agent_project.lock().ok().and_then(|p| p.clone()) else {
-            return Err(CommandError::new("no_project", "open a project first"));
-        };
+        let project = self.run_project(path)?;
         // The game's id (not its path), so each game page shows its own history.
         let project_id = Self::project_id(&project);
         self.account.authed(
@@ -1896,7 +1920,9 @@ impl<S: SecretStore> Backend<S> {
             &self.vault,
             pilotblox_roblox::http::Method::Post,
             "/sessions",
-            Some(serde_json::json!({ "task": task, "projectId": project_id, "kind": kind })),
+            // parallel: this app routes each tool call to the call's own game, so the
+            // server may run another game's session on this computer at the same time.
+            Some(serde_json::json!({ "task": task, "projectId": project_id, "kind": kind, "parallel": true })),
         )
     }
 
@@ -2047,6 +2073,17 @@ impl<S: SecretStore> Backend<S> {
         self.agent_project.lock().ok().and_then(|p| p.clone())
     }
 
+    /// The game a new run works on: the one the screen names (it must be in
+    /// the list), else the open one.
+    pub fn run_project(&self, path: Option<&Path>) -> Result<PathBuf> {
+        match path {
+            Some(path) => self.listed(path),
+            None => self
+                .agent_project_path()
+                .ok_or_else(|| CommandError::new("no_project", "open a project first")),
+        }
+    }
+
     /// Asks the server for a run on the creator's own account: its id, instructions and tools.
     pub fn start_own_session(
         &self,
@@ -2054,17 +2091,15 @@ impl<S: SecretStore> Backend<S> {
         provider: crate::own_claude::Provider,
         task: &str,
         kind: Option<&str>,
+        project: &Path,
     ) -> Result<serde_json::Value> {
-        let Some(project) = self.agent_project_path() else {
-            return Err(CommandError::new("no_project", "open a project first"));
-        };
-        let project_id = Self::project_id(&project);
+        let project_id = Self::project_id(project);
         self.account.authed(
             transport,
             &self.vault,
             pilotblox_roblox::http::Method::Post,
             "/sessions/own",
-            Some(serde_json::json!({ "task": task, "projectId": project_id, "kind": kind, "provider": provider.as_str() })),
+            Some(serde_json::json!({ "task": task, "projectId": project_id, "kind": kind, "provider": provider.as_str(), "parallel": true })),
         )
     }
 
@@ -2142,12 +2177,8 @@ impl<S: SecretStore> Backend<S> {
             .collect()
     }
 
-    /// Makes the registered project with this id the agent's project.
-    pub fn select_project(&self, input: &serde_json::Value) -> Result<serde_json::Value> {
-        let wanted = input
-            .get("projectId")
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or_default();
+    /// The registered project with this id (the hash the server knows it by).
+    fn project_with_id(&self, wanted: &str) -> Result<(PathBuf, String)> {
         let registry = self.registry()?;
         let entry = registry
             .entries()
@@ -2165,8 +2196,28 @@ impl<S: SecretStore> Backend<S> {
                 "the project folder was moved or deleted",
             ));
         }
-        self.set_agent_project(&entry.path)?;
-        Ok(serde_json::json!({ "name": entry.name }))
+        Ok((entry.path.clone(), entry.name.clone()))
+    }
+
+    /// Makes the registered project with this id the agent's project.
+    pub fn select_project(&self, input: &serde_json::Value) -> Result<serde_json::Value> {
+        let wanted = input
+            .get("projectId")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default();
+        let (path, name) = self.project_with_id(wanted)?;
+        self.set_agent_project(&path)?;
+        Ok(serde_json::json!({ "name": name }))
+    }
+
+    /// The project a tool call acts on: the one the call names (each run
+    /// carries its own game, so two games can run at once), else the open one
+    /// (servers and runs from before that).
+    fn project_of_call(&self, request: &serde_json::Value) -> Option<PathBuf> {
+        match request.get("project").and_then(serde_json::Value::as_str) {
+            Some(id) if !id.is_empty() => self.project_with_id(id).ok().map(|(path, _)| path),
+            _ => self.agent_project.lock().ok().and_then(|p| p.clone()),
+        }
     }
 
     pub fn schedules(&self, transport: &dyn Transport) -> Result<serde_json::Value> {
@@ -3861,6 +3912,46 @@ mod tests {
         assert!(other.contains("no_match"), "{other}");
         // Nothing was committed by the edits: the history ends at the project's creation.
         assert_eq!(app.history(&made.path, 10).unwrap().len(), 1);
+    }
+
+    /// Two games at once: each call names its game and acts there, whatever
+    /// game is open on screen; calls without one keep using the open game.
+    #[test]
+    fn a_call_naming_its_game_acts_on_that_game() {
+        let dir = TempDir::new().unwrap();
+        let app = backend(&dir);
+        let first = app.create_project(dir.path(), "First").unwrap();
+        let second = app.create_project(dir.path(), "Second").unwrap();
+        app.set_agent_project(&first.path).unwrap();
+        let roblox = OneAnswer(500, "{}", Default::default());
+        let write = |id: &str, text: &str| {
+            format!(
+                r#"{{"id":"{id}","tool":"write_file","input":{{"path":"note.txt","content":"{text}"}}}}"#
+            )
+        };
+        let named = with_project(
+            &write("w1", "second"),
+            &Backend::<MemoryStore>::project_id(&second.path),
+        );
+        let reply = app.answer_tool_call_with(&named, &roblox, Duration::ZERO, &|_| {});
+        assert!(reply.contains(r#""ok":true"#), "{reply}");
+        assert_eq!(
+            fs::read_to_string(second.path.join("note.txt")).unwrap(),
+            "second"
+        );
+        assert!(!first.path.join("note.txt").exists());
+
+        let open =
+            app.answer_tool_call_with(&write("w2", "first"), &roblox, Duration::ZERO, &|_| {});
+        assert!(open.contains(r#""ok":true"#), "{open}");
+        assert_eq!(
+            fs::read_to_string(first.path.join("note.txt")).unwrap(),
+            "first"
+        );
+
+        let unknown = with_project(&write("w3", "x"), "00ff00ff00ff00ff");
+        let reply = app.answer_tool_call_with(&unknown, &roblox, Duration::ZERO, &|_| {});
+        assert!(!reply.contains(r#""ok":true"#), "{reply}");
     }
 
     #[test]

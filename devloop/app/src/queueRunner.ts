@@ -1,7 +1,8 @@
 // Runs the roadmap's queue (Run all / Run phase) for every game that has one,
 // from the app itself: the queue moves on whatever screen is open (or with
 // the window in the tray), not only while the Build step is on screen. The
-// agent card only shows it. One agent run at a time, like everywhere else.
+// agent card only shows it. Each run names its own game, so the queues of two
+// games move at the same time (the server allows one run per game, two per account).
 import { askForStep, rememberAsked, writeDraftRoadmap } from "./components/Roadmap";
 import { core, type SessionStatus } from "./core";
 import type { MessageKey } from "./i18n";
@@ -25,7 +26,7 @@ async function startStep(path: string, q: Queue, roadmap: Roadmap, item: Roadmap
     rememberAsked(path, item.id);
     const ask = askForStep(path, item, started, t);
     if (ask.kind === "first_build") await writeDraftRoadmap(path, t);
-    const { id } = await core.startSession(ask.task, ask.kind);
+    const { id } = await core.startSession(ask.task, ask.kind, path);
     writeQueue(path, { ...next, lastRun: id });
   } catch {
     writeQueue(path, null);
