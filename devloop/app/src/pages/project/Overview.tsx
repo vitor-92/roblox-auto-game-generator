@@ -1,6 +1,8 @@
 import clsx from "clsx";
-import { ArrowRight, Check, ChevronRight, CircleDot, KeyRound, PartyPopper, Save, UserRound } from "lucide-react";
+import { ArrowRight, Check, ChevronRight, CircleDot, KeyRound, Loader2, PartyPopper, Save, UserRound } from "lucide-react";
 import { STEP_ICON } from "../../components/stepIcons";
+import { useAgentRun } from "../../agentRun";
+import { nameOfRun } from "../../runLabel";
 import type { CommitSummary } from "../../core";
 import type { Facts, JourneyView } from "../../journey";
 import { useLanguage } from "../../language";
@@ -10,7 +12,10 @@ import { Badge, Callout, Card, CardBody, CardHeader, LinkButton, Progress, Skele
 /** The game at a glance: the next step, the whole journey and what is pending. */
 export function Overview({ path, facts, journey, lastChange }: { path: string; facts: Facts | null; journey: JourneyView | null; lastChange: CommitSummary | null }) {
   const { t } = useLanguage();
+  // While the agent works here, its changes are not the creator's to save: it saves them when it ends.
+  const run = useAgentRun(path);
   if (!facts || !journey) return <Skeleton className="h-72" />;
+  const runName = run ? nameOfRun(run.task, t) : null;
   const next = journey.next;
   const NextIcon = next ? STEP_ICON[next] : PartyPopper;
 
@@ -90,14 +95,28 @@ export function Overview({ path, facts, journey, lastChange }: { path: string; f
               </div>
               <Progress value={journey.done / JOURNEY.length} tone="green" />
             </div>
+            {run && (
+              <div className="flex items-start gap-3 rounded-lg bg-indigo-50 p-2.5 dark:bg-indigo-500/10">
+                <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-indigo-600 dark:text-indigo-300" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium text-zinc-900 dark:text-zinc-100">{t("overview.agentWorking")}</p>
+                  <p className="truncate text-zinc-600 dark:text-zinc-400" title={run.task}>
+                    {runName}
+                  </p>
+                  <LinkButton href={projectHref(path, "build")} size="sm" trailing={ArrowRight} className="mt-2">
+                    {t("overview.watchAgent")}
+                  </LinkButton>
+                </div>
+              </div>
+            )}
             <div className="flex items-start gap-3">
               <Save className="mt-0.5 h-4 w-4 shrink-0 text-zinc-400" />
               <div className="min-w-0">
-                <p className="text-zinc-900 dark:text-zinc-100">{facts.uncommitted > 0 ? t("projects.uncommitted", { count: facts.uncommitted }) : t("project.noChanges")}</p>
+                <p className="text-zinc-900 dark:text-zinc-100">{run ? t("overview.agentSaves") : facts.uncommitted > 0 ? t("projects.uncommitted", { count: facts.uncommitted }) : t("project.noChanges")}</p>
                 <p className="mt-0.5 truncate text-zinc-500 dark:text-zinc-400">{lastChange ? t("projects.lastChange", { summary: lastChange.summary }) : t("projects.noHistory")}</p>
               </div>
             </div>
-            {facts.uncommitted > 0 && (
+            {!run && facts.uncommitted > 0 && (
               <LinkButton href={projectHref(path, "build")} size="sm" trailing={ArrowRight}>
                 {t("overview.review")}
               </LinkButton>
