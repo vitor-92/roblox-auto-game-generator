@@ -43,6 +43,12 @@ export function LiveIdea({ jobId, onDone, onFail }: { jobId: string; onDone: (id
           }
         },
         (reason) => {
+          // The server no longer knows the job (it restarted while writing): nothing to wait for.
+          if ((reason as { code?: string })?.code === "not_found" && !finished.current) {
+            finished.current = true;
+            onFail(t("ideas.live.lost"));
+            return;
+          }
           // A few misses in a row (the connection dropped) end the wait.
           failures += 1;
           if (failures >= 5 && !finished.current) {
