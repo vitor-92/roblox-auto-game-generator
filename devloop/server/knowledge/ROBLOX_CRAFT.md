@@ -58,6 +58,7 @@ The client is the player's computer, and some players change it. Anything worth 
 - Counts live in the HUD (a basket, a number with an icon), never as a crowd of things following the avatar. Only the one pet or companion the player chose walks beside them.
 - Nothing sits over the avatar while they play: tutorial hints go at the top of the screen, short and small, and disappear once done.
 - One thing at a time draws the eye: a reward pops, then fades; do not stack panels over the action.
+- Every ScreenGui uses `ZIndexBehavior = Enum.ZIndexBehavior.Sibling`, so what is inside a window always draws over the window's own background. With `Global`, a window with a higher ZIndex than its children hides them: the shop opens as an empty box, and no check catches it.
 
 ## Excitement
 
