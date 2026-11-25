@@ -67,3 +67,12 @@ describe("journey", () => {
     for (const facts of all) for (const step of journeyOf(facts).steps) expect(isMessageKey(step.status), step.status).toBe(true);
   });
 });
+
+describe("launch ends public", () => {
+  it("stays open with the page ready until the game is public", async () => {
+    const { journeyOf } = await import("./journey");
+    const ready: Facts = { ...NEW_GAME, commits: 9, concept: true, tested: "played", ids: true, published: true, page: true, icon: true, isPublic: false };
+    expect(journeyOf(ready).next).toBe("launch");
+    expect(journeyOf({ ...ready, isPublic: true }).steps.find((s) => s.step === "launch")?.state).toBe("done");
+  });
+});

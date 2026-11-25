@@ -29,3 +29,11 @@ describe("Studio output problems", () => {
     ).toEqual(["apiAccess", "template", "assetDenied"]);
   });
 });
+
+describe("template noise", () => {
+  it("is Roblox's template line only", async () => {
+    const { isTemplateNoise } = await import("./pages/project/StudioPlay");
+    expect(isTemplateNoise("ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type")).toBe(true);
+    expect(isTemplateNoise("ServerScriptService.Main:12: attempt to index nil")).toBe(false);
+  });
+});

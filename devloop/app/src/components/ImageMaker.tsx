@@ -11,6 +11,9 @@ import { Term } from "./Term";
 
 type Kind = "icon" | "thumbnail";
 
+/** Thumbnails a new picture joins the page up to: enough to show the game; more wait in the gallery. */
+const PAGE_THUMBNAILS = 3;
+
 /** Output size Roblox wants: a 512 square icon, 16:9 thumbnails. */
 const TARGET: Record<Kind, { width: number; height: number }> = { icon: { width: 512, height: 512 }, thumbnail: { width: 1536, height: 864 } };
 
@@ -62,10 +65,10 @@ export function ImageMaker({ path, view, images, onSaved }: { path: string; view
       const made = await core.newImage(kind, title, about, scene);
       const file = galleryName(kind, new Date(), images?.map((image) => image.file) ?? []);
       await core.saveProjectImage(path, file, await fitForRoblox(made.png, kind));
-      // The first icon and the first thumbnail go on the page; later ones wait in the gallery.
+      // The first icon and the first few thumbnails go on the page; later ones wait in the gallery.
       const page = view.page;
       if (kind === "icon" && !page?.icon) await changePage(path, (json) => withIcon(json, file));
-      if (kind === "thumbnail" && page && page.thumbnails.length === 0) await changePage(path, (json) => toggleThumbnail(json, file, scene.trim() || title));
+      if (kind === "thumbnail" && page) await changePage(path, (json) => ((json.thumbnails?.length ?? 0) < PAGE_THUMBNAILS ? toggleThumbnail(json, file, scene.trim() || title) : json));
       const cost = made.own === "codex" ? t("images.ownMade") : t("images.charged", { price: formatCredits(made.priceUsd, language) });
       setMessage({ ok: true, text: `${t("images.inGallery", { file: file.replace(/^assets\//, "") })} ${cost}.` });
       // The page needs one icon and a few thumbnails: after an icon, the next picture is a thumbnail.

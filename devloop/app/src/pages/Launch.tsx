@@ -1,7 +1,7 @@
 import clsx from "clsx";
 import { ArrowLeft, ArrowRight, Bot, Check, ClipboardCopy, ExternalLink, Globe, Image as ImageIcon, Package, Rocket, Send, UserRound } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { core, type GalleryImage, type KitItem, type LaunchOverview, type ProductsPlan } from "../core";
+import { core, type GalleryImage, type KitItem, type LaunchOverview, type ProductsPlan, type SessionKind } from "../core";
 import type { MessageKey } from "../i18n";
 import { useErrorText, useLanguage } from "../language";
 import { AdsCard } from "../components/AdsCard";
@@ -14,7 +14,6 @@ import { Term } from "../components/Term";
 import { LAUNCH_STEPS, launchStepsOf, useLaunchMarks, type LaunchMarks, type LaunchStep, type LaunchStepView } from "../launchSteps";
 import { confirmed } from "../confirm";
 import { publishedHere } from "../journey";
-import { offerTask } from "../handoff";
 
 /** Roblox's limits for the page text (what the kit warns about). */
 export const NAME_LIMIT = 50;
@@ -109,9 +108,9 @@ export function Launch({ path, onChanged }: { path: string; onChanged?: () => vo
             {current === "images" && <ImagesCard path={path} view={view} onChanged={changed} onSent={() => mark({ imagesSent: true })} />}
             {current === "products" && (
               <>
-                <ProductsCard path={path} view={view} onDone={load} onAllThere={() => mark({ productsDone: true })} />
-                {view.passes && <PassesCard path={path} view={view} onDone={load} />}
-                {(view.products || view.passes) && <WireIdsCard path={path} />}
+                <ProductsCard path={path} view={view} onDone={load} onAllThere={(made) => (setPicked("products"), mark(made ? { productsDone: true, idsToWire: true } : { productsDone: true }))} />
+                {view.passes && <PassesCard path={path} view={view} onDone={load} onAllThere={(made) => (setPicked("products"), mark(made ? { passesDone: true, idsToWire: true } : { passesDone: true }))} />}
+                {(view.products || view.passes) && <WireIdsCard path={path} waiting={Boolean(marks.idsToWire)} onAsked={() => mark({ idsToWire: false })} />}
               </>
             )}
             {current === "paste" && <KitCard path={path} view={view} marks={marks} mark={mark} />}
@@ -230,7 +229,7 @@ function ImagesCard({ path, view, onChanged, onSent }: { path: string; view: Lau
   );
 }
 
-function ProductsCard({ path, view, onDone, onAllThere }: { path: string; view: LaunchOverview; onDone: () => void; onAllThere: () => void }) {
+function ProductsCard({ path, view, onDone, onAllThere }: { path: string; view: LaunchOverview; onDone: () => void; onAllThere: (made: boolean) => void }) {
   const { t } = useLanguage();
   const errorText = useErrorText();
   const [plan, setPlan] = useState<ProductsPlan | null>(null);
@@ -255,7 +254,7 @@ function ProductsCard({ path, view, onDone, onAllThere }: { path: string; view: 
       const done = await core.launchProductsApply(path, plan.token);
       setMessage({ ok: true, text: t("launch.products.done", { created: done.created, reused: done.reused }) });
       setPlan(null);
-      onAllThere();
+      onAllThere(true);
       onDone();
     });
 
@@ -283,7 +282,7 @@ function ProductsCard({ path, view, onDone, onAllThere }: { path: string; view: 
           <Button disabled={busy || !view.products || !view.universeId} onClick={() => void run(async () => {
                 const checked = await core.launchProductsPlan(path);
                 setPlan(checked);
-                if (checked.create.length === 0) onAllThere();
+                if (checked.create.length === 0) onAllThere(false);
               })}>
             {t("launch.products.check")}
           </Button>
@@ -305,7 +304,7 @@ function ProductsCard({ path, view, onDone, onAllThere }: { path: string; view: 
  * Roblox sign-in after a confirmation; passes already there with the same
  * name are kept. The ids go to `passes.ids.json`.
  */
-function PassesCard({ path, view, onDone }: { path: string; view: LaunchOverview; onDone: () => void }) {
+function PassesCard({ path, view, onDone, onAllThere }: { path: string; view: LaunchOverview; onDone: () => void; onAllThere: (made: boolean) => void }) {
   const { t } = useLanguage();
   const errorText = useErrorText();
   const roblox = useRobloxStatus();
@@ -332,6 +331,7 @@ function PassesCard({ path, view, onDone }: { path: string; view: LaunchOverview
       const done = await core.launchPassesApply(path, plan.token);
       setMessage({ ok: true, text: t("launch.passes.done", { created: done.created, reused: done.reused }) });
       setPlan(null);
+      onAllThere(true);
       onDone();
     });
 
@@ -357,7 +357,9 @@ function PassesCard({ path, view, onDone }: { path: string; view: LaunchOverview
             disabled={busy || !view.universeId || !signedIn}
             onClick={() =>
               void run(async () => {
-                setPlan(await core.launchPassesPlan(path));
+                const checked = await core.launchPassesPlan(path);
+                setPlan(checked);
+                if (checked.create.length === 0) onAllThere(false);
               })
             }
           >
@@ -376,24 +378,38 @@ function PassesCard({ path, view, onDone }: { path: string; view: LaunchOverview
   );
 }
 
+/**
+ * Starts the agent on a request the app wrote (no text for the creator to
+ * check first, like "Prepare the page"), then shows it working on Build.
+ */
+async function startAgent(path: string, task: string, kind: SessionKind): Promise<void> {
+  await core.setAgentProject(path);
+  await core.startSession(task, kind);
+  window.location.hash = projectHref(path, "build");
+}
+
 /** After creating products or passes: the agent copies their ids into the game's code. */
-function WireIdsCard({ path }: { path: string }) {
+function WireIdsCard({ path, waiting, onAsked }: { path: string; waiting: boolean; onAsked: () => void }) {
   const { t } = useLanguage();
+  const errorText = useErrorText();
+  const [error, setError] = useState<string | null>(null);
   return (
     <Callout
       icon={Bot}
+      tone={waiting ? "amber" : undefined}
       action={
         <Button
-          onClick={() => {
-            offerTask(path, t("launch.wire.task"));
-            window.location.hash = projectHref(path, "build");
-          }}
+          variant={waiting ? "primary" : undefined}
+          onClick={() =>
+            void startAgent(path, t("launch.wire.task"), "cycle").then(onAsked, (reason) => setError(errorText(reason)))
+          }
         >
           {t("launch.wire.run")}
         </Button>
       }
     >
       {t("launch.wire.hint")}
+      {error && <span className="mt-1 block text-red-600 dark:text-red-400">{error}</span>}
     </Callout>
   );
 }
@@ -590,11 +606,7 @@ function Questionnaire({ path, view, onSent }: { path: string; view: LaunchOverv
           size="sm"
           icon={Bot}
           disabled={busy}
-          onClick={async () => {
-            await core.setAgentProject(path);
-            offerTask(path, t("launch.quiz.task"), "launch_prepare");
-            window.location.hash = projectHref(path, "build");
-          }}
+          onClick={() => void run(() => startAgent(path, t("launch.quiz.task"), "launch_prepare"))}
         >
           {t("launch.quiz.answer")}
         </Button>

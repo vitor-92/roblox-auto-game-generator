@@ -11,7 +11,8 @@ export const LAUNCH_STEPS = ["prepare", "images", "products", "paste", "public",
 export type LaunchStep = (typeof LAUNCH_STEPS)[number];
 
 /** What this computer did for the game's launch. */
-export type LaunchMarks = { imagesSent: boolean; productsDone: boolean; pasted: string[]; questionnaireSent?: boolean };
+// passesDone: every pass is on Roblox. idsToWire: products or passes were just made and their ids are not in the code yet.
+export type LaunchMarks = { imagesSent: boolean; productsDone: boolean; pasted: string[]; questionnaireSent?: boolean; passesDone?: boolean; idsToWire?: boolean };
 export const NO_MARKS: LaunchMarks = { imagesSent: false, productsDone: false, pasted: [], questionnaireSent: false };
 
 export type LaunchStepState = "done" | "next" | "todo" | "optional";
@@ -41,9 +42,13 @@ export function launchStepsOf(view: LaunchOverview, marks: LaunchMarks): LaunchV
           ? page
             ? { done: true, status: "launch.step.products.none" }
             : { done: false, status: "launch.step.needsPage" }
-          : marks.productsDone
-            ? { done: true, status: "launch.step.products.done" }
-            : { done: false, status: "launch.step.products.todo", params: { n: view.products.length } },
+          : !marks.productsDone
+            ? { done: false, status: "launch.step.products.todo", params: { n: view.products.length } }
+            : view.passes && !marks.passesDone
+              ? { done: false, status: "launch.step.products.passes", params: { n: view.passes.length } }
+              : marks.idsToWire
+                ? { done: false, status: "launch.step.products.wire" }
+                : { done: true, status: "launch.step.products.done" },
     paste: !kit.length
       ? { done: false, status: "launch.kit.none" }
       : pasted === kit.length
@@ -81,6 +86,9 @@ export function mergeMarks(a: Partial<LaunchMarks> | undefined, b: Partial<Launc
     productsDone: Boolean(a?.productsDone || b?.productsDone),
     pasted: [...new Set([...(a?.pasted ?? []), ...(b?.pasted ?? [])])],
     questionnaireSent: Boolean(a?.questionnaireSent || b?.questionnaireSent),
+    passesDone: Boolean(a?.passesDone || b?.passesDone),
+    // The newest record says whether ids still wait (the game's own first).
+    idsToWire: Boolean(a?.idsToWire ?? b?.idsToWire),
   };
 }
 

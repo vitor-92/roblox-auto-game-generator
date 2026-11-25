@@ -58,6 +58,11 @@ export const KNOWN_PROBLEMS: { pattern: RegExp; hint: "apiAccess" | "assetDenied
   { pattern: /not approved for the requester/i, hint: "assetDenied" },
 ];
 
+/** A line from Roblox's empty template (not the game's code): nothing to fix. */
+export function isTemplateNoise(line: string): boolean {
+  return KNOWN_PROBLEMS.some((known) => known.hint === "template" && known.pattern.test(line));
+}
+
 /** The hints that apply to these output lines, each once. */
 export function problemHints(lines: string[]): ("apiAccess" | "assetDenied" | "template")[] {
   const found = new Set<"apiAccess" | "assetDenied" | "template">();
@@ -295,7 +300,10 @@ export function StudioPlay({ path, onConnected, auto = false, smoke = 0 }: { pat
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [smoking, playing]);
 
-  const errors = output ? errorLines(output) : [];
+  // Lines Roblox's own template prints are not the game's problems: shown apart, never counted.
+  const allErrors = output ? errorLines(output) : [];
+  const errors = allErrors.filter((line) => !isTemplateNoise(line));
+  const ignored = allErrors.length - errors.length;
 
   return (
     <div className="space-y-4">
@@ -404,7 +412,7 @@ export function StudioPlay({ path, onConnected, auto = false, smoke = 0 }: { pat
 
         {/* One button: Play opens Studio with this game when it is not open (after asking), then starts the test. */}
         <StepRow n={4} done={playing} title={t("play.press")}>
-          <p className="text-xs text-zinc-500">{linked === false ? t("play.openNeedsLink") : opening ? t("play.opening") : t("play.openStudioHint")}</p>
+          <p className="text-xs text-zinc-500">{linked === false ? t("play.openNeedsLink") : t("play.openStudioHint")}</p>
         </StepRow>
       </ol>
 
@@ -453,7 +461,10 @@ export function StudioPlay({ path, onConnected, auto = false, smoke = 0 }: { pat
         {output !== null && (
           <div className="mt-3 space-y-2">
             {errors.length === 0 ? (
-              <p className="text-sm text-emerald-700 dark:text-emerald-400">{t("play.noErrors")}</p>
+              <>
+                <p className="text-sm text-emerald-700 dark:text-emerald-400">{t("play.noErrors")}</p>
+                {ignored > 0 && <p className="text-xs text-zinc-500 dark:text-zinc-400">{t("play.hint.template")}</p>}
+              </>
             ) : (
               <>
                 <p className="text-sm font-medium text-red-700 dark:text-red-400">{t("play.errors", { n: errors.length })}</p>

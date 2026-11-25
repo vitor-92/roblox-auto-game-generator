@@ -25,6 +25,8 @@ export type Facts = {
   published: boolean;
   page: boolean;
   icon: boolean;
+  /** Made public from the Launch step (absent: not known, as before). */
+  isPublic?: boolean;
   telemetry: "none" | "waiting" | "data";
   schedules: number;
   runs: number;
@@ -64,7 +66,11 @@ export function journeyOf(facts: Facts): JourneyView {
       facts.ids && (facts.published || facts.telemetry === "data")
         ? { done: true, key: "journey.publish.status.done" }
         : { done: false, key: !facts.keySaved ? "journey.publish.status.key" : facts.ids ? "journey.publish.status.ids" : "journey.publish.status.todo" },
-    launch: facts.page && facts.icon ? { done: true, key: "journey.launch.status.done" } : { done: false, key: facts.page ? "journey.launch.status.images" : "journey.launch.status.todo" },
+    // The launch ends when the game is public, not when its page is ready.
+    launch:
+      facts.page && facts.icon && facts.isPublic !== false
+        ? { done: true, key: "journey.launch.status.done" }
+        : { done: false, key: facts.page && facts.icon ? "journey.launch.status.public" : facts.page ? "journey.launch.status.images" : "journey.launch.status.todo" },
     metrics:
       facts.telemetry === "data"
         ? { done: true, key: "journey.metrics.status.done" }
@@ -136,6 +142,7 @@ async function gather(path: string): Promise<Facts> {
     published: publishedHere(path),
     page: Boolean(launch?.page),
     icon: Boolean(launch?.page?.icon),
+    isPublic: Boolean(board.launch?.pasted.includes("go_public")),
     telemetry: !game ? "none" : game.lastDay ? "data" : "waiting",
     schedules: schedules.schedules.filter((s) => s.projectId === id && s.enabled).length,
     runs: runs.runs.filter((r) => r.projectId === id).length,
