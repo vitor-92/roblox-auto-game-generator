@@ -107,6 +107,14 @@ export function UpdateDialog({ update, onClose }: { update: UpdateInfo; onClose:
   const [installing, setInstalling] = useState(false);
   const [progress, setProgress] = useState<{ downloaded: number; total: number | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Agent runs going on now: updating restarts the app and stops them where they are.
+  const [running, setRunning] = useState(0);
+  useEffect(() => {
+    core.listSessions().then(
+      (list) => setRunning(list.sessions.filter((s) => ["queued", "running", "waiting_tool", "waiting_approval", "paused"].includes(s.status)).length),
+      () => undefined,
+    );
+  }, []);
 
   useEffect(() => {
     let stop: (() => void) | undefined;
@@ -165,6 +173,7 @@ export function UpdateDialog({ update, onClose }: { update: UpdateInfo; onClose:
               <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-lg bg-zinc-50 p-3 font-sans text-sm text-zinc-700 dark:bg-zinc-950 dark:text-zinc-300">{update.notes.trim()}</pre>
             </div>
           )}
+          {running > 0 && <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">{t("update.runsGoing", { n: running })}</p>}
           <p className="text-xs text-zinc-500">{t("update.restartHint")}</p>
           {installing && (
             <div className="space-y-1">

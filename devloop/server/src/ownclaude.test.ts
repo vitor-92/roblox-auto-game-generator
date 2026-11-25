@@ -134,6 +134,16 @@ describe("runs on the creator's own Claude account", () => {
     expect((await http("GET", `/sessions/${id}`, me.accessToken)).body.status).toBe("failed");
   });
 
+  it("a run whose app went away (closed or updated mid-run) shows as failed when it is looked at, so a queue waiting on it moves on", async () => {
+    await setup();
+    const me = await signIn("own-gone@devloop.test");
+    connected.add(me.deviceId);
+    const { id } = (await http("POST", "/sessions/own", me.accessToken, { task: "add a bonus", projectId: "e".repeat(16), parallel: true })).body;
+    expect((await http("GET", `/sessions/${id}`, me.accessToken)).body.status).toBe("running");
+    await db.query("UPDATE agent_sessions SET run = run || jsonb_build_object('reportedAt', $2::float8) WHERE id = $1", [id, Date.now() - OWN_SILENT_MS - 1000]);
+    expect((await http("GET", `/sessions/${id}`, me.accessToken)).body.status).toBe("failed");
+  });
+
   it("Stop ends at once a run whose app went away, and waits for a live one's next report", async () => {
     await setup();
     const me = await signIn("own4@devloop.test");

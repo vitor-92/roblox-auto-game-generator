@@ -779,6 +779,9 @@ export class SessionManager {
 
   async progress(principal: Principal, id: string): Promise<Progress> {
     await this.owned(principal, id);
+    // A run on the creator's own account whose app went away (closed, updated) ends as failed
+    // here too, so whatever waits on it (the roadmap queue) moves on instead of waiting forever.
+    await this.closeSilentOwn(principal.deviceId);
     const [row] = await this.options.db.query<{ id: string; task: string; status: SessionStatus; run: Record<string, unknown>; created_at: Date }>(
       "SELECT id, task, status, run, created_at, project_id FROM agent_sessions WHERE id = $1",
       [id],
@@ -787,6 +790,7 @@ export class SessionManager {
   }
 
   async list(principal: Principal): Promise<Progress[]> {
+    await this.closeSilentOwn(principal.deviceId);
     const rows = await this.options.db.query<{ id: string; task: string; status: SessionStatus; run: Record<string, unknown>; created_at: Date }>(
       "SELECT id, task, status, run, created_at, project_id FROM agent_sessions WHERE account_id = $1 ORDER BY created_at DESC LIMIT 50",
       [principal.accountId],
