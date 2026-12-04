@@ -161,7 +161,7 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: "showcase_take",
     description:
-      "Record one take of a TikTok scene of this game in the creator's open Roblox Studio, with the project's pilotblox/showcase.luau and pilotblox/stage.server.luau (a fresh play test each call, stopped after). Returns the markers that fired with their time in the take, whether the payoff (a marker with a hook) fired, a critique of the recorded frames (score 1 to 5 and notes) and errors from Studio's output. An empty scene only lists the driver's scenes. Takes up to a minute.",
+      "Record one take of a TikTok scene of this game in the creator's open Roblox Studio, with the project's pilotblox/showcase.luau and pilotblox/stage.server.luau (a fresh play test each call, stopped after). Returns the markers that fired with their time in the take, whether the payoff (a marker with a hook) fired, what was measured during the take (share of time the subject was on screen and near the middle, longest time hidden, seconds the avatar was stuck against something) with the problems that fail it, a critique of the recorded frames (score 1 to 5 and notes) and errors from Studio's output. An empty scene only lists the driver's scenes. Takes up to a minute.",
     strict: true,
     input_schema: {
       type: "object",

@@ -290,6 +290,31 @@ export interface Critique {
   by: "codex" | "heuristic";
 }
 
+/** What the app's client runtime measured during a take (10 samples a second). */
+export interface TakeMetrics {
+  samples: number;
+  /** Share of samples with the subject on screen and not behind a wall. */
+  visible: number;
+  /** Share of samples with the subject near the middle. */
+  centered: number;
+  /** Longest stretch (s) with the subject off screen or hidden. */
+  longestHidden: number;
+  /** Seconds the avatar pushed against something without moving. */
+  stuck: number;
+}
+
+/** The same limits as the app's `metric_problems`: what makes a take unusable. */
+export function metricProblems(metrics: TakeMetrics | undefined): string[] {
+  if (!metrics || !(metrics.samples >= 10)) return [];
+  const problems: string[] = [];
+  if (metrics.visible < 0.9 || metrics.longestHidden > 1) {
+    problems.push(`o assunto ficou fora da tela ou escondido em ${Math.round((1 - metrics.visible) * 100)}% da tomada`);
+  }
+  if (metrics.centered < 0.6) problems.push(`o assunto ficou longe do centro em ${Math.round((1 - metrics.centered) * 100)}% da tomada`);
+  if (metrics.stuck > 1) problems.push(`o avatar ficou ${metrics.stuck.toFixed(1)} s empurrando algo sem sair do lugar`);
+  return problems;
+}
+
 /** Per sampled frame (2 per second): brightness and contrast (0-255), and change from the previous frame. */
 export interface FrameStat { brightness: number; contrast: number; motion: number }
 
@@ -328,9 +353,11 @@ async function frameStats(path: string): Promise<FrameStat[]> {
  * (an idle avatar, a stuck camera), a take too short to tell anything, and
  * whether the scene's moment (a marker with a hook) happened at all.
  */
-export function heuristicCritique(stats: FrameStat[], payoff: boolean, portrait: boolean): Critique {
+export function heuristicCritique(stats: FrameStat[], payoff: boolean, portrait: boolean, metrics?: TakeMetrics): Critique {
   const notes: string[] = [];
   let score = 5;
+  const measured = metricProblems(metrics);
+  if (measured.length) { score = 2; notes.push(...measured); }
   if (!payoff) { score = 2; notes.push("o momento da cena não aconteceu"); }
   const flat = stats.filter((frame) => frame.contrast < 10 || frame.brightness < 14).length;
   if (stats.length && flat / stats.length > 0.1) { score -= 2; notes.push("quadros vazios ou de carregamento"); }
@@ -355,12 +382,12 @@ export function heuristicCritique(stats: FrameStat[], payoff: boolean, portrait:
  * action show, is the subject big, does interface cover the middle, is there
  * a loading screen or menu). Codex can only lower what the frames allow.
  */
-export async function critiqueTake(path: string, scene: TakeScene, markers: { at: number; label: string }[], options: { codex?: boolean } = {}): Promise<Critique> {
+export async function critiqueTake(path: string, scene: TakeScene, markers: { at: number; label: string }[], options: { codex?: boolean; metrics?: TakeMetrics } = {}): Promise<Critique> {
   const { duration, width, height } = await inspectVideo(path);
   const portrait = height > width;
   const payoff = markers.some((marker) => marker.label.includes("|"));
   const frames = await frameStats(path).catch(() => [] as FrameStat[]);
-  const heuristic = heuristicCritique(frames, payoff, portrait);
+  const heuristic = heuristicCritique(frames, payoff, portrait, options.metrics);
   if (options.codex === false) return heuristic;
   const cwd = await mkdtemp(join(tmpdir(), "autogaming-critique-"));
   try {
@@ -405,10 +432,12 @@ export async function critiqueTake(path: string, scene: TakeScene, markers: { at
     if (!verdict.action || verdict.loading) score = Math.min(score, 2);
     if (verdict.uiCenter) score = Math.min(score, 3);
     score = Math.min(score, heuristic.score);
+    const measured = metricProblems(options.metrics);
     return {
       score, retake: score <= 2, by: "codex",
       framing: portrait ? (verdict.subjectLarge ? "full" : "zoom") : "zoom",
-      notes: String(verdict.notes ?? "").slice(0, 200) || heuristic.notes,
+      // What was measured comes first: it is certain, the look at 8 frames is not.
+      notes: [...measured, String(verdict.notes ?? "").slice(0, 200)].filter(Boolean).join("; ") || heuristic.notes,
     };
   } finally {
     await rm(cwd, { recursive: true, force: true });

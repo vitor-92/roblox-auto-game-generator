@@ -352,6 +352,14 @@ function driver.begin(id: string)
 		fled = false,
 		side = 0,
 	}
+	-- What PilotBlox measures as on screen: the bait (the game draws the sea
+	-- on the z = 0 plane, the camera 82 studs in front). The point sits a
+	-- little towards the camera so a fish swallowing the bait, the scene's
+	-- moment, does not count as hiding it.
+	PilotBlox.subject(function(): Vector3?
+		local now = latest
+		return if now then Vector3.new(now.bait.x, now.bait.y, 12) else nil
+	end)
 end
 
 function driver.step(): string?

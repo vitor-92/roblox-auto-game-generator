@@ -536,6 +536,21 @@ function driver.begin(id: string)
 	PilotBlox.camera(function(_cf, dt)
 		return frame(dt)
 	end)
+	-- What PilotBlox measures as on screen: the meteor while the camera
+	-- follows it, else the plant, or the house's face towards the camera
+	-- (its middle is inside its own walls, which would count as hidden).
+	PilotBlox.subject(function(): Vector3
+		local track = rig.track
+		if track and track.part.Parent then
+			return track.part.Position
+		end
+		if take.scene == "build" then
+			local away = (Workspace.CurrentCamera.CFrame.Position - take.focus)
+				* Vector3.new(1, 0, 1)
+			return if away.Magnitude > 1 then take.focus + away.Unit * 10 else take.focus
+		end
+		return take.focus
+	end)
 end
 
 function driver.step(): string?

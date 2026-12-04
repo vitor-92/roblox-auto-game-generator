@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { autoClipPrompt } from "../shared/clips.js";
-import { foreground, heuristicClips, heuristicCritique, sceneClips, type FrameStat } from "../server/clip-media.js";
+import { foreground, heuristicClips, heuristicCritique, metricProblems, sceneClips, type FrameStat } from "../server/clip-media.js";
 import { placeMarkers, readScene, readStudioImport } from "../server/clip-routes.js";
 
 const root = join("C:", "Users", "me", "AppData", "Local", "Roblox", "tmp-capture-storage");
@@ -76,6 +76,18 @@ describe("automatic Studio clips", () => {
     expect(still.score).toBe(4);
     expect(still.notes).toContain("parada");
     expect(heuristicCritique(moving(3), true, true).score).toBe(4);
+  });
+
+  it("rejects a take whose subject left the screen or whose avatar got stuck, as measured in Studio", () => {
+    const clean = { samples: 150, visible: 0.96, centered: 0.8, longestHidden: 0.3, stuck: 0 };
+    expect(metricProblems(clean)).toEqual([]);
+    expect(heuristicCritique(moving(12), true, true, clean).score).toBe(5);
+    const lost = heuristicCritique(moving(12), true, true, { ...clean, visible: 0.6, longestHidden: 4 });
+    expect(lost).toMatchObject({ score: 2, retake: true });
+    expect(lost.notes).toContain("fora da tela");
+    expect(heuristicCritique(moving(12), true, true, { ...clean, stuck: 3 }).notes).toContain("sem sair do lugar");
+    expect(metricProblems({ ...clean, centered: 0.2 })[0]).toContain("centro");
+    expect(metricProblems({ ...clean, samples: 2, visible: 0 })).toEqual([]);
   });
 
   it("cuts one clip per take around its own moments", () => {

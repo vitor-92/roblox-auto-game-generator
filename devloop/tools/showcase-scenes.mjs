@@ -217,10 +217,20 @@ log("scenes", meta.scenes.map((s) => s.id).join(", "));
 await client(invoke(CLIENT_BRIDGE, "start"));
 await server(invoke(SERVER_BRIDGE, "start"));
 
-function critique(file, scene, found, startedMs) {
+// The same limits as showcase::metric_problems in the app.
+function metricProblems(m) {
+  if (!m || !(m.samples >= 10)) return [];
+  const out = [];
+  if (m.visible < 0.9 || m.longestHidden > 1) out.push(`subject off screen or hidden ${Math.round((1 - m.visible) * 100)}% (up to ${m.longestHidden.toFixed(1)} s)`);
+  if (m.centered < 0.6) out.push(`subject away from the middle ${Math.round((1 - m.centered) * 100)}%`);
+  if (m.stuck > 1) out.push(`avatar stuck ${m.stuck.toFixed(1)} s`);
+  return out;
+}
+
+function critique(file, scene, found, startedMs, metrics) {
   try {
     const marks = found.map((m) => ({ at: (m.ms - startedMs) / 1000, label: m.label }));
-    const out = execFileSync(process.execPath, [join(import.meta.dirname, "..", "..", "platform", "node_modules", "tsx", "dist", "cli.mjs"), join(import.meta.dirname, "critique-take.ts"), file, JSON.stringify(scene), JSON.stringify(marks)], { cwd: resolve(import.meta.dirname, ".."), encoding: "utf8", timeout: 200_000, windowsHide: true });
+    const out = execFileSync(process.execPath, [join(import.meta.dirname, "..", "..", "platform", "node_modules", "tsx", "dist", "cli.mjs"), join(import.meta.dirname, "critique-take.ts"), file, JSON.stringify(scene), JSON.stringify(marks), JSON.stringify(metrics ?? null)], { cwd: resolve(import.meta.dirname, ".."), encoding: "utf8", timeout: 200_000, windowsHide: true });
     return JSON.parse(out.trim().split(/\r?\n/).pop());
   } catch (error) {
     return { error: String(error.message ?? error).slice(0, 300) };
@@ -276,7 +286,7 @@ if (count > 0) {
   log("plan", scenes.map((s) => s.id).join(", "));
 }
 const kept = [];
-const worth = (take) => (take.markers.some((m) => m.label.includes(" | ")) ? 10 : 0) + (take.critique?.score ?? 3);
+const worth = (take) => (take.markers.some((m) => m.label.includes(" | ")) ? 10 : 0) + (metricProblems(take.metrics).length ? 0 : 5) + (take.critique?.score ?? 3);
 for (const [slot, scene] of scenes.entries()) {
   let best;
   for (let attempt = 1; attempt <= 1 + (takeMode ? 0 : retakes); attempt++) {
@@ -316,6 +326,7 @@ for (const [slot, scene] of scenes.entries()) {
       }
     }
     const stopped = JSON.parse(await at("video_capture", { datamodel_type: "Client", is_start: false }));
+    const metrics = await client(invoke(CLIENT_BRIDGE, "metrics")).then((text) => JSON.parse(text), () => null);
     await client(invoke(CLIENT_BRIDGE, "finish", scene.id));
     await server(invoke(SERVER_BRIDGE, "reset", scene.id));
     const manifest = JSON.parse(readFileSync(stopped.artifacts.manifest, "utf8"));
@@ -324,14 +335,14 @@ for (const [slot, scene] of scenes.entries()) {
     const found = markers(await at("get_console_output")).filter((m) => m.ms >= startedMs && m.ms <= startedMs + duration * 1000);
     const file = join(outDir, `${slot + 1}-${scene.id}-${attempt}.mp4`);
     copyFileSync(stopped.artifacts.video, file);
-    const take = { scene: scene.id, attempt, file, source: stopped.artifacts.video, startedMs, duration, ended, markers: found, actions: actions.length, drops: manifest.capture_health?.observed_capture_drops, size: `${manifest.video.width}x${manifest.video.height}` };
-    if (withCritique) take.critique = critique(file, scene, found, startedMs);
+    const take = { scene: scene.id, attempt, file, source: stopped.artifacts.video, startedMs, duration, ended, markers: found, actions: actions.length, drops: manifest.capture_health?.observed_capture_drops, size: `${manifest.video.width}x${manifest.video.height}`, metrics, metricProblems: metricProblems(metrics) };
+    if (withCritique) take.critique = critique(file, scene, found, startedMs, metrics);
     takes.push(take);
-    log(`take ${scene.id}#${attempt}: ${ended}, ${duration}s, ${take.size}, markers ${found.map((m) => m.label).join(" / ") || "none"}${take.critique ? `, critique ${JSON.stringify(take.critique)}` : ""}`);
+    log(`take ${scene.id}#${attempt}: ${ended}, ${duration}s, ${take.size}, markers ${found.map((m) => m.label).join(" / ") || "none"}, metrics ${JSON.stringify(metrics)}${take.metricProblems.length ? ` PROBLEMS ${take.metricProblems.join("; ")}` : ""}${take.critique ? `, critique ${JSON.stringify(take.critique)}` : ""}`);
     writeFileSync(join(outDir, "takes.json"), JSON.stringify({ meta, takes }, null, 2));
     if (!best || worth(take) > worth(best)) best = take;
     const payoff = found.some((m) => m.label.includes(" | "));
-    if (payoff && !(take.critique?.retake)) break;
+    if (payoff && !take.metricProblems.length && !(take.critique?.retake)) break;
   }
   // Only a take whose moment happened reaches the clips (as in showcase::record_scenes).
   if (best && best.markers.some((m) => m.label.includes(" | "))) kept.push({ ...best, meta: scene });
@@ -344,7 +355,7 @@ if (takeMode) {
   console.log(JSON.stringify({
     scenes: meta.scenes.map((s) => s.id), scene: take.scene, ended: take.ended, seconds: take.duration, actions: take.actions,
     markers: take.markers.map((m) => ({ at: `${((m.ms - take.startedMs) / 1000).toFixed(1)}s`, label: m.label })),
-    payoff: take.markers.some((m) => m.label.includes(" | ")), critique: take.critique, problems: problems(finalOutput), video: take.file,
+    payoff: take.markers.some((m) => m.label.includes(" | ")), metrics: take.metrics, metricProblems: take.metricProblems, critique: take.critique, problems: problems(finalOutput), video: take.file,
   }, null, 2));
 } else log("done", join(outDir, "takes.json"));
 

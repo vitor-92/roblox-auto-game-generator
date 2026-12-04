@@ -286,7 +286,9 @@ foreach ($p in Get-Process RobloxStudioBeta -ErrorAction SilentlyContinue) {
 /// the file extension or the " (placeId: …)" the MCP list adds.
 pub fn window_name(name: &str) -> String {
     let name = name.split(" (placeId:").next().unwrap_or(name);
-    name.trim_end_matches(".rbxlx").trim_end_matches(".rbxl").to_owned()
+    name.trim_end_matches(".rbxlx")
+        .trim_end_matches(".rbxl")
+        .to_owned()
 }
 
 pub fn bring_to_front(studio_id: &str) {
@@ -306,9 +308,11 @@ pub fn bring_to_front(studio_id: &str) {
         })
         .and_then(|s| {
             // A place opened from a file may have no name, only the file.
-            ["name", "file"]
-                .iter()
-                .find_map(|key| s.get(*key).and_then(Value::as_str).filter(|v| !v.is_empty()))
+            ["name", "file"].iter().find_map(|key| {
+                s.get(*key)
+                    .and_then(Value::as_str)
+                    .filter(|v| !v.is_empty())
+            })
         })
     else {
         return;
@@ -568,7 +572,10 @@ mod tests {
     #[test]
     fn a_studio_window_is_found_by_its_place_name() {
         assert_eq!(window_name("06-bait-buddy.rbxl"), "06-bait-buddy");
-        assert_eq!(window_name("Duck Blasters (placeId: 126392962728439)"), "Duck Blasters");
+        assert_eq!(
+            window_name("Duck Blasters (placeId: 126392962728439)"),
+            "Duck Blasters"
+        );
         assert_eq!(window_name("Plain"), "Plain");
     }
 

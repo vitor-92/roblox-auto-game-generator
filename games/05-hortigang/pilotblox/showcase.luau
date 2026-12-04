@@ -284,7 +284,7 @@ local function onEvent(event)
 			take.payoff = true
 			mark("stomp", "O FAZENDEIRO pisou na arena")
 			camera.goal = CAMERA_FAR + 4 -- back out: who got stomped, who got away
-			endIn(3)
+			endIn(2.2) -- the arena empties fast after the stomp
 		end
 	elseif setup.moment == "potato" then
 		if t == "potato-boom" and not take.payoff then
@@ -297,7 +297,7 @@ local function onEvent(event)
 			)
 			take.strike = event.pos
 			camera.goal = CAMERA_NEAR + 4
-			endIn(3.5)
+			endIn(2.4) -- the blast, then the empty spot: cut early
 		end
 	end
 end
@@ -508,6 +508,10 @@ function driver.begin(id: string)
 		camera.subject = stompSubject
 	end
 	PilotBlox.camera(direct)
+	-- What PilotBlox measures as on screen: the point the camera centres on.
+	PilotBlox.subject(function(): Vector3?
+		return camera.focus or (camera.subject and camera.subject())
+	end)
 	take.started = os.clock()
 end
 

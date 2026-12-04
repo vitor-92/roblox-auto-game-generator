@@ -365,7 +365,12 @@ router.post("/clips/critique", route(async (request, response) => {
   const markers = (Array.isArray(body.markers) ? body.markers as StudioMarker[] : [])
     .filter((marker) => Number.isFinite(marker?.ms) && typeof marker.label === "string").slice(0, 40)
     .map((marker) => ({ at: (marker.ms - segment.startedMs) / 1000, label: marker.label.slice(0, 160) }));
-  response.json(await critiqueTake(segment.path, scene, markers));
+  const raw = body.metrics as Record<string, unknown> | null | undefined;
+  const number = (value: unknown) => typeof value === "number" && Number.isFinite(value) ? value : 0;
+  const metrics = raw && typeof raw === "object"
+    ? { samples: number(raw.samples), visible: number(raw.visible), centered: number(raw.centered), longestHidden: number(raw.longestHidden), stuck: number(raw.stuck) }
+    : undefined;
+  response.json(await critiqueTake(segment.path, scene, markers, { metrics }));
 }));
 
 router.get("/clips/:id/source", route((request, response) => {

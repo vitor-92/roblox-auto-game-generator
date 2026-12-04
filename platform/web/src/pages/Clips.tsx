@@ -25,7 +25,6 @@ export interface AutoStatus {
   count: number;
   segment: number;
   segments: number;
-  ownDriver: boolean;
   /** The scene being recorded (directed scenes) and its take. */
   scene?: string | null;
   take?: number;
@@ -181,7 +180,6 @@ function AutoGenerate({ automatic, update }: { automatic: AutoClips; update: () 
           <span className="text-xs text-zinc-500">Leva cerca de {Math.ceil(count * 1.5 + 2)} min (mais o estudo do jogo na primeira vez). Deixe o Roblox Studio aberto e não mexa nele enquanto grava: ele fica na frente das outras janelas para gravar liso.</span>
         </div>
         {running && <p role="status">{step}{status.game ? ` · ${status.game}` : ""}</p>}
-        {running && status.step !== "studying" && !status.ownDriver && <p className="text-xs text-zinc-500">Usando o piloto genérico, que anda pelo mapa e usa os prompts do jogo.</p>}
         {status?.state === "done" && <p role="status">Gravação de {status.game} pronta. Os clipes estão sendo escolhidos e editados abaixo.</p>}
         {status?.state === "cancelled" && <p role="status">Geração cancelada.</p>}
         {status?.state === "failed" && <p role="alert" className="text-red-600">{status.error}</p>}

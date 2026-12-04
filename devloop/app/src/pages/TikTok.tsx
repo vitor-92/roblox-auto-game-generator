@@ -30,7 +30,7 @@ const OPEN: SessionStatus[] = ["queued", "running", "waiting_tool", "waiting_app
 let study: Study | undefined;
 
 function studying(current: Study, detail: string): AutoStatus {
-  return { state: "running", step: "studying", path: current.path, game: current.game, count: current.count, segment: 0, segments: 0, ownDriver: true, detail };
+  return { state: "running", step: "studying", path: current.path, game: current.game, count: current.count, segment: 0, segments: 0, detail };
 }
 
 export function TikTok({ projects }: { projects: ProjectRow[] | null }) {
@@ -64,9 +64,11 @@ export function TikTok({ projects }: { projects: ProjectRow[] | null }) {
     let session: string;
     try {
       session = (await core.startSession(t("tiktok.showcaseTask"), "showcase_study", path)).id;
-    } catch {
-      // No agent here (signed out, no plan): record with the driver the game has.
-      return record(path, count, prompt);
+    } catch (reason) {
+      // No agent here (signed out, no plan): scenes studied before still record;
+      // a game never studied does not (no generic walker: every scene is planned for its game).
+      if (check.reason === "changed") return record(path, count, prompt);
+      throw new Error(`O PilotBlox precisa estudar este jogo antes de gravar, e o agente não pôde começar: ${String(reason instanceof Error ? reason.message : reason)}`);
     }
     study = { session, path, count, prompt, game };
     return studying(study, "");

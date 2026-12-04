@@ -9,17 +9,19 @@
 //! 2. set Studio's device simulator to a vertical phone (1080x1920) and bring
 //!    Studio to the front (it renders at full speed only there);
 //! 3. inject the showcase runtimes: a LocalScript with the game's own
-//!    `pilotblox/showcase.luau` (written by the agent, never shipped: Rojo does
-//!    not map that folder; else [`GENERIC_DRIVER`]) and a Script with its
-//!    `pilotblox/stage.server.luau`, each answering through a BindableFunction;
-//! 4. a version 2 driver lists scenes: PilotBlox [`plan`]s which to record,
-//!    and for each take prepares the server, starts Studio's capture, runs the
+//!    `pilotblox/showcase.luau` (written by the agent when it studies the
+//!    game, never shipped: Rojo does not map that folder) and a Script with
+//!    its `pilotblox/stage.server.luau`, each answering through a
+//!    BindableFunction. A game without its own scenes is not recorded: every
+//!    scene is planned for its game, there is no generic walker;
+//! 4. the driver lists scenes: PilotBlox [`plan`]s which to record, and for
+//!    each take prepares the server, starts Studio's capture, runs the
 //!    driver's steps (keys, stage cues, camera) until it says "done", stops the
-//!    capture and resets. A take whose payoff marker did not fire, or that the
-//!    clips service's critique rejects, is recorded again (at most
-//!    [`MAX_RETAKES`] times);
-//! 5. a version 1 driver (step() only) is recorded in segments as before;
-//! 6. the takes go to the clips service (`POST /api/clips/studio`).
+//!    capture, reads the take's [`Metrics`] and resets. A take whose payoff
+//!    marker did not fire, whose subject left the screen, whose avatar got
+//!    stuck, or that the clips service's critique rejects, is recorded again
+//!    (at most [`MAX_RETAKES`] times);
+//! 5. the takes go to the clips service (`POST /api/clips/studio`).
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -36,8 +38,6 @@ use tauri::{AppHandle, Manager, State};
 use crate::backend::Backend;
 use crate::studio::{self, StudioError};
 
-/// The driver used when the game has none of its own.
-pub const GENERIC_DRIVER: &str = include_str!("showcase_generic.luau");
 /// The client runtime (a LocalScript) the driver is placed in.
 pub const CLIENT_RUNTIME: &str = include_str!("showcase_client.luau");
 /// The server runtime (a Script) the stage is placed in.
@@ -52,8 +52,6 @@ pub const STUDY_FILE: &str = "pilotblox/study.json";
 pub const MAX_CLIPS: u32 = 12;
 /// Takes of one scene beyond the first.
 pub const MAX_RETAKES: u32 = 2;
-/// Seconds per capture of a version 1 driver: Roblox stops each one near 30 s.
-const SEGMENT_SECONDS: u64 = 26;
 /// Longest take: Roblox stops a capture near 30 s.
 const TAKE_LIMIT: f64 = 28.0;
 /// How long a driver may take to get into the action before a take.
@@ -87,8 +85,6 @@ pub struct Status {
     pub count: u32,
     pub segment: u32,
     pub segments: u32,
-    /// Whether the game's own driver is used (else the generic one).
-    pub own_driver: bool,
     /// The scene being recorded (version 2 drivers) and its take.
     pub scene: Option<String>,
     pub take: u32,
@@ -210,12 +206,6 @@ pub fn plan(scenes: &[Scene], count: u32) -> Vec<Scene> {
     picked
 }
 
-/// Captures for a request of `count` clips from a version 1 driver: one more
-/// than the clips (each capture gives about one good moment), 2 to 14.
-pub fn segments_for(count: u32) -> u32 {
-    (count + 1).clamp(2, 14)
-}
-
 /// A Luau long string holding `text` exactly (a level the text cannot close).
 pub fn long_string(text: &str) -> String {
     let mut level = 1;
@@ -303,7 +293,9 @@ pub fn bridge_code(side: Side, command: &str, arg: Option<&str>) -> String {
             "game:GetService(\"ServerScriptService\").PilotBloxShowcase.Bridge"
         }
     };
-    let arg = arg.map(|a| format!(", {}", lua_string(a))).unwrap_or_default();
+    let arg = arg
+        .map(|a| format!(", {}", lua_string(a)))
+        .unwrap_or_default();
     format!(
         "local ok, result = pcall(function() return {bridge}:Invoke({}{arg}) end)\n\
 if not ok then return \"error: \" .. tostring(result) end\n\
@@ -460,8 +452,19 @@ pub fn is_problem(line: &str) -> bool {
     let lower = line.to_lowercase();
     !line.contains("AUTOGAMING_CLIP")
         && [
-            "pilotblox", "error", "warn", "stack", "failed", "must ", "cannot", "can't", "unable",
-            "infinite yield", "exception", "not a valid member", "attempt to",
+            "pilotblox",
+            "error",
+            "warn",
+            "stack",
+            "failed",
+            "must ",
+            "cannot",
+            "can't",
+            "unable",
+            "infinite yield",
+            "exception",
+            "not a valid member",
+            "attempt to",
         ]
         .iter()
         .any(|word| lower.contains(word))
@@ -473,12 +476,18 @@ pub fn has_payoff(markers: &[(u64, String)]) -> bool {
 
 /// Whether to record a scene again: no payoff, or the critique asked for it,
 /// while retakes are left.
-pub fn retake(markers: &[(u64, String)], critique: Option<&Value>, attempt: u32) -> bool {
+pub fn retake(
+    markers: &[(u64, String)],
+    metrics: Option<&Metrics>,
+    critique: Option<&Value>,
+    attempt: u32,
+) -> bool {
     let rejected = critique
         .and_then(|c| c.get("retake"))
         .and_then(Value::as_bool)
         .unwrap_or(false);
-    attempt <= MAX_RETAKES && (!has_payoff(markers) || rejected)
+    let measured = metrics.is_some_and(|m| !metric_problems(m).is_empty());
+    attempt <= MAX_RETAKES && (!has_payoff(markers) || measured || rejected)
 }
 
 fn score_of(take: &Take) -> f64 {
@@ -488,7 +497,11 @@ fn score_of(take: &Take) -> f64 {
         .and_then(|c| c.get("score"))
         .and_then(Value::as_f64)
         .unwrap_or(3.0);
-    critique + if has_payoff(&take.markers) { 10.0 } else { 0.0 }
+    let clean = take
+        .metrics
+        .as_ref()
+        .is_none_or(|m| metric_problems(m).is_empty());
+    critique + if has_payoff(&take.markers) { 10.0 } else { 0.0 } + if clean { 5.0 } else { 0.0 }
 }
 
 /// A hash of the game's code (`src/`, every file, in path order): the scenes
@@ -743,6 +756,49 @@ fn warm_up(id: &str, cancelled: &dyn Fn() -> bool) -> bool {
     false
 }
 
+/// What the client runtime measured during a take (see `showcase_client.luau`).
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Metrics {
+    pub samples: u32,
+    /// Share of samples with the subject on screen and not behind a wall.
+    pub visible: f64,
+    /// Share of samples with the subject near the middle of the screen.
+    pub centered: f64,
+    /// Longest stretch, in seconds, with the subject off screen or hidden.
+    pub longest_hidden: f64,
+    /// Seconds the avatar pushed against something without moving.
+    pub stuck: f64,
+}
+
+/// The problems in a take's measurements that make it unusable (empty: none).
+pub fn metric_problems(metrics: &Metrics) -> Vec<String> {
+    let mut problems = Vec::new();
+    if metrics.samples < 10 {
+        return problems;
+    }
+    if metrics.visible < 0.9 || metrics.longest_hidden > 1.0 {
+        problems.push(format!(
+            "o assunto ficou fora da tela ou escondido em {:.0}% da tomada (até {:.1} s seguidos)",
+            (1.0 - metrics.visible) * 100.0,
+            metrics.longest_hidden
+        ));
+    }
+    if metrics.centered < 0.6 {
+        problems.push(format!(
+            "o assunto ficou longe do centro em {:.0}% da tomada",
+            (1.0 - metrics.centered) * 100.0
+        ));
+    }
+    if metrics.stuck > 1.0 {
+        problems.push(format!(
+            "o avatar ficou {:.1} s empurrando algo sem sair do lugar",
+            metrics.stuck
+        ));
+    }
+    problems
+}
+
 /// One recorded take of a scene.
 #[derive(Debug, Clone)]
 pub struct Take {
@@ -753,6 +809,7 @@ pub struct Take {
     /// "done" when the driver ended it, else "timeout".
     pub ended: String,
     pub actions: u32,
+    pub metrics: Option<Metrics>,
     pub critique: Option<Value>,
 }
 
@@ -806,6 +863,7 @@ fn record_take(
         json!({ "datamodel_type": "Client", "is_start": false }),
     )
     .map_err(text)?;
+    let metrics = serde_json::from_str::<Metrics>(&call(id, Side::Client, "metrics", None)).ok();
     call(id, Side::Client, "finish", Some(&scene.id));
     call(id, Side::Server, "reset", Some(&scene.id));
     let capture = capture_result(&stopped)
@@ -819,6 +877,7 @@ fn record_take(
         capture,
         ended: ended.into(),
         actions,
+        metrics,
         critique: None,
     })
 }
@@ -833,6 +892,7 @@ fn critique(key: &str, take: &Take) -> Option<Value> {
             "startedMs": take.capture.started_ms,
             "scene": take.scene,
             "markers": take.markers.iter().map(|(ms, label)| json!({ "ms": ms, "label": label })).collect::<Vec<_>>(),
+            "metrics": take.metrics,
         }),
     )
     .ok()
@@ -876,7 +936,12 @@ fn record_scenes(
                 }
             };
             take.critique = critique(key, &take);
-            let again = retake(&take.markers, take.critique.as_ref(), attempt);
+            let again = retake(
+                &take.markers,
+                take.metrics.as_ref(),
+                take.critique.as_ref(),
+                attempt,
+            );
             match &best {
                 Some(previous) if score_of(previous) >= score_of(&take) => remove_capture(&take),
                 _ => {
@@ -897,61 +962,22 @@ fn record_scenes(
         }
     }
     if kept.is_empty() && !failed.is_empty() && !job.cancelled() {
-        return Err(format!("Nenhuma cena pôde ser gravada. {}", failed.join("; ")));
+        return Err(format!(
+            "Nenhuma cena pôde ser gravada. {}",
+            failed.join("; ")
+        ));
     }
     Ok(kept)
 }
 
-type Captures = (Vec<Capture>, BTreeSet<(u64, String)>);
-
-/// A version 1 driver: `segments` captures while it plays.
-fn record_segments(id: &str, job: &Showcase, segments: u32) -> Result<Captures, String> {
-    let mut captures = Vec::new();
-    let mut seen = BTreeSet::new();
-    for segment in 1..=segments {
-        if job.cancelled() {
-            break;
-        }
-        job.set(|s| {
-            s.step = "recording".into();
-            s.segment = segment;
-        });
-        studio::bring_to_front(id);
-        studio::tool(
-            id,
-            "video_capture",
-            json!({ "datamodel_type": "Client", "is_start": true }),
-        )
-        .map_err(text)?;
-        let started = Instant::now();
-        while started.elapsed() < Duration::from_secs(SEGMENT_SECONDS) && !job.cancelled() {
-            let action = call(id, Side::Client, "step", None);
-            if !action.is_empty() && !action.starts_with("error") {
-                act(id, &action);
-            }
-        }
-        let stopped = studio::tool(
-            id,
-            "video_capture",
-            json!({ "datamodel_type": "Client", "is_start": false }),
-        )
-        .map_err(text)?;
-        if let Some(capture) = capture_result(&stopped) {
-            captures.push(capture);
-        }
-        // Markers are read after each capture: Studio's output keeps only its end.
-        if let Ok(output) = studio::tool(id, "get_console_output", json!({})) {
-            seen.extend(markers(&output));
-        }
-    }
-    if captures.is_empty() && !job.cancelled() {
-        return Err("O Roblox Studio não entregou nenhuma gravação.".into());
-    }
-    Ok((captures, seen))
-}
-
 /// The import body for the clips service: one segment per take, with its scene.
-pub fn takes_body(target_name: &str, description: &str, count: u32, prompt: &str, takes: &[Take]) -> Value {
+pub fn takes_body(
+    target_name: &str,
+    description: &str,
+    count: u32,
+    prompt: &str,
+    takes: &[Take],
+) -> Value {
     json!({
         "gameName": target_name,
         "description": description,
@@ -979,23 +1005,22 @@ fn session(
 ) -> Result<String, String> {
     let backend = handle.state::<Backend<SystemStore>>();
     let target = backend.showcase_target(path).map_err(|e| e.message)?;
-    let driver = std::fs::read_to_string(target.root.join(OWN_DRIVER)).ok();
+    // Every scene is planned for its game: no scenes, no recording.
+    let driver = std::fs::read_to_string(target.root.join(OWN_DRIVER))
+        .ok()
+        .filter(|text| is_scene_driver(text))
+        .ok_or_else(|| {
+            "Este jogo ainda não tem cenas. O PilotBlox precisa estudar o jogo antes de gravar: entre na sua conta e clique em Gerar de novo.".to_owned()
+        })?;
     let stage = std::fs::read_to_string(target.root.join(OWN_STAGE)).unwrap_or_default();
     job.set(|s| {
         s.game = Some(target.name.clone());
-        s.own_driver = driver.is_some();
         s.step = "studio".into();
     });
     let key = crate::clips::ensure(handle)?;
     let id = studio_for(handle, &target, path, job)?;
     job.set(|s| s.step = "loading".into());
-    let meta = start_test(
-        &id,
-        &target.root,
-        driver.as_deref().unwrap_or(GENERIC_DRIVER),
-        &stage,
-        &|| job.cancelled(),
-    );
+    let meta = start_test(&id, &target.root, &driver, &stage, &|| job.cancelled());
     let meta = match meta {
         Ok(meta) => meta,
         Err(error) => {
@@ -1004,39 +1029,27 @@ fn session(
         }
     };
     let prompt = prompt.unwrap_or_default();
-    let body = if meta.version >= 2 && !meta.scenes.is_empty() {
-        let planned = plan(&meta.scenes, count);
-        job.set(|s| s.segments = planned.len() as u32);
-        let takes = record_scenes(&id, job, &key, &planned);
+    if meta.version < 2 || meta.scenes.is_empty() {
         end_test(&id);
-        let takes = takes?;
-        if job.cancelled() {
-            return Err("cancelled".into());
-        }
-        if takes.is_empty() {
-            return Err("Nenhuma cena chegou ao seu momento. Peça ao agente para estudar o jogo de novo.".into());
-        }
-        takes_body(&target.name, &target.description, count, &prompt, &takes)
-    } else {
-        let segments = segments_for(count);
-        job.set(|s| s.segments = segments);
-        let outcome = record_segments(&id, job, segments);
-        let output = studio::tool(&id, "get_console_output", json!({})).unwrap_or_default();
-        end_test(&id);
-        let (captures, mut seen) = outcome?;
-        if job.cancelled() {
-            return Err("cancelled".into());
-        }
-        seen.extend(markers(&output));
-        json!({
-            "gameName": target.name,
-            "description": target.description,
-            "count": count,
-            "prompt": prompt,
-            "segments": captures.iter().map(|c| json!({ "path": c.video, "startedMs": c.started_ms })).collect::<Vec<_>>(),
-            "markers": seen.iter().map(|(ms, label)| json!({ "ms": ms, "label": label })).collect::<Vec<_>>(),
-        })
-    };
+        return Err(
+            "O roteiro deste jogo não lista cenas. Clique em Estudar o jogo de novo.".into(),
+        );
+    }
+    let planned = plan(&meta.scenes, count);
+    job.set(|s| s.segments = planned.len() as u32);
+    let takes = record_scenes(&id, job, &key, &planned);
+    end_test(&id);
+    let takes = takes?;
+    if job.cancelled() {
+        return Err("cancelled".into());
+    }
+    if takes.is_empty() {
+        return Err(
+            "Nenhuma cena chegou ao seu momento. Peça ao agente para estudar o jogo de novo."
+                .into(),
+        );
+    }
+    let body = takes_body(&target.name, &target.description, count, &prompt, &takes);
     job.set(|s| s.step = "importing".into());
     let recording = crate::clips::post_json(&key, "/api/clips/studio", &body)?;
     Ok(recording
@@ -1075,20 +1088,20 @@ pub fn take_in(id: &str, root: &Path, scene: &str) -> Result<Value, String> {
     let scenes: Vec<&str> = meta.scenes.iter().map(|s| s.id.as_str()).collect();
     let Some(chosen) = meta.scenes.iter().find(|s| s.id == scene).cloned() else {
         end_test(&id);
-        return Ok(json!({ "version": meta.version, "scenes": meta.scenes, "note": if scene.is_empty() { "no scene asked: these are the driver's scenes" } else { "no scene with this id" } }));
+        return Ok(
+            json!({ "version": meta.version, "scenes": meta.scenes, "note": if scene.is_empty() { "no scene asked: these are the driver's scenes" } else { "no scene with this id" } }),
+        );
     };
     let take = record_take(&id, &chosen, 1, &never);
     let output = studio::tool(&id, "get_console_output", json!({})).unwrap_or_default();
     end_test(&id);
     let mut take = take?;
-    let key = APP.get().and_then(|handle| crate::clips::ensure(handle).ok());
+    let key = APP
+        .get()
+        .and_then(|handle| crate::clips::ensure(handle).ok());
     take.critique = key.as_deref().and_then(|key| critique(key, &take));
     remove_capture(&take);
-    let problems: Vec<&str> = output
-        .lines()
-        .filter(|l| is_problem(l))
-        .take(30)
-        .collect();
+    let problems: Vec<&str> = output.lines().filter(|l| is_problem(l)).take(30).collect();
     Ok(json!({
         "scenes": scenes,
         "scene": chosen.id,
@@ -1097,6 +1110,8 @@ pub fn take_in(id: &str, root: &Path, scene: &str) -> Result<Value, String> {
         "actions": take.actions,
         "markers": take.markers.iter().map(|(ms, label)| json!({ "at": format!("{:.1}s", (*ms as f64 - take.capture.started_ms as f64) / 1000.0), "label": label })).collect::<Vec<_>>(),
         "payoff": has_payoff(&take.markers),
+        "metrics": take.metrics,
+        "metricProblems": take.metrics.as_ref().map(metric_problems).unwrap_or_default(),
         "critique": take.critique,
         "problems": problems,
     }))
@@ -1170,10 +1185,7 @@ pub fn showcase_cancel(job: State<'_, Showcase>) -> Status {
 
 /// Whether the game's scenes must be studied (again) before clips.
 #[tauri::command]
-pub fn showcase_study_check(
-    handle: AppHandle,
-    path: PathBuf,
-) -> Result<StudyCheck, String> {
+pub fn showcase_study_check(handle: AppHandle, path: PathBuf) -> Result<StudyCheck, String> {
     let backend = handle.state::<Backend<SystemStore>>();
     let target = backend.showcase_target(&path).map_err(|e| e.message)?;
     Ok(study_check(&target.root))
@@ -1205,14 +1217,6 @@ mod tests {
             weight,
             seconds: 18.0,
         }
-    }
-
-    #[test]
-    fn more_clips_record_more_segments_within_bounds() {
-        assert_eq!(segments_for(1), 2);
-        assert_eq!(segments_for(3), 4);
-        assert_eq!(segments_for(MAX_CLIPS), 13);
-        assert_eq!(segments_for(40), 14);
     }
 
     #[test]
@@ -1271,22 +1275,41 @@ mod tests {
         let code = inject_code(CLIENT_PARENT, "LocalScript", "print(1)");
         assert!(code.contains("Instance.new(\"LocalScript\")"));
         assert!(code.contains("script.Source = [=[\nprint(1)]=]"));
-        assert!(GENERIC_DRIVER.contains("function driver.step()"));
+        // The camera and movement helpers drivers use, and the take's measurements.
+        for helper in [
+            "PilotBlox.focus",
+            "PilotBlox.walkTo",
+            "PilotBlox.place",
+            "PilotBlox.subject",
+            "\"metrics\"",
+        ] {
+            assert!(client.contains(helper), "{helper}");
+        }
         // The ping never blocks the call: a runtime that never answers times out with a reason.
         assert!(code.contains("task.spawn(function()"));
         assert!(code.contains("still loading after 20 seconds"));
         // The runtimes answer before they load the driver or the stage, and report a load error.
-        assert!(client.find("bridge.OnInvoke").unwrap() < client.find("pcall(function(...)").unwrap());
+        assert!(
+            client.find("bridge.OnInvoke").unwrap() < client.find("pcall(function(...)").unwrap()
+        );
         assert!(client.contains("failed to load"));
         let server = server_source("return {}");
-        assert!(server.find("bridge.OnInvoke").unwrap() < server.find("pcall(function(...)").unwrap());
+        assert!(
+            server.find("bridge.OnInvoke").unwrap() < server.find("pcall(function(...)").unwrap()
+        );
     }
 
     #[test]
     fn problems_keep_the_reason_roblox_gives() {
-        assert!(is_problem("You must publish this place to the web to access DataStore."));
-        assert!(is_problem("Requested module experienced an error while loading"));
-        assert!(is_problem("Infinite yield possible on 'Workspace:WaitForChild(\"Map\")'"));
+        assert!(is_problem(
+            "You must publish this place to the web to access DataStore."
+        ));
+        assert!(is_problem(
+            "Requested module experienced an error while loading"
+        ));
+        assert!(is_problem(
+            "Infinite yield possible on 'Workspace:WaitForChild(\"Map\")'"
+        ));
         assert!(is_problem("[PilotBlox stage] cue: boom"));
         assert!(!is_problem("AUTOGAMING_CLIP 1 error | not a problem"));
         assert!(!is_problem("Bait Buddy loaded"));
@@ -1312,7 +1335,14 @@ mod tests {
         assert_eq!(both[4]["action"], "keyUp");
         let taps = key_actions("tap:Space:3").unwrap();
         assert_eq!(taps.as_array().unwrap().len(), 6);
-        assert_eq!(key_actions("tap:Space:999").unwrap().as_array().unwrap().len(), 40);
+        assert_eq!(
+            key_actions("tap:Space:999")
+                .unwrap()
+                .as_array()
+                .unwrap()
+                .len(),
+            40
+        );
         assert!(key_actions("").is_none());
         assert!(key_actions("key:").is_none());
         assert!(key_actions("key:E;rm").is_none());
@@ -1340,15 +1370,91 @@ noise\nAUTOGAMING_CLIP 1796341230000\nAUTOGAMING_CLIP soon catch\n";
     fn a_take_is_recorded_again_without_its_payoff_or_when_rejected() {
         let grab = vec![(10, "grab".to_owned())];
         let payoff = vec![(10, "grab".to_owned()), (12, "catch | Peguei!".to_owned())];
-        assert!(retake(&grab, None, 1));
-        assert!(retake(&grab, None, MAX_RETAKES));
-        assert!(!retake(&grab, None, MAX_RETAKES + 1));
-        assert!(!retake(&payoff, None, 1));
-        assert!(!retake(&payoff, Some(&json!({ "score": 4, "retake": false })), 1));
-        assert!(retake(&payoff, Some(&json!({ "score": 2, "retake": true })), 2));
-        assert!(!retake(&payoff, Some(&json!({ "retake": true })), MAX_RETAKES + 1));
+        assert!(retake(&grab, None, None, 1));
+        assert!(retake(&grab, None, None, MAX_RETAKES));
+        assert!(!retake(&grab, None, None, MAX_RETAKES + 1));
+        assert!(!retake(&payoff, None, None, 1));
+        assert!(!retake(
+            &payoff,
+            None,
+            Some(&json!({ "score": 4, "retake": false })),
+            1
+        ));
+        assert!(retake(
+            &payoff,
+            None,
+            Some(&json!({ "score": 2, "retake": true })),
+            2
+        ));
+        assert!(!retake(
+            &payoff,
+            None,
+            Some(&json!({ "retake": true })),
+            MAX_RETAKES + 1
+        ));
         assert!(has_payoff(&payoff));
         assert!(!has_payoff(&grab));
+    }
+
+    #[test]
+    fn a_take_whose_subject_leaves_the_screen_or_whose_avatar_gets_stuck_is_recorded_again() {
+        let payoff = vec![(12, "catch | Peguei!".to_owned())];
+        let clean = Metrics {
+            samples: 150,
+            visible: 0.97,
+            centered: 0.8,
+            longest_hidden: 0.4,
+            stuck: 0.2,
+        };
+        assert!(metric_problems(&clean).is_empty());
+        assert!(!retake(&payoff, Some(&clean), None, 1));
+        let lost = Metrics {
+            visible: 0.7,
+            longest_hidden: 3.0,
+            ..clean.clone()
+        };
+        assert!(metric_problems(&lost)[0].contains("fora da tela"));
+        assert!(retake(&payoff, Some(&lost), None, 1));
+        let aside = Metrics {
+            centered: 0.3,
+            ..clean.clone()
+        };
+        assert!(metric_problems(&aside)[0].contains("centro"));
+        let stuck = Metrics {
+            stuck: 2.5,
+            ..clean.clone()
+        };
+        assert!(metric_problems(&stuck)[0].contains("sem sair do lugar"));
+        assert!(retake(&payoff, Some(&stuck), None, 1));
+        // Too few samples to judge (a runtime that did not measure): no verdict.
+        assert!(
+            metric_problems(&Metrics {
+                samples: 3,
+                ..lost.clone()
+            })
+            .is_empty()
+        );
+        let parsed: Metrics = serde_json::from_str(
+            r#"{"samples":40,"visible":0.5,"centered":0.5,"longestHidden":2.5,"stuck":0}"#,
+        )
+        .unwrap();
+        assert_eq!(parsed.longest_hidden, 2.5);
+        // A clean take beats a lost one of the same score.
+        let take = |metrics: Metrics| Take {
+            scene: scene("giant", 3.0),
+            attempt: 1,
+            capture: Capture {
+                video: String::new(),
+                started_ms: 0,
+                seconds: 10.0,
+            },
+            markers: payoff.clone(),
+            ended: "done".into(),
+            actions: 1,
+            metrics: Some(metrics),
+            critique: Some(json!({ "score": 3 })),
+        };
+        assert!(score_of(&take(clean.clone())) > score_of(&take(lost)));
     }
 
     #[test]
@@ -1377,7 +1483,10 @@ noise\nAUTOGAMING_CLIP 1796341230000\nAUTOGAMING_CLIP soon catch\n";
             (1796341250000, "after".to_owned()),
         ]
         .into();
-        assert_eq!(within(&seen, &capture), vec![(1796341230000, "in".to_owned())]);
+        assert_eq!(
+            within(&seen, &capture),
+            vec![(1796341230000, "in".to_owned())]
+        );
         assert_eq!(capture_result("not json"), None);
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -1426,6 +1535,7 @@ noise\nAUTOGAMING_CLIP 1796341230000\nAUTOGAMING_CLIP soon catch\n";
             markers: vec![(2_100, "catch | 40 kg".into())],
             ended: "done".into(),
             actions: 12,
+            metrics: None,
             critique: Some(json!({ "score": 4, "notes": "close", "framing": "full" })),
         };
         let body = takes_body("Bait Buddy", "fish", 1, "", &[take]);
