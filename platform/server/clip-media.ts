@@ -539,7 +539,7 @@ export async function renderClip(source: string, directory: string, edit: ClipEd
   const accent = edit.template === "surprise" ? "0xffd166" : "0x9bf6ff";
   const video = [
     "fps=30,split=2[background][game]",
-    `[background]scale=${width / 4}:${height / 4}:force_original_aspect_ratio=increase,crop=${width / 4}:${height / 4},boxblur=12,scale=${width}:${height},setsar=1[bg]`,
+    `[background]scale=${width / 4}:${height / 4}:force_original_aspect_ratio=increase,crop=${width / 4}:${height / 4},gblur=sigma=12,scale=${width}:${height},setsar=1[bg]`,
     // Zoom: a 3:4 window from the middle of the game (the avatar stays centred) fills 75% of a vertical video.
     foreground(edit, width, height, portrait),
     `[bg][fg]overlay=(W-w)/2:(H-h)/2,drawbox=x=0:y=0:w=iw:h=ih:color=${accent}@0.23:t=fill:enable='between(t,${impact},${impact + 0.12})'`
