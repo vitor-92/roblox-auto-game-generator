@@ -510,6 +510,44 @@ router.post("/clips/:id/cuts/:clip/post", route(async (request, response) => {
   response.status(202).json(clip);
 }));
 
+/** Why a clip cannot be deleted now, or undefined when it can. */
+export function clipDeleteBlocker(clip: Clip): string | undefined {
+  if (clip.state === "rendering") return "Espere o clipe terminar de renderizar para excluir.";
+  if (clip.post?.state === "scheduled") return "Cancele o agendamento antes de excluir o clipe.";
+  if (["sending", "processing", "uncertain"].includes(clip.post?.state ?? "")) return "Espere o envio ao TikTok terminar antes de excluir o clipe.";
+  return undefined;
+}
+
+/** Why a recording (its source and every clip) cannot be deleted now, or undefined when it can. */
+export function recordingDeleteBlocker(recording: Recording): string | undefined {
+  if (recording.state === "analyzing") return "Espere a análise terminar para excluir a gravação.";
+  for (const clip of recording.clips) {
+    const blocker = clipDeleteBlocker(clip);
+    if (blocker) return blocker;
+  }
+  return undefined;
+}
+
+router.post("/clips/:id/cuts/:clip/delete", route(async (request, response) => {
+  const { recording, clip } = findClip(request);
+  const blocker = clipDeleteBlocker(clip);
+  if (blocker) throw new Error(blocker);
+  recording.clips.splice(recording.clips.indexOf(clip), 1);
+  saveRecordings();
+  await rm(clipDirectory(recording, clip.id), { recursive: true, force: true });
+  response.json({ deleted: clip.id });
+}));
+
+router.post("/clips/:id/delete", route(async (request, response) => {
+  const recording = findRecording(request.params.id);
+  const blocker = recordingDeleteBlocker(recording);
+  if (blocker) throw new Error(blocker);
+  recordings.splice(recordings.indexOf(recording), 1);
+  saveRecordings();
+  await rm(dirname(recordingPath(recording)), { recursive: true, force: true });
+  response.json({ deleted: recording.id });
+}));
+
 router.post("/clips/:id/cuts/:clip/cancel", route((request, response) => {
   const { clip } = findClip(request);
   if (clip.post?.state !== "scheduled") throw new Error("Somente clipes aguardando envio podem ser cancelados.");

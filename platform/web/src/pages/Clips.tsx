@@ -86,6 +86,28 @@ function errorText(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** An error that wraps inside its card; a long tool output (FFmpeg) folds behind its first line. */
+function ErrorText({ text }: { text: string }) {
+  const long = text.length > 240 || text.startsWith("Command failed");
+  if (!long) return <p role="alert" className="text-sm text-red-600 [overflow-wrap:anywhere]">{text}</p>;
+  const tail = text.match(/\[\w+ @ [0-9a-fA-Fx]+\]\s*([^[]+?)\s*(?:\[|$)/u)?.[1];
+  return <details role="alert" className="text-sm text-red-600">
+    <summary className="cursor-pointer">{text.startsWith("Command failed") ? "Falha ao gerar o vídeo" : text.slice(0, 160) + "…"}{tail ? `: ${tail.slice(0, 120)}` : ""}</summary>
+    <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap text-xs [overflow-wrap:anywhere]">{text}</pre>
+  </details>;
+}
+
+/** A delete button that asks once more before it acts. */
+function DeleteButton({ label, confirm, disabled, onDelete }: { label: string; confirm: string; disabled: boolean; onDelete: () => void }) {
+  const [asking, setAsking] = useState(false);
+  if (!asking) return <Button size="sm" disabled={disabled} onClick={() => setAsking(true)}>{label}</Button>;
+  return <span className="flex flex-wrap items-center gap-2 text-sm">
+    {confirm}
+    <Button size="sm" variant="primary" disabled={disabled} onClick={() => { setAsking(false); onDelete(); }}>Excluir</Button>
+    <Button size="sm" onClick={() => setAsking(false)}>Cancelar</Button>
+  </span>;
+}
+
 function PromptField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
   return <label className="block text-sm">Prompt de edição <span className="text-zinc-500">(opcional)</span>
     <textarea className={input} rows={3} maxLength={1800} value={value} placeholder={DEFAULT_CLIP_PROMPT}
@@ -479,7 +501,7 @@ function ClipCard({ recording, clip, connected, update }: { recording: Recording
             onClick={() => void act(async () => setAccount(await request<Account>("/tiktok/creator")))}>Revisar postagem</Button>}
         </div>
       </>}
-      {clip.error && <p role="alert" className="text-sm text-red-600">{clip.error}</p>}
+      {clip.error && <ErrorText text={clip.error} />}
       {clip.post && <div className="space-y-2 text-sm">
         <p>{labels[clip.post.state]} · {timeFormat.format(clip.post.due)}</p>
         {clip.post.detail && <p>{clip.post.detail}</p>}
@@ -496,7 +518,9 @@ function ClipCard({ recording, clip, connected, update }: { recording: Recording
             save={(edit) => act(async () => { await post(`/clips/${recording.id}/cuts`, edit); await update(); })} />
         </fieldset>
       </details>}
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {clip.state !== "rendering" && <DeleteButton label="Excluir clipe" confirm="Excluir este clipe?" disabled={busy}
+        onDelete={() => void act(async () => { await post(`${base}/delete`, {}); await update(); })} />}
+      {error && <ErrorText text={error} />}
     </CardBody>
   </Card>;
 }
@@ -541,7 +565,9 @@ function RecordingCard({ recording, game, connected, update }: { recording: Reco
         <summary className="cursor-pointer text-sm">Criar corte manual</summary>
         <fieldset disabled={busy}><EditForm duration={recording.duration} save={(edit) => submit("cuts", () => edit)} /></fieldset>
       </details>
-      {(error || recording.error) && <p role="alert" className="text-sm text-red-600">{error || recording.error}</p>}
+      {(error || recording.error) && <ErrorText text={error || recording.error || ""} />}
+      {recording.state !== "analyzing" && <DeleteButton label="Excluir gravação e clipes" confirm={`Excluir a gravação e ${recording.clips.length === 1 ? "o clipe" : `os ${recording.clips.length} clipes`}?`}
+        disabled={busy} onDelete={() => void submit("delete", () => ({}))} />}
       {!!recording.clips.length && <div className="grid gap-4 xl:grid-cols-2">
         {recording.clips.map((clip) => <ClipCard key={clip.id} recording={recording} clip={clip} connected={connected} update={update} />)}
       </div>}
