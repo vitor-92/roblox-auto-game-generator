@@ -3,6 +3,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import type { PortfolioOverview } from "../../shared/types";
 import { api } from "./api";
 import { Shell, type Route } from "./layout/Shell";
+import { Clips } from "./pages/Clips";
 import { Ideas } from "./pages/Ideas";
 import { Knowledge } from "./pages/Knowledge";
 import { Overview } from "./pages/Overview";
@@ -14,6 +15,7 @@ const GameDetail = lazy(() => import("./pages/GameDetail").then((module) => ({ d
 function parseRoute(hash: string): Route {
   const game = /^#\/game\/([\w-]+)/.exec(hash);
   if (game) return { page: "game", slot: game[1] };
+  if (hash.startsWith("#/clips")) return { page: "clips" };
   if (hash.startsWith("#/ideas")) return { page: "ideas" };
   if (hash.startsWith("#/criteria")) return { page: "knowledge" };
   return { page: "overview" };
@@ -58,7 +60,9 @@ export function App() {
   }, [load]);
 
   let page;
-  if (error && !data) {
+  if (route.page === "clips") {
+    page = <Clips data={data} />;
+  } else if (error && !data) {
     page = (
       <Card>
         <EmptyState icon={AlertTriangle} title="Servidor local indisponível">

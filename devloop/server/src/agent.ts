@@ -159,6 +159,18 @@ export const TOOLS: Anthropic.Beta.BetaTool[] = [
     input_schema: { type: "object", properties: {}, required: [], additionalProperties: false },
   },
   {
+    name: "showcase_take",
+    description:
+      "Record one take of a TikTok scene of this game in the creator's open Roblox Studio, with the project's pilotblox/showcase.luau and pilotblox/stage.server.luau (a fresh play test each call, stopped after). Returns the markers that fired with their time in the take, whether the payoff (a marker with a hook) fired, a critique of the recorded frames (score 1 to 5 and notes) and errors from Studio's output. An empty scene only lists the driver's scenes. Takes up to a minute.",
+    strict: true,
+    input_schema: {
+      type: "object",
+      properties: { scene: { type: "string", description: "The scene's id, or empty to list the scenes." } },
+      required: ["scene"],
+      additionalProperties: false,
+    },
+  },
+  {
     name: "cloud_test",
     description:
       "Run a Luau test script of the project on Roblox's servers (works without Studio, on any computer). Waits for the creator's approval on screen, publishes a SAVED version (never live) and runs the script against it with the place's DataModel; the game's own scripts do not start and physics does not run. Returns whether it passed, the returned values and the log. The script must only require modules and check them, print results, and never read or write DataStores. Up to 5 minutes.",
@@ -234,6 +246,8 @@ const RANGE_HINT =
 
 /** Tools that wait for the creator's click in the app: up to 15 minutes. */
 export const APPROVAL_TOOLS = new Set(["publish_place", "create_products", "cloud_test"]);
+/** Tools that take longer than a bridge call's usual 30 seconds (a Studio play test with a recorded take). */
+export const SLOW_TOOLS: Record<string, number> = { showcase_take: 240_000 };
 export const APPROVAL_TIMEOUT_MS = 16 * 60 * 1000;
 
 const TOOL_NAMES = new Set<string>(TOOLS.map((tool) => tool.name));
@@ -498,7 +512,7 @@ export async function runSession(options: SessionOptions): Promise<AgentRun> {
                 const whole = await options.bridge.call("read_file", { path: input.path }, undefined, use.id);
                 result = options.readRanges ? fileLines(whole, input.start_line, input.line_count) : whole;
               } else {
-                result = await options.bridge.call(use.name as ToolName, input, APPROVAL_TOOLS.has(use.name) ? APPROVAL_TIMEOUT_MS : undefined, use.id);
+                result = await options.bridge.call(use.name as ToolName, input, APPROVAL_TOOLS.has(use.name) ? APPROVAL_TIMEOUT_MS : SLOW_TOOLS[use.name], use.id);
               }
             } catch (error) {
               // The app went away: nothing is recorded, and the session waits

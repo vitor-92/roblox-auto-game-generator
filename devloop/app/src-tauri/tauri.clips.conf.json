@@ -1,0 +1,15 @@
+{
+  "bundle": {
+    "windows": {
+      "nsis": { "installerHooks": "clips-installer.nsh" }
+    },
+    "resources": {
+      "resources/THIRD-PARTY-NOTICES.txt": "THIRD-PARTY-NOTICES.txt",
+      "resources/clips-runtime/node.exe": "clips-runtime/node.exe",
+      "resources/clips-runtime/worker.mjs": "clips-runtime/worker.mjs",
+      "resources/clips-runtime/NODE-LICENSE.txt": "clips-runtime/NODE-LICENSE.txt",
+      "resources/clips-runtime/WORKER-LICENSES.txt": "clips-runtime/WORKER-LICENSES.txt",
+      "resources/clips-runtime/ffmpeg/*": "clips-runtime/ffmpeg/"
+    }
+  }
+}

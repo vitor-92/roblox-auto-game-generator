@@ -35,6 +35,7 @@ pub fn handle(root: &ProjectRoot, toolchain_exe: &Path, raw: &str) -> String {
         Some(tool @ ("studio_state" | "studio_play" | "studio_output")) => {
             studio_tool(&id, root, tool, &input)
         }
+        Some("showcase_take") => showcase_take(&id, root, &input),
         _ => pilotblox_core::tools::handle_message(root, raw),
     }
 }
@@ -59,6 +60,18 @@ fn run_checks(id: &Value, root: &ProjectRoot, toolchain_exe: &Path) -> String {
         .iter()
         .all(|s| s.outcome != pilotblox_toolchain::checks::Outcome::Failed);
     ok(id, json!({ "passed": passed, "steps": steps }))
+}
+
+/// One take of a showcase scene (the agent's study of a game for TikTok clips).
+fn showcase_take(id: &Value, root: &ProjectRoot, input: &Value) -> String {
+    let place_id = pilotblox_projects::ProjectSettings::load(root.path())
+        .ok()
+        .and_then(|s| s.place_id);
+    let scene = input.get("scene").and_then(Value::as_str).unwrap_or("");
+    match crate::showcase::agent_take(root.path(), place_id, scene) {
+        Ok(output) => ok(id, output),
+        Err(message) => error(id, "showcase_failed", message),
+    }
 }
 
 /// Roblox Studio (F5.8): the window of this game, picked by the place id in `pilotblox.json`.

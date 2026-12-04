@@ -99,7 +99,7 @@ pub fn open_codex_setup_page() -> Result<()> {
 }
 
 /// Starts the default browser on a URL the caller already checked.
-fn spawn_browser(url: &str) -> Result<()> {
+pub(crate) fn spawn_browser(url: &str) -> Result<()> {
     #[cfg(target_os = "windows")]
     let mut command = {
         let mut c = std::process::Command::new("rundll32.exe");
@@ -996,6 +996,41 @@ impl<S: SecretStore> Backend<S> {
         })?;
         crate::studio::open_place(&exe, universe_id, place_id).map_err(studio_error)?;
         Ok(serde_json::json!({ "opened": true, "placeId": place_id }))
+    }
+
+    /// What the automatic clip session needs about a listed game: its folder,
+    /// place, display name and page description (from `page.json`, if any).
+    pub fn showcase_target(&self, path: &Path) -> Result<crate::showcase::Target> {
+        let root = self.listed(path)?;
+        let settings = ProjectSettings::load(&root)?;
+        let page: serde_json::Value = std::fs::read_to_string(root.join("page.json"))
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
+        let folder = root
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let name = page
+            .get("name")
+            .and_then(serde_json::Value::as_str)
+            .map(|n| n.split(':').next().unwrap_or(n).trim().to_owned())
+            .filter(|n| !n.is_empty())
+            .unwrap_or(folder);
+        let description = page
+            .get("description")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default()
+            .chars()
+            .take(1200)
+            .collect();
+        Ok(crate::showcase::Target {
+            root,
+            place_id: settings.place_id,
+            has_ids: settings.universe_id.is_some() && settings.place_id.is_some(),
+            name,
+            description,
+        })
     }
 
     fn studio_place(&self, path: &Path) -> Result<Option<u64>> {

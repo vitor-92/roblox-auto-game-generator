@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import {
   BookOpen,
+  Film,
   Gamepad2,
   LayoutDashboard,
   Lightbulb,
@@ -17,7 +18,7 @@ import type { PortfolioOverview } from "../../../shared/types";
 import { timeAgo } from "../format";
 import { Button, Dot, type Tone } from "../ui";
 
-export type Route = { page: "overview" } | { page: "game"; slot: string } | { page: "ideas" } | { page: "knowledge" };
+export type Route = { page: "overview" } | { page: "game"; slot: string } | { page: "ideas" } | { page: "knowledge" } | { page: "clips" };
 
 type Theme = "light" | "dark";
 
@@ -100,6 +101,7 @@ export function Shell({
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
         <div className="space-y-0.5">
           <NavItem href="#/" icon={LayoutDashboard} label="Visão geral" active={route.page === "overview"} onClick={close} />
+          <NavItem href="#/clips" icon={Film} label="Clipes para TikTok" active={route.page === "clips"} onClick={close} />
           <NavItem href="#/ideas" icon={Lightbulb} label="Ideias" active={route.page === "ideas"} onClick={close} />
           <NavItem href="#/criteria" icon={BookOpen} label="Critérios e mercado" active={route.page === "knowledge"} onClick={close} />
         </div>

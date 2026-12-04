@@ -13,6 +13,7 @@ const STAGE_OF: Record<SessionKind, SpendStage> = {
   launch_prepare: "launch",
   analysis: "grow",
   board_check: "grow",
+  showcase_study: "grow",
   card: "grow",
 };
 

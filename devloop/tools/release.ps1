@@ -75,11 +75,13 @@ if ($LASTEXITCODE -ne 0) { Undo-Bump; throw "toolchain build failed" }
 New-Item -ItemType Directory -Force app/src-tauri/binaries | Out-Null
 Copy-Item target/release/pilotblox-toolchain.exe "app/src-tauri/binaries/pilotblox-toolchain-$triple.exe" -Force -ErrorAction Stop
 
+try { & "$PSScriptRoot/prepare-clips.ps1" } catch { Undo-Bump; throw }
+
 Push-Location app
 try {
   npm ci --no-audit --no-fund
   if ($LASTEXITCODE -ne 0) { Undo-Bump; throw "npm ci failed" }
-  npx tauri build --config src-tauri/tauri.release.conf.json --bundles nsis msi -- --locked
+  npx tauri build --config src-tauri/tauri.release.conf.json --config src-tauri/tauri.clips.conf.json --bundles nsis msi -- --locked
   if ($LASTEXITCODE -ne 0) { Undo-Bump; throw "tauri build failed" }
 } finally {
   Pop-Location

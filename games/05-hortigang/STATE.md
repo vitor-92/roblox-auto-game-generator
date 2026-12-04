@@ -24,6 +24,23 @@ Trazido do repositório `hortigang` em 2026-11-17 (ele não tinha nenhum commit)
 - [ ] Porta de entrada revisada em 2026-11-17 (`portfolio/ideas/hortigang.md`), ainda só no conceito: Batata Quente em todos contra todos com 8 jogadores e rodadas de 90 s, entrada direta na arena sem menu nem tutorial antes, cabeça e acessórios do avatar do Roblox no herói, replay em câmera lenta da última explosão, modos 3 contra 3 liberados depois da terceira rodada. Construir só depois de o usuário decidir e de o jogo atual rodar no Studio
 - [ ] Monetização revisada em 2026-11-17 (`portfolio/ideas/hortigang.md`), ainda só no conceito: Passe da Horta com missões diárias e semanais, compras de fim de partida (dobrar recompensa), Adubo de Recompensa, Festa da Colheita, loja diária, cosméticos novos (emotes animados, rastros, efeitos de nocaute, poses), skins de temporada, numeradas e de rank, bônus de passe em grupo, presentes, assinatura Clube da Horta. Nada disso dá poder em combate. Construir só depois de o usuário decidir o destino do jogo
 
+## Cenas de vitrine (PilotBlox, 2026-12-04)
+
+`pilotblox/showcase.luau` (driver, versão 2) e `pilotblox/stage.server.luau` (palco). O Rojo não mapeia essa pasta, então nada disso vai pro jogo publicado, e nada em `src/` mudou. Toda cena é uma partida de treino de verdade, entrando pelo mesmo `App.play({ training = true })` do botão "Treinar com bots". O herói gravado é jogado pelo piloto automático que o próprio jogo tem no Studio (atributo `Autopilot`, `Room:applyAutopilot`). O super carrega batendo, como em qualquer partida. O palco só segura o super carregado até a câmera começar a gravar e então o lança no inimigo mais próximo, como faria um jogador. A cena é escolhida em `begin(id)`, fora da câmera: troca de herói ou modo, espera o super carregar e o inimigo estar a uma boa distância (até 40 s), porque o aquecimento não sabe qual cena vem a seguir.
+
+Ficaram (cada uma com pelo menos 2 tomadas seguidas em que o marcador final disparou):
+- `tomato`: super do Tomate Kamikaze explodindo nos inimigos (marcador em cerca de 0,4 s; mais um se o super nocautear alguém).
+- `abduct`: raio trator do ET Abduzidor puxando um inimigo (evento `pulled`, em cerca de 0,5 s).
+- `blender`: giro do Robô Liquidificador triturando quem está perto (de 0,3 a 1,8 s).
+- `stomp`: a Pisada do Fazendeiro. É o evento de caos do jogo, chamado agora em vez de 60 a 90 s depois, e o sorteio do tipo, que é do próprio jogo, cai em "pisada". A bota desce em cerca de 3,3 s, depois dos 3 s de aviso que o jogo dá.
+- `potato`: Batata Quente explodindo (a tomada começa quando faltam cerca de 2,5 s para o pavio acabar; a explosão vem em cerca de 2,6 s).
+
+Ficaram de fora:
+- `corn`: a bola de pipoca do Milho errou o alvo em metade das tomadas, mesmo depois de 3 correções (distância, alvo transformado, mira adiantada), e no vídeo ela é pequena e rápida demais.
+- `hayroll`: o rolo de feno da Enfardadeira acerta, mas sai do quadro logo, e o resto da tomada fica parado.
+
+Observações: na gravação de teste o simulador de aparelho ficou na horizontal (1920x1072, a ferramenta respondeu `device 1920, 1060` mesmo pedindo retrato). Por isso a nota do Codex, que encaixa o quadro num formato vertical, sai baixa (2 a 3). A câmera calcula a distância pelo lado menor da tela, então serve para os dois formatos. Os textos de aviso aparecem em inglês porque o Studio está em en-us. A pisada quase nunca acerta ninguém, porque os bots desviam das marcas no chão.
+
 ## Experimentos
 
 Nenhum.

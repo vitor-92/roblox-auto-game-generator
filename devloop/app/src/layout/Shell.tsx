@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import clsx from "clsx";
-import { Bell, Check, Code2, Crown, Gamepad2, Hammer, Home, Lightbulb, Loader2, Menu, Moon, Plus, RefreshCw, Settings, Sparkles, Sun, X, type LucideIcon } from "lucide-react";
+import { Bell, Check, Code2, Crown, Film, Gamepad2, Hammer, Home, Lightbulb, Loader2, Menu, Moon, Plus, RefreshCw, Settings, Sparkles, Sun, X, type LucideIcon } from "lucide-react";
 import logo from "../assets/logo.png";
 import logoOnDark from "../assets/logo-on-dark.png";
 import { useEffect, useState, type ReactNode } from "react";
@@ -286,6 +286,7 @@ export function Shell({ route, projects, children }: { route: Route; projects: P
         <div className="space-y-0.5">
           <NavItem href="#/" icon={Home} label={t("nav.home")} active={route.page === "home"} onClick={close} />
           <NavItem href="#/ideas" icon={Lightbulb} label={t("nav.ideas")} active={route.page === "ideas"} onClick={close} />
+          {/Windows/i.test(navigator.userAgent) && <NavItem href="#/tiktok" icon={Film} label={t("nav.tiktok")} active={route.page === "tiktok"} onClick={close} />}
           {route.page === "ideas" && <IdeaList open={route.id} onClick={close} projects={projects ? projects.map((p) => p.path) : null} />}
         </div>
         <div className="space-y-0.5">

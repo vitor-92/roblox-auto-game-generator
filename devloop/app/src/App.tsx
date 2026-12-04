@@ -7,6 +7,7 @@ import { Legal } from "./pages/Legal";
 import { Notifications } from "./pages/Notifications";
 import { Project } from "./pages/Project";
 import { Projects } from "./pages/Projects";
+import { TikTok } from "./pages/TikTok";
 import { Settings } from "./pages/Settings";
 import { parseRoute, type Route } from "./routes";
 
@@ -41,6 +42,8 @@ export function App() {
     page = <Settings tab={route.tab} />;
   } else if (route.page === "ideas") {
     page = <Ideas id={route.id} />;
+  } else if (route.page === "tiktok") {
+    page = <TikTok projects={projects} />;
   } else if (route.page === "plans") {
     page = <Plans />;
   } else if (route.page === "legal") {

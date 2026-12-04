@@ -29,6 +29,20 @@ Marco atual: **M2 (salvar e construir)**. M1 (horta e chuva) validado no Studio 
 
 Nenhum.
 
+## Cenas do PilotBlox (clipes TikTok, 2026-12-04)
+
+`pilotblox/showcase.luau` (driver v2) e `pilotblox/stage.server.luau` (palco). Rojo não mapeia a pasta; nada em `src/` mudou. Provadas no Studio com `devloop/tools/showcase-scenes.mjs --critique`.
+
+- Mantidas:
+  - `nebula`: o palco planta a horta madura e chama `ShowerService.triggerNow` com o sorteio respondido (alvo = abóbora galáctica, mutação = nebula). A câmera fica baixa junto à planta, segue o meteoro de teleobjetiva e abre na abóbora quando ele cai. Marcadores `strike` em ~2,2 s e payoff `nebula` em ~2,4 s. Últimas notas 3 e 3; o crítico oscila entre 2 e 4 com a mesma montagem.
+  - `build`: o palco dá os blocos que a bancada faz com o perfil de Studio (10 Star Wood e 10 Star Crystal viram 40 tábuas e 40 cristais) e o driver coloca uma casinha de 45 blocos pelo remote `Place`, no ritmo que o limite do remote aceita. Ela tem paredes de tábua, porta, janelas de cristal e telhado de rampas de cristal. A câmera recua enquanto a casa sobe, e o avatar entra pela porta no fim. Marcadores `build` em 0,2 s e payoff `house` em ~5,6 s. Últimas notas 3 e 4.
+- Deixadas de fora:
+  - `triple`: três meteoros na mesma planta, com até 3 mutações. Ficou com nota 2 em todas as tomadas depois de 4 ajustes: três quedas seguidas ficam confusas no quadro vertical.
+  - `storm`: chuva inteira na horta, com payoff no 6º impacto. Nota 2 em todas as tomadas depois de 4 ajustes; os meteoros longe ficam pequenos demais.
+  - `voidshard`: meteoro deixa um fragmento do vazio e o avatar o pega. As notas alternaram entre 2 e 3 depois de 5 ajustes, então a cena não é confiável.
+  - `sell`: vender a abóbora nebulosa. Nota 2, porque o único retorno visível é um aviso pequeno no HUD.
+- Problema do Studio que aparece em toda tomada e não vem destes arquivos: `ContentId: rbxassetid://203785492 failed due to: Asset type does not match requested type`.
+
 ## Métricas
 
 Sem dados.

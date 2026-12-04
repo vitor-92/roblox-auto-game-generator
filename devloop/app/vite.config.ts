@@ -7,6 +7,7 @@ const host = process.env.TAURI_DEV_HOST;
 // https://vite.dev/config/
 export default defineConfig(() => ({
   plugins: [react()],
+  resolve: { dedupe: ["react", "react-dom"] },
 
   // Vite options tailored for Tauri development and only applied in `tauri dev` or `tauri build`
   //
@@ -25,7 +26,7 @@ export default defineConfig(() => ({
         }
       : undefined,
     // The terms and privacy policy live in the site (one text for both): ../site/src/legal.ts.
-    fs: { allow: [".."] },
+    fs: { allow: ["../.."] },
     watch: {
       // 3. tell Vite to ignore watching `src-tauri`
       ignored: ["**/src-tauri/**"],

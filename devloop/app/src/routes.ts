@@ -21,6 +21,7 @@ export type Route =
   | { page: "project"; path: string; stage: Stage; file?: string }
   | { page: "settings"; tab: SettingsTab }
   | { page: "ideas"; id?: string }
+  | { page: "tiktok" }
   | { page: "plans" }
   | { page: "notifications" }
   | { page: "legal"; kind: "terms" | "privacy" };
@@ -60,6 +61,7 @@ export function parseRoute(hash: string): Route {
   const idea = /^#\/ideas\/([0-9a-f-]{36})$/.exec(hash);
   if (idea) return { page: "ideas", id: idea[1] };
   if (hash.startsWith("#/ideas")) return { page: "ideas" };
+  if (hash === "#/tiktok") return { page: "tiktok" };
   if (hash.startsWith("#/plans")) return { page: "plans" };
   if (hash.startsWith("#/notifications")) return { page: "notifications" };
   if (hash.startsWith("#/new")) return { page: "home", create: true };

@@ -1,6 +1,7 @@
 mod account;
 mod approvals;
 mod backend;
+mod clips;
 mod experience;
 mod github;
 mod launch;
@@ -10,6 +11,7 @@ mod own_codex;
 mod own_ideas;
 mod own_mcp;
 mod roblox_login;
+mod showcase;
 mod studio;
 mod studio_sync;
 mod supervisor;
@@ -1307,6 +1309,10 @@ pub fn run() {
         // Updates (F5.4): signed packages from our feed, checked with the key in tauri.conf.json.
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
+            app.manage(clips::ClipsService::default());
+            app.manage(showcase::Showcase::default());
+            showcase::init(app.handle());
+            clips::resume(app.handle().clone());
             let data_dir = app.path().app_data_dir()?;
             app.manage(Backend::new(&data_dir, SystemStore::new(), toolchain_exe()));
             let state: SharedState = Arc::new(Mutex::new(BridgeState::SignedOut));
@@ -1363,6 +1369,13 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             core_info,
+            clips::start_clips,
+            clips::open_clips_link,
+            showcase::showcase_start,
+            showcase::showcase_status,
+            showcase::showcase_cancel,
+            showcase::showcase_study_check,
+            showcase::showcase_studied,
             list_projects,
             create_project,
             add_project,
@@ -1495,8 +1508,13 @@ pub fn run() {
             studio_output,
             server_host,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running the PilotBlox app");
+        .build(tauri::generate_context!())
+        .expect("error while building the PilotBlox app")
+        .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                app.state::<clips::ClipsService>().stop();
+            }
+        });
 }
 
 /// Without a GPU (a VM, WSL, some remote desktops) WebKitGTK opens a blank

@@ -3,12 +3,14 @@
 // leaves this process.
 
 import express from "express";
+import { clipRoutes, startClipWorkers } from "./clip-routes.js";
 import { setIdeaStatus } from "./ideas.js";
 import { clearCache, gameDetail, ideasOverview, knowledge, portfolio } from "./service.js";
 
 const PORT = 4310;
 const app = express();
 app.use(express.json({ limit: "10kb" }));
+app.use("/api", clipRoutes);
 
 app.get("/api/portfolio", async (_request, response) => {
   try {
@@ -40,8 +42,7 @@ app.get("/api/ideas", (_request, response) => {
   }
 });
 
-// The only write the platform does: an idea's status, with the reason
-// recorded in the idea file. Nothing is committed; git shows the change.
+// Record the status and reason in the idea file.
 app.post("/api/ideas/:id/status", (request, response) => {
   const status = request.body?.status;
   const reason = typeof request.body?.reason === "string" ? request.body.reason : "";
@@ -70,5 +71,6 @@ app.post("/api/refresh", (_request, response) => {
 });
 
 app.listen(PORT, "127.0.0.1", () => {
+  startClipWorkers();
   console.log(`Platform API on http://127.0.0.1:${PORT}`);
 });

@@ -7,6 +7,10 @@ export type Language = (typeof LANGUAGES)[number];
 export const LANGUAGE_NAMES: Record<Language, string> = { en: "English", es: "Español", pt: "Português", zh: "中文" };
 
 const en = {
+  "nav.tiktok": "TikTok",
+  "tiktok.title": "Clips for TikTok",
+  "tiktok.starting": "Starting the local clips service…",
+  "tiktok.showcaseTask": "Study this game for TikTok clips: write its scenes in pilotblox/showcase.luau and pilotblox/stage.server.luau (version 2: 4 to 8 directed scenes of the moments players share, each with its camera, a marker at the climax and a short hook in Portuguese) and prove each one in Roblox Studio with showcase_take. Only scenes the game really has: the rare may happen now, but nothing the game does not have. Do not change the game's code and do not map the pilotblox folder in Rojo.",
   "app.tagline": "Build, publish and grow your Roblox games.",
   "app.coreVersion": "PilotBlox {version}",
   "app.coreUnavailable": "Core not reachable (running outside the app?)",
@@ -35,6 +39,7 @@ const en = {
   "projects.addButton": "Add game",
   "projects.missing": "Folder not found",
   "projects.forget": "Remove from list",
+  "projects.forgetConfirm": "Remove “{name}” from the PilotBlox list?",
   "projects.forgetHint": "The folder stays on your computer.",
   "projects.uncommitted": "Unsaved changes: {count}",
   "projects.lastChange": "Last change: {summary}",
@@ -1343,6 +1348,7 @@ const en = {
   "audience.saved": "Saved.",
   "wallet.what.board_check": "Improvement check",
   "wallet.what.card": "Board card",
+  "wallet.what.showcase_study": "Game study for TikTok clips",
   "error.agent_busy": "The agent is busy with another run. Wait for it to end and try again.",
   "autonomy.local": "Runs on this computer, on your own AI plan (no credits). The app must stay open; each cycle is one change you can undo.",
   "schedule.local": "On your own AI plan these run on this computer while PilotBlox is open (the tray is enough), not on the server.",
@@ -1355,6 +1361,10 @@ export type MessageKey = keyof typeof en;
 type Dictionary = Record<MessageKey, string>;
 
 const es: Dictionary = {
+  "nav.tiktok": "TikTok",
+  "tiktok.title": "Clips para TikTok",
+  "tiktok.starting": "Iniciando el servicio local de clips…",
+  "tiktok.showcaseTask": "Estudia este juego para clips de TikTok: escribe sus escenas en pilotblox/showcase.luau y pilotblox/stage.server.luau (versión 2: de 4 a 8 escenas dirigidas de los momentos que los jugadores comparten, cada una con su cámara, un marcador en el clímax y un gancho corto en portugués) y prueba cada una en Roblox Studio con showcase_take. Solo escenas que el juego tiene de verdad: lo raro puede pasar ahora, pero nada que el juego no tenga. No cambies el código del juego ni mapees la carpeta pilotblox en Rojo.",
   "app.tagline": "Crea, publica y haz crecer tus juegos de Roblox.",
   "app.coreVersion": "PilotBlox {version}",
   "app.coreUnavailable": "Núcleo no disponible (¿fuera de la app?)",
@@ -1383,6 +1393,7 @@ const es: Dictionary = {
   "projects.addButton": "Agregar juego",
   "projects.missing": "Carpeta no encontrada",
   "projects.forget": "Quitar de la lista",
+  "projects.forgetConfirm": "¿Quitar «{name}» de la lista de PilotBlox?",
   "projects.forgetHint": "La carpeta sigue en tu computadora.",
   "projects.uncommitted": "Cambios sin guardar: {count}",
   "projects.lastChange": "Último cambio: {summary}",
@@ -2691,6 +2702,7 @@ const es: Dictionary = {
   "audience.saved": "Guardado.",
   "wallet.what.board_check": "Revisión de mejoras",
   "wallet.what.card": "Tarjeta del tablero",
+  "wallet.what.showcase_study": "Estudio del juego para clips de TikTok",
   "error.agent_busy": "El agente está ocupado con otra ejecución. Espera a que termine y vuelve a intentarlo.",
   "autonomy.local": "Corre en esta computadora, con tu propio plan de IA (sin créditos). La app debe quedar abierta; cada ciclo es un cambio que puedes deshacer.",
   "schedule.local": "Con tu propio plan de IA, esto corre en esta computadora mientras PilotBlox está abierto (basta la bandeja), no en el servidor.",
@@ -2700,6 +2712,10 @@ const es: Dictionary = {
 };
 
 const pt: Dictionary = {
+  "nav.tiktok": "TikTok",
+  "tiktok.title": "Clipes para TikTok",
+  "tiktok.starting": "Iniciando o serviço local de clipes…",
+  "tiktok.showcaseTask": "Estude este jogo para clipes do TikTok: escreva as cenas dele em pilotblox/showcase.luau e pilotblox/stage.server.luau (versão 2: de 4 a 8 cenas dirigidas dos momentos que os jogadores compartilham, cada uma com sua câmera, um marcador no clímax e um gancho curto em português) e prove cada uma no Roblox Studio com showcase_take. Só cenas que o jogo tem de verdade: o raro pode acontecer agora, mas nada que o jogo não tenha. Não mude o código do jogo nem mapeie a pasta pilotblox no Rojo.",
   "app.tagline": "Crie, publique e faça crescer seus jogos de Roblox.",
   "app.coreVersion": "PilotBlox {version}",
   "app.coreUnavailable": "Núcleo indisponível (fora do app?)",
@@ -2728,6 +2744,7 @@ const pt: Dictionary = {
   "projects.addButton": "Adicionar jogo",
   "projects.missing": "Pasta não encontrada",
   "projects.forget": "Tirar da lista",
+  "projects.forgetConfirm": "Tirar “{name}” da lista do PilotBlox?",
   "projects.forgetHint": "A pasta continua no seu computador.",
   "projects.uncommitted": "Mudanças não salvas: {count}",
   "projects.lastChange": "Última mudança: {summary}",
@@ -4036,6 +4053,7 @@ const pt: Dictionary = {
   "audience.saved": "Salvo.",
   "wallet.what.board_check": "Checagem de melhorias",
   "wallet.what.card": "Card do quadro",
+  "wallet.what.showcase_study": "Estudo do jogo para clipes do TikTok",
   "error.agent_busy": "O agente está ocupado com outra execução. Espere terminar e tente de novo.",
   "autonomy.local": "Roda neste computador, no seu plano de IA (sem créditos). O app precisa ficar aberto; cada ciclo é uma alteração que dá para desfazer.",
   "schedule.local": "No seu plano de IA, isto roda neste computador enquanto o PilotBlox está aberto (a bandeja basta), não no servidor.",
@@ -4045,6 +4063,10 @@ const pt: Dictionary = {
 };
 
 const zh: Dictionary = {
+  "nav.tiktok": "TikTok",
+  "tiktok.title": "TikTok 短视频",
+  "tiktok.starting": "正在启动本地剪辑服务…",
+  "tiktok.showcaseTask": "为 TikTok 短视频研究这个游戏：在 pilotblox/showcase.luau 和 pilotblox/stage.server.luau 中编写它的场景（第 2 版：4 到 8 个玩家会分享的精彩时刻的导演场景，每个都有自己的镜头、高潮处的标记和一句简短的葡萄牙语开场钩子），并用 showcase_take 在 Roblox Studio 中逐一验证。只做游戏里真实存在的场景：稀有情况可以让它现在发生，但不能出现游戏里没有的东西。不要修改游戏代码，也不要在 Rojo 中映射 pilotblox 文件夹。",
   "app.tagline": "构建、发布并发展你的 Roblox 游戏。",
   "app.coreVersion": "PilotBlox {version}",
   "app.coreUnavailable": "无法连接核心（是否在应用外运行？）",
@@ -4073,6 +4095,7 @@ const zh: Dictionary = {
   "projects.addButton": "添加游戏",
   "projects.missing": "找不到文件夹",
   "projects.forget": "从列表中移除",
+  "projects.forgetConfirm": "要从 PilotBlox 列表中移除“{name}”吗？",
   "projects.forgetHint": "文件夹仍保留在你的电脑上。",
   "projects.uncommitted": "未保存的更改：{count}",
   "projects.lastChange": "最近更改：{summary}",
@@ -5381,6 +5404,7 @@ const zh: Dictionary = {
   "audience.saved": "已保存。",
   "wallet.what.board_check": "改进检查",
   "wallet.what.card": "看板卡片",
+  "wallet.what.showcase_study": "为 TikTok 短视频研究游戏",
   "error.agent_busy": "智能体正在执行另一个任务。请等待结束后重试。",
   "autonomy.local": "在这台电脑上用你自己的 AI 套餐运行（不消耗点数）。应用需保持打开；每个周期都是一次可撤销的改动。",
   "schedule.local": "使用你自己的 AI 套餐时，这些在 PilotBlox 打开时（托盘即可）在这台电脑上运行，而不是在服务器上。",

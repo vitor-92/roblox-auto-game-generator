@@ -29,7 +29,18 @@ Sem dados ainda: código das métricas no ar desde 2026-11-17 (versão 23). Conf
 
 ## Bugs
 
-Nenhum registrado.
+- O servidor do jogo não inicia num arquivo local não publicado (como `04-nonsenseauto.rbxl` aberto no Studio): `src/server/PlayerData.luau` chama `DataStoreService:GetDataStore` no carregamento do módulo, que falha com "You must publish this place to the web to access DataStore."; `init.server.luau` para no segundo `require` e nada é montado (sem mapa, esteira, remotes). Correção possível (mudança de código do jogo, numa execução própria): abrir o store com `pcall` e, no Studio sem acesso, usar dados em memória sem salvar. Visto em 2026-12-04 pelo estudo de clipes.
+
+## Clipes do TikTok (PilotBlox)
+
+2026-12-04: cenas escritas em `pilotblox/showcase.luau` e `pilotblox/stage.server.luau` (versão 2, fora do Rojo). Nenhuma foi provada: o jogo não carrega no arquivo local aberto no Studio (ver Bugs), então todas as tomadas terminaram sem marcador. Provar de novo depois que o servidor iniciar no Studio.
+
+- `secreto` (peso 3): o Absurdo Absoluto (Secreto, 0,1%) sai da esteira ao lado do jogador, que compra com E. Rolagem do próprio `Conveyor.debugSpawn` com os pesos de raridade na resposta "Secreto"; moedas como o handler `debug` do Studio.
+- `colossal` (peso 3): dois Absurdos Gigantes nos pedestais 4 e 6, F funde em Colossal (`Plots` fuse, tamanho que o jogo tem em `Config/Mutations`).
+- `fusao` (peso 2): dois Rei Bigorna normais, F funde em Gigante.
+- `cosmica` (peso 2): `Events.start("CosmicStorm")` e um Lendário com mutação Cósmica (só existe durante a tempestade) na esteira, comprado com E.
+- `cofre` (peso 1): base com 7 Lendários e Míticos, cofre com 600 s da renda dela, o jogador anda até o cofre e coleta.
+- Fora: rebirth (o altar só abre um painel; o botão é clique, e o painel cobriria a cena); corrida de compra com outro jogador (o teste tem um jogador só).
 
 ## Não verificado no Studio
 

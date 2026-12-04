@@ -241,7 +241,7 @@ export type IdeaJob = {
 
 /** What a run of the agent is for; the server picks its instructions from it. */
 /** `board_check` fills the improvement board's backlog; `card` does one card of it. */
-export type SessionKind = "cycle" | "first_build" | "launch_prepare" | "analysis" | "fix" | "board_check" | "card";
+export type SessionKind = "cycle" | "first_build" | "launch_prepare" | "analysis" | "fix" | "board_check" | "card" | "showcase_study";
 /** A card of the improvement board, as the server rewrote it (`polishCard`). */
 export type CardDraft = { title: string; detail: string; why: string; size: "S" | "M" | "L"; human: boolean };
 /** The polish job: like an idea job, its result is the card. */

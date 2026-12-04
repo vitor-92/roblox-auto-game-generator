@@ -3,6 +3,7 @@ import clsx from "clsx";
 import { AlertTriangle, ArrowRight, Check, ChevronRight, ExternalLink, FolderOpen, FolderPlus, Gamepad2, GitBranch, KeyRound, Lightbulb, Plus, Trash2, UserRound, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { STEP_ICON } from "../components/stepIcons";
+import { confirmed } from "../confirm";
 import { core, type ProjectRow } from "../core";
 import { clearIdea, pendingIdea, type IdeaBrief } from "../handoff";
 import { useJourney } from "../journey";
@@ -369,10 +370,15 @@ export function Projects({ create, onChanged }: { create: boolean; onChanged: ()
     onChanged();
   };
 
-  const forget = async (path: string) => {
-    await core.forgetProject(path).catch((reason) => setError(errorText(reason)));
-    await load();
-    onChanged();
+  const forget = async (row: ProjectRow) => {
+    try {
+      if (!(await confirmed(`${t("projects.forgetConfirm", { name: row.name })}\n\n${t("projects.forgetHint")}`))) return;
+      await core.forgetProject(row.path);
+      await load();
+      onChanged();
+    } catch (reason) {
+      setError(errorText(reason));
+    }
   };
 
   const ready = rows !== null && setup !== null;
@@ -411,7 +417,7 @@ export function Projects({ create, onChanged }: { create: boolean; onChanged: ()
       {rows && rows.length > 0 && (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {rows.map((row) => (
-            <GameCard key={row.path} row={row} onForget={() => void forget(row.path)} />
+            <GameCard key={row.path} row={row} onForget={() => void forget(row)} />
           ))}
         </div>
       )}

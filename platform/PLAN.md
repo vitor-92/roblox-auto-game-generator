@@ -4,7 +4,7 @@ Interface web para gerenciar a fábrica de protótipos: ler os dados de cada jog
 
 ## Papel no sistema
 
-O trabalho continua sendo feito pelo Claude Code neste repositório (skill `/cycle`). A plataforma não programa jogos: ela **enxerga** e **recomenda**. A única coisa que ela grava é o status de uma ideia (descartar ou reativar), na ficha da própria ideia.
+O trabalho continua sendo feito pelo Claude Code neste repositório (skill `/cycle`). A plataforma não programa jogos: ela **enxerga** e **recomenda**. O painel grava o status de uma ideia na ficha da própria ideia e guarda o fluxo de clipes localmente.
 
 ```
 Roblox (jogos no ar)
@@ -122,3 +122,30 @@ Conferir antes de construir: quais APIs públicas de jogos estão estáveis e se
 - **Pouco dado no começo**: com jogos ainda sem público, o painel fica vazio. Mitigação: P1 já mostra estado e tarefas do repositório; métricas entram quando os jogos forem ao ar.
 - **Regras rígidas demais**: decisões automáticas com amostra pequena erram. Mitigação: estado "coletar dados" explícito e decisão sempre confirmada pelo usuário.
 - **Escopo**: a plataforma não pode atrasar a busca pelo jogo vencedor. Mitigação: P1 e P2 primeiro, enxutos; o resto só quando houver jogos com dados.
+
+## Clipes para TikTok
+
+1. Instale as dependências da plataforma com `npm ci`. Tenha `ffmpeg` com suporte a `drawtext` e `ffprobe` no PATH. Se necessário, configure `FFMPEG_BIN`, `FFPROBE_BIN` e `CLIP_FONT_FILE` no `.env` da raiz.
+2. Na pasta `platform`, rode `npx codex login status`. Se necessário, rode `npx codex login`. A plataforma usa o Codex CLI instalado nas dependências opcionais. `CODEX_BIN` pode apontar para outro executável ou para o arquivo JavaScript de entrada do CLI.
+3. Rode `npm run dev` e abra **Clipes para TikTok** em `http://127.0.0.1:5310/#/clips`. Importe uma gravação de playtest para colocá-la na fila automática. O FFmpeg amostra quadros e procura mudanças visuais. O Codex seleciona os melhores momentos e o FFmpeg renderiza os clipes verticais com o áudio do jogo e um efeito no momento escolhido. Também é possível reanalisar com marcações, escolher os tempos manualmente e baixar o MP4.
+4. Em Bait Buddy, o cliente imprime `AUTOGAMING_CLIP <milissegundos Unix> catch` no Output do Roblox Studio. Copie essas linhas para o campo de marcações e informe quando a gravação começou. Também é possível informar os segundos diretamente, especialmente para clipes capturados fora do Studio.
+
+Para o **Direct Post**, registre um app desktop com Login Kit, Content Posting API e permissão `video.publish` no TikTok for Developers. Cadastre a URL de retorno exata `http://127.0.0.1:4310/api/tiktok/callback`. Defina `TIKTOK_CLIENT_KEY` e `TIKTOK_CLIENT_SECRET` no `.env` da raiz, reinicie o servidor e clique em **Conectar TikTok**. A conta e as opções de visibilidade são exibidas na revisão. Confira a prévia, a legenda e autorize cada publicação.
+
+A fila roda no servidor local e guarda os agendamentos em `platform/.clips/`. Mantenha o servidor aberto nos horários escolhidos. O limite local é de dois envios por conta e por dia no horário de São Paulo. Se o servidor voltar depois do dia agendado, o clipe volta para revisão. O TikTok exige auditoria para posts públicos via Direct Post e restringe ferramentas internas que servem só para contas da própria equipe. Para esse cenário, baixe o MP4 e use o agendador do TikTok Studio.
+
+### Dentro do PilotBlox no Windows
+
+Abra **TikTok** no menu lateral. A tela usa os nomes dos projetos do PilotBlox e também aceita o nome de outro jogo. O instalador leva o serviço de clipes, o runtime e um FFmpeg LGPL. Com o Codex CLI conectado à sua conta, ele escolhe os momentos; sem ele, uma regra própria escolhe.
+
+Em **Gerar clipes automaticamente**, escolha o jogo, quantos clipes quer (1 a 12) e, se quiser, um prompt. Se o jogo ainda não tem roteiro de cenas, ou se o código em `src/` mudou desde o último estudo (`pilotblox/study.json` guarda o hash), o agente do PilotBlox estuda o jogo primeiro ("Estudando o jogo…"): lê o código, escolhe de 4 a 8 cenas que o jogo de verdade produz e escreve `pilotblox/showcase.luau` (o roteiro, versão 2) e `pilotblox/stage.server.luau` (o palco no servidor), provando cada cena com a ferramenta `showcase_take`. Depois o PilotBlox grava cena por cena num teste do Studio em tela vertical: o palco prepara o momento raro com as funções do próprio jogo, o roteiro joga e dirige a câmera e marca o clímax (`PilotBlox.mark`). Cada tomada recebe uma crítica (nota de 1 a 5 por quadros, e pelo Codex quando existe); sem o clímax ou com nota baixa, a cena é refeita até 2 vezes e fica a melhor tomada. O worker corta um clipe por tomada em volta do clímax, em tela cheia vertical, e deixa tudo em **Para revisar** com a cena e a nota no cartão. Sem agente (sem conta ou plano), grava com o roteiro que o jogo tiver, ou com o genérico, que visita os ProximityPrompts em trechos de 26 segundos. O botão **Estudar o jogo de novo** pede um novo estudo ao agente.
+
+Gravar pelo OBS e importar um vídeo pronto continuam disponíveis em **Gravar pelo OBS ou importar um vídeo**.
+
+Em **Gravar gameplay**, o PilotBlox controla a gravação da cena ativa do OBS Studio. Configure a cena do Roblox e seu áudio, ative o servidor WebSocket do OBS na porta 4455 e informe a senha na tela ou em `OBS_WEBSOCKET_PASSWORD` no `.env` local dos clipes. Use **Iniciar gravação no OBS** e depois **Parar e gerar clipes**. O original fica na pasta de gravações do OBS. Use sessões de até 2 GiB.
+
+O prompt opcional de edição também funciona na importação e na reanálise. Ele orienta os cortes, o texto, o efeito sonoro e o formato final entre 9:16, 1:1 e 16:9. Com o campo vazio, o padrão é um short vertical de gameplay de Roblox. A gravação original segue as configurações da cena do OBS.
+
+Para publicação direta, cadastre `http://127.0.0.1:4311/api/tiktok/callback` no Login Kit do app desktop no TikTok. Coloque `TIKTOK_CLIENT_KEY` e `TIKTOK_CLIENT_SECRET` no arquivo `.env` da pasta de clipes que a tela indica. Saia do PilotBlox pelo ícone da bandeja e abra novamente para aplicar a configuração. A fila continua enquanto o PilotBlox estiver aberto ou na bandeja.
+
+[Orientações do TikTok para o Direct Post](https://developers.tiktok.com/docs/en/content-sharing-guidelines)

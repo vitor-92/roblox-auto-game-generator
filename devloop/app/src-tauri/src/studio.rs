@@ -1,8 +1,10 @@
 //! Bridge to the creator's open Roblox Studio (F5.8, Windows only): the app
 //! starts Roblox's own `StudioMCP.exe` and speaks MCP (JSON-RPC over stdio)
 //! with it, so the agent can see the Studio state, start and stop a play test
-//! and read the output. Nothing else of Studio is exposed: no running Luau,
-//! no editing the place from here.
+//! and read the output. The agent gets nothing else: no running Luau, no
+//! editing the place. The automatic clip session ([`crate::showcase`]) also
+//! runs the game's showcase driver in the play test, records the viewport
+//! with Studio's own capture and presses keys, through [`tool`].
 
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
@@ -269,6 +271,66 @@ foreach ($p in Get-Process RobloxStudioBeta -ErrorAction SilentlyContinue) {
 if ($done) { 'dismissed' } else { 'none' }
 "#;
 
+/// Brings a Studio window to the front: Studio renders a play test at full
+/// speed only while focused (behind other windows it drops to about 10 fps).
+/// The window is found by the name Studio's MCP lists for it; best effort.
+const FOCUS_STUDIO: &str = r#"
+$name = $env:PILOTBLOX_STUDIO_NAME
+$shell = New-Object -ComObject WScript.Shell
+foreach ($p in Get-Process RobloxStudioBeta -ErrorAction SilentlyContinue) {
+  if ($p.MainWindowTitle -and $p.MainWindowTitle.Contains($name)) { [void]$shell.AppActivate($p.Id); break }
+}
+"#;
+
+/// The part of a Studio window's title that names its place: the name without
+/// the file extension or the " (placeId: …)" the MCP list adds.
+pub fn window_name(name: &str) -> String {
+    let name = name.split(" (placeId:").next().unwrap_or(name);
+    name.trim_end_matches(".rbxlx").trim_end_matches(".rbxl").to_owned()
+}
+
+pub fn bring_to_front(studio_id: &str) {
+    if !cfg!(windows) {
+        return;
+    }
+    let Ok(listed) = run("list_roblox_studios", json!({})) else {
+        return;
+    };
+    let list: Value = serde_json::from_str(&result_text(&listed)).unwrap_or(Value::Null);
+    let Some(name) = list
+        .get("studios")
+        .and_then(Value::as_array)
+        .and_then(|all| {
+            all.iter()
+                .find(|s| s.get("id").and_then(Value::as_str) == Some(studio_id))
+        })
+        .and_then(|s| {
+            // A place opened from a file may have no name, only the file.
+            ["name", "file"]
+                .iter()
+                .find_map(|key| s.get(*key).and_then(Value::as_str).filter(|v| !v.is_empty()))
+        })
+    else {
+        return;
+    };
+    let name = window_name(name);
+    let mut command = Command::new("powershell");
+    let _ = no_window(&mut command)
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-EncodedCommand",
+        ])
+        .arg(encoded_script(FOCUS_STUDIO))
+        .env("PILOTBLOX_STUDIO_NAME", name)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+}
+
 /// The script as PowerShell's -EncodedCommand wants it (UTF-16LE, base64).
 fn encoded_script(script: &str) -> String {
     use base64::Engine as _;
@@ -387,6 +449,21 @@ fn studios(place_id: Option<u64>) -> Result<(Value, Option<String>), StudioError
     Ok((list, chosen))
 }
 
+/// The Studio window of this game (see [`choose_studio`]), or `studio_not_open`.
+pub fn chosen(place_id: Option<u64>) -> Result<String, StudioError> {
+    chosen_or_error(place_id)
+}
+
+/// Runs one Studio MCP tool on one Studio window and returns its text.
+/// Used by the automatic clip session ([`crate::showcase`]), which runs the
+/// showcase driver's Luau inside the play test, records it and presses keys.
+pub fn tool(studio_id: &str, name: &str, mut arguments: Value) -> Result<String, StudioError> {
+    if let Some(map) = arguments.as_object_mut() {
+        map.insert("studio_id".into(), json!(studio_id));
+    }
+    Ok(result_text(&run(name, arguments)?))
+}
+
 /// Whether a Studio window has exactly this place open (Roblox refuses to
 /// publish a place while it is open in Studio). False when Studio cannot be asked.
 pub fn place_open(place_id: u64) -> bool {
@@ -431,8 +508,7 @@ pub fn state(place_id: Option<u64>) -> Result<Value, StudioError> {
 }
 
 /// Copies the project's scripts into this game's open Studio (see [`crate::studio_sync`]).
-pub fn sync(place_id: Option<u64>, root: &std::path::Path) -> Result<String, StudioError> {
-    let id = chosen_or_error(place_id)?;
+pub fn sync_in(id: &str, root: &std::path::Path) -> Result<String, StudioError> {
     let mounts =
         crate::studio_sync::collect(root).map_err(|e| StudioError::new("sync_failed", e))?;
     if mounts.is_empty() {
@@ -453,9 +529,17 @@ pub fn play(
     start: bool,
     root: Option<&std::path::Path>,
 ) -> Result<Value, StudioError> {
-    let id = chosen_or_error(place_id)?;
+    play_in(&chosen_or_error(place_id)?, start, root)
+}
+
+/// [`play`] in one known Studio window.
+pub fn play_in(
+    id: &str,
+    start: bool,
+    root: Option<&std::path::Path>,
+) -> Result<Value, StudioError> {
     let synced = match (start, root) {
-        (true, Some(root)) => Some(sync(place_id, root)?),
+        (true, Some(root)) => Some(sync_in(id, root)?),
         _ => None,
     };
     let result = run(
@@ -480,6 +564,13 @@ pub fn output(place_id: Option<u64>) -> Result<Value, StudioError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_studio_window_is_found_by_its_place_name() {
+        assert_eq!(window_name("06-bait-buddy.rbxl"), "06-bait-buddy");
+        assert_eq!(window_name("Duck Blasters (placeId: 126392962728439)"), "Duck Blasters");
+        assert_eq!(window_name("Plain"), "Plain");
+    }
 
     #[test]
     fn the_recovery_script_is_encoded_for_powershell() {

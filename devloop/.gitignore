@@ -19,3 +19,4 @@ dist/
 
 # Release sidecar copied by tools/release.* (built, not versioned)
 /app/src-tauri/binaries/
+/app/src-tauri/resources/clips-runtime/

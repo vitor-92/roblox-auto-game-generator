@@ -21,6 +21,7 @@ export type ToolName =
   | "studio_state"
   | "studio_play"
   | "studio_output"
+  | "showcase_take"
   | "cloud_test";
 
 export type ToolResult =

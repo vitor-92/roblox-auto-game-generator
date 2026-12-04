@@ -9,7 +9,7 @@ export const SKILLS_DIR = resolve(import.meta.dirname, "../skills");
 const KNOWLEDGE_DIR = resolve(import.meta.dirname, "../knowledge");
 
 /** What a session is for. `cycle` is the default and the only kind old app versions send. */
-export const SESSION_KINDS = ["cycle", "first_build", "launch_prepare", "analysis", "fix", "board_check", "card"] as const;
+export const SESSION_KINDS = ["cycle", "first_build", "launch_prepare", "analysis", "fix", "board_check", "card", "showcase_study"] as const;
 export type SessionKind = (typeof SESSION_KINDS)[number];
 
 /** Each kind's own instructions, and whether it writes game code (and so gets the craft notes). */
@@ -22,6 +22,8 @@ const PARTS: Record<SessionKind, { file: string; craft: boolean }> = {
   // The improvement board (Grow): a check that fills the backlog, and one card done at a time.
   board_check: { file: "board-check.md", craft: true },
   card: { file: "card.md", craft: true },
+  // The scenes PilotBlox records for TikTok clips (pilotblox/showcase.luau and stage.server.luau).
+  showcase_study: { file: "showcase-study.md", craft: true },
 };
 
 /**
@@ -29,7 +31,7 @@ const PARTS: Record<SessionKind, { file: string; craft: boolean }> = {
  * files, one per call, so it gets more room; the session's budget still caps
  * what it costs.
  */
-export const MAX_ITERATIONS: Record<SessionKind, number> = { cycle: 20, first_build: 40, launch_prepare: 20, analysis: 12, fix: 20, board_check: 20, card: 25 };
+export const MAX_ITERATIONS: Record<SessionKind, number> = { cycle: 20, first_build: 40, launch_prepare: 20, analysis: 12, fix: 20, board_check: 20, card: 25, showcase_study: 40 };
 
 /** The kind a request names; anything else (or nothing) is a plain work cycle. */
 export function sessionKind(raw: unknown): SessionKind {
