@@ -73,6 +73,8 @@ describe("update feed (F5.4)", () => {
       expect(added.status).toBe(200);
       expect(((await added.json()) as { url: string }).url).toBe(`${base}/downloads/${name}`);
     }
+    // Only the installer of the release on the feed is kept.
+    expect((await fetch(`${base}/downloads/PilotBlox_0.2.0_x64-setup.exe`)).status).toBe(404);
     const download = await fetch(`${base}/downloads/PilotBlox_0.3.0_x64-setup.exe`);
     expect(download.status).toBe(200);
     expect(Buffer.from(await download.arrayBuffer()).equals(exe)).toBe(true);

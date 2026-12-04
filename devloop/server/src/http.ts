@@ -105,8 +105,8 @@ async function readBytes(req: IncomingMessage, limit: number): Promise<Buffer> {
   return Buffer.concat(chunks);
 }
 
-/** Installers are about 11 MB; this leaves room. */
-const MAX_INSTALLER = 80 * 1024 * 1024;
+/** Installers are about 85 MB since FFmpeg ships for the clips; this leaves room. */
+const MAX_INSTALLER = 200 * 1024 * 1024;
 
 async function readJson(req: IncomingMessage, limit = MAX_BODY): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];

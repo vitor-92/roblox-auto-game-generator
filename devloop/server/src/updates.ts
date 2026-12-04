@@ -11,7 +11,9 @@ import type { Db } from "./db.js";
 /** The installer names the release script uploads (the NSIS package, which the updater installs). */
 export const RELEASE_FILE = /^PilotBlox_\d+\.\d+\.\d+_[a-z0-9]+-setup\.exe$/;
 /** Installers kept on the server: the newest few (older apps update to the newest anyway). */
-const KEEP_FILES = 3;
+// The installer on the feed plus one just uploaded and not added yet: older
+// files only take database space (the user keeps just the latest, 2026-12-04).
+const KEEP_FILES = 2;
 
 /** Whether the request carries the release token (compared in constant time). */
 export function isReleaseToken(header: unknown, raw: string | undefined): boolean {
@@ -58,6 +60,9 @@ export class Updates {
        ON CONFLICT (version, target, arch, channel) DO UPDATE SET url = $4, signature = $5, notes = $6, mandatory = $7`,
       [release.version, release.target, release.arch, release.url, release.signature, release.notes, release.mandatory === true],
     );
+    // Once it is on the feed, its installer is the only one kept.
+    const file = /\/downloads\/([^/]+)$/.exec(release.url)?.[1];
+    if (file && RELEASE_FILE.test(file)) await this.db.query("DELETE FROM app_release_files WHERE name <> $1", [file]);
   }
 
   /** Stores an installer (replacing one of the same name) and drops the oldest beyond the newest few. */
