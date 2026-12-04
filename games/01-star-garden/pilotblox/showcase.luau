@@ -30,14 +30,14 @@ local driver = {
 		{
 			id = "nebula",
 			title = "Meteoro deixa a abóbora nebulosa",
-			hook = "1% de chance: minha abóbora virou NEBULOSA",
+			hook = "Esse meteoro só tem 1% de chance…",
 			weight = 3,
 			seconds = 12,
 		},
 		{
 			id = "build",
 			title = "Casa de cristal construída",
-			hook = "Construí uma casa com blocos de meteoro",
+			hook = "Construindo com blocos de METEORO",
 			weight = 2,
 			seconds = 12,
 		},

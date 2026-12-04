@@ -17,6 +17,16 @@ export interface ClipEdit {
    * "zoom": tighter, for a subject that would look small; "fit": all of it over a blurred copy.
    */
   framing?: "fit" | "zoom" | "full";
+  /**
+   * "pro": the motion edit (a glimpse of the payoff first, slow motion on the
+   * impact, camera punch, animated text, sound effects), drawn by Remotion.
+   * Absent: the plain edit.
+   */
+  style?: "pro";
+  /** The payoff's own words, shown big at the impact (pro edit). */
+  payoff?: string;
+  /** Smaller moments before the impact, in seconds of the recording (pro edit). */
+  beats?: { at: number; label: string }[];
 }
 
 export interface TikTokPost {
@@ -43,6 +53,8 @@ export interface Clip {
   scene?: string;
   score?: number;
   critique?: string;
+  /** The review of the finished edit (1 to 5) and what it found. */
+  edited?: { score: number; notes: string };
   state: "queued" | "rendering" | "ready" | "failed";
   error?: string;
   post?: TikTokPost;

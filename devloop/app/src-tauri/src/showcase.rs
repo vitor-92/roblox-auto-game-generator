@@ -1278,6 +1278,8 @@ mod tests {
         // The camera and movement helpers drivers use, and the take's measurements.
         for helper in [
             "PilotBlox.focus",
+            "PilotBlox.player",
+            "PilotBlox.glance",
             "PilotBlox.walkTo",
             "PilotBlox.place",
             "PilotBlox.subject",

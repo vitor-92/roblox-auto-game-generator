@@ -8,7 +8,8 @@ import { Transform } from "node:stream";
 import express, { type Request, type Response } from "express";
 import { autoClipPrompt, generating, MAX_AUTO_CLIPS, type CaptureStatus, type Clip, type ClipEdit, type Recording, type StudioMarker, type StudioSegment, type TikTokPost } from "../shared/clips.js";
 import { connectObs, ObsRequestError, type ObsConnection } from "./clip-capture.js";
-import { abortable, critiqueTake, inspectVideo, joinSegments, renderClip, sceneClips, selectClips, validateEdit, type PlacedTake } from "./clip-media.js";
+import { abortable, critiqueTake, inspectVideo, joinSegments, sceneClips, selectClips, validateEdit, type PlacedTake } from "./clip-media.js";
+import { produceClip } from "./clip-pro.js";
 import { clipDirectory, clipFile, newId, recordingPath, recordings, saveRecordings, tokenPath } from "./clip-store.js";
 import { readSlots } from "./repo.js";
 import * as tiktok from "./tiktok.js";
@@ -607,7 +608,12 @@ async function mediaWork() {
     const controller = new AbortController();
     mediaJob = { recording: recording.id, controller };
     try {
-      await abortable(controller.signal, () => renderClip(recordingPath(recording), clipDirectory(recording, clip.id), clip.edit));
+      const result = await abortable(controller.signal, () => produceClip(recordingPath(recording), clipDirectory(recording, clip.id), clip.edit));
+      clip.edit = result.edit;
+      if (result.review) clip.edited = { score: result.review.score, notes: result.review.notes };
+      else delete clip.edited;
+      if (clip.edit.style === "pro" && result.made === "plain") clip.error = "A edição completa falhou; este clipe saiu com a edição simples.";
+      else delete clip.error;
       clip.state = "ready";
     } catch (error) {
       clip.state = "failed";

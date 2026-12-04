@@ -17,9 +17,14 @@ const abortScope = new AsyncLocalStorage<AbortSignal>();
 export function abortable<T>(signal: AbortSignal, work: () => Promise<T>): Promise<T> {
   return abortScope.run(signal, work);
 }
+
+/** The cancel signal of the media work in progress, if any. */
+export function currentAbort(): AbortSignal | undefined {
+  return abortScope.getStore();
+}
 const resolveModule = createRequire(import.meta.url).resolve;
 
-async function ffmpeg(args: string[], cwd?: string) {
+export async function ffmpeg(args: string[], cwd?: string) {
   await run(process.env.FFMPEG_BIN || "ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", ...args], {
     cwd, timeout: 10 * 60_000, windowsHide: true, signal: abortScope.getStore(),
   });
@@ -54,15 +59,22 @@ export function validateEdit(value: unknown, duration: number): ClipEdit {
     || (edit.aspect !== undefined && !["9:16", "1:1", "16:9"].includes(edit.aspect))
     || (edit.sound !== undefined && typeof edit.sound !== "boolean")
     || (edit.framing !== undefined && edit.framing !== "fit" && edit.framing !== "zoom" && edit.framing !== "full")
+    || (edit.style !== undefined && edit.style !== "pro")
+    || (edit.payoff !== undefined && (typeof edit.payoff !== "string" || edit.payoff.length > 64))
+    || (edit.beats !== undefined && (!Array.isArray(edit.beats) || edit.beats.length > 12
+      || !edit.beats.every((beat) => beat && Number.isFinite(beat.at) && typeof beat.label === "string" && beat.label.length <= 40)))
     || (edit.template !== "surprise" && edit.template !== "challenge")) {
     throw new Error("O corte deve ter de 3 a 45 segundos, com o impacto dentro do trecho e gancho de até 64 caracteres.");
   }
   return { start: edit.start, end: edit.end, impact: edit.impact, hook: edit.hook.trim(), caption: edit.caption.trim(), template: edit.template,
     ...(edit.aspect === undefined ? {} : { aspect: edit.aspect }), ...(edit.sound === undefined ? {} : { sound: edit.sound }),
-    ...(edit.framing === undefined ? {} : { framing: edit.framing }) };
+    ...(edit.framing === undefined ? {} : { framing: edit.framing }),
+    ...(edit.style === undefined ? {} : { style: edit.style }),
+    ...(edit.payoff === undefined ? {} : { payoff: edit.payoff.trim() }),
+    ...(edit.beats === undefined ? {} : { beats: edit.beats.map((beat) => ({ at: beat.at, label: beat.label })) }) };
 }
 
-function runCodex(cwd: string, prompt: string, timeoutMs = 5 * 60_000) {
+export function runCodex(cwd: string, prompt: string, timeoutMs = 5 * 60_000) {
   return new Promise<void>((resolve, reject) => {
     const args = ["exec", "--ephemeral", "--ignore-user-config", "--ignore-rules", "--skip-git-repo-check",
       "--sandbox", "read-only", "-c", 'approval_policy="never"', "-c", 'web_search="disabled"',
@@ -331,7 +343,7 @@ const SAMPLE_FPS = 2;
 const SAMPLE_W = 36;
 const SAMPLE_H = 64;
 
-async function frameStats(path: string): Promise<FrameStat[]> {
+export async function frameStats(path: string): Promise<FrameStat[]> {
   const { stdout } = await run(process.env.FFMPEG_BIN || "ffmpeg", [
     "-hide_banner", "-loglevel", "error", "-nostdin", "-protocol_whitelist", "file,pipe", "-i", path,
     "-vf", `fps=${SAMPLE_FPS},scale=${SAMPLE_W}:${SAMPLE_H},format=gray`, "-an", "-f", "rawvideo", "-",
@@ -405,16 +417,8 @@ export async function critiqueTake(path: string, scene: TakeScene, markers: { at
       ...Array.from({ length: 6 }, (_, index) => (index + 0.5) * duration / 6),
       ...moments.slice(0, 2),
     ].map((time) => Number(Math.min(duration - 0.1, time).toFixed(2))))].sort((a, b) => a - b).slice(0, 8);
-    let extracted = 0;
-    for (const time of times) {
-      await ffmpeg(["-ss", String(time), "-protocol_whitelist", "file,pipe", "-i", path, "-an", "-frames:v", "1",
-        "-vf", "scale=240:426:force_original_aspect_ratio=decrease,pad=240:426:(ow-iw)/2:(oh-ih)/2,setsar=1",
-        "-update", "1", `frame-${extracted}.jpg`], cwd);
-      if (existsSync(join(cwd, `frame-${extracted}.jpg`))) extracted++;
-    }
+    const extracted = await storyboard(path, times, cwd);
     if (!extracted) return heuristic;
-    await ffmpeg(["-framerate", "1", "-start_number", "0", "-i", "frame-%d.jpg", "-vf", `tile=4x${Math.ceil(extracted / 4)}`,
-      "-frames:v", "1", "-update", "1", "storyboard.jpg"], cwd);
     const properties = {
       score: { type: "integer", minimum: 1, maximum: 5 }, action: { type: "boolean" }, subjectLarge: { type: "boolean" },
       uiCenter: { type: "boolean" }, loading: { type: "boolean" }, notes: { type: "string" },
@@ -453,6 +457,22 @@ export async function critiqueTake(path: string, scene: TakeScene, markers: { at
   }
 }
 
+/** Writes `storyboard.jpg` in `cwd`: a 4-wide grid of the video's frames at `times`. Returns how many frames it holds. */
+export async function storyboard(path: string, times: number[], cwd: string): Promise<number> {
+  let extracted = 0;
+  for (const time of times) {
+    await ffmpeg(["-ss", String(time), "-protocol_whitelist", "file,pipe", "-i", path, "-an", "-frames:v", "1",
+      "-vf", "scale=240:426:force_original_aspect_ratio=decrease,pad=240:426:(ow-iw)/2:(oh-ih)/2,setsar=1",
+      "-update", "1", `frame-${extracted}.jpg`], cwd);
+    if (existsSync(join(cwd, `frame-${extracted}.jpg`))) extracted++;
+  }
+  if (extracted) {
+    await ffmpeg(["-framerate", "1", "-start_number", "0", "-i", "frame-%d.jpg", "-vf", `tile=4x${Math.ceil(extracted / 4)}`,
+      "-frames:v", "1", "-update", "1", "storyboard.jpg"], cwd);
+  }
+  return extracted;
+}
+
 /** One take placed on the joined recording, with its scene and critique. */
 export interface PlacedTake {
   start: number;
@@ -482,11 +502,19 @@ export function sceneClips(takes: PlacedTake[], game: string): ClipEdit[] {
     // The first marked moment with a hook says what really happened (the
     // clip runs to the last one); the scene's own hook is only the fallback.
     const headline = moments.find((marker) => marker.label.includes("|")) ?? payoff;
-    const hook = (headline.label.split("|")[1]?.trim() || take.scene.hook || take.scene.title).slice(0, 64);
+    // The hook makes people curious and the payoff text tells what happened: when the take
+    // reached a moment with words, the scene's planned hook opens and those words land on
+    // the impact; otherwise the marked words (or the scene's hook) open the clip.
+    const said = payoff.label.split("|")[1]?.trim() ?? "";
+    const planned = take.scene.hook?.trim() ?? "";
+    const hook = (planned && said ? planned : headline.label.split("|")[1]?.trim() || planned || take.scene.title).slice(0, 64);
+    const beats = moments.filter((marker) => marker !== payoff && marker.at < payoff.at - 0.3)
+      .map((marker) => ({ at: Number(marker.at.toFixed(2)), label: marker.label.split("|")[0].trim().slice(0, 40) }));
     return [{
       start: Number(start.toFixed(2)), end: Number(end.toFixed(2)), impact: Number(Math.min(end - 0.1, Math.max(start, payoff.at)).toFixed(2)),
-      hook, caption: `${hook} 🎮 Jogue ${game} no Roblox! #roblox #robloxgames${tag ? ` #${tag}` : ""}`.slice(0, 2200),
+      hook, caption: `${said && said !== hook ? `${hook}: ${said}` : hook} 🎮 Jogue ${game} no Roblox! #roblox #robloxgames${tag ? ` #${tag}` : ""}`.slice(0, 2200),
       template: index % 2 === 0 ? "surprise" : "challenge", aspect: "9:16", framing: take.framing ?? "full",
+      style: "pro", ...(said && said !== hook ? { payoff: said.slice(0, 64) } : {}), ...(beats.length ? { beats: beats.slice(0, 12) } : {}),
     } satisfies ClipEdit];
   });
 }

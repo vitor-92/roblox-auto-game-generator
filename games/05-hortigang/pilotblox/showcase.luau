@@ -35,7 +35,7 @@ local driver = {
 		{
 			id = "tomato",
 			title = "Tomate Kamikaze explode",
-			hook = "O tomate se jogou e EXPLODIU todo mundo",
+			hook = "Nunca subestime um TOMATE…",
 			weight = 3,
 			seconds = 14,
 		},
@@ -44,21 +44,21 @@ local driver = {
 		{
 			id = "blender",
 			title = "Liquidificador gira e tritura",
-			hook = "O liquidificador ligou no MÁXIMO",
+			hook = "Liguei o liquidificador no MÁXIMO…",
 			weight = 2,
 			seconds = 14,
 		},
 		{
 			id = "stomp",
 			title = "A bota do fazendeiro",
-			hook = "O FAZENDEIRO pisou na arena",
+			hook = "Cuidado com o FAZENDEIRO…",
 			weight = 2,
 			seconds = 14,
 		},
 		{
 			id = "potato",
 			title = "Batata quente explode",
-			hook = "A batata quente EXPLODIU na mão dele",
+			hook = "Quem segura a batata QUENTE?",
 			weight = 2,
 			seconds = 14,
 		},

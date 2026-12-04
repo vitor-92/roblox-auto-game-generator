@@ -137,12 +137,14 @@ fn start(handle: &AppHandle, directory: &Path, service: &ClipsService) -> Result
         .map(|byte| format!("{byte:02x}"))
         .collect::<String>();
     let mut command = Command::new(node);
-    // The Windows resource directory can use a verbatim path (\\?\).
-    // Node's entry-point resolver rejects that form. Resolve the bundled script
-    // relative to the runtime directory and keep the data path in the environment.
+    // The Windows resource directory can use a verbatim path (\\?\), which
+    // Node's entry-point resolver rejects: the script goes as a plain path. The
+    // worker runs in the data directory, where Remotion keeps the browser it
+    // downloads for the first pro edit (in the install directory each update
+    // would throw it away).
     command
-        .arg(WORKER_ENTRY)
-        .current_dir(&root)
+        .arg(plain_path(&worker))
+        .current_dir(directory)
         .env("CLIPS_DATA_DIR", directory)
         .env("PILOTBLOX_CLIPS_KEY", &key)
         // Keep the write end in Child. Windows closes it even if the updater
@@ -157,6 +159,11 @@ fn start(handle: &AppHandle, directory: &Path, service: &ClipsService) -> Result
     }
     if let Some(codex) = codex_program() {
         command.env("PILOTBLOX_CODEX_BIN", codex);
+    }
+    // The prebuilt Remotion composition of the pro edit.
+    let studio = root.join("clip-studio");
+    if studio.join("index.html").is_file() {
+        command.env("PILOTBLOX_REMOTION_BUNDLE", plain_path(&studio));
     }
     // The bundled LGPL FFmpeg; without it the worker falls back to one on PATH.
     for (variable, file) in [("FFMPEG_BIN", "ffmpeg.exe"), ("FFPROBE_BIN", "ffprobe.exe")] {

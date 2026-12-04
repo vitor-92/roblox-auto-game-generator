@@ -487,8 +487,11 @@ function ClipCard({ recording, clip, connected, update }: { recording: Recording
     <CardBody className="space-y-3">
       {(clip.scene || clip.score !== undefined) && <p className="text-sm text-slate-600 dark:text-slate-300">
         {clip.scene && <>Cena: {clip.scene}</>}
-        {clip.score !== undefined && <>{clip.scene ? " · " : ""}Nota da crítica: <strong>{clip.score}/5</strong></>}
+        {clip.score !== undefined && <>{clip.scene ? " · " : ""}Nota da gravação: <strong>{clip.score}/5</strong></>}
         {clip.critique && <> — {clip.critique}</>}
+      </p>}
+      {clip.edited && <p className="text-sm text-slate-600 dark:text-slate-300">
+        Nota da edição: <strong>{clip.edited.score}/5</strong> — {clip.edited.notes}
       </p>}
       {clip.state === "ready" && <>
         <video className="mx-auto max-h-96 max-w-full rounded-lg bg-black" controls playsInline preload="metadata" src={video} />

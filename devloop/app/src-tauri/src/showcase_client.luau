@@ -25,6 +25,10 @@
 --     keeps the camera on target (a part, model, player, humanoid, Vector3,
 --     a function returning one, or a list of them: all stay in frame), from
 --     the side the camera is on, never through a wall; focus(nil) releases it.
+--   PilotBlox.player({ distance = 12, height = 0.32 })
+--     the camera a phone player has: behind the avatar, turning towards
+--     where it walks after a human beat; player(nil) releases it.
+--   PilotBlox.glance(target, seconds) -- that player camera looks at target
 --   PilotBlox.subject(target)  -- what the take is about, when not focused
 --   PilotBlox.walkTo(target, { within = 4 }) -- pathfinding walk, around walls
 --   PilotBlox.walking(), PilotBlox.arrived(), PilotBlox.stopWalking()
@@ -301,12 +305,126 @@ local function focusFrame(dt: number): CFrame?
 	return CFrame.lookAt(position, aim)
 end
 
+-- The camera a phone player has: behind the avatar, turning towards where it
+-- walks a moment after it turns (a thumb on the screen is not instant), with
+-- the small drift of a hand, glancing at what matters, never through a wall.
+local player = {
+	active = false,
+	distance = 12,
+	height = 0.32,
+	yaw = 0,
+	aim = 0, -- the heading the camera is turning towards
+	heading = nil :: Vector3?,
+	since = 0, -- when the heading last changed a lot
+	glance = nil :: any,
+	glanceUntil = 0,
+	glancePoint = nil :: Vector3?,
+	weight = 0, -- how far the look has turned towards a glanced target
+	position = nil :: Vector3?,
+	look = nil :: Vector3?,
+	previousType = nil :: Enum.CameraType?,
+	clock = 0,
+}
+
+local function angleTo(from: number, to: number): number
+	return (to - from + math.pi) % (2 * math.pi) - math.pi
+end
+
+function PilotBlox.player(options: { distance: number?, height: number? }?)
+	if options == nil then
+		if player.active and player.previousType then
+			camera.CameraType = player.previousType
+		end
+		player.active = false
+		player.glance = nil
+		return
+	end
+	if not player.active then
+		player.previousType = camera.CameraType
+		local look = camera.CFrame.LookVector
+		player.yaw = math.atan2(-look.X, -look.Z)
+		player.aim = player.yaw
+		player.position, player.heading, player.glancePoint, player.weight = nil, nil, nil, 0
+	end
+	player.active = true
+	player.distance = options.distance or 12
+	player.height = math.clamp(options.height or 0.32, 0, 1)
+	camera.CameraType = Enum.CameraType.Scriptable
+end
+
+-- The player looks at `target` for a moment, keeping the avatar in frame.
+function PilotBlox.glance(target: any, seconds: number?)
+	player.glance = target
+	player.glanceUntil = os.clock() + (seconds or 1.5)
+end
+
+local function playerFrame(dt: number): CFrame?
+	local character = avatar()
+	local root = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return nil
+	end
+	player.clock += dt
+	local at = root.Position
+	local velocity = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
+	-- Where the avatar goes; a new heading is followed only after it holds for a beat.
+	if velocity.Magnitude > 3 then
+		local heading = velocity.Unit
+		if not player.heading or (player.heading :: Vector3):Dot(heading) < 0.94 then
+			player.heading = heading
+			player.since = os.clock()
+		end
+	end
+	local glancing = player.glance ~= nil and os.clock() < player.glanceUntil
+	local glancePoint = if glancing then positionOf(player.glance) else nil
+	if glancePoint then
+		-- From behind the avatar, looking past it at the target.
+		local away = (at - glancePoint) * Vector3.new(1, 0, 1)
+		if away.Magnitude > 0.5 then
+			player.aim = math.atan2(away.X, away.Z)
+		end
+	elseif player.heading and os.clock() - player.since > 0.28 then
+		local heading = player.heading :: Vector3
+		player.aim = math.atan2(-heading.X, -heading.Z)
+	end
+	-- Ease towards it like a thumb dragging: quick to start, slowing as it arrives.
+	local turn = angleTo(player.yaw, player.aim)
+	player.yaw += turn * (1 - math.exp(-dt * (if glancing then 3.2 else 2.4)))
+	local drift = math.sin(player.clock * 0.7) * 0.035 + math.sin(player.clock * 1.9 + 1) * 0.015
+	local yaw = player.yaw + drift
+	local lift = player.height + math.sin(player.clock * 0.9 + 2) * 0.02
+	local direction = Vector3.new(math.sin(yaw), lift, math.cos(yaw)).Unit
+	-- The look eases towards a glanced target and back; otherwise the avatar stays dead centre,
+	-- as Roblox's own camera keeps it.
+	player.weight += ((if glancePoint then 0.35 else 0) - player.weight) * (1 - math.exp(-dt * 4))
+	local look = at + Vector3.new(0, 1.8, 0)
+	if glancePoint then
+		player.glancePoint = glancePoint
+	end
+	if player.glancePoint and player.weight > 0.01 then
+		look = look:Lerp(player.glancePoint :: Vector3, player.weight)
+	end
+	local wanted = look + direction * player.distance
+	local hit = blocker(look, wanted, { character :: Instance })
+	if hit then
+		-- A wall behind: pull in front of it, as Roblox's own camera does.
+		wanted = hit.Position + (look - hit.Position).Unit * 1
+	end
+	local alpha = 1 - math.exp(-dt * 10)
+	local position = if player.position
+		then (player.position :: Vector3):Lerp(wanted, alpha)
+		else wanted
+	player.position = position
+	return CFrame.lookAt(position, look)
+end
+
 -- Back to the game's own camera, easing out of the dolly.
 function PilotBlox.resetCamera(seconds: number?)
 	move(dolly, 0, seconds)
 	fovActive = false
 	override = nil
 	PilotBlox.focus(nil)
+	PilotBlox.player(nil)
 end
 
 -- Walking by pathfinding (around walls, jumping where the path says).
@@ -483,6 +601,11 @@ local function apply(dt: number)
 	local cf = camera.CFrame
 	if focus.target ~= nil then
 		local framed = focusFrame(dt)
+		if framed then
+			cf = framed
+		end
+	elseif player.active then
+		local framed = playerFrame(dt)
 		if framed then
 			cf = framed
 		end
