@@ -122,22 +122,51 @@ pub fn call_tool<R: BufRead, W: Write>(
         json!({ "jsonrpc": "2.0", "method": "notifications/initialized" })
     )
     .map_err(io)?;
-    writeln!(
-        writer,
-        "{}",
-        request(
-            2,
-            "tools/call",
-            json!({ "name": tool, "arguments": arguments })
+    // Each call starts its own StudioMCP, and Studio's plugin takes a moment
+    // to reach it: until then every tool answers that no Studio is connected.
+    // The same call is asked again for a few seconds before giving up.
+    let mut id = 2;
+    let mut waited = Duration::ZERO;
+    loop {
+        writeln!(
+            writer,
+            "{}",
+            request(
+                id,
+                "tools/call",
+                json!({ "name": tool, "arguments": arguments })
+            )
         )
-    )
-    .map_err(io)?;
-    writer.flush().map_err(io)?;
-    let result = answer(reader, 2)?;
-    if result.get("isError").and_then(Value::as_bool) == Some(true) {
-        return Err(StudioError::new("studio_failed", result_text(&result)));
+        .map_err(io)?;
+        writer.flush().map_err(io)?;
+        let result = answer(reader, id)?;
+        let text = result_text(&result);
+        if not_connected(&text) && waited < CONNECT_GRACE {
+            std::thread::sleep(CONNECT_RETRY);
+            waited += CONNECT_RETRY;
+            id += 1;
+            continue;
+        }
+        if result.get("isError").and_then(Value::as_bool) == Some(true) || not_connected(&text) {
+            let code = if not_connected(&text) {
+                "studio_not_connected"
+            } else {
+                "studio_failed"
+            };
+            return Err(StudioError::new(code, text));
+        }
+        return Ok(result);
     }
-    Ok(result)
+}
+
+/// How long a call waits for Studio's plugin to connect to its StudioMCP.
+const CONNECT_GRACE: Duration = Duration::from_secs(12);
+const CONNECT_RETRY: Duration = Duration::from_millis(1500);
+
+/// StudioMCP's answer while no Studio window is connected to it.
+fn not_connected(text: &str) -> bool {
+    text.to_ascii_lowercase()
+        .contains("no roblox studio instances are connected")
 }
 
 /// Roblox's `StudioMCP.exe`: the newest one under `%LOCALAPPDATA%\Roblox\Versions`.
@@ -390,9 +419,88 @@ pub fn open_studio(exe: &Path) -> Result<(), StudioError> {
         .map_err(|e| StudioError::new("studio_not_found", e))
 }
 
+/// One `StudioMCP.exe` the app keeps running. Studio's plugin stays connected
+/// to it, and the short-lived ones [`run`] starts for each call reach Studio
+/// through it. Without it each call starts with no Studio connected and about
+/// half of them see no window at all (measured: 4 of 8 listings came back
+/// empty; with it, 8 of 8 found the window).
+struct Keeper {
+    process: std::process::Child,
+    // Held so the keeper's stdin stays open: it ends at end of input.
+    _stdin: std::process::ChildStdin,
+}
+
+static KEEPER: std::sync::Mutex<Option<Keeper>> = std::sync::Mutex::new(None);
+
+/// Starts the keeper when none is running. True when it was just started
+/// (Studio's plugin needs a moment to reach it).
+fn keep_connected(exe: &Path) -> bool {
+    let Ok(mut slot) = KEEPER.lock() else {
+        return false;
+    };
+    if let Some(keeper) = slot.as_mut()
+        && keeper
+            .process
+            .try_wait()
+            .is_ok_and(|status| status.is_none())
+    {
+        return false;
+    }
+    let Ok(mut process) = no_window(&mut Command::new(exe))
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+    else {
+        return false;
+    };
+    let (Some(mut stdin), Some(stdout)) = (process.stdin.take(), process.stdout.take()) else {
+        let _ = process.kill();
+        return false;
+    };
+    let init = request(
+        1,
+        "initialize",
+        json!({
+            "protocolVersion": "2025-06-18",
+            "capabilities": {},
+            "clientInfo": { "name": "pilotblox-keeper", "version": env!("CARGO_PKG_VERSION") }
+        }),
+    );
+    let initialized = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
+    let _ = writeln!(stdin, "{init}\n{initialized}");
+    let _ = stdin.flush();
+    // Its output is read and dropped, so a full pipe never blocks it.
+    std::thread::spawn(move || {
+        let mut sink = BufReader::new(stdout);
+        let mut line = String::new();
+        while sink.read_line(&mut line).is_ok_and(|read| read > 0) {
+            line.clear();
+        }
+    });
+    *slot = Some(Keeper {
+        process,
+        _stdin: stdin,
+    });
+    true
+}
+
+/// Stops the keeper (when the app closes).
+pub fn stop_keeper() {
+    if let Ok(mut slot) = KEEPER.lock()
+        && let Some(mut keeper) = slot.take()
+    {
+        let _ = keeper.process.kill();
+        let _ = keeper.process.wait();
+    }
+}
+
 /// Starts Studio's MCP server, runs one tool and stops it.
 fn run(tool: &str, arguments: Value) -> Result<Value, StudioError> {
     let exe = studio_mcp()?;
+    if keep_connected(&exe) {
+        std::thread::sleep(Duration::from_secs(3));
+    }
     // Checked every few seconds while Studio opens: never with a window.
     let mut child = no_window(&mut Command::new(exe))
         .stdin(Stdio::piped())
@@ -447,8 +555,21 @@ pub fn choose_studio(list: &Value, place_id: Option<u64>) -> Option<String> {
 }
 
 fn studios(place_id: Option<u64>) -> Result<(Value, Option<String>), StudioError> {
-    let listed = run("list_roblox_studios", json!({}))?;
-    let list: Value = serde_json::from_str(&result_text(&listed)).unwrap_or(Value::Null);
+    let list_once = || -> Result<Value, StudioError> {
+        let listed = run("list_roblox_studios", json!({}))?;
+        Ok(serde_json::from_str(&result_text(&listed)).unwrap_or(Value::Null))
+    };
+    let mut list = list_once()?;
+    // An open Studio can be missing for a moment while its plugin reconnects.
+    let empty = |list: &Value| {
+        list.get("studios")
+            .and_then(Value::as_array)
+            .is_none_or(Vec::is_empty)
+    };
+    if empty(&list) {
+        std::thread::sleep(Duration::from_secs(2));
+        list = list_once()?;
+    }
     let chosen = choose_studio(&list, place_id);
     Ok((list, chosen))
 }
@@ -619,6 +740,30 @@ mod tests {
         assert_eq!(lines[2]["method"], "tools/call");
         assert_eq!(lines[2]["params"]["name"], "get_console_output");
         assert_eq!(lines[2]["params"]["arguments"]["studio_id"], "s1");
+    }
+
+    #[test]
+    fn a_call_waits_for_studio_to_connect() {
+        let server = [
+            r#"{"jsonrpc":"2.0","id":1,"result":{}}"#,
+            r#"{"jsonrpc":"2.0","id":2,"result":{"isError":true,"content":[{"type":"text","text":"No Roblox Studio instances are connected. Ask the user"}]}}"#,
+            r#"{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"ok"}]}}"#,
+        ]
+        .join("\n");
+        let mut sent = Vec::new();
+        let result = call_tool(
+            &mut Cursor::new(server.into_bytes()),
+            &mut sent,
+            "get_studio_state",
+            json!({}),
+        )
+        .unwrap();
+        assert_eq!(result_text(&result), "ok");
+        let calls = String::from_utf8(sent)
+            .unwrap()
+            .matches("tools/call")
+            .count();
+        assert_eq!(calls, 2);
     }
 
     #[test]

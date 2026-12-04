@@ -1513,6 +1513,7 @@ pub fn run() {
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 app.state::<clips::ClipsService>().stop();
+                studio::stop_keeper();
             }
         });
 }

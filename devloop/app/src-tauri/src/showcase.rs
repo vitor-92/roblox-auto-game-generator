@@ -605,6 +605,7 @@ fn text(error: StudioError) -> String {
         "studio_not_open" => "Abra este jogo no Roblox Studio e tente de novo.".into(),
         "studio_unavailable" => format!("O Roblox Studio não está disponível: {}", error.message),
         "studio_timeout" => "O Roblox Studio não respondeu a tempo.".into(),
+        "studio_not_connected" => "O Roblox Studio não se conectou ao PilotBlox. Deixe o jogo aberto no Studio, confira em Assistant > Settings se o servidor MCP está ligado e tente de novo.".into(),
         _ => format!("Roblox Studio: {}", error.message),
     }
 }
