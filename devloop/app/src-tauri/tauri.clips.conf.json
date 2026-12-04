@@ -10,8 +10,8 @@
       "resources/clips-runtime/NODE-LICENSE.txt": "clips-runtime/NODE-LICENSE.txt",
       "resources/clips-runtime/WORKER-LICENSES.txt": "clips-runtime/WORKER-LICENSES.txt",
       "resources/clips-runtime/ffmpeg/*": "clips-runtime/ffmpeg/",
-      "resources/clips-runtime/clip-studio/**/*": "clips-runtime/clip-studio/",
-      "resources/clips-runtime/node_modules/**/*": "clips-runtime/node_modules/"
+      "resources/clips-runtime/clip-studio/": "clips-runtime/clip-studio/",
+      "resources/clips-runtime/node_modules/": "clips-runtime/node_modules/"
     }
   }
 }
