@@ -131,3 +131,7 @@ export interface Creator {
   max_video_post_duration_sec: number;
 }
 
+/** Whether the clips of a recording are still being chosen or rendered. */
+export function generating(recording: Recording): boolean {
+  return ["queued", "analyzing"].includes(recording.state) || recording.clips.some((clip) => ["queued", "rendering"].includes(clip.state));
+}

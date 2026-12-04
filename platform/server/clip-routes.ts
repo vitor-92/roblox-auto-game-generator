@@ -6,9 +6,9 @@ import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { Transform } from "node:stream";
 import express, { type Request, type Response } from "express";
-import { autoClipPrompt, MAX_AUTO_CLIPS, type CaptureStatus, type Clip, type ClipEdit, type Recording, type StudioMarker, type StudioSegment, type TikTokPost } from "../shared/clips.js";
+import { autoClipPrompt, generating, MAX_AUTO_CLIPS, type CaptureStatus, type Clip, type ClipEdit, type Recording, type StudioMarker, type StudioSegment, type TikTokPost } from "../shared/clips.js";
 import { connectObs, ObsRequestError, type ObsConnection } from "./clip-capture.js";
-import { critiqueTake, inspectVideo, joinSegments, renderClip, sceneClips, selectClips, validateEdit, type PlacedTake } from "./clip-media.js";
+import { abortable, critiqueTake, inspectVideo, joinSegments, renderClip, sceneClips, selectClips, validateEdit, type PlacedTake } from "./clip-media.js";
 import { clipDirectory, clipFile, newId, recordingPath, recordings, saveRecordings, tokenPath } from "./clip-store.js";
 import { readSlots } from "./repo.js";
 import * as tiktok from "./tiktok.js";
@@ -533,6 +533,26 @@ export function recordingDeleteBlocker(recording: Recording): string | undefined
   return undefined;
 }
 
+// The recording whose analysis or clip the media worker is on, and how to stop it.
+let mediaJob: { recording: string; controller: AbortController } | undefined;
+
+/** Stops the clips of a recording being chosen or rendered: the clips not ready are dropped, the ready ones stay. */
+router.post("/clips/:id/stop", route(async (request, response) => {
+  const recording = findRecording(request.params.id);
+  if (!generating(recording)) throw new Error("Nada está sendo gerado nesta gravação.");
+  if (mediaJob?.recording === recording.id) mediaJob.controller.abort();
+  if (["queued", "analyzing"].includes(recording.state)) {
+    recording.state = "idle";
+    delete recording.error;
+  }
+  const dropped = recording.clips.filter((clip) => ["queued", "rendering"].includes(clip.state));
+  recording.clips = recording.clips.filter((clip) => !dropped.includes(clip));
+  recording.note = "Geração cancelada. Use Reanalisar para gerar os clipes de novo.";
+  saveRecordings();
+  for (const clip of dropped) await rm(clipDirectory(recording, clip.id), { recursive: true, force: true }).catch(() => {});
+  response.json(recording);
+}));
+
 router.post("/clips/:id/cuts/:clip/delete", route(async (request, response) => {
   const { recording, clip } = findClip(request);
   const blocker = clipDeleteBlocker(clip);
@@ -584,32 +604,44 @@ async function mediaWork() {
     const { recording, clip } = rendering;
     clip.state = "rendering";
     saveRecordings();
+    const controller = new AbortController();
+    mediaJob = { recording: recording.id, controller };
     try {
-      await renderClip(recordingPath(recording), clipDirectory(recording, clip.id), clip.edit);
+      await abortable(controller.signal, () => renderClip(recordingPath(recording), clipDirectory(recording, clip.id), clip.edit));
       clip.state = "ready";
     } catch (error) {
       clip.state = "failed";
       clip.error = errorMessage(error);
+    } finally {
+      mediaJob = undefined;
     }
-    saveRecordings();
+    // Cancelled: the stop route already dropped the clip.
+    if (!controller.signal.aborted) saveRecordings();
     return;
   }
   const recording = recordings.find((item) => item.state === "queued");
   if (!recording) return;
   recording.state = "analyzing";
+  delete recording.note;
   saveRecordings();
+  const controller = new AbortController();
+  mediaJob = { recording: recording.id, controller };
   try {
     const name = recording.gameName ?? readSlots().find((slot) => slot.slot === recording.game)?.game ?? recording.game;
-    const { edits, note } = await selectClips(recordingPath(recording), recording.duration, recording.markers, name, recording.prompt, {
+    const { edits, note } = await abortable(controller.signal, () => selectClips(recordingPath(recording), recording.duration, recording.markers, name, recording.prompt, {
       count: recording.count, labels: recording.labels, breaks: recording.breaks, fallback: recording.origin === "studio",
-    });
+    }));
+    if (controller.signal.aborted) return;
     // Studio sessions: the avatar is centred, so a tighter frame fills the vertical video.
     recording.clips.push(...edits.map((edit) => queueClip(recording.origin === "studio" && !edit.framing ? { ...edit, framing: "zoom" } : edit)));
     recording.note = note;
     recording.state = "idle";
   } catch (error) {
+    if (controller.signal.aborted) return; // cancelled: the stop route already saved the recording
     recording.state = "failed";
     recording.error = errorMessage(error);
+  } finally {
+    mediaJob = undefined;
   }
   saveRecordings();
 }

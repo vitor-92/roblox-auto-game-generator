@@ -11,6 +11,7 @@ const dataDir = mkdtempSync(join(tmpdir(), "clips-delete-"));
 process.env.CLIPS_DATA_DIR = dataDir;
 const store = await import("../server/clip-store.js");
 const { clipRoutes, clipDeleteBlocker, recordingDeleteBlocker } = await import("../server/clip-routes.js");
+const { abortable, inspectVideo } = await import("../server/clip-media.js");
 
 const edit = { start: 0, end: 10, impact: 2, hook: "", caption: "", template: "surprise" as const };
 const clip = (id: string, extra: Partial<Clip> = {}): Clip => ({ id, edit, state: "failed", ...extra });
@@ -95,5 +96,34 @@ describe("deleting clips", () => {
     expect(await post(`/clips/${busy.id}/delete`)).toMatchObject({ status: 400 });
     expect(store.recordings.includes(busy)).toBe(true);
     expect(existsSync(join(dataDir, busy.id, "source"))).toBe(true);
+  });
+});
+
+describe("cancelling clip generation", () => {
+  it("stops a recording's analysis and drops its unfinished clips, keeping the ready ones", async () => {
+    const id = "33333333-3333-3333-3333-333333333333";
+    const recording = addRecording(id, [clip("c1", { state: "ready" }), clip("c2", { state: "queued" }), clip("c3", { state: "rendering" })], "analyzing");
+    const stopped = await post(`/clips/${id}/stop`);
+    expect(stopped.status).toBe(200);
+    expect(recording.state).toBe("idle");
+    expect(recording.note).toMatch(/cancelada/);
+    expect(recording.clips.map((item) => item.id)).toEqual(["c1"]);
+    expect(existsSync(join(dataDir, id, "c1"))).toBe(true);
+    expect(existsSync(join(dataDir, id, "c2"))).toBe(false);
+    expect(existsSync(join(dataDir, id, "c3"))).toBe(false);
+    // Nothing left to stop.
+    expect(await post(`/clips/${id}/stop`)).toMatchObject({ status: 400 });
+  });
+
+  it("passes the cancel signal to the media processes it starts", async () => {
+    const previous = process.env.FFPROBE_BIN;
+    process.env.FFPROBE_BIN = process.execPath;
+    try {
+      // Without the signal the probe would fail on its output; with it, the process is killed first.
+      await expect(abortable(AbortSignal.abort(), () => inspectVideo("clip.mp4"))).rejects.toMatchObject({ name: "AbortError" });
+      await expect(inspectVideo("clip.mp4")).rejects.not.toMatchObject({ name: "AbortError" });
+    } finally {
+      process.env.FFPROBE_BIN = previous;
+    }
   });
 });

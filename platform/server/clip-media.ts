@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { execFile, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -8,18 +9,26 @@ import { promisify } from "node:util";
 import { DEFAULT_CLIP_PROMPT, type ClipEdit } from "../shared/clips.js";
 
 const run = promisify(execFile);
+
+/** The signal that stops the media work in progress (FFmpeg, Codex) when the creator cancels it. */
+const abortScope = new AsyncLocalStorage<AbortSignal>();
+
+/** Runs media work that `signal` can stop: every FFmpeg and Codex process it starts is killed on abort. */
+export function abortable<T>(signal: AbortSignal, work: () => Promise<T>): Promise<T> {
+  return abortScope.run(signal, work);
+}
 const resolveModule = createRequire(import.meta.url).resolve;
 
 async function ffmpeg(args: string[], cwd?: string) {
   await run(process.env.FFMPEG_BIN || "ffmpeg", ["-hide_banner", "-loglevel", "error", "-nostdin", "-y", ...args], {
-    cwd, timeout: 10 * 60_000, windowsHide: true,
+    cwd, timeout: 10 * 60_000, windowsHide: true, signal: abortScope.getStore(),
   });
 }
 
 export async function inspectVideo(path: string) {
   const { stdout } = await run(process.env.FFPROBE_BIN || "ffprobe", [
     "-v", "error", "-protocol_whitelist", "file,pipe", "-show_entries", "format=duration,format_name:stream=codec_type,width,height", "-of", "json", path,
-  ], { timeout: 20_000, windowsHide: true });
+  ], { timeout: 20_000, windowsHide: true, signal: abortScope.getStore() });
   const { format, streams } = JSON.parse(stdout);
   const duration = Number(format?.duration);
   if (!streams?.some((stream: { codec_type: string }) => stream.codec_type === "video")
@@ -69,7 +78,7 @@ function runCodex(cwd: string, prompt: string, timeoutMs = 5 * 60_000) {
     // An explicit JS entry point also works with the Windows npm distribution.
     if (/\.(?:mjs|cjs|js)$/i.test(program)) args.unshift(program);
     const child = spawn(args[0] === program ? process.execPath : program, args, {
-      cwd, windowsHide: true, stdio: ["pipe", "ignore", "pipe"],
+      cwd, windowsHide: true, stdio: ["pipe", "ignore", "pipe"], signal: abortScope.getStore(),
       env: Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^(TIKTOK_|ROBLOX_|OBS_|PILOTBLOX_CLIPS_KEY$)/i.test(key))),
     });
     let stderr = "";

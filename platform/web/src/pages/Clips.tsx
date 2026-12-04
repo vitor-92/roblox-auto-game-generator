@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type FormEvent } from "react";
-import { DEFAULT_CLIP_PROMPT, type CaptureStatus, type Clip, type ClipAspect, type ClipEdit, type Creator, type Recording } from "../../../shared/clips";
+import { DEFAULT_CLIP_PROMPT, generating, type CaptureStatus, type Clip, type ClipAspect, type ClipEdit, type Creator, type Recording } from "../../../shared/clips";
 import type { PortfolioOverview } from "../../../shared/types";
 import { Button, Card, CardBody, CardHeader } from "../ui";
 
@@ -96,15 +96,21 @@ function ErrorText({ text }: { text: string }) {
   </details>;
 }
 
-/** A delete button that asks once more before it acts. */
-function DeleteButton({ label, confirm, disabled, onDelete }: { label: string; confirm: string; disabled: boolean; onDelete: () => void }) {
+/** A button that asks once more before it acts. */
+function ConfirmButton({ label, confirm, yes, no, disabled, onConfirm }: {
+  label: string; confirm: string; yes: string; no: string; disabled: boolean; onConfirm: () => void;
+}) {
   const [asking, setAsking] = useState(false);
   if (!asking) return <Button size="sm" disabled={disabled} onClick={() => setAsking(true)}>{label}</Button>;
-  return <span className="flex flex-wrap items-center gap-2 text-sm">
+  return <span role="group" aria-label={confirm} className="flex flex-wrap items-center gap-2 text-sm">
     {confirm}
-    <Button size="sm" variant="primary" disabled={disabled} onClick={() => { setAsking(false); onDelete(); }}>Excluir</Button>
-    <Button size="sm" onClick={() => setAsking(false)}>Cancelar</Button>
+    <Button size="sm" variant="primary" disabled={disabled} onClick={() => { setAsking(false); onConfirm(); }}>{yes}</Button>
+    <Button size="sm" onClick={() => setAsking(false)}>{no}</Button>
   </span>;
+}
+
+function DeleteButton({ label, confirm, disabled, onDelete }: { label: string; confirm: string; disabled: boolean; onDelete: () => void }) {
+  return <ConfirmButton label={label} confirm={confirm} yes="Excluir" no="Cancelar" disabled={disabled} onConfirm={onDelete} />;
 }
 
 function PromptField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
@@ -128,7 +134,11 @@ function AutoGenerate({ automatic, update }: { automatic: AutoClips; update: () 
   const [prompt, setPrompt] = useState("");
   const [status, setStatus] = useState<AutoStatus>();
   const [error, setError] = useState("");
+  const [cancelling, setCancelling] = useState(false);
   const running = status?.state === "running";
+  useEffect(() => {
+    if (!running) setCancelling(false);
+  }, [running]);
   useEffect(() => {
     let alive = true;
     const read = () => automatic.status().then((value) => {
@@ -175,11 +185,13 @@ function AutoGenerate({ automatic, update }: { automatic: AutoClips; update: () 
         </label>
         <div className="flex flex-wrap items-center gap-3">
           {running
-            ? <Button size="sm" onClick={() => void act(automatic.cancel)}>Cancelar</Button>
+            ? <ConfirmButton label={cancelling ? "Cancelando…" : "Cancelar geração"} disabled={cancelling}
+              confirm="Cancelar a geração? O que já foi gravado nesta rodada é descartado." yes="Sim, cancelar" no="Continuar gerando"
+              onConfirm={() => { setCancelling(true); void act(automatic.cancel); }} />
             : <Button variant="primary" disabled={!path} onClick={() => void act(() => automatic.start(path, count, prompt))}>Gerar {count} {count === 1 ? "clipe" : "clipes"}</Button>}
           <span className="text-xs text-zinc-500">Leva cerca de {Math.ceil(count * 1.5 + 2)} min (mais o estudo do jogo na primeira vez). Deixe o Roblox Studio aberto e não mexa nele enquanto grava: ele fica na frente das outras janelas para gravar liso.</span>
         </div>
-        {running && <p role="status">{step}{status.game ? ` · ${status.game}` : ""}</p>}
+        {running && <p role="status">{cancelling ? "Cancelando: o PilotBlox para o teste no Roblox Studio…" : `${step}${status.game ? ` · ${status.game}` : ""}`}</p>}
         {status?.state === "done" && <p role="status">Gravação de {status.game} pronta. Os clipes estão sendo escolhidos e editados abaixo.</p>}
         {status?.state === "cancelled" && <p role="status">Geração cancelada.</p>}
         {status?.state === "failed" && <p role="alert" className="text-red-600">{status.error}</p>}
@@ -564,6 +576,9 @@ function RecordingCard({ recording, game, connected, update }: { recording: Reco
         <fieldset disabled={busy}><EditForm duration={recording.duration} save={(edit) => submit("cuts", () => edit)} /></fieldset>
       </details>
       {(error || recording.error) && <ErrorText text={error || recording.error || ""} />}
+      {generating(recording) && <ConfirmButton label="Cancelar geração" disabled={busy}
+        confirm="Parar de escolher e editar os clipes desta gravação? Os clipes ainda não prontos são descartados; os prontos ficam."
+        yes="Sim, cancelar" no="Continuar gerando" onConfirm={() => void submit("stop", () => ({}))} />}
       {recording.state !== "analyzing" && <DeleteButton label="Excluir gravação e clipes" confirm={`Excluir a gravação e ${recording.clips.length === 1 ? "o clipe" : `os ${recording.clips.length} clipes`}?`}
         disabled={busy} onDelete={() => void submit("delete", () => ({}))} />}
       {!!recording.clips.length && <div className="grid gap-4 xl:grid-cols-2">
