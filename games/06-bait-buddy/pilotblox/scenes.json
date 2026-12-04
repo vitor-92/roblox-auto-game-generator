@@ -1,0 +1,673 @@
+{
+  "version": 1,
+  "scenes": {
+    "giant": {
+      "tried": [
+        {
+          "at": 1796412604,
+          "hash": "244a50a44d70738b",
+          "payoff": true,
+          "seconds": 19.299,
+          "lead": 16.633,
+          "visible": 1.0,
+          "centered": 0.994475138121547,
+          "score": 3.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796412678,
+          "hash": "5da8a67841a865c9",
+          "payoff": true,
+          "seconds": 19.699,
+          "lead": 3.399,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 2.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796412749,
+          "hash": "6fa982a581e23141",
+          "payoff": true,
+          "seconds": 19.199,
+          "lead": 2.734,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 2.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796412816,
+          "hash": "13d48e41fbd16317",
+          "payoff": true,
+          "seconds": 9.123,
+          "lead": 5.847,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 3.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796412860,
+          "hash": "6f91d43d7f35de83",
+          "payoff": true,
+          "seconds": 8.413,
+          "lead": 5.097,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 3.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796412915,
+          "hash": "c5c941d9675ce73b",
+          "payoff": true,
+          "seconds": 8.333,
+          "lead": 4.764,
+          "visible": 1.0,
+          "centered": 0.9876543209876544,
+          "score": 3.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796412955,
+          "hash": "2899cc13ee63bc5c",
+          "payoff": true,
+          "seconds": 8.332,
+          "lead": 4.781,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 3.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796412998,
+          "hash": "a1ab2274af2d6f76",
+          "payoff": true,
+          "seconds": 8.386,
+          "lead": 4.866,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 4.0,
+          "passed": true,
+          "by": "study"
+        },
+        {
+          "at": 1796413037,
+          "hash": "a1ab2274af2d6f76",
+          "payoff": true,
+          "seconds": 8.235,
+          "lead": 4.732,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 4.0,
+          "passed": true,
+          "by": "session"
+        },
+        {
+          "at": 1796416280,
+          "hash": "8454af741364a305",
+          "payoff": true,
+          "seconds": 8.411,
+          "lead": 4.764,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 1.0,
+          "passed": false,
+          "by": "session"
+        },
+        {
+          "at": 1796416298,
+          "hash": "8454af741364a305",
+          "payoff": true,
+          "seconds": 9.013,
+          "lead": 5.348,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 1.0,
+          "passed": false,
+          "by": "session"
+        },
+        {
+          "at": 1796416317,
+          "hash": "8454af741364a305",
+          "payoff": true,
+          "seconds": 9.648,
+          "lead": 5.881,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 1.0,
+          "passed": false,
+          "by": "session"
+        }
+      ]
+    },
+    "shark": {
+      "tried": [
+        {
+          "at": 1796413758,
+          "hash": "5e31421d6ba4141e",
+          "payoff": true,
+          "seconds": 8.953,
+          "lead": 4.815,
+          "visible": 0.9772727272727272,
+          "centered": 0.9772727272727272,
+          "score": 1.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796413832,
+          "hash": "5e31421d6ba4141e",
+          "payoff": true,
+          "seconds": 9.367,
+          "lead": 5.049,
+          "visible": 0.9782608695652174,
+          "centered": 0.967391304347826,
+          "score": 1.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796414086,
+          "hash": "0be9cfacc7ab4870",
+          "payoff": true,
+          "seconds": 8.7,
+          "lead": 4.433,
+          "visible": 0.9886363636363636,
+          "centered": 0.9772727272727272,
+          "score": 1.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796414175,
+          "hash": "ec7aa26ebb02faa4",
+          "payoff": true,
+          "seconds": 25.199,
+          "lead": 22.914,
+          "visible": 0.9957446808510638,
+          "centered": 0.9914893617021276,
+          "score": 1.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796414232,
+          "hash": "a661ac11fcfa589a",
+          "payoff": true,
+          "seconds": 9.099,
+          "lead": 4.751,
+          "visible": 0.9888888888888888,
+          "centered": 0.9777777777777776,
+          "score": 1.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796414315,
+          "hash": "a661ac11fcfa589a",
+          "payoff": true,
+          "seconds": 9.101,
+          "lead": 4.766,
+          "visible": 0.9891304347826088,
+          "centered": 0.9782608695652174,
+          "score": 1.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796414497,
+          "hash": "93d95347ea886b27",
+          "payoff": true,
+          "seconds": 8.898,
+          "lead": 4.565,
+          "visible": 0.989010989010989,
+          "centered": 0.978021978021978,
+          "score": 1.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796414558,
+          "hash": "bdbd61d9be3bfb4f",
+          "payoff": true,
+          "seconds": 9.065,
+          "lead": 4.801,
+          "visible": 0.989010989010989,
+          "centered": 0.978021978021978,
+          "score": 1.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796414820,
+          "hash": "da705f4348a37ca9",
+          "payoff": false,
+          "seconds": 26.156,
+          "lead": null,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 1.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796414876,
+          "hash": "5aeeb4acd22f6988",
+          "payoff": true,
+          "seconds": 8.984,
+          "lead": 4.868,
+          "visible": 0.9662921348314608,
+          "centered": 0.9662921348314608,
+          "score": 1.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796414934,
+          "hash": "a826acc9f9d7333c",
+          "payoff": true,
+          "seconds": 8.902,
+          "lead": 4.733,
+          "visible": 0.9777777777777776,
+          "centered": 0.9777777777777776,
+          "score": 1.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796415045,
+          "hash": "5e31421d6ba4141e",
+          "payoff": true,
+          "seconds": 8.998,
+          "lead": 4.751,
+          "visible": 0.9772727272727272,
+          "centered": 0.9772727272727272,
+          "score": 1.0,
+          "passed": false,
+          "by": "study"
+        }
+      ]
+    },
+    "shiny": {
+      "tried": [
+        {
+          "at": 1796413403,
+          "hash": "2d102919b34e8292",
+          "payoff": true,
+          "seconds": 11.474,
+          "lead": 7.949,
+          "visible": 1.0,
+          "centered": 0.9727272727272728,
+          "score": 3.0,
+          "passed": false,
+          "by": "session"
+        },
+        {
+          "at": 1796413421,
+          "hash": "2d102919b34e8292",
+          "payoff": true,
+          "seconds": 8.067,
+          "lead": 4.664,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 3.0,
+          "passed": false,
+          "by": "session"
+        },
+        {
+          "at": 1796413447,
+          "hash": "2d102919b34e8292",
+          "payoff": true,
+          "seconds": 15.366,
+          "lead": 11.964,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 3.0,
+          "passed": false,
+          "by": "session"
+        },
+        {
+          "at": 1796413545,
+          "hash": "b617d92d1392b442",
+          "payoff": true,
+          "seconds": 10.8,
+          "lead": 5.815,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 3.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796413589,
+          "hash": "0f6264c329d5f4b5",
+          "payoff": true,
+          "seconds": 10.833,
+          "lead": 6.932,
+          "visible": 1.0,
+          "centered": 0.9904761904761904,
+          "score": 4.0,
+          "passed": true,
+          "by": "study"
+        },
+        {
+          "at": 1796413627,
+          "hash": "0f6264c329d5f4b5",
+          "payoff": true,
+          "seconds": 8.666,
+          "lead": 5.048,
+          "visible": 1.0,
+          "centered": 0.9882352941176472,
+          "score": 4.0,
+          "passed": true,
+          "by": "session"
+        },
+        {
+          "at": 1796414989,
+          "hash": "6c7781ec5de510f5",
+          "payoff": true,
+          "seconds": 13.185,
+          "lead": 7.646,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 1.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796416241,
+          "hash": "963076e49a219f2c",
+          "payoff": true,
+          "seconds": 13.419,
+          "lead": 7.497,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 1.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796416408,
+          "hash": "0f6264c329d5f4b5",
+          "payoff": true,
+          "seconds": 10.349,
+          "lead": 6.481,
+          "visible": 0.99,
+          "centered": 0.99,
+          "score": 4.0,
+          "passed": true,
+          "by": "session"
+        }
+      ]
+    },
+    "snap": {
+      "tried": [
+        {
+          "at": 1796415137,
+          "hash": "1a17cb925090a4e6",
+          "payoff": false,
+          "seconds": 20.031,
+          "lead": null,
+          "visible": 1.0,
+          "centered": 0.9042553191489362,
+          "score": 1.0,
+          "passed": false,
+          "by": "session"
+        },
+        {
+          "at": 1796415257,
+          "hash": "e8d79475bbcff1db",
+          "payoff": false,
+          "seconds": 12.664,
+          "lead": null,
+          "visible": 1.0,
+          "centered": 0.991869918699187,
+          "score": 1.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796415421,
+          "hash": "c9ee544149d09c19",
+          "payoff": true,
+          "seconds": 8.157,
+          "lead": 5.319,
+          "visible": 0.9878048780487804,
+          "centered": 0.975609756097561,
+          "score": 1.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796415482,
+          "hash": "c58463c08348be37",
+          "payoff": true,
+          "seconds": 8.64,
+          "lead": 5.853,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 1.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796415706,
+          "hash": "fc0fac05fa234bbb",
+          "payoff": true,
+          "seconds": 11.383,
+          "lead": 8.753,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 2.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796415775,
+          "hash": "1f8a0014762997e6",
+          "payoff": true,
+          "seconds": 7.903,
+          "lead": 5.269,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 1.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796415853,
+          "hash": "95800e781a49afa5",
+          "payoff": true,
+          "seconds": 8.616,
+          "lead": 5.985,
+          "visible": 1.0,
+          "centered": 0.988095238095238,
+          "score": 1.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796415903,
+          "hash": "016d7a66b4b74e1b",
+          "payoff": true,
+          "seconds": 12.199,
+          "lead": 9.366,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 1.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796415950,
+          "hash": "016d7a66b4b74e1b",
+          "payoff": true,
+          "seconds": 8.0,
+          "lead": 5.384,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 1.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796415993,
+          "hash": "bbe6c9289ec71efc",
+          "payoff": true,
+          "seconds": 8.919,
+          "lead": 6.084,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 1.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796416058,
+          "hash": "bbe6c9289ec71efc",
+          "payoff": true,
+          "seconds": 7.866,
+          "lead": 5.281,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 1.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796416183,
+          "hash": "bbe6c9289ec71efc",
+          "payoff": true,
+          "seconds": 8.679,
+          "lead": 6.099,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 1.0,
+          "passed": false,
+          "by": "study"
+        }
+      ]
+    },
+    "swallowed": {
+      "tried": [
+        {
+          "at": 1796413065,
+          "hash": "d5910cd5cb0bdc1a",
+          "payoff": true,
+          "seconds": 17.81,
+          "lead": 8.718,
+          "visible": 0.9578313253012049,
+          "centered": 0.9096385542168676,
+          "score": 2.0,
+          "passed": false,
+          "by": "session"
+        },
+        {
+          "at": 1796413096,
+          "hash": "d5910cd5cb0bdc1a",
+          "payoff": true,
+          "seconds": 19.88,
+          "lead": 8.751,
+          "visible": 0.893048128342246,
+          "centered": 0.8342245989304813,
+          "score": 2.0,
+          "passed": false,
+          "by": "session"
+        },
+        {
+          "at": 1796413125,
+          "hash": "d5910cd5cb0bdc1a",
+          "payoff": true,
+          "seconds": 19.8,
+          "lead": 8.619,
+          "visible": 0.8978494623655914,
+          "centered": 0.8655913978494624,
+          "score": 2.0,
+          "passed": false,
+          "by": "session"
+        },
+        {
+          "at": 1796413218,
+          "hash": "e61372b5deb2f7ed",
+          "payoff": true,
+          "seconds": 19.764,
+          "lead": 8.734,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 2.0,
+          "passed": false,
+          "by": "study"
+        },
+        {
+          "at": 1796413277,
+          "hash": "3d9ef6a90811d393",
+          "payoff": true,
+          "seconds": 10.9,
+          "lead": 3.419,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 4.0,
+          "passed": true,
+          "by": "study"
+        },
+        {
+          "at": 1796413316,
+          "hash": "3d9ef6a90811d393",
+          "payoff": true,
+          "seconds": 10.8,
+          "lead": 3.369,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 2.0,
+          "passed": false,
+          "by": "session"
+        },
+        {
+          "at": 1796413373,
+          "hash": "3d9ef6a90811d393",
+          "payoff": true,
+          "seconds": 10.968,
+          "lead": 3.402,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 4.0,
+          "passed": true,
+          "by": "session"
+        },
+        {
+          "at": 1796416330,
+          "hash": "bba2c876d6925684",
+          "payoff": false,
+          "seconds": 2.696,
+          "lead": null,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": null,
+          "passed": false,
+          "by": "session"
+        },
+        {
+          "at": 1796416385,
+          "hash": "bba2c876d6925684",
+          "payoff": true,
+          "seconds": 10.982,
+          "lead": 3.436,
+          "visible": 1.0,
+          "centered": 1.0,
+          "score": 4.0,
+          "passed": true,
+          "by": "session"
+        }
+      ]
+    }
+  }
+}

@@ -38,7 +38,9 @@
 -- (focus target, else subject, else the avatar) is on screen, unhidden and
 -- near the middle, and how long the avatar pushed against something without
 -- moving. Takes whose subject leaves the screen or whose avatar gets stuck
--- are recorded again.
+-- fail the bar. It also keeps where the subject was on screen (5 times a
+-- second) and where the game drew big text or buttons (once a second): the
+-- edit zooms around the subject and puts its own text away from the game's.
 --
 -- Actions PilotBlox performs for `step()`: "key:E" presses E, "hold:W:600"
 -- holds W for 600 ms ("hold:W+A:600" holds both), "tap:Space:8" presses Space 8 times (real input, as a
@@ -49,6 +51,7 @@
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local HttpService = game:GetService("HttpService")
+local GuiService = game:GetService("GuiService")
 local PathfindingService = game:GetService("PathfindingService")
 
 local bridge = script:WaitForChild("Bridge")
@@ -539,11 +542,73 @@ local measure = {
 	longestHidden = 0,
 	pushing = 0,
 	stuck = 0,
+	-- {unix ms, x, y} of the subject on screen, 0 to 1 from the top left.
+	track = {} :: { { number } },
+	-- {x, y, width, height} of the game's big text and buttons, 0 to 1.
+	gameUi = {} :: { { number } },
+	seenUi = {} :: { [string]: boolean },
 }
 
 local function resetMeasure()
 	measure.samples, measure.visible, measure.centered = 0, 0, 0
 	measure.hidden, measure.longestHidden, measure.pushing, measure.stuck = 0, 0, 0, 0
+	measure.track, measure.gameUi, measure.seenUi = {}, {}, {}
+end
+
+local function shown(object: GuiObject): boolean
+	local node: Instance? = object
+	while node and not node:IsA("LayerCollector") do
+		if node:IsA("GuiObject") and not (node :: GuiObject).Visible then
+			return false
+		end
+		node = node.Parent
+	end
+	return node ~= nil and (node :: LayerCollector).Enabled
+end
+
+-- The game's own big text and buttons on screen now (where the clip's text must not go).
+local function sampleGameUi()
+	local me = Players.LocalPlayer
+	local gui = me and me:FindFirstChildOfClass("PlayerGui")
+	local size = camera.ViewportSize
+	if not gui or size.X <= 0 or #measure.gameUi >= 60 then
+		return
+	end
+	local inset = GuiService:GetGuiInset()
+	for _, object in gui:GetDescendants() do
+		if not object:IsA("GuiObject") or not object.Visible then
+			continue
+		end
+		local big = false
+		if object:IsA("TextLabel") or object:IsA("TextButton") then
+			big = object.Text ~= ""
+				and object.TextTransparency < 0.5
+				and object.TextBounds.Y >= size.Y * 0.03
+		end
+		if object:IsA("GuiButton") then
+			big = big or object.AbsoluteSize.X * object.AbsoluteSize.Y >= size.X * size.Y * 0.008
+		end
+		if not big or not shown(object) then
+			continue
+		end
+		local screenGui = object:FindFirstAncestorWhichIsA("ScreenGui")
+		local top = if screenGui and not screenGui.IgnoreGuiInset then inset.Y else 0
+		local x, y = object.AbsolutePosition.X / size.X, (object.AbsolutePosition.Y + top) / size.Y
+		local w, h = object.AbsoluteSize.X / size.X, object.AbsoluteSize.Y / size.Y
+		x, y = math.max(0, x), math.max(0, y)
+		w, h = math.min(1 - x, w), math.min(1 - y, h)
+		if w <= 0.01 or h <= 0.01 or w * h > 0.6 then
+			continue
+		end
+		local key = string.format("%d:%d:%d:%d", x * 20, y * 20, w * 20, h * 20)
+		if not measure.seenUi[key] then
+			measure.seenUi[key] = true
+			table.insert(measure.gameUi, { x, y, w, h })
+			if #measure.gameUi >= 60 then
+				return
+			end
+		end
+	end
 end
 
 local function sample()
@@ -556,6 +621,9 @@ local function sample()
 		local size = camera.ViewportSize
 		if onScreen and screen.Z > 0 and size.X > 0 then
 			local x, y = screen.X / size.X, screen.Y / size.Y
+			if measure.samples % 2 == 1 and #measure.track < 600 then
+				table.insert(measure.track, { DateTime.now().UnixTimestampMillis, x, y })
+			end
 			local inside = x > 0.04 and x < 0.96 and y > 0.04 and y < 0.96
 			-- A hit within 3 studs of the point is the subject itself (a point inside its model).
 			local hit = blocker(camera.CFrame.Position, point, modelsOf(target, {}))
@@ -572,6 +640,9 @@ local function sample()
 	end
 	if centered then
 		measure.centered += 1
+	end
+	if measure.samples % 10 == 1 then
+		pcall(sampleGameUi)
 	end
 	-- Stuck: the avatar is told to move (keys or walkTo) but stays in place.
 	local character = avatar()
@@ -682,6 +753,8 @@ bridge.OnInvoke = function(command: string, arg: any): any
 						hook = tostring(scene.hook or ""),
 						weight = tonumber(scene.weight) or 1,
 						seconds = tonumber(scene.seconds) or 18,
+						subject = tostring(scene.subject or ""),
+						promise = tostring(scene.promise or ""),
 					})
 				end
 			end
@@ -718,6 +791,8 @@ bridge.OnInvoke = function(command: string, arg: any): any
 			centered = measure.centered / n,
 			longestHidden = measure.longestHidden,
 			stuck = measure.stuck,
+			track = measure.track,
+			gameUi = measure.gameUi,
 		})
 	elseif command == "step" then
 		local result = call("step")

@@ -84,7 +84,7 @@ local throwSince = 0
 -- Distance to the enemy (sim units) at which each scene's super shows best:
 -- the hero waits for it, up to THROW_WAIT seconds after the cue.
 local WINDOW = {
-	tomato = { 1.5, 4 },
+	tomato = { 1.5, 3.2 },
 	abduct = { 3, 6.5 },
 	blender = { 0, 2.6 },
 }

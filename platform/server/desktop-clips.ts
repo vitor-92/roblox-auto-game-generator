@@ -27,8 +27,8 @@ app.get("/api/health", (request, response) => {
   }
   response.type("text").send("pilotblox-clips");
 });
-// The automatic Studio session sends its captures and up to 200 markers.
-app.use(express.json({ limit: "64kb" }));
+// The automatic Studio session sends its captures, up to 200 markers and each take's subject track.
+app.use(express.json({ limit: "1mb" }));
 app.use("/api", clipRoutes);
 const server = app.listen(Number(process.env.PILOTBLOX_CLIPS_PORT) || 4311, "127.0.0.1", startClipWorkers);
 server.on("error", (error: NodeJS.ErrnoException) => {

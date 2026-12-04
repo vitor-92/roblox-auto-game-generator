@@ -3,7 +3,7 @@ import {
   AbsoluteFill, Audio, continueRender, delayRender, Easing, interpolate, OffthreadVideo, random, Sequence, spring, staticFile,
   useCurrentFrame, useVideoConfig,
 } from "remotion";
-import { ACCENTS, type ProClipPlan } from "./plan";
+import { ACCENTS, framing, HEIGHT, subjectAt, WIDTH, type ProClipPlan } from "./plan";
 
 const FONT = "PilotBloxDisplay";
 
@@ -24,7 +24,11 @@ function pop(frame: number, fps: number, at: number, stiffness = 180) {
   return spring({ frame: frame - Math.round(at * fps), fps, config: { damping: 11, stiffness, mass: 0.6 } });
 }
 
-/** The camera: a slow push in, a punch at the impact, bumps on the beats, a shake when it lands. */
+/**
+ * The camera: a slow push in, a punch at the impact, bumps on the beats, a
+ * shake when it lands. With a subject track every zoom is around the subject,
+ * and a closer start (`zoom`) slides it towards the middle.
+ */
 function useCamera(plan: ProClipPlan) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -46,7 +50,12 @@ function useCamera(plan: ProClipPlan) {
   const x = (random(`x${frame}`) - 0.5) * 36 * shake;
   const y = (random(`y${frame}`) - 0.5) * 36 * shake;
   const rotate = (random(`r${frame}`) - 0.5) * 2.2 * shake;
-  return { transform: `translate(${x}px, ${y}px) rotate(${rotate}deg) scale(${scale})` };
+  scale *= plan.zoom ?? 1;
+  const place = framing(subjectAt(plan.track, t), scale);
+  return {
+    transformOrigin: `${(place.originX * 100).toFixed(2)}% ${(place.originY * 100).toFixed(2)}%`,
+    transform: `translate(${x + place.dx * WIDTH}px, ${y + place.dy * HEIGHT}px) rotate(${rotate}deg) scale(${scale})`,
+  };
 }
 
 function Flash({ at }: { at: number }) {
@@ -73,19 +82,26 @@ const outline = (size: number) => ({
   textShadow: `0 ${size}px 0 #111, 0 ${size * 1.6}px ${size * 2}px rgba(0,0,0,0.45)`,
 });
 
-/** The hook, word by word from the first frame, in the band TikTok leaves free at the top. */
+/** The text band: under TikTok's header (top) or above its caption (low), away from the subject and the game's own text. */
+function bandStyle(plan: ProClipPlan, top: number) {
+  return plan.band === "low" ? { top: "58%", bottom: "auto", height: "22%" } : { top: `${top}%`, bottom: "auto", height: "28%" };
+}
+
+/** The hook, word by word from the first frame, in the band the plan chose. */
 function Hook({ plan }: { plan: ProClipPlan }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const accent = ACCENTS[plan.template];
   const words = plan.hook.split(/\s+/u).filter(Boolean);
   const size = plan.hook.length > 44 ? 64 : plan.hook.length > 30 ? 74 : 86;
-  // Hidden while the payoff's own text takes the screen, back for the last seconds.
-  const away = interpolate(frame / fps, [plan.impact - 0.15, plan.impact + 0.1, plan.impact + 2.4, plan.impact + 2.8], [1, 0, 0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  // Gives the screen to the payoff's own text and does not come back: a hook
+  // returning after the payoff reads as the clip starting over.
+  const away = interpolate(frame / fps, [plan.impact - 0.15, plan.impact + 0.1], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const visible = plan.payoff ? away : 1;
   // Clear of TikTok's header above and of the game's side buttons.
-  return <AbsoluteFill style={{ top: "13%", bottom: "auto", height: "28%", alignItems: "center", justifyContent: "flex-start", padding: "0 150px", opacity: visible }}>
-    <div style={{ fontFamily: FONT, fontSize: size, lineHeight: 1.08, textAlign: "center", color: "white", ...outline(size * 0.09) }}>
+  const box = plan.hookBox ? { backgroundColor: "rgba(0,0,0,0.58)", borderRadius: 28, padding: "18px 26px" } : {};
+  return <AbsoluteFill style={{ ...bandStyle(plan, 13), alignItems: "center", justifyContent: "flex-start", padding: "0 150px", opacity: visible }}>
+    <div style={{ fontFamily: FONT, fontSize: size, lineHeight: 1.08, textAlign: "center", color: "white", ...outline(size * 0.09), ...box }}>
       {words.map((word, index) => {
         // The first words are already up on frame 0: it is the clip's cover in the feed.
         const shown = pop(frame, fps, index * 0.07 - 0.3, 220);
@@ -96,7 +112,7 @@ function Hook({ plan }: { plan: ProClipPlan }) {
   </AbsoluteFill>;
 }
 
-/** The payoff's words, big and tilted, when it happens: in the top band, where the hook was, clear of the subject in the middle. */
+/** The payoff's words, big and tilted, when it happens: in the hook's band, clear of the subject. */
 function Payoff({ plan }: { plan: ProClipPlan }) {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -105,8 +121,9 @@ function Payoff({ plan }: { plan: ProClipPlan }) {
   const t = frame / fps - plan.impact;
   const size = plan.payoff.length > 34 ? 72 : plan.payoff.length > 22 ? 86 : 104;
   const float = Math.sin(t * 2.4) * 6;
-  const leave = interpolate(t, [2.3, 2.7], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  return <AbsoluteFill style={{ top: "14%", bottom: "auto", height: "26%", alignItems: "center", justifyContent: "flex-start", padding: "0 130px" }}>
+  // It stays to the end: the last thing on screen is what happened.
+  const leave = 1;
+  return <AbsoluteFill style={{ ...bandStyle(plan, 14), alignItems: "center", justifyContent: "flex-start", padding: "0 130px" }}>
     <div style={{
       fontFamily: FONT, fontSize: size, lineHeight: 1.05, textAlign: "center", color: ACCENTS[plan.template], ...outline(size * 0.1),
       transform: `translateY(${float}px) rotate(-4deg) scale(${0.3 + 0.7 * shown})`, opacity: Math.min(1, shown * 2) * leave,

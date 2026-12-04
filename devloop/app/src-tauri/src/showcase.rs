@@ -36,6 +36,9 @@ use sha2::{Digest, Sha256};
 use tauri::{AppHandle, Manager, State};
 
 use crate::backend::Backend;
+use crate::showcase_bar::{
+    self, Director, Failure, History, Progress, SceneReport, Standing, Tried,
+};
 use crate::studio::{self, StudioError};
 
 /// The client runtime (a LocalScript) the driver is placed in.
@@ -91,6 +94,16 @@ pub struct Status {
     pub error: Option<String>,
     /// The recording created in the clips service.
     pub recording: Option<String>,
+    /// Scenes that passed the bar so far.
+    pub approved: u32,
+    /// Every scene tried, with what became of it.
+    pub scenes: Vec<SceneReport>,
+    /// The agent's fix round of the scene being fixed (step "fixing").
+    pub round: u32,
+    /// Seconds left, as estimated now.
+    pub eta: u32,
+    /// Fewer clips than asked for, or a thin driver: why, for the creator.
+    pub warning: Option<String>,
 }
 
 #[derive(Default)]
@@ -127,6 +140,12 @@ pub struct Scene {
     pub weight: f64,
     #[serde(default = "eighteen")]
     pub seconds: f64,
+    /// What the camera follows ("the toaster"), in words the critique checks on the picture.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub subject: String,
+    /// What the hook promises the viewer will see ("the bath water turns red").
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub promise: String,
 }
 
 fn one() -> f64 {
@@ -178,32 +197,10 @@ pub fn parse_meta(text: &str) -> Result<Meta, String> {
         };
         scene.title = scene.title.chars().take(80).collect();
         scene.hook = scene.hook.chars().take(64).collect();
+        scene.subject = scene.subject.chars().take(120).collect();
+        scene.promise = scene.promise.chars().take(160).collect();
     }
     Ok(meta)
-}
-
-/// The scenes to record for `count` clips: every scene once first (heaviest
-/// first, so the same scene never repeats while others are left), then more
-/// takes of the heavier ones, each in proportion to its weight.
-pub fn plan(scenes: &[Scene], count: u32) -> Vec<Scene> {
-    let mut order: Vec<&Scene> = scenes.iter().collect();
-    order.sort_by(|a, b| b.weight.total_cmp(&a.weight));
-    let mut times = vec![0u32; order.len()];
-    let mut picked: Vec<Scene> = Vec::new();
-    for (index, scene) in order.iter().enumerate().take(count as usize) {
-        times[index] = 1;
-        picked.push((*scene).clone());
-    }
-    while picked.len() < count as usize && !order.is_empty() {
-        let score = |i: usize| order[i].weight / f64::from(1 + times[i]);
-        // Ties go to the earlier (heavier) scene.
-        let best = (0..order.len())
-            .max_by(|&a, &b| score(a).total_cmp(&score(b)).then(b.cmp(&a)))
-            .unwrap_or(0);
-        times[best] += 1;
-        picked.push(order[best].clone());
-    }
-    picked
 }
 
 /// A Luau long string holding `text` exactly (a level the text cannot close).
@@ -474,36 +471,6 @@ pub fn has_payoff(markers: &[(u64, String)]) -> bool {
     markers.iter().any(|(_, label)| label.contains(" | "))
 }
 
-/// Whether to record a scene again: no payoff, or the critique asked for it,
-/// while retakes are left.
-pub fn retake(
-    markers: &[(u64, String)],
-    metrics: Option<&Metrics>,
-    critique: Option<&Value>,
-    attempt: u32,
-) -> bool {
-    let rejected = critique
-        .and_then(|c| c.get("retake"))
-        .and_then(Value::as_bool)
-        .unwrap_or(false);
-    let measured = metrics.is_some_and(|m| !metric_problems(m).is_empty());
-    attempt <= MAX_RETAKES && (!has_payoff(markers) || measured || rejected)
-}
-
-fn score_of(take: &Take) -> f64 {
-    let critique = take
-        .critique
-        .as_ref()
-        .and_then(|c| c.get("score"))
-        .and_then(Value::as_f64)
-        .unwrap_or(3.0);
-    let clean = take
-        .metrics
-        .as_ref()
-        .is_none_or(|m| metric_problems(m).is_empty());
-    critique + if has_payoff(&take.markers) { 10.0 } else { 0.0 } + if clean { 5.0 } else { 0.0 }
-}
-
 /// A hash of the game's code (`src/`, every file, in path order): the scenes
 /// are studied again when it changes.
 pub fn src_hash(root: &Path) -> String {
@@ -770,6 +737,12 @@ pub struct Metrics {
     pub longest_hidden: f64,
     /// Seconds the avatar pushed against something without moving.
     pub stuck: f64,
+    /// Where the subject was on screen: [unix ms, x, y], 0 to 1 from the top left.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub track: Vec<[f64; 3]>,
+    /// Where the game drew big text or buttons: [x, y, width, height], 0 to 1.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub game_ui: Vec<[f64; 4]>,
 }
 
 /// The problems in a take's measurements that make it unusable (empty: none).
@@ -893,7 +866,7 @@ fn critique(key: &str, take: &Take) -> Option<Value> {
             "startedMs": take.capture.started_ms,
             "scene": take.scene,
             "markers": take.markers.iter().map(|(ms, label)| json!({ "ms": ms, "label": label })).collect::<Vec<_>>(),
-            "metrics": take.metrics,
+            "metrics": take.metrics.as_ref().map(|m| json!({ "samples": m.samples, "visible": m.visible, "centered": m.centered, "longestHidden": m.longest_hidden, "stuck": m.stuck })),
         }),
     )
     .ok()
@@ -905,85 +878,485 @@ fn remove_capture(take: &Take) {
     }
 }
 
-/// Records the planned scenes, each until a take passes (or its retakes run
-/// out); keeps the best take of each.
-fn record_scenes(
-    id: &str,
-    job: &Showcase,
-    key: &str,
-    planned: &[Scene],
-) -> Result<Vec<Take>, String> {
-    let mut kept = Vec::new();
-    let mut failed = Vec::new();
-    for (index, scene) in planned.iter().enumerate() {
-        let mut best: Option<Take> = None;
-        for attempt in 1..=1 + MAX_RETAKES {
-            if job.cancelled() {
-                break;
-            }
-            job.set(|s| {
-                s.step = "recording".into();
-                s.scene = Some(scene.id.clone());
-                s.take = attempt;
-                s.segment = index as u32 + 1;
-            });
-            // A scene that cannot start is skipped; the others still record.
-            let mut take = match record_take(id, scene, attempt, &|| job.cancelled()) {
-                Ok(take) => take,
-                Err(_) if job.cancelled() => break,
-                Err(reason) => {
-                    failed.push(format!("{}: {reason}", scene.id));
-                    break;
-                }
-            };
-            take.critique = critique(key, &take);
-            let again = retake(
-                &take.markers,
-                take.metrics.as_ref(),
-                take.critique.as_ref(),
-                attempt,
-            );
-            match &best {
-                Some(previous) if score_of(previous) >= score_of(&take) => remove_capture(&take),
-                _ => {
-                    if let Some(previous) = best.replace(take) {
-                        remove_capture(&previous);
-                    }
-                }
-            }
-            if !again {
-                break;
-            }
-        }
-        // Only a take whose moment happened reaches the clips.
-        match best {
-            Some(take) if has_payoff(&take.markers) => kept.push(take),
-            Some(take) => remove_capture(&take),
-            None => {}
-        }
-    }
-    if kept.is_empty() && !failed.is_empty() && !job.cancelled() {
-        return Err(format!(
-            "Nenhuma cena pôde ser gravada. {}",
-            failed.join("; ")
-        ));
-    }
-    Ok(kept)
+/// Runs an agent on the game for a scene fix and reports when it ends.
+pub trait Agent {
+    /// Starts a run with this task; returns its id.
+    fn start(&self, task: &str) -> Result<String, String>;
+    /// None while the run works; its final text when done; an error when it failed or stopped.
+    fn poll(&self, id: &str) -> Result<Option<String>, String>;
+    fn stop(&self, id: &str);
 }
 
-/// The import body for the clips service: one segment per take, with its scene.
+/// The agent of the open app: PilotBlox's or the creator's own account, as for any task.
+struct AppAgent<'a> {
+    handle: &'a AppHandle,
+    path: PathBuf,
+}
+
+/// The session states in which a run is still working.
+const OPEN: [&str; 5] = [
+    "queued",
+    "running",
+    "waiting_tool",
+    "waiting_approval",
+    "paused",
+];
+
+impl Agent for AppAgent<'_> {
+    fn start(&self, task: &str) -> Result<String, String> {
+        let reply = crate::start_agent(self.handle, task, "showcase_study", &self.path)?;
+        reply
+            .get("id")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .ok_or_else(|| "o servidor não devolveu a sessão do agente".to_owned())
+    }
+
+    fn poll(&self, id: &str) -> Result<Option<String>, String> {
+        let backend = self.handle.state::<Backend<SystemStore>>();
+        let progress = backend
+            .session(&pilotblox_roblox::http::UreqTransport::new(), id)
+            .map_err(|e| e.message)?;
+        let status = progress
+            .get("status")
+            .and_then(Value::as_str)
+            .unwrap_or("running");
+        let text = progress
+            .get("finalText")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        match status {
+            s if OPEN.contains(&s) => Ok(None),
+            "done" => Ok(Some(text)),
+            other => Err(format!(
+                "a sessão do agente terminou como {other}{}",
+                if text.is_empty() {
+                    String::new()
+                } else {
+                    format!(": {}", text.chars().take(200).collect::<String>())
+                }
+            )),
+        }
+    }
+
+    fn stop(&self, id: &str) {
+        crate::own_claude::request_stop(id);
+        let backend = self.handle.state::<Backend<SystemStore>>();
+        let _ = backend.stop_session(&pilotblox_roblox::http::UreqTransport::new(), id);
+    }
+}
+
+/// Longest an agent fix may take before the session gives up on it.
+const FIX_LIMIT: Duration = Duration::from_secs(25 * 60);
+/// Where a scene's failure goes for the agent (a project file it can read; removed after).
+const FIX_DIR: &str = "pilotblox/fix";
+
+/// The Studio window a session records in, for the agent's takes while it fixes a
+/// scene of that game (two Studio windows open must not make it look for the game).
+static ACTIVE: Mutex<Option<(PathBuf, String)>> = Mutex::new(None);
+
+fn same_folder(a: &Path, b: &Path) -> bool {
+    let canon = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    canon(a) == canon(b)
+}
+
+/// The Studio window the agent's take must use: the session's, while one runs on this game.
+fn active_studio(root: &Path) -> Option<String> {
+    ACTIVE
+        .lock()
+        .ok()?
+        .as_ref()
+        .filter(|(path, _)| same_folder(path, root))
+        .map(|(_, id)| id.clone())
+}
+
+/// The lines of a script around each mention of the scene (what the agent fixes).
+fn mentions(text: &str, id: &str, around: usize, max: usize) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    let quoted = format!("\"{id}\"");
+    let mut keep = vec![false; lines.len()];
+    for (index, line) in lines.iter().enumerate() {
+        if line.contains(&quoted) {
+            let end = (index + around + 1).min(lines.len());
+            keep[index.saturating_sub(around)..end].fill(true);
+        }
+    }
+    let mut out = Vec::new();
+    let mut gap = false;
+    for (index, line) in lines.iter().enumerate() {
+        if keep[index] {
+            if gap && !out.is_empty() {
+                out.push("…".to_owned());
+            }
+            out.push(format!("{:>4}  {line}", index + 1));
+            gap = false;
+        } else {
+            gap = true;
+        }
+    }
+    out.truncate(max);
+    out.join("\n")
+}
+
+/// The failure of a scene as the agent reads it: why it failed, the best take
+/// (markers, measurements, where the subject was on screen, the game's own text
+/// on screen, what the critique saw) and the scene's lines in the scripts.
+pub fn failure_report(
+    scene: &Scene,
+    round: u32,
+    failure: &Failure,
+    driver: &str,
+    stage: &str,
+) -> String {
+    let mut text = format!(
+        "# Consertar a cena \"{}\" ({})\n\nRodada {round} de {}. Pedido do criador: {}.\n\n## Por que reprovou\n\n",
+        scene.id,
+        scene.title,
+        showcase_bar::MAX_FIXES,
+        failure.hint.filter(|h| !h.is_empty()).unwrap_or("nenhum")
+    );
+    for problem in failure.problems {
+        text.push_str(&format!("- {problem}\n"));
+    }
+    if scene.subject.is_empty() || scene.promise.is_empty() {
+        // Without them the critique judges the avatar and the hook's own words.
+        text.push_str("- a cena não declara `subject` e `promise` na sua entrada do roteiro: a crítica supõe que o assunto é o avatar e cobra o gancho ao pé da letra. Declare o que a câmera deve mostrar no momento principal (`subject`, por exemplo \"a abóbora e o meteoro\") e o que o espectador vê no desfecho (`promise`), só o que a cena mostra de verdade\n");
+    }
+    text.push_str(&format!(
+        "\n## A cena no roteiro\n\n```json\n{}\n```\n",
+        serde_json::to_string_pretty(scene).unwrap_or_default()
+    ));
+    if let Some(take) = failure.take {
+        let at = |ms: u64| (ms as f64 - take.capture.started_ms as f64) / 1000.0;
+        text.push_str(&format!(
+            "\n## A melhor tomada\n\n- duração: {:.1} s; terminou por {} com {} ações\n- marcadores: {}\n",
+            take.capture.seconds,
+            if take.ended == "done" { "\"done\"" } else { "tempo esgotado" },
+            take.actions,
+            if take.markers.is_empty() {
+                "nenhum".to_owned()
+            } else {
+                take.markers
+                    .iter()
+                    .map(|(ms, label)| format!("{:.1} s {label}", at(*ms)))
+                    .collect::<Vec<_>>()
+                    .join("; ")
+            }
+        ));
+        if let Some(metrics) = &take.metrics {
+            text.push_str(&format!(
+                "- medições: assunto visível {:.0}%, perto do centro {:.0}%, até {:.1} s seguidos escondido, avatar preso {:.1} s\n",
+                metrics.visible * 100.0,
+                metrics.centered * 100.0,
+                metrics.longest_hidden,
+                metrics.stuck
+            ));
+            if !metrics.track.is_empty() {
+                let mut last = -1.0;
+                let points: Vec<String> = metrics
+                    .track
+                    .iter()
+                    .filter_map(|[ms, x, y]| {
+                        let t = at(*ms as u64);
+                        (t >= last + 1.0).then(|| {
+                            last = t;
+                            format!("{t:.0} s ({x:.2}, {y:.2})")
+                        })
+                    })
+                    .take(30)
+                    .collect();
+                text.push_str(&format!(
+                    "- assunto na tela (x, y de 0 a 1 a partir do canto de cima à esquerda; 0,5 é o meio): {}\n",
+                    points.join("; ")
+                ));
+            }
+            if !metrics.game_ui.is_empty() {
+                let boxes: Vec<String> = metrics
+                    .game_ui
+                    .iter()
+                    .take(8)
+                    .map(|[x, y, w, h]| format!("({x:.2}, {y:.2}, {w:.2} x {h:.2})"))
+                    .collect();
+                text.push_str(&format!(
+                    "- textos e botões grandes do jogo na tela (x, y, largura x altura): {}\n",
+                    boxes.join("; ")
+                ));
+            }
+        }
+        if let Some(critique) = &take.critique {
+            text.push_str(&format!(
+                "- crítica dos quadros: nota {}; {}{}\n",
+                critique
+                    .get("score")
+                    .map(Value::to_string)
+                    .unwrap_or_default(),
+                critique
+                    .get("notes")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default(),
+                critique
+                    .get("seen")
+                    .and_then(Value::as_str)
+                    .map(|seen| format!("; o que os quadros mostram: {seen}"))
+                    .unwrap_or_default()
+            ));
+        }
+    }
+    let lines = mentions(driver, &scene.id, 14, 160);
+    if !lines.is_empty() {
+        text.push_str(&format!(
+            "\n## Trechos de {OWN_DRIVER} que citam a cena\n\n```lua\n{lines}\n```\n"
+        ));
+    }
+    let lines = mentions(stage, &scene.id, 10, 80);
+    if !lines.is_empty() {
+        text.push_str(&format!(
+            "\n## Trechos de {OWN_STAGE} que citam a cena\n\n```lua\n{lines}\n```\n"
+        ));
+    }
+    text
+}
+
+/// The task the agent gets to fix one scene (its skill has the section "Consertar uma cena").
+pub fn fix_task(scene: &Scene, round: u32, report: &str) -> String {
+    format!(
+        "Consertar cena: a cena \"{}\" ({}) reprovou na barra de qualidade dos clipes automáticos (rodada {round} de {}). Leia {report} (por que reprovou, a melhor tomada e os trechos da cena), reescreva só essa cena em {OWN_DRIVER} (a entrada dela declara subject e promise) e, se precisar, em {OWN_STAGE}, prove com showcase_take até ela passar (\"passes\": true) e só então termine. Se não conseguir, devolva os dois arquivos como estavam e diga por quê.",
+        scene.id,
+        scene.title,
+        showcase_bar::MAX_FIXES
+    )
+}
+
+/// The recording session in Studio, as the bar's [`Director`]: one play test at
+/// a time (restarted after the agent changes the scripts), every take
+/// critiqued and written to the scene's history.
+struct Live<'a> {
+    id: String,
+    root: PathBuf,
+    job: &'a Showcase,
+    key: String,
+    agent: Option<&'a dyn Agent>,
+    playing: bool,
+    driver: String,
+    stage: String,
+    history: History,
+    /// The scripts before the first fix of each scene, to put back if the fixes fail.
+    saved: Vec<(String, String, String)>,
+    /// Scenes left to record and fixes made, for the time estimate.
+    left: u32,
+    /// The scenes as the driver on disk declares them now (a fix may change a hook or a subject).
+    scenes: Vec<Scene>,
+}
+
+impl Live<'_> {
+    fn ensure_test(&mut self) -> Result<(), String> {
+        if self.playing {
+            return Ok(());
+        }
+        // The agent may have changed the scripts: always the ones on disk.
+        self.driver = std::fs::read_to_string(self.root.join(OWN_DRIVER)).unwrap_or_default();
+        self.stage = std::fs::read_to_string(self.root.join(OWN_STAGE)).unwrap_or_default();
+        let job = self.job;
+        match start_test(&self.id, &self.root, &self.driver, &self.stage, &|| {
+            job.cancelled()
+        }) {
+            Ok(meta) => self.scenes = meta.scenes,
+            Err(error) => {
+                end_test(&self.id);
+                return Err(error);
+            }
+        }
+        self.playing = true;
+        Ok(())
+    }
+
+    fn end(&mut self) {
+        if self.playing {
+            end_test(&self.id);
+            self.playing = false;
+        }
+    }
+
+    fn hash(&self, scene: &Scene) -> String {
+        showcase_bar::scene_hash(scene, &self.driver, &self.stage)
+    }
+
+    fn estimate(&self, extra: u32) {
+        self.job.set(|s| s.eta = self.left * 100 + extra);
+    }
+}
+
+impl Director for Live<'_> {
+    fn cancelled(&self) -> bool {
+        self.job.cancelled()
+    }
+
+    fn take(&mut self, scene: &Scene, attempt: u32) -> Result<Take, String> {
+        if let Err(error) = self.ensure_test() {
+            self.end();
+            return Err(error);
+        }
+        // After a fix, the scene as the driver declares it now: its hook, subject and
+        // promise go to the critique and the clip, and its hash to the history.
+        let scene = &self
+            .scenes
+            .iter()
+            .find(|current| current.id == scene.id)
+            .cloned()
+            .unwrap_or_else(|| scene.clone());
+        let mut take = record_take(&self.id, scene, attempt, &|| self.job.cancelled())?;
+        take.critique = critique(&self.key, &take);
+        let hash = self.hash(scene);
+        self.history
+            .record(&scene.id, Tried::of(&take, &hash, "session"));
+        self.history.save(&self.root);
+        Ok(take)
+    }
+
+    fn fix(&mut self, scene: &Scene, round: u32, failure: &Failure) -> Result<String, String> {
+        let agent = self
+            .agent
+            .ok_or_else(|| "o agente não está disponível nesta geração".to_owned())?;
+        self.end();
+        if !self.saved.iter().any(|(id, _, _)| id == &scene.id) {
+            self.saved
+                .push((scene.id.clone(), self.driver.clone(), self.stage.clone()));
+        }
+        let folder = self.root.join(FIX_DIR);
+        let _ = std::fs::create_dir_all(&folder);
+        let file = format!("{FIX_DIR}/{}.md", scene.id);
+        std::fs::write(
+            self.root.join(&file),
+            failure_report(scene, round, failure, &self.driver, &self.stage),
+        )
+        .map_err(|e| e.to_string())?;
+        self.estimate(8 * 60);
+        let outcome = (|| {
+            let run = agent.start(&fix_task(scene, round, &file))?;
+            let started = Instant::now();
+            loop {
+                if self.job.cancelled() || started.elapsed() > FIX_LIMIT {
+                    agent.stop(&run);
+                    return Err(if self.job.cancelled() {
+                        "cancelado".to_owned()
+                    } else {
+                        "o agente passou de 25 min no conserto".to_owned()
+                    });
+                }
+                match agent.poll(&run) {
+                    Ok(Some(text)) => return Ok(text),
+                    Ok(None) => std::thread::sleep(Duration::from_secs(5)),
+                    Err(error) => return Err(error),
+                }
+            }
+        })();
+        let _ = std::fs::remove_file(self.root.join(&file));
+        let _ = std::fs::remove_dir(&folder);
+        // The agent's own takes are in the history now.
+        self.history = History::load(&self.root);
+        outcome
+    }
+
+    fn restore(&mut self, scene: &Scene) {
+        let saved = self
+            .saved
+            .iter()
+            .find(|(id, _, _)| id == &scene.id)
+            .cloned();
+        if let Some((_, driver, stage)) = saved {
+            let changed = std::fs::read_to_string(self.root.join(OWN_DRIVER))
+                .ok()
+                .as_ref()
+                != Some(&driver)
+                || std::fs::read_to_string(self.root.join(OWN_STAGE)).unwrap_or_default() != stage;
+            if changed {
+                self.end();
+                let _ = std::fs::write(self.root.join(OWN_DRIVER), &driver);
+                if !stage.is_empty() || self.root.join(OWN_STAGE).exists() {
+                    let _ = std::fs::write(self.root.join(OWN_STAGE), &stage);
+                }
+            }
+        }
+    }
+
+    fn discard(&mut self, take: Take) {
+        remove_capture(&take);
+    }
+
+    fn progress(&mut self, progress: Progress) {
+        match progress {
+            Progress::Recording { scene, attempt } => {
+                self.estimate(0);
+                self.job.set(|s| {
+                    s.step = "recording".into();
+                    s.scene = Some(scene.title.clone());
+                    s.take = attempt;
+                });
+            }
+            Progress::Fixing { scene, round } => self.job.set(|s| {
+                s.step = "fixing".into();
+                s.scene = Some(scene.title.clone());
+                s.round = round;
+            }),
+            Progress::Done { report, passed } => {
+                self.left = self.left.saturating_sub(1);
+                self.job.set(|s| {
+                    s.segment += 1;
+                    if passed {
+                        s.approved += 1;
+                    }
+                    match s.scenes.iter_mut().find(|r| r.id == report.id) {
+                        Some(old) => {
+                            old.takes += report.takes;
+                            if passed {
+                                *old = SceneReport {
+                                    takes: old.takes,
+                                    ..report.clone()
+                                };
+                            }
+                        }
+                        None => s.scenes.push(report.clone()),
+                    }
+                });
+            }
+        }
+    }
+}
+
+/// What the creator asked for: N clips of the game, or one scene again (from its button).
+#[derive(Debug, Clone, Default)]
+pub struct Request {
+    pub count: u32,
+    pub prompt: Option<String>,
+    /// Only this scene (its id), recorded even if the history rejected it.
+    pub scene: Option<String>,
+    /// The agent fixes the scene before it is recorded.
+    pub fix: bool,
+    /// What the creator wants from the fix.
+    pub hint: Option<String>,
+    /// The recording the new take joins (and the clip it may replace).
+    pub recording: Option<String>,
+    pub clip: Option<String>,
+}
+
+/// The import body for the clips service: one segment per take, with its scene,
+/// critique (a hook rewritten to match the picture), where the subject was on
+/// screen and the game's own text, plus every scene's report.
 pub fn takes_body(
-    target_name: &str,
-    description: &str,
-    count: u32,
-    prompt: &str,
+    target: &Target,
+    request: &Request,
     takes: &[Take],
+    reports: &[SceneReport],
 ) -> Value {
     json!({
-        "gameName": target_name,
-        "description": description,
-        "count": count,
-        "prompt": prompt,
+        "gameName": target.name,
+        "description": target.description,
+        "count": request.count.clamp(1, MAX_CLIPS),
+        "prompt": request.prompt.clone().unwrap_or_default(),
+        "path": target.root,
+        "scenes": reports,
+        "replace": request.recording.as_ref().map(|recording| json!({ "recording": recording, "clip": request.clip })),
         "segments": takes.iter().map(|take| json!({
             "path": take.capture.video,
             "startedMs": take.capture.started_ms,
@@ -992,21 +1365,53 @@ pub fn takes_body(
             "score": take.critique.as_ref().and_then(|c| c.get("score")).cloned(),
             "notes": take.critique.as_ref().and_then(|c| c.get("notes")).cloned(),
             "framing": take.critique.as_ref().and_then(|c| c.get("framing")).cloned(),
+            "hook": take.critique.as_ref().and_then(|c| c.get("hook")).cloned(),
+            "track": take.metrics.as_ref().map(|m| &m.track),
+            "gameUi": take.metrics.as_ref().map(|m| &m.game_ui),
         })).collect::<Vec<_>>(),
         "markers": takes.iter().flat_map(|take| take.markers.iter().map(|(ms, label)| json!({ "ms": ms, "label": label }))).collect::<Vec<_>>(),
     })
 }
 
-fn session(
-    handle: &AppHandle,
+/// The scenes this session records, in order, and the reports of those the
+/// history left out (the study could not prove them).
+/// The scenes to record, in order, and the ones their history rejected (with why).
+type Ordered = (Vec<Scene>, Vec<(Scene, String)>);
+
+fn session_order(
+    meta: &Meta,
+    request: &Request,
+    history: &History,
+    driver: &str,
+    stage: &str,
+) -> Result<Ordered, String> {
+    if let Some(only) = &request.scene {
+        let scene = meta
+            .scenes
+            .iter()
+            .find(|s| &s.id == only)
+            .cloned()
+            .ok_or_else(|| {
+                format!("O roteiro não tem mais a cena \"{only}\". Estude o jogo de novo.")
+            })?;
+        return Ok((vec![scene], Vec::new()));
+    }
+    Ok(history.order(&meta.scenes, |scene| {
+        showcase_bar::scene_hash(scene, driver, stage)
+    }))
+}
+
+/// A whole generation in one Studio window: the scenes in order until the
+/// clips asked for pass the bar (fixing or replacing the ones that fail), then
+/// the passing takes go to the clips service. Returns the recording's id.
+pub fn generate(
+    id: &str,
     job: &Showcase,
-    path: &Path,
-    count: u32,
-    prompt: Option<String>,
+    key: &str,
+    target: &Target,
+    request: &Request,
+    agent: Option<&dyn Agent>,
 ) -> Result<String, String> {
-    let backend = handle.state::<Backend<SystemStore>>();
-    let target = backend.showcase_target(path).map_err(|e| e.message)?;
-    // Every scene is planned for its game: no scenes, no recording.
     let driver = std::fs::read_to_string(target.root.join(OWN_DRIVER))
         .ok()
         .filter(|text| is_scene_driver(text))
@@ -1014,50 +1419,155 @@ fn session(
             "Este jogo ainda não tem cenas. O PilotBlox precisa estudar o jogo antes de gravar: entre na sua conta e clique em Gerar de novo.".to_owned()
         })?;
     let stage = std::fs::read_to_string(target.root.join(OWN_STAGE)).unwrap_or_default();
+    if let Ok(mut active) = ACTIVE.lock() {
+        *active = Some((target.root.clone(), id.to_owned()));
+    }
+    let mut live = Live {
+        id: id.to_owned(),
+        root: target.root.clone(),
+        job,
+        key: key.to_owned(),
+        agent,
+        playing: false,
+        driver: driver.clone(),
+        stage: stage.clone(),
+        history: History::load(&target.root),
+        saved: Vec::new(),
+        left: 0,
+        scenes: Vec::new(),
+    };
+    job.set(|s| s.step = "loading".into());
+    let outcome = (|| {
+        live.ensure_test()?;
+        let meta = parse_meta(&call(id, Side::Client, "meta", None))?;
+        if meta.version < 2 || meta.scenes.is_empty() {
+            return Err(
+                "O roteiro deste jogo não lista cenas. Clique em Estudar o jogo de novo."
+                    .to_owned(),
+            );
+        }
+        let (order, rejected) = session_order(&meta, request, &live.history, &driver, &stage)?;
+        let count = if request.scene.is_some() {
+            1
+        } else {
+            request.count
+        };
+        live.left = (order.len() as u32).min(count + 2);
+        job.set(|s| s.segments = (order.len() + rejected.len()) as u32);
+        let (takes, reports) =
+            if let Some(scene) = order.first().filter(|_| request.scene.is_some()) {
+                let fixes = if request.fix {
+                    showcase_bar::MAX_FIXES
+                } else {
+                    0
+                };
+                let directed = showcase_bar::direct_scene(
+                    &mut live,
+                    scene,
+                    fixes,
+                    request.hint.as_deref(),
+                    request.fix,
+                    &[],
+                );
+                (directed.take.into_iter().collect(), vec![directed.report])
+            } else {
+                showcase_bar::direct(&mut live, &order, &rejected, count, showcase_bar::MAX_FIXES)
+            };
+        Ok((takes, reports, meta))
+    })();
+    live.end();
+    if let Ok(mut active) = ACTIVE.lock() {
+        *active = None;
+    }
+    let (takes, reports, meta) = outcome?;
+    if job.cancelled() {
+        for take in &takes {
+            remove_capture(take);
+        }
+        return Err("cancelled".into());
+    }
+    let warning = warning(request, takes.len(), &meta, &reports);
+    job.set(|s| {
+        s.scenes = reports.clone();
+        s.warning = warning.clone();
+    });
+    if takes.is_empty() {
+        let why: Vec<String> = reports
+            .iter()
+            .take(4)
+            .map(|r| format!("{}: {}", r.title, r.reason))
+            .collect();
+        return Err(format!(
+            "Nenhuma cena passou na barra de qualidade. {}",
+            why.join(" · ")
+        ));
+    }
+    let body = takes_body(target, request, &takes, &reports);
+    job.set(|s| s.step = "importing".into());
+    let recording = crate::clips::post_json(key, "/api/clips/studio", &body);
+    if recording.is_err() {
+        for take in &takes {
+            remove_capture(take);
+        }
+    }
+    Ok(recording?
+        .get("id")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .to_owned())
+}
+
+/// What the creator must know when fewer clips came out than asked for, or the driver is thin.
+pub fn warning(
+    request: &Request,
+    made: usize,
+    meta: &Meta,
+    reports: &[SceneReport],
+) -> Option<String> {
+    if request.scene.is_some() {
+        return None;
+    }
+    let mut parts = Vec::new();
+    if made < request.count as usize {
+        parts.push(format!(
+            "Saíram {made} de {} clipes: as outras cenas não passaram na barra (veja o motivo de cada uma abaixo).",
+            request.count
+        ));
+    }
+    // Scenes that work: every scene of the driver but the ones that failed here
+    // (one not tried yet may still pass). Fewer than 3 make repetitive clips.
+    let failed = reports.iter().filter(|r| r.state == "failed").count();
+    let usable = meta.scenes.len().saturating_sub(failed);
+    if usable < 3 {
+        parts.push(format!(
+            "O roteiro tem só {usable} {} de {} que {} na barra. Use \"Consertar cena com IA\" nas que falharam ou estude o jogo de novo para ter mais cenas.",
+            if usable == 1 { "cena" } else { "cenas" },
+            meta.scenes.len(),
+            if usable == 1 { "passa" } else { "passam" }
+        ));
+    }
+    (!parts.is_empty()).then(|| parts.join(" "))
+}
+
+fn session(
+    handle: &AppHandle,
+    job: &Showcase,
+    path: &Path,
+    request: &Request,
+) -> Result<String, String> {
+    let backend = handle.state::<Backend<SystemStore>>();
+    let target = backend.showcase_target(path).map_err(|e| e.message)?;
     job.set(|s| {
         s.game = Some(target.name.clone());
         s.step = "studio".into();
     });
     let key = crate::clips::ensure(handle)?;
     let id = studio_for(handle, &target, path, job)?;
-    job.set(|s| s.step = "loading".into());
-    let meta = start_test(&id, &target.root, &driver, &stage, &|| job.cancelled());
-    let meta = match meta {
-        Ok(meta) => meta,
-        Err(error) => {
-            end_test(&id);
-            return Err(error);
-        }
+    let agent = AppAgent {
+        handle,
+        path: path.to_path_buf(),
     };
-    let prompt = prompt.unwrap_or_default();
-    if meta.version < 2 || meta.scenes.is_empty() {
-        end_test(&id);
-        return Err(
-            "O roteiro deste jogo não lista cenas. Clique em Estudar o jogo de novo.".into(),
-        );
-    }
-    let planned = plan(&meta.scenes, count);
-    job.set(|s| s.segments = planned.len() as u32);
-    let takes = record_scenes(&id, job, &key, &planned);
-    end_test(&id);
-    let takes = takes?;
-    if job.cancelled() {
-        return Err("cancelled".into());
-    }
-    if takes.is_empty() {
-        return Err(
-            "Nenhuma cena chegou ao seu momento. Peça ao agente para estudar o jogo de novo."
-                .into(),
-        );
-    }
-    let body = takes_body(&target.name, &target.description, count, &prompt, &takes);
-    job.set(|s| s.step = "importing".into());
-    let recording = crate::clips::post_json(&key, "/api/clips/studio", &body)?;
-    Ok(recording
-        .get("id")
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .to_owned())
+    generate(&id, job, &key, &target, request, Some(&agent))
 }
 
 /// The agent's `showcase_take` (while it studies a game): a fresh play test
@@ -1067,7 +1577,11 @@ pub fn agent_take(root: &Path, place_id: Option<u64>, scene: &str) -> Result<Val
     if !cfg!(windows) {
         return Err("showcase takes need Roblox Studio on Windows".into());
     }
-    let id = studio::chosen(place_id).map_err(|e| e.message)?;
+    // While a session records this game, its Studio window (the agent is fixing one of its scenes).
+    let id = match active_studio(root) {
+        Some(id) => id,
+        None => studio::chosen(place_id).map_err(|e| e.message)?,
+    };
     take_in(&id, root, scene)
 }
 
@@ -1099,9 +1613,27 @@ pub fn take_in(id: &str, root: &Path, scene: &str) -> Result<Value, String> {
     let mut take = take?;
     let key = APP
         .get()
-        .and_then(|handle| crate::clips::ensure(handle).ok());
+        .and_then(|handle| crate::clips::ensure(handle).ok())
+        .or_else(|| {
+            std::env::var("PILOTBLOX_CLIPS_KEY")
+                .ok()
+                .filter(|_| cfg!(test))
+        });
     take.critique = key.as_deref().and_then(|key| critique(key, &take));
     remove_capture(&take);
+    // Every take of the agent counts in the scene's history (the proof the study needs).
+    let mut history = History::load(root);
+    let hash = showcase_bar::scene_hash(&chosen, &driver, &stage);
+    history.record(&chosen.id, Tried::of(&take, &hash, "study"));
+    history.save(root);
+    let bar = showcase_bar::take_problems(&take);
+    let standing = match history.standing(&chosen.id, &hash) {
+        Standing::Approved => "approved: the scene has the proof it needs".to_owned(),
+        Standing::Unproven => {
+            "unproven: take it again (3 takes of the final code are the proof)".to_owned()
+        }
+        Standing::Rejected(why) => format!("rejected: {why}"),
+    };
     let problems: Vec<&str> = output.lines().filter(|l| is_problem(l)).take(30).collect();
     Ok(json!({
         "scenes": scenes,
@@ -1111,7 +1643,10 @@ pub fn take_in(id: &str, root: &Path, scene: &str) -> Result<Value, String> {
         "actions": take.actions,
         "markers": take.markers.iter().map(|(ms, label)| json!({ "at": format!("{:.1}s", (*ms as f64 - take.capture.started_ms as f64) / 1000.0), "label": label })).collect::<Vec<_>>(),
         "payoff": has_payoff(&take.markers),
-        "metrics": take.metrics,
+        "passes": bar.is_empty(),
+        "barProblems": bar,
+        "proof": standing,
+        "metrics": take.metrics.as_ref().map(|m| json!({ "samples": m.samples, "visible": m.visible, "centered": m.centered, "longestHidden": m.longest_hidden, "stuck": m.stuck })),
         "metricProblems": take.metrics.as_ref().map(metric_problems).unwrap_or_default(),
         "critique": take.critique,
         "problems": problems,
@@ -1123,13 +1658,22 @@ fn tail(text: &str, chars: usize) -> String {
     text.chars().skip(count.saturating_sub(chars)).collect()
 }
 
+/// Starts a generation: `count` clips of the game, or (with `scene`) that one
+/// scene again, fixed by the agent first with `fix` (the scene buttons), its
+/// take joining `recording` and replacing `clip` if it ends up better.
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub fn showcase_start(
     handle: AppHandle,
     job: State<'_, Showcase>,
     path: PathBuf,
     count: u32,
     prompt: Option<String>,
+    scene: Option<String>,
+    fix: Option<bool>,
+    hint: Option<String>,
+    recording: Option<String>,
+    clip: Option<String>,
 ) -> Result<Status, String> {
     if !cfg!(windows) {
         return Err("A geração automática de clipes precisa do Roblox Studio no Windows.".into());
@@ -1140,6 +1684,24 @@ pub fn showcase_start(
     let prompt = prompt
         .map(|p| p.trim().chars().take(1800).collect::<String>())
         .filter(|p| !p.is_empty());
+    let id_like = |text: &String| {
+        !text.is_empty()
+            && text.len() <= 40
+            && text
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    };
+    let request = Request {
+        count,
+        prompt,
+        scene: scene.filter(id_like),
+        fix: fix.unwrap_or(false),
+        hint: hint
+            .map(|h| h.trim().chars().take(300).collect::<String>())
+            .filter(|h| !h.is_empty()),
+        recording: recording.filter(id_like),
+        clip: clip.filter(id_like),
+    };
     {
         let mut status = job.status.lock().map_err(|e| e.to_string())?;
         if status.state == "running" {
@@ -1157,7 +1719,7 @@ pub fn showcase_start(
     let thread_handle = handle.clone();
     std::thread::spawn(move || {
         let job = thread_handle.state::<Showcase>();
-        let outcome = session(&thread_handle, &job, &path, count, prompt);
+        let outcome = session(&thread_handle, &job, &path, &request);
         job.set(|s| match outcome {
             Ok(recording) => {
                 s.state = "done".into();
@@ -1217,6 +1779,8 @@ mod tests {
             hook: String::new(),
             weight,
             seconds: 18.0,
+            subject: String::new(),
+            promise: String::new(),
         }
     }
 
@@ -1236,33 +1800,6 @@ mod tests {
             "the showcase driver must return a table with step()"
         );
         assert!(parse_meta("nonsense").is_err());
-    }
-
-    #[test]
-    fn the_plan_covers_every_scene_before_repeating_by_weight() {
-        let scenes = [
-            scene("snap", 1.0),
-            scene("giant", 3.0),
-            scene("shiny", 2.0),
-            scene("shark", 2.0),
-            scene("swallowed", 2.0),
-        ];
-        let ids = |count| {
-            plan(&scenes, count)
-                .into_iter()
-                .map(|s| s.id)
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(ids(3), ["giant", "shiny", "shark"]);
-        assert_eq!(ids(5), ["giant", "shiny", "shark", "swallowed", "snap"]);
-        // More clips than scenes: the heavy one again, every scene at least once.
-        let eight = ids(8);
-        assert_eq!(eight.len(), 8);
-        for s in &scenes {
-            assert!(eight.contains(&s.id));
-        }
-        assert_eq!(eight.iter().filter(|id| *id == "giant").count(), 3);
-        assert!(plan(&[], 3).is_empty());
     }
 
     #[test]
@@ -1370,37 +1907,7 @@ noise\nAUTOGAMING_CLIP 1796341230000\nAUTOGAMING_CLIP soon catch\n";
     }
 
     #[test]
-    fn a_take_is_recorded_again_without_its_payoff_or_when_rejected() {
-        let grab = vec![(10, "grab".to_owned())];
-        let payoff = vec![(10, "grab".to_owned()), (12, "catch | Peguei!".to_owned())];
-        assert!(retake(&grab, None, None, 1));
-        assert!(retake(&grab, None, None, MAX_RETAKES));
-        assert!(!retake(&grab, None, None, MAX_RETAKES + 1));
-        assert!(!retake(&payoff, None, None, 1));
-        assert!(!retake(
-            &payoff,
-            None,
-            Some(&json!({ "score": 4, "retake": false })),
-            1
-        ));
-        assert!(retake(
-            &payoff,
-            None,
-            Some(&json!({ "score": 2, "retake": true })),
-            2
-        ));
-        assert!(!retake(
-            &payoff,
-            None,
-            Some(&json!({ "retake": true })),
-            MAX_RETAKES + 1
-        ));
-        assert!(has_payoff(&payoff));
-        assert!(!has_payoff(&grab));
-    }
-
-    #[test]
-    fn a_take_whose_subject_leaves_the_screen_or_whose_avatar_gets_stuck_is_recorded_again() {
+    fn a_take_whose_subject_leaves_the_screen_or_whose_avatar_gets_stuck_fails() {
         let payoff = vec![(12, "catch | Peguei!".to_owned())];
         let clean = Metrics {
             samples: 150,
@@ -1408,16 +1915,16 @@ noise\nAUTOGAMING_CLIP 1796341230000\nAUTOGAMING_CLIP soon catch\n";
             centered: 0.8,
             longest_hidden: 0.4,
             stuck: 0.2,
+            ..Metrics::default()
         };
         assert!(metric_problems(&clean).is_empty());
-        assert!(!retake(&payoff, Some(&clean), None, 1));
+        assert!(has_payoff(&payoff));
         let lost = Metrics {
             visible: 0.7,
             longest_hidden: 3.0,
             ..clean.clone()
         };
         assert!(metric_problems(&lost)[0].contains("fora da tela"));
-        assert!(retake(&payoff, Some(&lost), None, 1));
         let aside = Metrics {
             centered: 0.3,
             ..clean.clone()
@@ -1428,7 +1935,6 @@ noise\nAUTOGAMING_CLIP 1796341230000\nAUTOGAMING_CLIP soon catch\n";
             ..clean.clone()
         };
         assert!(metric_problems(&stuck)[0].contains("sem sair do lugar"));
-        assert!(retake(&payoff, Some(&stuck), None, 1));
         // Too few samples to judge (a runtime that did not measure): no verdict.
         assert!(
             metric_problems(&Metrics {
@@ -1438,10 +1944,12 @@ noise\nAUTOGAMING_CLIP 1796341230000\nAUTOGAMING_CLIP soon catch\n";
             .is_empty()
         );
         let parsed: Metrics = serde_json::from_str(
-            r#"{"samples":40,"visible":0.5,"centered":0.5,"longestHidden":2.5,"stuck":0}"#,
+            r#"{"samples":40,"visible":0.5,"centered":0.5,"longestHidden":2.5,"stuck":0,"track":[[1000,0.5,0.4]],"gameUi":[[0.1,0.2,0.8,0.1]]}"#,
         )
         .unwrap();
         assert_eq!(parsed.longest_hidden, 2.5);
+        assert_eq!(parsed.track, [[1000.0, 0.5, 0.4]]);
+        assert_eq!(parsed.game_ui, [[0.1, 0.2, 0.8, 0.1]]);
         // A clean take beats a lost one of the same score.
         let take = |metrics: Metrics| Take {
             scene: scene("giant", 3.0),
@@ -1457,7 +1965,19 @@ noise\nAUTOGAMING_CLIP 1796341230000\nAUTOGAMING_CLIP soon catch\n";
             metrics: Some(metrics),
             critique: Some(json!({ "score": 3 })),
         };
-        assert!(score_of(&take(clean.clone())) > score_of(&take(lost)));
+        // A take with clean measurements passes where a lost one fails, at the same score.
+        let mut good = take(clean.clone());
+        good.critique = Some(json!({ "score": 4 }));
+        good.markers = vec![(4_000, "catch | Peguei!".to_owned())];
+        assert!(
+            showcase_bar::take_problems(&good).is_empty(),
+            "{:?}",
+            showcase_bar::take_problems(&good)
+        );
+        let mut bad = take(lost);
+        bad.critique = Some(json!({ "score": 4 }));
+        bad.markers = good.markers.clone();
+        assert!(!showcase_bar::take_problems(&bad).is_empty());
     }
 
     #[test]
@@ -1523,6 +2043,103 @@ noise\nAUTOGAMING_CLIP 1796341230000\nAUTOGAMING_CLIP soon catch\n";
     }
 
     #[test]
+    fn the_creator_is_warned_of_missing_clips_and_of_a_thin_driver_only() {
+        let meta = Meta {
+            version: 2,
+            scenes: ["a", "b", "c", "d"].map(|id| scene(id, 1.0)).to_vec(),
+        };
+        let report = |id: &str, state: &str| SceneReport {
+            id: id.into(),
+            title: id.into(),
+            state: state.into(),
+            takes: 1,
+            fixes: 0,
+            score: None,
+            reason: String::new(),
+        };
+        let one = Request {
+            count: 1,
+            ..Request::default()
+        };
+        // One clip asked, one made, the other scenes not tried: nothing to say.
+        assert_eq!(warning(&one, 1, &meta, &[report("a", "approved")]), None);
+        // Two scenes failed: only two can still pass.
+        let three = Request {
+            count: 3,
+            ..Request::default()
+        };
+        let failed = [
+            report("a", "failed"),
+            report("b", "failed"),
+            report("c", "fixed"),
+        ];
+        let text = warning(&three, 2, &meta, &failed).unwrap();
+        assert!(text.contains("Saíram 2 de 3 clipes"), "{text}");
+        assert!(text.contains("só 2 cenas de 4"), "{text}");
+        // A button on one scene never warns.
+        let only = Request {
+            scene: Some("a".into()),
+            ..three
+        };
+        assert_eq!(warning(&only, 0, &meta, &failed), None);
+    }
+
+    #[test]
+    fn the_fix_report_carries_the_take_the_scene_code_and_what_the_scene_lacks() {
+        let take = Take {
+            scene: scene("nebula", 3.0),
+            attempt: 2,
+            capture: Capture {
+                video: String::new(),
+                started_ms: 1_000,
+                seconds: 7.3,
+            },
+            markers: vec![(3_500, "nebula | Abóbora NEBULOSA".into())],
+            ended: "done".into(),
+            actions: 1,
+            metrics: Some(Metrics {
+                samples: 70,
+                visible: 0.99,
+                centered: 0.96,
+                track: vec![[1_000.0, 0.5, 0.65], [2_000.0, 0.35, 0.24]],
+                game_ui: vec![[0.1, 0.2, 0.8, 0.1]],
+                ..Metrics::default()
+            }),
+            critique: Some(
+                json!({ "score": 3, "notes": "o avatar fica fora do quadro", "seen": "a abóbora azul fica rosa" }),
+            ),
+        };
+        let problems = vec!["a tomada tem 7.3 s; precisa de pelo menos 8 s".to_owned()];
+        let failure = Failure {
+            take: Some(&take),
+            problems: &problems,
+            hint: Some("mais perto da abóbora"),
+        };
+        let driver = "local x = 1\nif id == \"nebula\" then\n\tPilotBlox.focus(tile)\nend\n";
+        let report = failure_report(&take.scene, 1, &failure, driver, "");
+        for part in [
+            "Rodada 1 de 2. Pedido do criador: mais perto da abóbora.",
+            "- a tomada tem 7.3 s",
+            "não declara `subject` e `promise`",
+            "2.5 s nebula | Abóbora NEBULOSA",
+            "0 s (0.50, 0.65); 1 s (0.35, 0.24)",
+            "a abóbora azul fica rosa",
+            "PilotBlox.focus(tile)",
+        ] {
+            assert!(report.contains(part), "{part}\n{report}");
+        }
+        let declared = Scene {
+            subject: "a abóbora".into(),
+            promise: "fica rosa".into(),
+            ..take.scene.clone()
+        };
+        assert!(!failure_report(&declared, 2, &failure, driver, "").contains("não declara"));
+        let task = fix_task(&take.scene, 1, "pilotblox/fix/nebula.md");
+        assert!(task.starts_with("Consertar cena:"));
+        assert!(task.contains("pilotblox/fix/nebula.md") && task.contains("\"passes\": true"));
+    }
+
+    #[test]
     fn takes_go_to_the_clips_service_with_their_scene_and_critique() {
         let take = Take {
             scene: Scene {
@@ -1541,12 +2158,211 @@ noise\nAUTOGAMING_CLIP 1796341230000\nAUTOGAMING_CLIP soon catch\n";
             metrics: None,
             critique: Some(json!({ "score": 4, "notes": "close", "framing": "full" })),
         };
-        let body = takes_body("Bait Buddy", "fish", 1, "", &[take]);
+        let target = Target {
+            root: PathBuf::from("C:\\games\\bait"),
+            place_id: None,
+            has_ids: true,
+            name: "Bait Buddy".into(),
+            description: "fish".into(),
+        };
+        let request = Request {
+            count: 1,
+            ..Request::default()
+        };
+        let failed = SceneReport {
+            id: "shark".into(),
+            title: "Shark".into(),
+            state: "failed".into(),
+            takes: 3,
+            fixes: 2,
+            score: Some(2.0),
+            reason: "o tubarão some da tela".into(),
+        };
+        let body = takes_body(&target, &request, &[take], &[failed]);
+        assert_eq!(body["path"], "C:\\games\\bait");
+        assert_eq!(body["scenes"][0]["state"], "failed");
+        assert!(body.get("replace").is_none() || body["replace"].is_null());
         assert_eq!(body["segments"][0]["scene"]["hook"], "Olha o tamanho");
         assert_eq!(body["segments"][0]["score"], 4);
         assert_eq!(body["segments"][0]["take"], 2);
         assert_eq!(body["segments"][0]["framing"], "full");
         assert_eq!(body["markers"][0]["label"], "catch | 40 kg");
+    }
+
+    fn var(name: &str) -> String {
+        std::env::var(name).unwrap_or_else(|_| panic!("{name}"))
+    }
+
+    /// The game page name and description, as `Backend::showcase_target` reads them.
+    fn page(root: &Path) -> (String, String) {
+        let page: Value = std::fs::read_to_string(root.join("page.json"))
+            .ok()
+            .and_then(|text| serde_json::from_str(&text).ok())
+            .unwrap_or_default();
+        let name = page["name"].as_str().unwrap_or("game");
+        let name = name.split(':').next().unwrap_or(name).trim().to_owned();
+        let description = page["description"]
+            .as_str()
+            .unwrap_or_default()
+            .chars()
+            .take(1200)
+            .collect();
+        (name, description)
+    }
+
+    /// The clips mission's measurement (devloop/prompts/clips-accuracy.md): one
+    /// generation through the app's own recording code, in the Studio window
+    /// PILOTBLOX_TEST_STUDIO (with the game PILOTBLOX_BENCH_GAME open), handed to
+    /// a clips worker on PILOTBLOX_CLIPS_PORT with key PILOTBLOX_CLIPS_KEY.
+    /// Fixes for the bench: Claude Code on this computer with the study skill as
+    /// its system prompt, files of the game folder and, for takes, this same test
+    /// binary (`bench_take`), which runs the app's own take code.
+    struct BenchAgent {
+        root: PathBuf,
+        runs: Mutex<Vec<(String, std::process::Child, PathBuf)>>,
+    }
+
+    impl Agent for BenchAgent {
+        fn start(&self, task: &str) -> Result<String, String> {
+            let program = crate::own_claude::find_claude().ok_or("no claude")?;
+            let skill =
+                Path::new(env!("CARGO_MANIFEST_DIR")).join("../../server/skills/showcase-study.md");
+            let skill = std::fs::read_to_string(skill).map_err(|e| e.to_string())?;
+            let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+            let system = format!(
+                "{skill}\n\n## Neste ambiente\n\nVocê trabalha na pasta do jogo (diretório atual). A ferramenta showcase_take aqui é um comando: `PILOTBLOX_BENCH_SCENE=<id da cena> \"{}\" showcase::tests::bench_take --ignored --exact --nocapture` pelo Bash (leva 1 a 2 minutos); a resposta é o JSON na linha que começa com BENCH_TAKE. Mude só arquivos em pilotblox/.",
+                exe.display().to_string().replace('\\', "/")
+            );
+            let n = self.runs.lock().unwrap().len();
+            let dir =
+                std::env::temp_dir().join(format!("pilotblox-bench-{}-{n}", std::process::id()));
+            std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+            std::fs::write(dir.join("system.md"), system).map_err(|e| e.to_string())?;
+            let out = dir.join("out.txt");
+            let child = std::process::Command::new(program)
+                .current_dir(&self.root)
+                .args([
+                    "-p",
+                    task,
+                    "--output-format",
+                    "text",
+                    "--allowedTools",
+                    "Read,Edit,Write,Bash,Glob,Grep",
+                    "--setting-sources",
+                    "",
+                    "--no-session-persistence",
+                    "--max-turns",
+                    "80",
+                    "--system-prompt-file",
+                ])
+                .arg(dir.join("system.md"))
+                .stdout(std::fs::File::create(&out).map_err(|e| e.to_string())?)
+                .stderr(std::fs::File::create(dir.join("err.txt")).map_err(|e| e.to_string())?)
+                .spawn()
+                .map_err(|e| e.to_string())?;
+            println!("BENCH fix agent started: {}", dir.display());
+            let id = format!("bench-{n}");
+            self.runs.lock().unwrap().push((id.clone(), child, out));
+            Ok(id)
+        }
+
+        fn poll(&self, id: &str) -> Result<Option<String>, String> {
+            let mut runs = self.runs.lock().unwrap();
+            let Some((_, child, out)) = runs.iter_mut().find(|(run, _, _)| run == id) else {
+                return Err("no run".into());
+            };
+            match child.try_wait().map_err(|e| e.to_string())? {
+                None => Ok(None),
+                Some(status) => {
+                    let text = std::fs::read_to_string(out).unwrap_or_default();
+                    println!("BENCH fix agent {id} ended {status}: {}", tail(&text, 600));
+                    if status.success() {
+                        Ok(Some(text))
+                    } else {
+                        Err(format!("claude saiu com {status}"))
+                    }
+                }
+            }
+        }
+
+        fn stop(&self, id: &str) {
+            if let Some((_, child, _)) = self
+                .runs
+                .lock()
+                .unwrap()
+                .iter_mut()
+                .find(|(run, _, _)| run == id)
+            {
+                let _ = child.kill();
+            }
+        }
+    }
+
+    /// One take for the bench's fix agent (see [`BenchAgent`]).
+    #[test]
+    #[ignore = "called by the bench's fix agent"]
+    fn bench_take() {
+        let id = var("PILOTBLOX_TEST_STUDIO");
+        let root = PathBuf::from(var("PILOTBLOX_BENCH_GAME"));
+        let scene = std::env::var("PILOTBLOX_BENCH_SCENE").unwrap_or_default();
+        match take_in(&id, &root, &scene) {
+            Ok(answer) => println!("BENCH_TAKE {answer}"),
+            Err(error) => println!("BENCH_TAKE {}", json!({ "error": error })),
+        }
+    }
+
+    /// A whole automatic generation, as the app runs it, against a clips worker
+    /// (`PILOTBLOX_CLIPS_PORT`): `PILOTBLOX_BENCH_COUNT` clips of the game in
+    /// `PILOTBLOX_BENCH_GAME`, open in Studio `PILOTBLOX_TEST_STUDIO`.
+    /// `PILOTBLOX_BENCH_FIX=1` lets Claude Code fix failing scenes;
+    /// `PILOTBLOX_BENCH_SCENE` records only that scene (with a fix first when
+    /// `PILOTBLOX_BENCH_FIX_FIRST=1`).
+    #[test]
+    #[ignore = "needs Roblox Studio, a clips worker and the bench variables"]
+    fn bench_generation() {
+        let id = var("PILOTBLOX_TEST_STUDIO");
+        let root = PathBuf::from(var("PILOTBLOX_BENCH_GAME"));
+        let count: u32 = var("PILOTBLOX_BENCH_COUNT").parse().unwrap();
+        let key = var("PILOTBLOX_CLIPS_KEY");
+        let started = Instant::now();
+        let (name, description) = page(&root);
+        let target = Target {
+            root: root.clone(),
+            place_id: None,
+            has_ids: true,
+            name,
+            description,
+        };
+        let job = Showcase::default();
+        let agent = BenchAgent {
+            root: root.clone(),
+            runs: Mutex::new(Vec::new()),
+        };
+        let fixes = std::env::var("PILOTBLOX_BENCH_FIX").is_ok_and(|v| v == "1");
+        let request = Request {
+            count,
+            scene: std::env::var("PILOTBLOX_BENCH_SCENE")
+                .ok()
+                .filter(|s| !s.is_empty()),
+            fix: std::env::var("PILOTBLOX_BENCH_FIX_FIRST").is_ok_and(|v| v == "1"),
+            ..Request::default()
+        };
+        let result = generate(
+            &id,
+            &job,
+            &key,
+            &target,
+            &request,
+            fixes.then_some(&agent as &dyn Agent),
+        );
+        let status = job.snapshot();
+        for scene in &status.scenes {
+            println!("BENCH scene {}", serde_json::to_string(scene).unwrap());
+        }
+        println!(
+            "BENCH {}",
+            json!({ "recording": result.as_ref().ok(), "error": result.as_ref().err(), "seconds": started.elapsed().as_secs(), "approved": status.approved, "warning": status.warning })
+        );
     }
 
     /// The Rust path end to end in a real Studio: `PILOTBLOX_TEST_STUDIO` is the

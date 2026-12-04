@@ -123,6 +123,35 @@ function stage.prepare(id: string)
 			if sim and sim.phase == "hooked" and not sim.swallowed then
 				sim.swallowDone = true
 			end
+			-- Giant scene: once the giant is on its way, the small fish near the
+			-- bait swim off (the game's own "flee"), so the grab takes the giant.
+			-- On the line, the giant rests between its dashes (the game's own
+			-- rest, its roll answered "rest" every time), so the robot reels it
+			-- to the pier inside the clip.
+			if
+				id == "giant"
+				and sim
+				and sim.phase == "hooked"
+				and sim.hooked == brought
+				and not sim.dashing
+			then
+				sim.dashTimer = math.max(sim.dashTimer, 1)
+				sim.telling = false
+			end
+			if id == "giant" and sim and sim.phase == "free" and brought then
+				for _, fish in sim.fish do
+					if
+						fish ~= brought
+						and fish.state ~= "flee"
+						and math.abs(fish.x - sim.bait.x) < 22
+						and math.abs(fish.y - sim.bait.y) < 14
+					then
+						fish.state = "flee"
+						fish.timer = 2.5
+						fish.vx = (if fish.x >= sim.bait.x then 1 else -1) * fish.size.speed * 2.2
+					end
+				end
+			end
 		end)
 	end
 	return "ok"

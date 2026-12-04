@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
-import { Clips, type AutoStatus } from "../../../../platform/web/src/pages/Clips";
+import { Clips, type AutoStatus, type SceneRequest } from "../../../../platform/web/src/pages/Clips";
 import { useLanguage } from "../language";
 import { core, type ProjectRow, type SessionStatus } from "../core";
 import { offerTask } from "../handoff";
@@ -105,6 +105,11 @@ export function TikTok({ projects }: { projects: ProjectRow[] | null }) {
     openBrowser: (url) => invoke("open_clips_link", { url }),
     automatic: {
       games, start, status, cancel,
+      // One scene again (its buttons): the session records it, after the agent fixes it when asked.
+      scene: (path: string, scene: string, request: SceneRequest) => invoke<AutoStatus>("showcase_start", {
+        path, count: 1, prompt: null, scene, fix: request.fix, hint: request.hint?.trim() || null,
+        recording: request.recording, clip: request.clip ?? null,
+      }),
       askShowcase: async (path) => {
         const request = t("tiktok.showcaseTask");
         try {

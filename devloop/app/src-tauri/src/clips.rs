@@ -227,6 +227,15 @@ pub fn ensure(handle: &AppHandle) -> Result<String, String> {
     start(handle, &directory, &service)
 }
 
+/// The clips service port: 4311, or `PILOTBLOX_CLIPS_PORT` for a second worker in
+/// development (the same variable the worker reads).
+fn service_port() -> u16 {
+    std::env::var("PILOTBLOX_CLIPS_PORT")
+        .ok()
+        .and_then(|p| p.parse().ok())
+        .unwrap_or(4311)
+}
+
 /// POSTs JSON to the local clips service and returns the answer's body.
 /// Plain HTTP/1.0 over loopback, like the health check.
 pub fn post_json(
@@ -234,7 +243,8 @@ pub fn post_json(
     path: &str,
     body: &serde_json::Value,
 ) -> Result<serde_json::Value, String> {
-    let address = SocketAddr::from(([127, 0, 0, 1], 4311));
+    let port = service_port();
+    let address = SocketAddr::from(([127, 0, 0, 1], port));
     let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(2))
         .map_err(|error| format!("O serviço de clipes não respondeu: {error}"))?;
     // Joining long captures can take a while.
@@ -243,7 +253,7 @@ pub fn post_json(
     let text = body.to_string();
     write!(
         stream,
-        "POST {path} HTTP/1.0\r\nHost: 127.0.0.1:4311\r\nX-PilotBlox-Clips: {key}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}",
+        "POST {path} HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\nX-PilotBlox-Clips: {key}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{text}",
         text.len()
     )
     .map_err(|error| error.to_string())?;

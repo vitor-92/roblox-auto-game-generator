@@ -100,7 +100,7 @@ describe("automatic Studio clips", () => {
     expect(edits).toHaveLength(2);
     // The scene's planned hook opens; what the marker says happened lands on the impact.
     expect(edits[0]).toMatchObject({
-      start: 2, end: 17.5, impact: 15, hook: "Fisguei um GIGANTE", payoff: "40 kg", framing: "full", aspect: "9:16",
+      start: 2, end: 17.2, impact: 15, hook: "Fisguei um GIGANTE", payoff: "40 kg", framing: "full", aspect: "9:16",
       style: "pro", beats: [{ at: 4, label: "grab" }],
     });
     expect(edits[0].caption).toContain("40 kg");
@@ -108,9 +108,9 @@ describe("automatic Studio clips", () => {
     expect(edits[1]).toMatchObject({ end: 50, start: 28, hook: "Escapou no último segundo" });
     expect(edits[1].payoff).toBeUndefined();
     for (const edit of edits) expect(edit.end - edit.start).toBeLessThanOrEqual(22);
-    // A short fight: at least 10 seconds, inside its take.
+    // A payoff early in its take: everything before it, and at most 3.5 s after it (no long tail).
     const [short] = sceneClips([{ start: 10, end: 20, scene, markers: [{ at: 12, label: "hook | Olha" }] }], "X");
-    expect(short).toMatchObject({ start: 10, end: 20 });
+    expect(short).toMatchObject({ start: 10, end: 15.5 });
   });
 
   it("frames vertical takes full screen and landscape ones as before", () => {

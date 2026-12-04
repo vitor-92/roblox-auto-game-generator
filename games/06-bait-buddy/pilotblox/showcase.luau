@@ -25,9 +25,11 @@ local driver = {
 		{
 			id = "giant",
 			title = "Peixe gigante fisgado",
-			hook = "Esse peixe era GRANDE demais pra mim…",
+			hook = "Olha o TAMANHO do que veio na isca…",
 			weight = 3,
 			seconds = 20,
+			subject = "o peixe gigante debaixo do píer",
+			promise = "um peixe gigante, maior que o avatar, é puxado pra cima até o píer",
 		},
 		{
 			id = "swallowed",
@@ -35,13 +37,24 @@ local driver = {
 			hook = "Sou a isca. Olha o que VEIO…",
 			weight = 2,
 			seconds = 20,
+			subject = "o peixe enorme que abocanha a isca",
+			promise = "um peixe enorme, muito maior que o avatar, abocanha a isca e o avatar some dentro dele",
 		},
 		{
 			id = "shiny",
 			title = "Peixe brilhante raro",
-			hook = "Só 4% dos peixes são ASSIM…",
+			-- Subject: the shiny fish (Sparkles + reflectance, Main.client viewFor).
+			-- Where: the pier spot, a few studs below the surface. Setup: the bait
+			-- dives off camera; the stage brings a medium shiny fish to the bait.
+			-- Action: the fish comes, the bait grabs it (~3 s), the robot reels it
+			-- to the pier, marked as it reaches the pier (~6 s), then the catch.
+			-- Framing: locked on the fish and the bait from the front, 22 studs,
+			-- 18 on the line, 26 after the catch.
+			hook = "Esse peixe tem algo DIFERENTE…",
 			weight = 2,
 			seconds = 18,
+			subject = "o peixe brilhante, com brilhos amarelos em volta",
+			promise = "o avatar fisga um peixe que solta brilhos amarelos e ele sobe pela linha, grande e brilhando",
 		},
 		{
 			id = "shark",
@@ -81,6 +94,7 @@ local take = {
 	caught = 0,
 	escaped = 0,
 	swallowed = false,
+	landed = false,
 	started = 0,
 	fled = false,
 	side = 0,
@@ -91,6 +105,41 @@ table.insert(
 	Remotes:WaitForChild("Snapshot").OnClientEvent:Connect(function(packet)
 		if typeof(packet) == "buffer" then
 			latest = Net.decode(packet, Fishing.SIZES)
+			-- Giant scene's payoff: the giant reaching the pier on the line (the
+			-- game lands it at Fishing.WORLD.landLength and removes it a moment
+			-- later), marked while it is still on screen.
+			local now = latest
+			if
+				take.scene == "giant"
+				and not take.landed
+				and now.phase == "hooked"
+				and now.line < 10.5
+			then
+				for _, fish in now.fish do
+					if fish.state == "hooked" and fish.giant then
+						take.landed = true
+						PilotBlox.mark(
+							"giant_catch",
+							string.format("Fisguei um GIGANTE de %d kg", fish.kg)
+						)
+					end
+				end
+			end
+			-- Shiny scene's payoff: the shiny reaching the pier on the line, marked
+			-- while it is still on screen (the game removes it once landed).
+			if
+				take.scene == "shiny"
+				and not take.landed
+				and now.phase == "hooked"
+				and now.line < 10.5
+			then
+				for _, fish in now.fish do
+					if fish.state == "hooked" and fish.shiny then
+						take.landed = true
+						PilotBlox.mark("shiny_catch", "Peguei um BRILHANTE!")
+					end
+				end
+			end
 		end
 	end)
 )
@@ -108,14 +157,15 @@ table.insert(
 			end
 		elseif kind == "catch" and typeof(payload) == "table" and take.scene ~= "" then
 			local kg = tonumber(payload.kg) or 0
-			if take.scene == "giant" then
-				PilotBlox.mark(
-					"giant_catch",
-					string.format("Fisguei um peixe GIGANTE de %d kg", kg)
-				)
-			elseif take.scene == "shiny" then
-				PilotBlox.mark("shiny_catch", "Peguei um peixe SHINY: só 4% são assim")
-			elseif take.scene == "snap" or take.scene == "swallowed" then
+			if take.scene == "shiny" and not take.landed then
+				take.landed = true
+				PilotBlox.mark("shiny_catch", "Peguei um BRILHANTE!")
+			elseif
+				take.scene == "shiny"
+				or take.scene == "snap"
+				or take.scene == "swallowed"
+				or take.scene == "giant"
+			then
 				-- A catch, but not this scene's moment (the take counts only with it).
 				PilotBlox.mark("catch", nil)
 			else
@@ -124,6 +174,99 @@ table.insert(
 		end
 	end)
 )
+
+-- The giant scene's shot: between the bait and the giant fish once it is near,
+-- so both stay whole in frame (a point in front of the sea plane, so the fish
+-- does not hide it).
+local function giantShot(): Vector3?
+	local now = latest
+	if not now then
+		return nil
+	end
+	local x, y = now.bait.x, now.bait.y
+	for _, fish in now.fish do
+		if fish.giant and fish.state == "hooked" then
+			-- On the line the game draws the fish centered on the bait.
+			x, y = fish.x, fish.y
+			break
+		elseif fish.giant and math.abs(fish.x - x) < 30 and math.abs(fish.y - y) < 20 then
+			x, y = (x + fish.x) / 2, (y + fish.y) / 2
+			break
+		end
+	end
+	return Vector3.new(x, y, 12)
+end
+
+-- The swallowed scene's shot: the huge fish (XL) and the bait together while
+-- it comes, then the fish itself once it has the bait (the bait is inside it).
+local function swallowShot(): Vector3?
+	local now = latest
+	if not now then
+		return nil
+	end
+	local x, y = now.bait.x, now.bait.y
+	for _, fish in now.fish do
+		if fish.size.id == "XL" and fish.state == "hooked" then
+			x, y = fish.x, fish.y
+			break
+		elseif fish.size.id == "XL" and math.abs(fish.x - x) < 30 and math.abs(fish.y - y) < 20 then
+			x, y = (x + fish.x) / 2, (y + fish.y) / 2
+			break
+		end
+	end
+	return Vector3.new(x, y, 12)
+end
+
+-- The shiny scene's shot: the shiny fish and the bait while it comes, the fish
+-- itself on the line (drawn on the bait), the bait once it has landed.
+local function shinyShot(): Vector3?
+	local now = latest
+	if not now then
+		return nil
+	end
+	local x, y = now.bait.x, now.bait.y
+	for _, fish in now.fish do
+		if fish.shiny and fish.state == "hooked" then
+			x, y = fish.x, fish.y
+			break
+		elseif fish.shiny and math.abs(fish.x - x) < 24 and math.abs(fish.y - y) < 14 then
+			x, y = (x + fish.x) / 2, (y + fish.y) / 2
+			break
+		end
+	end
+	return Vector3.new(x, y, 8)
+end
+
+-- How far the shiny shot stands for each of the scene's zooms.
+local SHINY_DISTANCE = { [26] = 24, [34] = 20, [32] = 18, [12] = 24, [10] = 24, [18] = 20 }
+
+-- Pushes the game's camera in (studs) or, in the giant scene, where the focus
+-- frames the bait, sets how far the focus stands.
+local function zoom(studs: number, seconds: number?, giantDistance: number?)
+	if take.scene == "shiny" then
+		PilotBlox.focus(shinyShot, {
+			distance = SHINY_DISTANCE[studs] or 22,
+			height = 0.05,
+			yaw = 0,
+			seconds = seconds,
+		})
+		return
+	end
+	if take.scene == "giant" then
+		if giantDistance then
+			PilotBlox.focus(
+				giantShot,
+				{ distance = giantDistance, height = 0.05, yaw = 0, seconds = seconds }
+			)
+		end
+		return
+	end
+	if take.scene == "swallowed" then
+		-- Framed by its own focus calls (close on the bite, wider for the spit).
+		return
+	end
+	PilotBlox.dolly(studs, seconds)
+end
 
 -- At the dock and not fishing yet: stand at the first spot and press its key.
 local function goFish(): string?
@@ -197,7 +340,7 @@ local function fishingStep(snap): string?
 			end
 			take.cued = true
 			take.cuedAt = os.clock()
-			PilotBlox.dolly(26, 1.6)
+			zoom(26, 1.6)
 			return "stage:" .. CUES[take.scene]
 		end
 		local fish = target(snap)
@@ -212,7 +355,7 @@ local function fishingStep(snap): string?
 				end
 			end
 			if nearest then
-				PilotBlox.dolly(34, 0.5)
+				zoom(34, 0.5)
 				return "key:Space"
 			end
 		end
@@ -231,13 +374,10 @@ local function fishingStep(snap): string?
 		if not take.hooked then
 			take.hooked = true
 			take.hookedAt = os.clock()
-			if take.scene == "giant" then
-				PilotBlox.mark("giant_hook", "Fisguei um peixe GIGANTE")
-			else
-				PilotBlox.mark("grab", nil)
-			end
+			-- A small bump: in the giant scene the payoff is the landing.
+			PilotBlox.mark("grab", nil)
 			-- A shiny fish stays close (its sparkle is the moment); others pull back to show the fight.
-			PilotBlox.dolly(if take.scene == "shiny" then 32 else 18, 1.2)
+			zoom(if take.scene == "shiny" then 32 else 18, 1, 72)
 			if take.scene ~= "swallowed" then
 				-- This fish fights without swallowing (one of the game's outcomes).
 				return "stage:calm"
@@ -247,14 +387,24 @@ local function fishingStep(snap): string?
 			if not take.swallowed then
 				take.swallowed = true
 				PilotBlox.mark("swallowed", "O peixe me ENGOLIU inteiro")
-				PilotBlox.dolly(36, 0.6)
+				PilotBlox.focus(
+					swallowShot,
+					{ distance = 50, height = 0.05, yaw = 0, seconds = 0.6 }
+				)
 			end
 			return "tap:Space:8"
 		end
 		if take.swallowed and not snap.swallowed then
 			take.swallowed = false
-			PilotBlox.mark("spit", "Fiz cócegas até ele me cuspir")
-			PilotBlox.dolly(18, 0.8)
+			if take.scene == "swallowed" then
+				-- Spat out: a small bump, and the take ends on the bait back out.
+				PilotBlox.mark("spit", nil)
+				take.ending = os.clock() + 2
+				return nil
+			else
+				PilotBlox.mark("spit", "Fiz cócegas até ele me cuspir")
+				PilotBlox.dolly(18, 0.8)
+			end
 		end
 		-- Near the pier, or once the fight has had its time on screen.
 		if
@@ -348,6 +498,7 @@ function driver.begin(id: string)
 		caught = if snap then snap.caught else 0,
 		escaped = if snap then snap.escaped else 0,
 		swallowed = false,
+		landed = false,
 		started = os.clock(),
 		fled = false,
 		side = 0,
@@ -356,10 +507,26 @@ function driver.begin(id: string)
 	-- on the z = 0 plane, the camera 82 studs in front). The point sits a
 	-- little towards the camera so a fish swallowing the bait, the scene's
 	-- moment, does not count as hiding it.
-	PilotBlox.subject(function(): Vector3?
+	local function bait(): Vector3?
 		local now = latest
 		return if now then Vector3.new(now.bait.x, now.bait.y, 12) else nil
-	end)
+	end
+	if id == "giant" then
+		-- Giant fish: the camera locks on the bait (the game's own camera stops
+		-- at the sea's edges and lags behind the fish's yank), straight from the
+		-- front like the game's view, wide enough for the whole fish.
+		-- Close enough to see the bite; it eases out after the hook for the fight.
+		PilotBlox.focus(giantShot, { distance = 62, height = 0.05, yaw = 0 })
+	elseif id == "swallowed" then
+		-- Swallowed: the camera locks on the huge fish and the bait, from the
+		-- front like the game's view, close enough to see the mouth close.
+		PilotBlox.focus(swallowShot, { distance = 52, height = 0.05, yaw = 0 })
+	elseif id == "shiny" then
+		-- Shiny: locked on the shiny fish from the front, close enough for its sparkles.
+		PilotBlox.focus(shinyShot, { distance = 22, height = 0.05, yaw = 0 })
+	else
+		PilotBlox.subject(bait)
+	end
 end
 
 function driver.step(): string?
@@ -385,7 +552,7 @@ function driver.step(): string?
 	-- The payoff of a fishing scene: landed or got away.
 	if snap.caught > take.caught then
 		take.ending = os.clock() + 3
-		PilotBlox.dolly(12, 1.2)
+		zoom(12, 1.2, 70)
 		return nil
 	end
 	if snap.escaped > take.escaped then
@@ -398,7 +565,7 @@ function driver.step(): string?
 			PilotBlox.mark("escaped", "Quase! Ele escapou")
 		end
 		take.ending = os.clock() + 2.5
-		PilotBlox.dolly(10, 0.8)
+		zoom(10, 0.8, 72)
 		return nil
 	end
 	if take.hooked and os.clock() - take.hookedAt > FIGHT_SECONDS then
@@ -412,7 +579,10 @@ function driver.step(): string?
 	return fishingStep(snap)
 end
 
-function driver.finish(_id: string)
+function driver.finish(id: string)
+	if id == "giant" or id == "swallowed" or id == "shiny" then
+		PilotBlox.focus(nil)
+	end
 	take.scene = ""
 end
 

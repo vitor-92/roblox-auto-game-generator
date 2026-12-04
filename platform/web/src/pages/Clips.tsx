@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useState, type FormEvent } from "react";
-import { DEFAULT_CLIP_PROMPT, generating, type CaptureStatus, type Clip, type ClipAspect, type ClipEdit, type Creator, type Recording } from "../../../shared/clips";
+import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { DEFAULT_CLIP_PROMPT, generating, type CaptureStatus, type Clip, type ClipAspect, type ClipEdit, type Creator, type Recording, type SceneReport } from "../../../shared/clips";
 import type { PortfolioOverview } from "../../../shared/types";
 import { Button, Card, CardBody, CardHeader } from "../ui";
 
@@ -10,7 +10,7 @@ const input = `${field} bg-transparent`;
 const selectInput = `${field} bg-white text-zinc-900 [color-scheme:light] [&>option]:bg-white [&>option]:text-zinc-900 dark:bg-zinc-900 dark:text-zinc-100 dark:[color-scheme:dark] dark:[&>option]:bg-zinc-900 dark:[&>option]:text-zinc-100`;
 const grid = "grid gap-3 sm:grid-cols-3";
 const labels: Record<string, string> = {
-  queued: "Na fila", analyzing: "Escolhendo os melhores momentos", rendering: "Renderizando", ready: "Pronto para revisar",
+  queued: "Na fila", analyzing: "Escolhendo os melhores momentos", rendering: "Renderizando", ready: "Pronto para revisar", weak: "Abaixo da barra de qualidade",
   scheduled: "Agendado", sending: "Enviando", processing: "Processando no TikTok", published: "Publicado",
   failed: "Falhou", uncertain: "Envio a confirmar",
   PUBLIC_TO_EVERYONE: "Público", MUTUAL_FOLLOW_FRIENDS: "Amigos", FOLLOWER_OF_CREATOR: "Seguidores", SELF_ONLY: "Somente eu",
@@ -19,7 +19,7 @@ const timeFormat = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Pau
 
 export interface AutoStatus {
   state: "idle" | "running" | "done" | "failed" | "cancelled";
-  step: "" | "studying" | "studio" | "loading" | "recording" | "importing";
+  step: "" | "studying" | "studio" | "loading" | "recording" | "fixing" | "proving" | "importing";
   game?: string;
   path?: string;
   count: number;
@@ -32,6 +32,25 @@ export interface AutoStatus {
   detail?: string;
   error?: string;
   recording?: string;
+  /** Scenes that passed the bar so far, and every scene tried with what became of it. */
+  approved?: number;
+  scenes?: SceneReport[];
+  /** While the agent fixes a scene: which round (of at most 2). */
+  round?: number;
+  /** Seconds left, as estimated now (fixes add to it). */
+  eta?: number;
+  /** Fewer scenes passed than asked for: why, for the creator. */
+  warning?: string | null;
+}
+
+/** What a scene button asks the session to do: record the scene again, or have the agent fix it first. */
+export interface SceneRequest {
+  fix: boolean;
+  /** What the creator wants from the fix ("closer to the toaster"). */
+  hint?: string;
+  /** The recording the new take joins, and the clip it may replace (none: a new recording). */
+  recording?: string;
+  clip?: string;
 }
 
 /** The automatic session: PilotBlox plays the game in Roblox Studio, records and hands the video over. */
@@ -40,6 +59,8 @@ interface AutoClips {
   start: (path: string, count: number, prompt: string) => Promise<AutoStatus>;
   status: () => Promise<AutoStatus>;
   cancel: () => Promise<AutoStatus>;
+  /** Records one scene again (after the agent fixes it, with `fix`), into an existing recording. */
+  scene: (path: string, scene: string, request: SceneRequest) => Promise<AutoStatus>;
   /** Asks the game's agent to study the game and write its scenes (pilotblox/showcase.luau). */
   askShowcase: (path: string) => Promise<void>;
 }
@@ -53,6 +74,61 @@ interface DesktopClips {
 }
 
 const Desktop = createContext<DesktopClips | undefined>(undefined);
+
+const sceneStates: Record<SceneReport["state"], string> = { approved: "aprovada", fixed: "consertada pela IA", failed: "não passou" };
+
+/** Every scene the session tried: approved, fixed or failed, with why in one sentence. */
+function SceneList({ scenes, actions }: { scenes: SceneReport[]; actions?: (scene: SceneReport) => ReactNode }) {
+  return <ul className="space-y-2 text-sm">
+    {scenes.map((scene) => <li key={scene.id} className="rounded-lg border border-zinc-200 p-2 dark:border-zinc-800">
+      <p>
+        <strong>{scene.title}</strong>{" · "}
+        <span className={scene.state === "failed" ? "text-red-600" : "text-emerald-700 dark:text-emerald-400"}>{sceneStates[scene.state]}</span>
+        {scene.score !== undefined && <> · nota {scene.score}/5</>}
+        {" · "}{scene.takes} {scene.takes === 1 ? "tomada" : "tomadas"}{scene.fixes ? `, ${scene.fixes} ${scene.fixes === 1 ? "conserto" : "consertos"}` : ""}
+      </p>
+      {scene.reason && <p className="text-zinc-600 dark:text-zinc-400">{scene.reason}</p>}
+      {actions?.(scene)}
+    </li>)}
+  </ul>;
+}
+
+/**
+ * Regravar cena / Consertar cena com IA (with what the creator wants), for one scene of an
+ * automatic recording, or of a session that ended without one (`path`: the game's folder).
+ */
+function SceneButtons({ recording, path, scene, clip, disabled }: { recording?: Recording; path?: string; scene: string; clip?: string; disabled?: boolean }) {
+  const desktop = useContext(Desktop);
+  const [hint, setHint] = useState("");
+  const [asking, setAsking] = useState(false);
+  const [message, setMessage] = useState("");
+  const automatic = desktop?.automatic;
+  const folder = recording?.projectPath ?? path;
+  if (!automatic || !folder) return null;
+  async function run(fix: boolean) {
+    setMessage("");
+    try {
+      const status = await automatic!.scene(folder!, scene, { fix, hint: hint.trim() || undefined, recording: recording?.id, clip });
+      setAsking(false);
+      setMessage(status.state === "running" ? "Começou: acompanhe em “Gerar clipes automaticamente”." : status.error ?? "");
+    } catch (reason) {
+      setMessage(errorText(reason));
+    }
+  }
+  return <div className="mt-2 space-y-2">
+    <div className="flex flex-wrap gap-2">
+      <Button size="sm" disabled={disabled} onClick={() => void run(false)}>Regravar cena</Button>
+      <Button size="sm" disabled={disabled} onClick={() => setAsking((value) => !value)}>Consertar cena com IA</Button>
+    </div>
+    {asking && <div className="space-y-2">
+      <label className="block text-sm">O que você quer nesta cena <span className="text-zinc-500">(opcional)</span>
+        <input className={input} maxLength={300} value={hint} placeholder="Ex.: mais perto da torradeira caindo" onChange={(event) => setHint(event.target.value)} />
+      </label>
+      <Button size="sm" variant="primary" disabled={disabled} onClick={() => void run(true)}>Consertar e gravar de novo</Button>
+    </div>}
+    {message && <p role="status" className="text-sm">{message}</p>}
+  </div>;
+}
 
 function useApi() {
   const desktop = useContext(Desktop);
@@ -125,6 +201,7 @@ const autoSteps: Record<string, string> = {
   studying: "Estudando o jogo… O agente lê o código, escreve as cenas e testa cada uma no Studio. A gravação começa sozinha depois.",
   studio: "Abrindo o jogo no Roblox Studio…",
   loading: "Iniciando o teste e o roteiro de vitrine…",
+  proving: "Provando as cenas do estudo: cada uma precisa passar na barra antes de entrar no roteiro…",
   importing: "Juntando as gravações e escolhendo os momentos…",
 };
 
@@ -158,11 +235,15 @@ function AutoGenerate({ automatic, update }: { automatic: AutoClips; update: () 
     try { setStatus(await operation()); }
     catch (reason) { setError(errorText(reason)); }
   }
+  const minutes = status?.eta ? ` · faltam cerca de ${Math.max(1, Math.round(status.eta / 60))} min` : "";
+  const progress = status && status.approved !== undefined ? ` · ${status.approved} de ${status.count} ${status.count === 1 ? "aprovada" : "aprovadas"}` : "";
   const step = status && (status.step === "recording"
     ? status.scene
-      ? `Gravando a cena “${status.scene}” (${status.segment} de ${status.segments}${status.take && status.take > 1 ? `, tomada ${status.take}` : ""})`
+      ? `Gravando a cena “${status.scene}” (${status.segment} de ${status.segments}${status.take && status.take > 1 ? `, tomada ${status.take}` : ""})${progress}${minutes}`
       : `Jogando e gravando: trecho ${status.segment} de ${status.segments}`
-    : [autoSteps[status.step] ?? "", status.detail ?? ""].filter(Boolean).join(" "));
+    : status.step === "fixing"
+      ? `A IA está consertando a cena “${status.scene ?? ""}” (rodada ${status.round ?? 1} de 2): reescreve a câmera e o tempo da cena e testa no Studio${progress}${minutes}`
+      : [autoSteps[status.step] ?? "", status.detail ?? ""].filter(Boolean).join(" ") + minutes);
   return <Card>
     <CardHeader title="Gerar clipes automaticamente" description="O PilotBlox abre o jogo no Roblox Studio, monta as melhores cenas do jogo, grava cada uma de perto, dá nota a cada tomada e edita os clipes. Eles aparecem abaixo para você revisar e publicar." />
     <CardBody className="space-y-3 text-sm">
@@ -189,10 +270,13 @@ function AutoGenerate({ automatic, update }: { automatic: AutoClips; update: () 
               confirm="Cancelar a geração? O que já foi gravado nesta rodada é descartado." yes="Sim, cancelar" no="Continuar gerando"
               onConfirm={() => { setCancelling(true); void act(automatic.cancel); }} />
             : <Button variant="primary" disabled={!path} onClick={() => void act(() => automatic.start(path, count, prompt))}>Gerar {count} {count === 1 ? "clipe" : "clipes"}</Button>}
-          <span className="text-xs text-zinc-500">Leva cerca de {Math.ceil(count * 1.5 + 2)} min (mais o estudo do jogo na primeira vez). Deixe o Roblox Studio aberto e não mexa nele enquanto grava: ele fica na frente das outras janelas para gravar liso.</span>
+          <span className="text-xs text-zinc-500">Leva cerca de {Math.ceil(count * 2 + 2)} min, mais uns 8 min por cena que a IA precisar consertar (e o estudo do jogo na primeira vez). Deixe o Roblox Studio aberto e não mexa nele enquanto grava: ele fica na frente das outras janelas para gravar liso.</span>
         </div>
         {running && <p role="status">{cancelling ? "Cancelando: o PilotBlox para o teste no Roblox Studio…" : `${step}${status.game ? ` · ${status.game}` : ""}`}</p>}
-        {status?.state === "done" && <p role="status">Gravação de {status.game} pronta. Os clipes estão sendo escolhidos e editados abaixo.</p>}
+        {status?.state === "done" && <p role="status">Gravação de {status.game} pronta: {status.approved ?? 0} de {status.count} {status.count === 1 ? "cena passou" : "cenas passaram"} na barra. Os clipes estão sendo editados abaixo.</p>}
+        {status?.warning && <p role="alert" className="text-amber-700 dark:text-amber-300">{status.warning}</p>}
+        {!!status?.scenes?.length && (running || status.state === "done" || status.state === "failed") && <SceneList scenes={status.scenes}
+          actions={(scene) => status.state === "failed" && scene.state === "failed" ? <SceneButtons path={path} scene={scene.id} /> : null} />}
         {status?.state === "cancelled" && <p role="status">Geração cancelada.</p>}
         {status?.state === "failed" && <p role="alert" className="text-red-600">{status.error}</p>}
         {error && <p role="alert" className="text-red-600">{error}</p>}
@@ -492,8 +576,12 @@ function ClipCard({ recording, clip, connected, update }: { recording: Recording
       </p>}
       {clip.edited && <p className="text-sm text-slate-600 dark:text-slate-300">
         Nota da edição: <strong>{clip.edited.score}/5</strong> — {clip.edited.notes}
+        {clip.edited.renders && clip.edited.renders > 1 ? ` (editado ${clip.edited.renders} vezes; ficou a melhor versão)` : ""}
       </p>}
-      {clip.state === "ready" && <>
+      {clip.state === "weak" && <p role="alert" className="text-sm text-amber-700 dark:text-amber-300">
+        {clip.missing ?? "Abaixo da barra de qualidade."} Grave a cena de novo, peça à IA para consertá-la ou refaça a edição.
+      </p>}
+      {(clip.state === "ready" || clip.state === "weak") && <>
         <video className="mx-auto max-h-96 max-w-full rounded-lg bg-black" controls playsInline preload="metadata" src={video} />
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <a className="underline" href={media(`${base}/video`, true)}
@@ -510,7 +598,7 @@ function ClipCard({ recording, clip, connected, update }: { recording: Recording
                 window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
               });
             } : undefined}>Baixar MP4</a>
-          {connected && (!clip.post || clip.post.state === "failed") && <Button size="sm" disabled={busy}
+          {connected && clip.state === "ready" && (!clip.post || clip.post.state === "failed") && <Button size="sm" disabled={busy}
             onClick={() => void act(async () => setAccount(await request<Account>("/tiktok/creator")))}>Revisar postagem</Button>}
         </div>
       </>}
@@ -524,8 +612,10 @@ function ClipCard({ recording, clip, connected, update }: { recording: Recording
       {account && connected && (!clip.post || clip.post.state === "failed") && <fieldset disabled={busy}>
         <PublishForm clip={clip} creator={account} send={(body) => act(async () => { await post(`${base}/post`, body); setAccount(undefined); await update(); })} />
       </fieldset>}
-      {(clip.state === "ready" || clip.state === "failed") && <details>
-        <summary className="cursor-pointer text-sm">Ajustar e gerar outra versão</summary>
+      {clip.sceneId && clip.state !== "rendering" && clip.state !== "queued" && !clip.post
+        && <SceneButtons recording={recording} scene={clip.sceneId} clip={clip.id} disabled={busy || generating(recording)} />}
+      {(clip.state === "ready" || clip.state === "weak" || clip.state === "failed") && <details>
+        <summary className="cursor-pointer text-sm">Refazer edição (ajustar e gerar outra versão)</summary>
         <fieldset disabled={busy}>
           <EditForm duration={recording.duration} initial={clip.edit}
             save={(edit) => act(async () => { await post(`/clips/${recording.id}/cuts`, edit); await update(); })} />
@@ -557,6 +647,11 @@ function RecordingCard({ recording, game, connected, update }: { recording: Reco
     <CardHeader title={recording.name} description={`${game} · ${recording.duration.toFixed(1)} s${recording.state !== "idle" ? ` · ${labels[recording.state]}` : ""}`} />
     <CardBody className="space-y-4">
       {recording.note && <p role="status" className="text-sm text-amber-700 dark:text-amber-300">{recording.note}</p>}
+      {!!recording.scenes?.length && <details open={recording.scenes.some((scene) => scene.state === "failed")}>
+        <summary className="cursor-pointer text-sm">Cenas tentadas ({recording.scenes.filter((scene) => scene.state !== "failed").length} de {recording.scenes.length} passaram)</summary>
+        <div className="mt-2"><SceneList scenes={recording.scenes} actions={(scene) => scene.state === "failed"
+          ? <SceneButtons recording={recording} scene={scene.id} disabled={busy || generating(recording)} /> : null} /></div>
+      </details>}
       {recording.promptAuto && recording.prompt && <details className="text-sm">
         <summary className="cursor-pointer">Prompt criado pelo PilotBlox</summary>
         <p className="mt-1 text-zinc-600 dark:text-zinc-400">{recording.prompt}</p>

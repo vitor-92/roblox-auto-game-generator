@@ -32,12 +32,22 @@ local Coords = require(Client:WaitForChild("Render"):WaitForChild("Coords"))
 local driver = {
 	version = 2,
 	scenes = {
+		-- tomato. Subject: the Tomate Kamikaze hero (the recorded player) and the
+		-- enemy it fights. Where: a training food fight, wherever the fight is.
+		-- Setup, off camera: begin() waits for a charged super and an enemy at
+		-- 1.5 to ~4 units; the camera already sits on the duel while it waits.
+		-- Action: ~2.5 s of fighting with the super held, then "stage:super"; the
+		-- tomato leaps and bursts on the enemy, marked by the game's own "hit"
+		-- event of kind "tomato-burst" (about 3-6 s in). Framing: 15 studs of
+		-- ground, punch to 11 at the leap, back to 22 for the result; done 3 s later.
 		{
 			id = "tomato",
 			title = "Tomate Kamikaze explode",
 			hook = "Nunca subestime um TOMATE…",
 			weight = 3,
 			seconds = 14,
+			subject = "o herói Tomate Kamikaze e o inimigo que ele enfrenta",
+			promise = "o tomate se joga no inimigo e explode em cima dele",
 		},
 		-- "abduct" (ET Abductor's tractor beam) is left out: in a full run its
 		-- super pulled nobody in 3 takes of 3 (2026-12-04).
@@ -74,6 +84,15 @@ local SETUP = {
 		moment = "super",
 		superKind = "tomato-burst",
 		near = 1.5,
+		cueDelay = 2.5, -- a beat of the fight before the leap
+		early = true, -- camera and subject on the duel while begin() waits
+		minTake = 9.5,
+		-- A match of its own: the warm-up's match films dark (seen by the critique).
+		rejoin = true,
+		-- Wider than the other supers: both the tomato and its target in frame.
+		camNear = 19,
+		camPunch = 16,
+		pair = 0.5,
 	},
 	abduct = {
 		mode = "food-fight",
@@ -205,9 +224,11 @@ local function mark(label: string, hook: string?)
 	PilotBlox.mark(label, hook)
 end
 
--- The take ends `after` seconds from now, and never before 5 s in.
+-- The take ends `after` seconds from now, and never before 5 s in
+-- (or the scene's minTake).
 local function endIn(after: number)
-	local at = math.max(os.clock() + after, take.started + 5)
+	local setup = SETUP[take.scene]
+	local at = math.max(os.clock() + after, take.started + ((setup and setup.minTake) or 5))
 	take.ending = math.max(take.ending, at)
 end
 
@@ -226,7 +247,7 @@ local function onEvent(event)
 		then
 			take.superAt = os.clock()
 			mark("super", nil)
-			camera.goal = CAMERA_PUNCH
+			camera.goal = setup.camPunch or CAMERA_PUNCH
 		elseif take.superAt > 0 and os.clock() - take.superAt < 4 then
 			local mine = me()
 			if t == "hit" and event.sourceId == match.heroId and event.kind == setup.superKind then
@@ -337,6 +358,9 @@ table.insert(
 -- The camera: the game's own pitch and heading, centred on the scene's subject.
 local function direct(cf: CFrame, dt: number): CFrame?
 	local subject = camera.subject and camera.subject()
+	if not subject and SETUP[take.scene] and SETUP[take.scene].early then
+		subject = camera.focus -- between matches (off camera): hold the last view
+	end
 	if not subject then
 		camera.focus = nil
 		return nil
@@ -373,8 +397,9 @@ local function duelSubject(): Vector3?
 		take.targetId = if nearest then nearest.id else 0
 	end
 	local at = toWorld(mine.pos)
+	local setup = SETUP[take.scene]
 	if target and target.alive and distance(target, mine) < 5 then
-		at = at:Lerp(toWorld(target.pos), 0.3)
+		at = at:Lerp(toWorld(target.pos), (setup and setup.pair) or 0.3)
 	end
 	return at
 end
@@ -486,8 +511,19 @@ function driver.begin(id: string)
 		return
 	end
 	local deadline = os.clock() + BEGIN_LIMIT
+	if setup.early then
+		-- PilotBlox measures from the start of begin(): be on the duel already.
+		camera.focus = nil
+		camera.distance = (setup.camNear or CAMERA_NEAR) + 2
+		camera.goal = setup.camNear or CAMERA_NEAR
+		camera.subject = duelSubject
+		PilotBlox.camera(direct)
+		PilotBlox.subject(function(): Vector3?
+			return camera.focus or (camera.subject and camera.subject())
+		end)
+	end
 	-- Off camera: the scene's hero and mode, then wait for its moment.
-	if not inMatchOf(setup) then
+	if setup.rejoin or not inMatchOf(setup) then
 		join(setup)
 	end
 	while os.clock() < deadline and not primed(setup) do
@@ -496,9 +532,12 @@ function driver.begin(id: string)
 		end
 		task.wait(0.05)
 	end
-	camera.focus = nil
+	if not setup.early then
+		camera.focus = nil
+	end
 	if setup.moment == "super" then
-		camera.distance, camera.goal = CAMERA_NEAR + 2, CAMERA_NEAR
+		camera.distance = (setup.camNear or CAMERA_NEAR) + 2
+		camera.goal = setup.camNear or CAMERA_NEAR
 		camera.subject = duelSubject
 	elseif setup.moment == "potato" then
 		camera.distance, camera.goal = CAMERA_NEAR + 6, CAMERA_NEAR
@@ -534,7 +573,7 @@ function driver.step(): string?
 	end
 	if not take.cued then
 		if setup.moment == "super" then
-			if os.clock() - take.started < CUE_DELAY then
+			if os.clock() - take.started < (setup.cueDelay or CUE_DELAY) then
 				task.wait(0.05)
 				return nil
 			end
@@ -553,7 +592,11 @@ function driver.step(): string?
 			camera.goal = CAMERA_PUNCH
 		end
 	end
-	if take.superAt > 0 and os.clock() - take.superAt > 1.3 and camera.goal == CAMERA_PUNCH then
+	if
+		take.superAt > 0
+		and os.clock() - take.superAt > 1.3
+		and camera.goal == (setup.camPunch or CAMERA_PUNCH)
+	then
 		camera.goal = CAMERA_FAR -- the reveal: who is left standing
 	end
 	if

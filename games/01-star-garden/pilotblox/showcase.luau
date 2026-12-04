@@ -30,16 +30,20 @@ local driver = {
 		{
 			id = "nebula",
 			title = "Meteoro deixa a abóbora nebulosa",
-			hook = "Esse meteoro só tem 1% de chance…",
+			hook = "Olha o que vem na direção da minha ABÓBORA…",
 			weight = 3,
 			seconds = 12,
+			subject = "a abóbora azul e o meteoro que desce sobre ela",
+			promise = "um meteoro com rastro de fogo desce sobre a abóbora azul e ela fica rosa",
 		},
 		{
 			id = "build",
 			title = "Casa de cristal construída",
-			hook = "Construindo com blocos de METEORO",
+			hook = "Uma casa inteira em SEGUNDOS…",
 			weight = 2,
 			seconds = 12,
+			subject = "a casinha de paredes roxas e telhado de cristal azul subindo bloco a bloco",
+			promise = "as paredes roxas sobem bloco a bloco e um telhado de cristal azul fecha a casa",
 		},
 	},
 }
@@ -316,6 +320,7 @@ local take = {
 	cued = false,
 	ending = 0, -- os.clock() when the take may end (after its payoff)
 	deadline = 0,
+	started = 0,
 	spawns = {} :: { [BasePart]: { start: Vector3, at: number } },
 	focus = Vector3.zero,
 	ground = 1,
@@ -357,7 +362,7 @@ local function onHeroMutated(tile: BasePart)
 	end
 	shake()
 	if table.find(mutationsOf(tile), "nebula") and take.ending == 0 then
-		payoff("nebula", "Meteoro NEBULOSO: minha abóbora vale x30", 4.6)
+		payoff("nebula", "Abóbora NEBULOSA x30!", 6)
 		-- Back to the framing it had before: blue then, pink now.
 		shoot(plantShot(9, 5))
 		later(2, "nebula", revealShot(take.focus))
@@ -387,14 +392,42 @@ local function startTrack(meteor: BasePart)
 		fromFov = rig.fov,
 	}
 	-- The strike: the meteor (as the server moves it) is about to land.
+	-- The impact: the meteor about to touch the pumpkin (its last replicated
+	-- spot above it), or ShowerService destroying it as it lands.
+	local function impact()
+		if take.scene ~= "nebula" or take.ending > 0 then
+			return
+		end
+		shake()
+		payoff("nebula", "Abóbora NEBULOSA x30!", 6)
+		-- Wide and level enough that the whole pink pumpkin stays in.
+		local wide = lowShot(take.focus, take.ground, 14, 6, 70, 25)
+		wide.rate = 6
+		later(0.25, "nebula", wide)
+		later(2.75, "nebula", revealShot(take.focus))
+	end
+	local struck = false
 	local strike: RBXScriptConnection
 	strike = meteor:GetPropertyChangedSignal("Position"):Connect(function()
-		if (meteor.Position - goal).Magnitude < 30 then
-			strike:Disconnect()
+		local away = (meteor.Position - goal).Magnitude
+		if away < 60 and not struck then
+			struck = true
 			PilotBlox.mark("strike", nil)
+		end
+		if away < 18 then
+			strike:Disconnect()
+			impact()
 		end
 	end)
 	table.insert(connections, strike)
+	table.insert(
+		connections,
+		meteor.AncestryChanged:Connect(function()
+			if meteor.Parent == nil then
+				impact()
+			end
+		end)
+	)
 end
 
 local function watchMeteors()
@@ -436,7 +469,7 @@ end
 -- down at once and the rest just under that pace (each tap its own call,
 -- as in build mode). Marks the first block and the finished house.
 local function onHouseDone()
-	payoff("house", "Construí uma casa com blocos de meteoro", 3.2)
+	payoff("house", "CASA PRONTA!", 3.2)
 	-- And walks in through the door (cell x 7, z 4).
 	local base = myPlotBase()
 	local character = player.Character
@@ -491,6 +524,7 @@ function driver.begin(id: string)
 		cued = false,
 		ending = 0,
 		deadline = os.clock() + 16,
+		started = os.clock(),
 		spawns = {},
 		focus = Vector3.zero,
 		ground = 1,
@@ -565,11 +599,17 @@ function driver.step(): string?
 		return "done" -- the moment never came; the take has no payoff
 	end
 	if not take.cued then
-		take.cued = true
 		if take.scene == "build" then
+			take.cued = true
 			task.spawn(buildCottage)
 			return nil
 		end
+		-- A beat of build-up on the plant before the shower is called.
+		if os.clock() < take.started + 1.2 then
+			task.wait(0.1)
+			return nil
+		end
+		take.cued = true
 		return "stage:" .. take.scene
 	end
 	task.wait(0.1)

@@ -1,14 +1,14 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, rm, stat, unlink } from "node:fs/promises";
+import { mkdir, rename, rm, stat, unlink } from "node:fs/promises";
 import { basename, dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
 import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { Transform } from "node:stream";
 import express, { type Request, type Response } from "express";
-import { autoClipPrompt, generating, MAX_AUTO_CLIPS, type CaptureStatus, type Clip, type ClipEdit, type Recording, type StudioMarker, type StudioSegment, type TikTokPost } from "../shared/clips.js";
+import { autoClipPrompt, generating, MAX_AUTO_CLIPS, PASS_SCORE, type CaptureStatus, type Clip, type ClipEdit, type Recording, type SceneReport, type StudioMarker, type StudioSegment, type TikTokPost } from "../shared/clips.js";
 import { connectObs, ObsRequestError, type ObsConnection } from "./clip-capture.js";
-import { abortable, critiqueTake, inspectVideo, joinSegments, sceneClips, selectClips, validateEdit, type PlacedTake } from "./clip-media.js";
+import { abortable, critiqueTake, inspectVideo, joinSegments, sceneClips, segmentAround, selectClips, validateEdit, type PlacedTake } from "./clip-media.js";
 import { produceClip } from "./clip-pro.js";
 import { clipDirectory, clipFile, newId, recordingPath, recordings, saveRecordings, tokenPath } from "./clip-store.js";
 import { readSlots } from "./repo.js";
@@ -235,7 +235,38 @@ export function readScene(value: unknown) {
   const id = text(scene.id, 40);
   if (!/^[\w-]+$/.test(id)) throw new Error("Cena inválida.");
   const seconds = Number(scene.seconds);
-  return { id, title: text(scene.title, 80), hook: text(scene.hook, 64), seconds: Number.isFinite(seconds) ? Math.min(24, Math.max(6, seconds)) : 18 };
+  const subject = text(scene.subject, 120);
+  const promise = text(scene.promise, 160);
+  return {
+    id, title: text(scene.title, 80), hook: text(scene.hook, 64), seconds: Number.isFinite(seconds) ? Math.min(24, Math.max(6, seconds)) : 18,
+    ...(subject ? { subject } : {}), ...(promise ? { promise } : {}),
+  };
+}
+
+/** Points [a, b, c] or boxes [a, b, c, d] of finite numbers, at most `max` of them. */
+function readTuples<T extends number[]>(value: unknown, size: number, max: number): T[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const list = value.filter((item) => Array.isArray(item) && item.length === size && item.every((n) => typeof n === "number" && Number.isFinite(n))).slice(0, max) as T[];
+  return list.length ? list : undefined;
+}
+
+/** What the session says about each scene it tried (shown on the recording, with the scene buttons). */
+export function readReports(value: unknown): SceneReport[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const text = (field: unknown, max: number) => typeof field === "string" ? field.replace(/s+/gu, " ").trim().slice(0, max) : "";
+  const reports = value.slice(0, 40).flatMap((item): SceneReport[] => {
+    const report = (item ?? {}) as Record<string, unknown>;
+    const id = text(report.id, 40);
+    const state = report.state as SceneReport["state"];
+    if (!/^[w-]+$/.test(id) || !["approved", "fixed", "failed"].includes(state)) return [];
+    const count = (field: unknown) => Number.isInteger(field) && (field as number) >= 0 && (field as number) <= 99 ? field as number : 0;
+    const score = Number(report.score);
+    return [{
+      id, title: text(report.title, 80) || id, state, takes: count(report.takes), fixes: count(report.fixes),
+      ...(Number.isFinite(score) && score >= 1 && score <= 5 ? { score } : {}), reason: text(report.reason, 300),
+    }];
+  });
+  return reports.length ? reports : undefined;
 }
 
 export function readStudioImport(body: unknown, captureRoot = studioCaptureRoot()) {
@@ -261,15 +292,23 @@ export function readStudioImport(body: unknown, captureRoot = studioCaptureRoot(
     if (segment.take !== undefined && !(Number.isInteger(segment.take) && segment.take >= 1 && segment.take <= 9)) delete segment.take;
     if (segment.score !== undefined && segment.score !== null && !(Number.isFinite(segment.score) && segment.score >= 1 && segment.score <= 5)) delete segment.score;
     if (segment.score === null) delete segment.score;
-    segment.notes = typeof segment.notes === "string" ? segment.notes.slice(0, 200) : undefined;
+    segment.notes = typeof segment.notes === "string" ? segment.notes.slice(0, 300) : undefined;
     if (!["fit", "zoom", "full"].includes(segment.framing as string)) delete segment.framing;
+    segment.hook = typeof segment.hook === "string" && segment.hook.trim() ? segment.hook.replace(/s+/gu, " ").trim().slice(0, 64) : undefined;
+    segment.track = readTuples<[number, number, number]>(segment.track, 3, 600);
+    segment.gameUi = readTuples<[number, number, number, number]>(segment.gameUi, 4, 60);
   }
   const markers = (Array.isArray(value.markers) ? value.markers as StudioMarker[] : [])
     .filter((marker) => Number.isFinite(marker?.ms) && typeof marker.label === "string")
     .slice(0, 200)
     .map((marker) => ({ ms: marker.ms, label: marker.label.replace(/\s+/gu, " ").trim().slice(0, 160) }));
   const description = typeof value.description === "string" ? value.description.slice(0, 1200) : "";
-  return { gameName, count, segments, markers, description, prompt: readPrompt(value.prompt) };
+  const projectPath = typeof value.path === "string" && isAbsolute(value.path) && value.path.length < 600 ? value.path : undefined;
+  const replace = (value.replace ?? undefined) as { recording?: unknown; clip?: unknown } | undefined;
+  const target = replace && typeof replace.recording === "string" && /^[a-f0-9-]{36}$/.test(replace.recording)
+    ? { recording: replace.recording, ...(typeof replace.clip === "string" && /^[a-f0-9-]{36}$/.test(replace.clip) ? { clip: replace.clip } : {}) }
+    : undefined;
+  return { gameName, count, segments, markers, description, prompt: readPrompt(value.prompt), projectPath, scenes: readReports(value.scenes), replace: target };
 }
 
 /** Places each marker on the joined video: the capture it fell in, plus that capture's offset. */
@@ -293,7 +332,53 @@ export function placeMarkers(segments: { startedMs: number; duration: number }[]
   return { markers: order.map((index) => times[index]), labels: order.map((index) => labels[index]), breaks, duration: offset };
 }
 
-/** The automatic Studio session hands over its captures: joined into one recording, queued for clips. */
+/** Directed takes as placed on a recording that starts `base` seconds before them: one clip each, cut by its own markers. */
+function takeClips(input: ReturnType<typeof readStudioImport>, timed: { path: string; startedMs: number; duration: number }[], placed: ReturnType<typeof placeMarkers>, base: number) {
+  const takes: (PlacedTake & { segment: StudioSegment })[] = [];
+  let offset = base;
+  for (const segment of timed) {
+    const source = input.segments.find((item) => item.path === segment.path);
+    if (source?.scene) {
+      const at = (ms: number) => offset + (ms - segment.startedMs) / 1000;
+      takes.push({
+        start: offset, end: offset + segment.duration, scene: source.scene, score: source.score, framing: source.framing, segment: source,
+        markers: placed.markers.map((time, index) => ({ at: base + time, label: placed.labels[index] })),
+        ...(source.hook ? { hook: source.hook } : {}),
+        ...(source.track ? { track: source.track.map(([ms, x, y]) => [at(ms), x, y] as [number, number, number]).filter(([time]) => time >= offset && time <= offset + segment.duration) } : {}),
+        ...(source.gameUi ? { gameUi: source.gameUi } : {}),
+      });
+    }
+    offset += segment.duration;
+  }
+  const clips: Clip[] = [];
+  for (const [index, edit] of sceneClips(takes, input.gameName).entries()) {
+    const take = takes.find((item) => edit.start >= item.start && edit.end <= item.end) ?? takes[index];
+    clips.push({
+      ...queueClip(edit), scene: take.scene.title || take.scene.id, sceneId: take.scene.id,
+      ...(take.score === undefined ? {} : { score: take.score }), ...(take.segment.notes ? { critique: take.segment.notes } : {}),
+    });
+  }
+  return clips;
+}
+
+/** A session's reports merged into what the recording already had (a retake updates its scene's line). */
+export function mergeReports(old: SceneReport[] | undefined, fresh: SceneReport[] | undefined) {
+  if (!fresh) return old;
+  const merged = [...(old ?? [])];
+  for (const report of fresh) {
+    const at = merged.findIndex((item) => item.id === report.id);
+    if (at >= 0) merged[at] = { ...report, takes: merged[at].takes + report.takes, fixes: merged[at].fixes + report.fixes };
+    else merged.push(report);
+  }
+  return merged;
+}
+
+/**
+ * The automatic Studio session hands over its captures: joined into one
+ * recording, queued for clips. With `replace` (a retake of one scene from the
+ * recording's card) the captures are appended to that recording instead, and
+ * the new clip replaces the old one if it ends up better.
+ */
 router.post("/clips/studio", route(async (request, response) => {
   if (!desktopKey) throw new Error("A geração automática só funciona dentro do PilotBlox.");
   const input = readStudioImport(request.body);
@@ -307,39 +392,49 @@ router.post("/clips/studio", route(async (request, response) => {
   }
   if (!timed.length) throw new Error("As gravações do Studio estão vazias.");
   const placed = placeMarkers(timed, input.markers);
-  const moments = placed.labels.map((label) => label.split("|")[0].trim());
-  // Directed takes: one clip per take, cut by its own markers (no AI needed to find the moment).
-  const takes: (PlacedTake & { segment: StudioSegment })[] = [];
-  let offset = 0;
-  for (const segment of timed) {
-    const source = input.segments.find((item) => item.path === segment.path);
-    if (source?.scene) {
-      takes.push({
-        start: offset, end: offset + segment.duration, scene: source.scene, score: source.score, framing: source.framing, segment: source,
-        markers: placed.markers.map((at, index) => ({ at, label: placed.labels[index] })),
-      });
+  const existing = input.replace ? recordings.find((item) => item.id === input.replace!.recording && item.origin === "studio") : undefined;
+  if (existing) {
+    if (generating(existing) || mediaJob?.recording === existing.id) throw new Error("Espere os clipes desta gravação ficarem prontos e tente de novo.");
+    const path = recordingPath(existing);
+    const joined = `${path}.next.mp4`;
+    const base = existing.duration;
+    try {
+      await joinSegments([path, ...timed.map((segment) => segment.path)], joined);
+      await rename(joined, path);
+    } catch (error) {
+      await rm(joined, { force: true });
+      throw error;
     }
-    offset += segment.duration;
+    existing.duration = (await inspectVideo(path)).duration;
+    existing.breaks = [...(existing.breaks ?? []), Number(base.toFixed(2)), ...placed.breaks.map((point) => Number((base + point).toFixed(2)))];
+    existing.labels = [...(existing.labels ?? existing.markers.map(() => "")), ...placed.labels];
+    existing.markers = [...existing.markers, ...placed.markers.map((time) => Number((base + time).toFixed(2)))];
+    existing.scenes = mergeReports(existing.scenes, input.scenes);
+    const old = existing.clips.find((clip) => clip.id === input.replace!.clip);
+    const fresh = takeClips(input, timed, placed, base).map((clip) => old ? { ...clip, replaces: old.id } : clip);
+    existing.clips.push(...fresh);
+    existing.note = fresh.length ? undefined : "A cena gravada de novo não passou na barra; o motivo está na lista de cenas.";
+    saveRecordings();
+    for (const segment of input.segments) await rm(dirname(segment.path), { recursive: true, force: true }).catch(() => {});
+    response.status(201).json(existing);
+    return;
   }
+  const moments = placed.labels.map((label) => label.split("|")[0].trim());
   const recording: Recording = {
     id: newId(), game: "custom", gameName: input.gameName, name: `Sessão automática ${new Date().toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo" })}`,
     prompt: input.prompt ?? autoClipPrompt(input.gameName, input.count, input.description, moments), promptAuto: !input.prompt,
     duration: 0, state: "queued", markers: placed.markers, labels: placed.labels, breaks: placed.breaks,
     count: input.count, origin: "studio", clips: [],
+    ...(input.projectPath ? { projectPath: input.projectPath } : {}), ...(input.scenes ? { scenes: input.scenes } : {}),
   };
-  if (takes.length) {
-    const edits = sceneClips(takes, input.gameName);
-    for (const [index, edit] of edits.entries()) {
-      const take = takes.find((item) => edit.start >= item.start && edit.end <= item.end) ?? takes[index];
-      recording.clips.push({
-        ...queueClip(edit), scene: take.scene.title || take.scene.id,
-        ...(take.score === undefined ? {} : { score: take.score }), ...(take.segment.notes ? { critique: take.segment.notes } : {}),
-      });
-    }
-    if (recording.clips.length) {
-      recording.state = "idle";
-      recording.note = "Clipes cortados pelas cenas do roteiro, com a nota da crítica de cada tomada.";
-    }
+  // Directed takes: one clip per take, cut by its own markers (no AI needed to find the moment).
+  const clips = takeClips(input, timed, placed, 0);
+  if (clips.length || input.scenes) {
+    recording.clips.push(...clips);
+    recording.state = "idle";
+    recording.note = clips.length
+      ? "Clipes cortados pelas cenas do roteiro, com a nota da crítica de cada tomada."
+      : "Nenhuma cena passou na barra de qualidade; veja o motivo de cada uma na lista de cenas.";
   }
   const path = recordingPath(recording);
   await mkdir(dirname(path), { recursive: true });
@@ -598,6 +693,39 @@ function recover() {
   if (changed) saveRecordings();
 }
 
+/** Why an automatic clip is below the bar (the take's critique and the edit's review must reach {@link PASS_SCORE}), or nothing. */
+export function belowBar(clip: Pick<Clip, "score" | "edited">): string | undefined {
+  const low = [
+    clip.score !== undefined && clip.score < PASS_SCORE ? `gravação ${clip.score}/5` : "",
+    !clip.edited ? "a edição não foi revisada" : clip.edited.score < PASS_SCORE ? `edição ${clip.edited.score}/5` : "",
+  ].filter(Boolean);
+  if (!low.length) return undefined;
+  const why = clip.edited?.notes && clip.edited.score < PASS_SCORE ? `: ${clip.edited.notes}` : "";
+  return `Abaixo da barra (${low.join(", ")})${why}`.slice(0, 300);
+}
+
+/** The score a clip is compared by: the lower of its take's and its edit's. */
+function clipScore(clip: Clip) {
+  return Math.min(clip.score ?? 5, clip.edited?.score ?? 0);
+}
+
+/**
+ * A retake that finished rendering replaces the clip it was recorded for when it
+ * scores better (and that clip is not being posted); otherwise the retake goes.
+ */
+export function settleRetake(recording: Recording, clip: Clip) {
+  if (!clip.replaces) return;
+  const old = recording.clips.find((item) => item.id === clip.replaces);
+  delete clip.replaces;
+  if (!old) return;
+  const loser = clipScore(clip) > clipScore(old) && !clipDeleteBlocker(old) ? old : clip;
+  recording.clips.splice(recording.clips.indexOf(loser), 1);
+  void rm(clipDirectory(recording, loser.id), { recursive: true, force: true }).catch(() => {});
+  recording.note = loser === old
+    ? `A nova tomada de "${clip.scene ?? "cena"}" ficou melhor e substituiu o clipe anterior.`
+    : `A nova tomada de "${clip.scene ?? "cena"}" não ficou melhor; o clipe anterior ficou.`;
+}
+
 async function mediaWork() {
   const rendering = recordings.flatMap((recording) => recording.clips.map((clip) => ({ recording, clip })))
     .find(({ clip }) => clip.state === "queued");
@@ -608,13 +736,19 @@ async function mediaWork() {
     const controller = new AbortController();
     mediaJob = { recording: recording.id, controller };
     try {
-      const result = await abortable(controller.signal, () => produceClip(recordingPath(recording), clipDirectory(recording, clip.id), clip.edit));
+      const take = segmentAround(clip.edit.impact, recording.duration, recording.breaks ?? []);
+      const result = await abortable(controller.signal, () => produceClip(recordingPath(recording), clipDirectory(recording, clip.id), clip.edit, [take.start, take.end]));
       clip.edit = result.edit;
-      if (result.review) clip.edited = { score: result.review.score, notes: result.review.notes };
-      else delete clip.edited;
+      if (result.review) {
+        clip.edited = { score: result.review.score, notes: result.review.notes, renders: result.renders, ...(result.review.checks ? { checks: result.review.checks } : {}) };
+      } else delete clip.edited;
       if (clip.edit.style === "pro" && result.made === "plain") clip.error = "A edição completa falhou; este clipe saiu com a edição simples.";
       else delete clip.error;
-      clip.state = "ready";
+      const missing = recording.origin === "studio" ? belowBar(clip) : undefined;
+      clip.state = missing ? "weak" : "ready";
+      if (missing) clip.missing = missing;
+      else delete clip.missing;
+      settleRetake(recording, clip);
     } catch (error) {
       clip.state = "failed";
       clip.error = errorMessage(error);

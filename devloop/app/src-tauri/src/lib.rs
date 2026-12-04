@@ -12,6 +12,7 @@ mod own_ideas;
 mod own_mcp;
 mod roblox_login;
 mod showcase;
+mod showcase_bar;
 mod studio;
 mod studio_sync;
 mod supervisor;
@@ -549,6 +550,25 @@ fn start_session(
         kind.as_deref(),
         path.as_deref(),
     )
+}
+
+/// Starts an agent run on a game from inside the app (the clip session's scene
+/// fixes), the way the agent card starts one: on the creator's own AI account
+/// when chosen, else on PilotBlox's credits.
+pub(crate) fn start_agent(
+    handle: &AppHandle,
+    task: &str,
+    kind: &str,
+    path: &std::path::Path,
+) -> Result<serde_json::Value, String> {
+    let app = handle.state::<Backend<SystemStore>>();
+    let answer = match app.own_ai() {
+        Some(provider) => app.run_project(Some(path)).and_then(|project| {
+            start_own_session(handle.clone(), &app, provider, task, Some(kind), project)
+        }),
+        None => app.start_session(&UreqTransport::new(), task, Some(kind), Some(path)),
+    };
+    answer.map_err(|e| e.message)
 }
 
 /// The app's side of a run on the creator's own Claude account, in one game.
