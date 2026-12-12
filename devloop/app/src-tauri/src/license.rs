@@ -13,7 +13,7 @@ use ring::signature::{ED25519, UnparsedPublicKey};
 use serde::{Deserialize, Serialize};
 
 /// Our server's public key (derived on the server from its auth secret).
-pub const PRODUCTION_PUBLIC_KEY: &str = "9eYxlUsi1sX/XgmX/fNTnMs2hGKkPBY3ckrdt7nUAjg=";
+pub const PRODUCTION_PUBLIC_KEY: &str = "kW6E+ecnejF5P9CwaTymSxWkAgZglLRLHdAjUC+sLrM=";
 /// Tokens issued more than this far in the future are refused (a clock set back).
 const CLOCK_SKEW_S: u64 = 86_400;
 

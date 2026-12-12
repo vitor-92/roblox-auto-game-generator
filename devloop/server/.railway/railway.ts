@@ -17,7 +17,7 @@ export default defineRailway(() => {
     domains: ["api.pilotblox.com"],
   });
 
-  return project("devloop", {
+  return project("pilotblox", {
     variables: { managed: false },
     resources: [server],
   });
