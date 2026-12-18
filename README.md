@@ -1,4 +1,4 @@
-# autogaming
+# Roblox auto game generator
 
 An AI-run studio for original Roblox games, and **PilotBlox**, the desktop product that grew out of it.
 
